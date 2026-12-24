@@ -378,7 +378,7 @@ export const purchasingDocs = {
       purchase: {
         draft: 'Nháp',
         review: 'Chờ duyệt',
-        returned: 'Trả lại',
+        returned: 'Bị trả lại',
         cancelled: 'Đã huỷ',
         closed: 'Đã đóng',
         paused: 'Tạm dừng',
@@ -391,7 +391,7 @@ export const purchasingDocs = {
       transfer: {
         draft: 'Nháp',
         review: 'Chờ duyệt',
-        returned: 'Trả lại',
+        returned: 'Bị trả lại',
         cancelled: 'Đã huỷ',
         closed: 'Đã đóng',
         paused: 'Tạm dừng',
@@ -403,7 +403,7 @@ export const purchasingDocs = {
       issue: {
         draft: 'Nháp',
         review: 'Chờ duyệt',
-        returned: 'Trả lại',
+        returned: 'Bị trả lại',
         cancelled: 'Đã huỷ',
         closed: 'Đã đóng',
         paused: 'Tạm dừng',
@@ -523,7 +523,7 @@ export const purchasingDocs = {
     stages: {
       draft: 'Nháp',
       review: 'Chờ duyệt',
-      returned: 'Trả lại',
+      returned: 'Bị trả lại',
       cancelled: 'Đã huỷ',
       closed: 'Đã đóng',
       paused: 'Tạm dừng',
@@ -617,7 +617,7 @@ export const purchasingDocs = {
     stages: {
       draft: 'Nháp',
       review: 'Chờ duyệt',
-      returned: 'Trả lại',
+      returned: 'Bị trả lại',
       cancelled: 'Đã huỷ',
       closed: 'Đã đóng',
       paused: 'Tạm dừng',
@@ -732,7 +732,7 @@ export const purchasingDocs = {
 /** Fields the catalogs gained with requests and reordering (`catalogs.fields`, `catalogs.lines`). */
 export const catalogFields = {
   contactPerson: 'Người liên hệ',
-  idNumber: 'Số CCCD',
+  idNumber: 'Số căn cước công dân',
   buyingPlace: 'Nơi thu mua',
   leadTimeDays: 'Số ngày chờ hàng',
   warehouseGroup: 'Cộng tồn của nhóm kho',

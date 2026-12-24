@@ -187,7 +187,7 @@ export const quyTrinh6 = {
 
 /** Chữ của thiết kế luồng duyệt vòng 3 (storage/ui-workflow/vong-3/quy-trinh-danh-so): làn, bước, thử luồng, mẫu. */
 export const quyTrinh7 = {
-  cancel: 'Huỷ',
+  cancel: 'Thôi',
   save: 'Lưu',
   done: 'Xong',
   undo: 'Hoàn tác',

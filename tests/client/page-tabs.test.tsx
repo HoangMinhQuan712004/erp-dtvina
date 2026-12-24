@@ -24,8 +24,8 @@ import { renderRouteTree } from '../../client/routing/route-tree.js';
 import packageMetadata from '../../package.json' with { type: 'json' };
 
 const routes: AppClientRegisteredRoute[] = [
-  ['inbox', '/inbox', 'Inbox page'],
-  ['todos', '/todos', 'Todos page'],
+  ['purchasingRfqs', '/purchasing/rfqs', 'Requests page'],
+  ['purchasingQuotations', '/purchasing/quotations', 'Quotations page'],
   ['home', '/home', 'Home page'],
 ].map(
   ([name, path, text]) =>
@@ -91,7 +91,6 @@ describe('the common tab strips', () => {
     expect(PAGE_TABS.map((strip) => strip.key)).toEqual([
       'exchangeRates',
       'quotes',
-      'inbox',
       'print',
       'process',
       'audit',
@@ -102,7 +101,6 @@ describe('the common tab strips', () => {
       [
         ['accountingCurrencyExchanges', 'accountingExchangeRates'],
         ['purchasingRfqs', 'purchasingQuotations'],
-        ['inbox', 'todos'],
         [
           'printTemplates',
           'accountingLetterHeads',
@@ -139,7 +137,11 @@ describe('the common tab strips', () => {
   });
 
   it('find the strip a trail is on, a record drawer over a tab included', () => {
-    expect(pageTabsOf(['home', 'todos'])?.strip.key).toBe('inbox');
+    expect(pageTabsOf(['home', 'purchasingQuotations'])?.strip.key).toBe(
+      'quotes',
+    );
+    // Công việc is its own page: Hộp thư has no strip with it (docs de-bai-duyet-va-viec, lượt D-3).
+    expect(pageTabsOf(['home', 'inbox'])).toBeUndefined();
     expect(
       pageTabsOf(['accounting', 'accountingCurrencyExchanges', 'drawer'])?.page,
     ).toBe('accountingCurrencyExchanges');
@@ -147,34 +149,35 @@ describe('the common tab strips', () => {
   });
 
   it('draw the tabs of the strip the page is in, the page selected', async () => {
-    await show('/todos');
-    const strip = await screen.findByRole('tablist', {
-      name: 'Inbox and my tasks',
-    });
+    await show('/purchasing/quotations');
+    const strip = await screen.findByRole('tablist', { name: 'Quotes' });
     const tabs = within(strip).getAllByRole('tab');
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['Inbox', 'My tasks']);
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      'Requests for quotation',
+      'Quotations',
+    ]);
     expect(
-      within(strip).getByRole('tab', { name: 'My tasks' }),
+      within(strip).getByRole('tab', { name: 'Quotations' }),
     ).toHaveAttribute('aria-selected', 'true');
   });
 
   it("switch to the other tab's own address and stay mounted", async () => {
     const user = userEvent.setup();
-    await show('/inbox');
+    await show('/purchasing/rfqs');
     const before = await screen.findByRole('tablist');
-    await user.click(screen.getByRole('tab', { name: 'My tasks' }));
-    expect(await screen.findByText('Todos page')).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Quotations' }));
+    expect(await screen.findByText('Quotations page')).toBeInTheDocument();
     // The same strip element, only its selection moved: nothing blinked.
     expect(screen.getByRole('tablist')).toBe(before);
-    expect(screen.getByRole('tab', { name: 'My tasks' })).toHaveAttribute(
+    expect(screen.getByRole('tab', { name: 'Quotations' })).toHaveAttribute(
       'aria-selected',
       'true',
     );
   });
 
   it('show nothing when one tab is left, or on a page in no strip', async () => {
-    await show('/inbox', ['todos']);
-    await screen.findByText('Inbox page');
+    await show('/purchasing/rfqs', ['purchasingQuotations']);
+    await screen.findByText('Requests page');
     expect(screen.queryByRole('tablist')).toBeNull();
   });
 

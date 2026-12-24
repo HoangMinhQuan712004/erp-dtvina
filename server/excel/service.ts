@@ -34,6 +34,10 @@ import {
   returnsTitle,
   type ReturnsExportRequest,
 } from '../purchasing/return-export.js';
+import {
+  salesReturnsTitle,
+  type SalesReturnsExportRequest,
+} from '../sales/return-export.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { PassThrough } from 'node:stream';
 
@@ -146,13 +150,22 @@ export const PAYABLES_EXPORT = '@payables';
 export const RECEIVABLES_EXPORT = '@receivables';
 /** The `typeKey` of the returns of Mua hàng (`server/purchasing/return-export.ts`). */
 export const RETURNS_EXPORT = '@purchaseReturns';
+/** The `typeKey` of the returns of Bán hàng (`server/sales/return-export.ts`). */
+export const SALES_RETURNS_EXPORT = '@salesReturns';
 /** The `typeKey` of the reports of Mua hàng (`server/purchasing/buying-reports-export.ts`). */
 export const PURCHASE_REPORT_EXPORT = '@purchaseReports';
 
 /** What a stock report's export carries: the screen's filters and the ids the caller's view scope reaches (read when it is queued). */
 export interface StockExportRequest {
   readonly report:
-    'ledger' | 'balance' | 'book' | 'summary' | 'comparison' | 'variants' | 'batchBalance' | 'quality';
+    | 'ledger'
+    | 'balance'
+    | 'book'
+    | 'summary'
+    | 'comparison'
+    | 'variants'
+    | 'batchBalance'
+    | 'quality';
   readonly filters: Record<string, string>;
   readonly language: 'vi' | 'en' | 'zh';
   readonly reach: {
@@ -417,6 +430,11 @@ export interface ExcelDependencies {
   /** Writes the returns of Mua hàng as `caller` sees them. */
   readonly returns?: (
     request: ReturnsExportRequest,
+    caller: DocumentCaller,
+  ) => Promise<{ readonly rows: number; readonly bytes: Uint8Array }>;
+  /** Writes the returns of Bán hàng as `caller` sees them. */
+  readonly salesReturns?: (
+    request: SalesReturnsExportRequest,
     caller: DocumentCaller,
   ) => Promise<{ readonly rows: number; readonly bytes: Uint8Array }>;
   /** Writes a report of Mua hàng (open orders, history, analysis...) as `caller` sees it. */
@@ -1188,9 +1206,16 @@ export class ExcelService {
         'ACTION_DENIED',
         'This report is not one of Bán hàng.',
       );
-    await this.assertExportOf(actor, ['salesInvoice', 'salesOrder', 'deliveryNote']);
+    await this.assertExportOf(actor, [
+      'salesInvoice',
+      'salesOrder',
+      'deliveryNote',
+    ]);
     if (!(await this.deps.documents().seesMoney(this.caller(actor), 'price')))
-      throw new ExcelError('ACTION_DENIED', 'You may not read the money of this report.');
+      throw new ExcelError(
+        'ACTION_DENIED',
+        'You may not read the money of this report.',
+      );
     const call = receiptCall(receipt, {
       operation: `excel.export:${SALES_REPORT_EXPORT}:${request.report}`,
       input: request,
@@ -1235,7 +1260,10 @@ export class ExcelService {
     });
     await this.assertExportOf(actor, ['purchaseInvoice']);
     if (!(await this.deps.documents().seesMoney(this.caller(actor), 'cost')))
-      throw new ExcelError('ACTION_DENIED', 'You may not read the money of this report.');
+      throw new ExcelError(
+        'ACTION_DENIED',
+        'You may not read the money of this report.',
+      );
     const call = receiptCall(receipt, {
       operation: `excel.export:${PAYABLES_EXPORT}`,
       input: request,
@@ -1273,7 +1301,10 @@ export class ExcelService {
     });
     await this.assertExportOf(actor, ['salesInvoice']);
     if (!(await this.deps.documents().seesMoney(this.caller(actor), 'price')))
-      throw new ExcelError('ACTION_DENIED', 'You may not read the money of this report.');
+      throw new ExcelError(
+        'ACTION_DENIED',
+        'You may not read the money of this report.',
+      );
     const call = receiptCall(receipt, {
       operation: `excel.export:${RECEIVABLES_EXPORT}`,
       input: request,
@@ -1331,6 +1362,38 @@ export class ExcelService {
     );
   }
 
+  /** "Xuất Excel" of the returns of Bán hàng, in the background like every export. */
+  async startSalesReturnsExport(
+    actor: ExcelActor,
+    request: SalesReturnsExportRequest,
+    receipt?: OperationReceipt,
+  ): Promise<ExcelTask> {
+    await this.assertExportOf(actor, ['deliveryNote', 'salesInvoice']);
+    const call = receiptCall(receipt, {
+      operation: `excel.export:${SALES_RETURNS_EXPORT}`,
+      input: request,
+    });
+    const prior = await replayReceipt<ExcelTask>(this.connection, call);
+    if (prior) {
+      await this.ensureDispatched(prior.data.id);
+      return prior.data;
+    }
+    const title = salesReturnsTitle(request.language);
+    return this.queueTask(call, async (connection) =>
+      this.createTask(
+        'export',
+        SALES_RETURNS_EXPORT,
+        actor,
+        {
+          status: 'queued',
+          fileName: `${safeName(title)}-${stamp(new Date())}.xlsx`,
+          options: { mode: 'all', forEdit: false, typeTitle: title, request },
+        },
+        connection,
+      ),
+    );
+  }
+
   /** "Xuất Excel" of a report of Mua hàng, in the background like every export. */
   async startPurchaseReportExport(
     actor: ExcelActor,
@@ -1341,9 +1404,16 @@ export class ExcelService {
       resource: { type: 'settings', id: 'purchasing.reports' },
       action: 'view',
     });
-    await this.assertExportOf(actor, ['purchaseOrder', 'purchaseReceipt', 'purchaseInvoice']);
+    await this.assertExportOf(actor, [
+      'purchaseOrder',
+      'purchaseReceipt',
+      'purchaseInvoice',
+    ]);
     if (!(await this.deps.documents().seesMoney(this.caller(actor), 'cost')))
-      throw new ExcelError('ACTION_DENIED', 'You may not read the money of this report.');
+      throw new ExcelError(
+        'ACTION_DENIED',
+        'You may not read the money of this report.',
+      );
     const call = receiptCall(receipt, {
       operation: `excel.export:${PURCHASE_REPORT_EXPORT}:${request.report}`,
       input: request,
@@ -1378,16 +1448,24 @@ export class ExcelService {
     await actor.authz.require(
       request.report === 'quality'
         ? // The quality summary is read as the view of the check, as on its screen.
-          { resource: { type: 'composite', id: 'doc.qualityInspection' }, action: 'view' }
+          {
+            resource: { type: 'composite', id: 'doc.qualityInspection' },
+            action: 'view',
+          }
         : {
             resource: {
               type: 'settings',
-              id: request.report === 'comparison' ? 'stock.comparison' : 'stock.ledger',
+              id:
+                request.report === 'comparison'
+                  ? 'stock.comparison'
+                  : 'stock.ledger',
             },
             action: 'read',
           },
     );
-    await this.assertExportOf(actor, [request.report === 'quality' ? 'qualityInspection' : 'item']);
+    await this.assertExportOf(actor, [
+      request.report === 'quality' ? 'qualityInspection' : 'item',
+    ]);
     const call = receiptCall(receipt, {
       operation: `excel.export:${STOCK_REPORT_EXPORT}:${request.report}`,
       input: request,
@@ -1511,7 +1589,10 @@ export class ExcelService {
       });
       if (decision.effect !== 'deny') return;
     }
-    throw new ExcelError('ACTION_DENIED', `You may not export ${keys.join(' or ')}.`);
+    throw new ExcelError(
+      'ACTION_DENIED',
+      `You may not export ${keys.join(' or ')}.`,
+    );
   }
 
   private async assertAction(
@@ -1648,6 +1729,17 @@ export class ExcelService {
         id,
         actor,
         request as unknown as ReturnsExportRequest,
+        this.deps.returns,
+      );
+      return;
+    }
+    if (row.typeKey === SALES_RETURNS_EXPORT) {
+      await this.runReturns(
+        row,
+        id,
+        actor,
+        request as unknown as SalesReturnsExportRequest,
+        this.deps.salesReturns,
       );
       return;
     }
@@ -2267,18 +2359,23 @@ export class ExcelService {
     await this.notifyFinished(id);
   }
 
-  private async runReturns(
+  private async runReturns<Request>(
     row: Record<string, unknown>,
     id: string,
     actor: ExcelActor,
-    request: ReturnsExportRequest,
+    request: Request,
+    build:
+      | ((
+          request: Request,
+          caller: DocumentCaller,
+        ) => Promise<{ readonly rows: number; readonly bytes: Uint8Array }>)
+      | undefined,
   ): Promise<void> {
     await this.patch(id, {
       status: 'running',
       startedAt: new Date(),
       processed: 0,
     });
-    const build = this.deps.returns;
     if (!build) throw new Error('The returns export is not available.');
     const key = `excel/exports/${id}.xlsx`;
     let rows: number;
@@ -2304,7 +2401,10 @@ export class ExcelService {
       await audit.recordStandalone({
         category: 'export',
         action: 'excel.export',
-        objectType: 'purchaseReceipt',
+        objectType:
+          row.typeKey === SALES_RETURNS_EXPORT
+            ? 'deliveryNote'
+            : 'purchaseReceipt',
         objectId: id,
         objectLabel: textOf(row.fileName),
         changes: { details: { rows, filters: { ...request } } },

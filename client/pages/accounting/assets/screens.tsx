@@ -3,6 +3,7 @@ import type { RecordPageContextValue } from '#components/record-page/context';
 import { changesOf, createBody } from '../../catalogs/form-model.js';
 import { knownDimensionFieldnames } from '../dimensions/use-dimensions.js';
 import type { ScreenConfig } from '../doc-screen/types.js';
+import { ASSET_CARD, MOVEMENT_CARD, MOVEMENT_EXTRAS } from './list-cards.js';
 import { ASSET_COLUMNS_FOR_LIST } from './list-cells.js';
 import { AssetActions } from './asset-actions.js';
 import { ASSET_STATIC, MOVEMENT_STATIC, SHIFT_STATIC } from './config.js';
@@ -10,13 +11,12 @@ import { AssetStatusBadge } from './status.js';
 import { AssetFields } from './fields.js';
 import { MovementFields, companyNow } from './movement-fields.js';
 import { ShiftFields } from './shift-fields.js';
-import { ASSET_SHIFT_COLUMNS_FOR_LIST } from './list-cells.js';
-import { MovementsTab } from './movements.js';
 import {
-  AssetViewLeft,
-  MovementViewLeft,
-  MovementViewMain,
-} from './view.js';
+  ASSET_SHIFT_COLUMNS_FOR_LIST,
+  MOVEMENT_COLUMNS_FOR_LIST,
+} from './list-cells.js';
+import { MovementsTab } from './movements.js';
+import { AssetViewLeft, MovementViewLeft, MovementViewMain } from './view.js';
 import { ScheduleTab } from './schedule-tab.js';
 import {
   ASSET_BOOKS,
@@ -116,11 +116,14 @@ export const ASSET_SCREEN: ScreenConfig = {
       ),
       hides: ['movements'],
     },
-    title: (record) => String(record.assetName ?? ''),
-    typeLabel: (record) => String(record.number ?? ''),
+    title: (record) =>
+      typeof record.assetName === 'string' ? record.assetName : '',
+    typeLabel: (record) =>
+      typeof record.number === 'string' ? record.number : '',
   },
   initial: () => ({ assetQuantity: '1' }),
   listCells: ASSET_COLUMNS_FOR_LIST,
+  cardParts: ASSET_CARD,
   body: (description, draft) =>
     written(
       createBody(description, draft),
@@ -145,6 +148,7 @@ export const ASSET_SCREEN: ScreenConfig = {
             value: 'machineWork',
             first: true,
             label: context.t('manufacturingShort.machine.tab'),
+            count: context.workCount,
             content: (page: RecordPageContextValue) => (
               <MachineWork by='asset' id={String(page.bundle.record.id)} />
             ),
@@ -166,6 +170,7 @@ export const ASSET_SCREEN: ScreenConfig = {
     {
       value: 'movements',
       label: context.t('accounting.assetScreen.movementsTab'),
+      count: context.movementCount,
       content: (page) => <MovementsTab page={page} />,
     },
   ],
@@ -181,6 +186,10 @@ export const MOVEMENT_SCREEN: ScreenConfig = {
   mainCount: (draft) => (draft.lines[MOVEMENT_LINES] ?? []).length,
   Fields: MovementFields,
   shortFrame: true,
+  confirmsOnly: true,
+  cardParts: MOVEMENT_CARD,
+  listExtras: MOVEMENT_EXTRAS,
+  listCells: MOVEMENT_COLUMNS_FOR_LIST,
   view: {
     left: (page, description) => (
       <MovementViewLeft page={page} description={description} />

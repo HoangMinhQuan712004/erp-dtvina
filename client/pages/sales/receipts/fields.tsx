@@ -59,7 +59,7 @@ import { useMoney } from '../../purchasing/shared-hooks.js';
 import { ShortPayTable } from './short-table.js';
 import { PayLines, type PayLine } from './lines.js';
 import { OwingCustomers, OwingSearch } from './owing.js';
-import { useAmountText } from './model.js';
+import { bankRefDate, useAmountText } from './model.js';
 import {
   amountOfRows,
   creditsTotal,
@@ -148,6 +148,24 @@ export function PayFields({
 }: PayFieldsProps): ReactElement {
   const { t } = useTranslation();
   const live = Boolean(data && onChange);
+  // A kept draft naming a voucher that has changed since: say which, the rows are already brought up to date.
+  const gone = live ? (data?.gone ?? []) : [];
+  const staleNote = gone.length
+    ? t('salesCollect.changedSince', {
+        numbers:
+          [
+            ...(detail?.invoices ?? []),
+            ...(detail?.orders ?? []),
+            ...(detail?.credits ?? []).map((one) => ({
+              id: one.invoiceId,
+              number: one.number,
+            })),
+          ]
+            .filter((one) => gone.includes(one.id))
+            .map((one) => one.number)
+            .join(', ') || String(gone.length),
+      })
+    : '';
   const amount = useAmountText();
   const open = data?.open;
   const currency = live
@@ -510,6 +528,11 @@ export function PayFields({
           />
         </div>
       ) : null}
+      {staleNote ? (
+        <p role='status' className='text-13 text-warning'>
+          {staleNote}
+        </p>
+      ) : null}
       {live && data?.failed ? (
         <p role='alert' className='text-13 text-destructive'>
           {t('salesCollect.loadFailed')}
@@ -765,13 +788,19 @@ export function PayFields({
       </PropertyGroup>
     ) : null;
 
+  // Money through a bank is not confirmed without the transaction's number and date.
+  const starred = (label: string): string => `${label}\u00a0*`;
   const textRow = (
     name: 'referenceNo' | 'payerName',
     hint: string,
   ): ReactNode => (
     <OptionalRow
       name={name}
-      label={t(`salesCollect.${name}`)}
+      label={
+        name === 'referenceNo'
+          ? starred(t(`salesCollect.${name}`))
+          : t(`salesCollect.${name}`)
+      }
       hint={hint}
       value={form[name]}
       error={problems[name]}
@@ -815,13 +844,14 @@ export function PayFields({
           {textRow('referenceNo', t('salesCollect.typeWhenSent'))}
           <OptionalRow
             name='referenceDate'
-            label={t('salesCollect.referenceDate')}
+            label={starred(t('salesCollect.referenceDate'))}
             hint={t('salesCollect.chooseDay')}
-            value={form.referenceDate ? dayText(form.referenceDate) : ''}
+            value={bankRefDate(form) ? dayText(bankRefDate(form)) : ''}
             control={
               <DatePicker
                 label={t('salesCollect.referenceDate')}
-                value={form.referenceDate}
+                clearable={false}
+                value={bankRefDate(form)}
                 onChange={(next) => set({ referenceDate: next })}
               />
             }
@@ -1138,6 +1168,7 @@ export function PayFields({
     ): ReactElement => (
       <ShortFact
         secondary
+        required={name === 'referenceNo'}
         name={name}
         label={label}
         htmlFor={idOf(name)}
@@ -1373,6 +1404,7 @@ export function PayFields({
                   )}
                   <ShortFact
                     name='referenceDate'
+                    required
                   secondary
                     label={t('salesCollect.referenceDate')}
                     htmlFor={idOf('referenceDate')}
@@ -1381,7 +1413,8 @@ export function PayFields({
                       id={idOf('referenceDate')}
                       label={t('salesCollect.referenceDate')}
                       placeholder={t('salesCollect.chooseDay')}
-                      value={form.referenceDate}
+                      clearable={false}
+                      value={bankRefDate(form)}
                       onChange={(next) => set({ referenceDate: next })}
                     />
                   </ShortFact>
@@ -1469,6 +1502,9 @@ export function PayFields({
         </ShortToolbar>
         <ShortNotices
           items={[
+            staleNote
+              ? { key: 'changed', tone: 'warn', title: staleNote }
+              : null,
             data.failed
               ? {
                   key: 'failed',

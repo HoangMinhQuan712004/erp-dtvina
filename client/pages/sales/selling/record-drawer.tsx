@@ -10,6 +10,7 @@ import {
   Truck,
   Undo2,
   type LucideIcon,
+  Banknote,
 } from 'lucide-react';
 import {
   useCallback,
@@ -31,7 +32,10 @@ import {
 } from '#components/record-page/model';
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
 import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
-import type { RecordStep } from '#components/record-page/record-page';
+import type {
+  RecordCreateItem,
+  RecordStep,
+} from '#components/record-page/record-page';
 import { Skeleton } from '#components/ui/skeleton';
 import {
   useSubmitStep,
@@ -547,6 +551,23 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
   const viewingBack = viewing && record?.isReturn === true;
   const { createItems: noteCreateItems, dialog: noteDialog } = useCreateMenuState(DELIVERY_KEY, t);
   // The view's one main button is the next thing to do: deliver, else invoice. The rest stays in "Tạo".
+  // "Thu trước": what is still to invoice can be paid ahead; after that the money is on the invoice.
+  const advanceOf = (
+    row: Readonly<Record<string, unknown>>,
+  ): RecordCreateItem[] =>
+    collects &&
+    viewing &&
+    ['approved', 'active'].includes(textOf(row.status)) &&
+    numberOf(row.progressInvoiced) < 100 &&
+    numberOf(row.advancePaid) < numberOf(row.grandTotal)
+      ? [
+          {
+            key: 'advance',
+            label: t('shortForms.view.advanceReceipt'),
+            to: `${PAYMENT_PATH}/new?order=${encodeURIComponent(id)}`,
+          },
+        ]
+      : [];
   const offered =
     viewing && record && !viewingBack
       ? kind === 'order'
@@ -555,9 +576,19 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
           ? noteCreateItems({ record })
           : []
       : [];
+  // The work the person holds, or may claim, leads: invoicing for who invoices, delivering for who delivers.
+  const mine = new Set(
+    (bundle?.process?.progress ?? []).flatMap((part) =>
+      part.mine ? [part.type] : [],
+    ),
+  );
   const next =
+    offered.find((item) => item.key === 'deliveryNote' && mine.has(item.key)) ??
+    offered.find((item) => item.key === 'salesInvoice' && mine.has(item.key)) ??
     offered.find((item) => item.key === 'deliveryNote') ??
-    offered.find((item) => item.key === 'salesInvoice');
+    offered.find((item) => item.key === 'salesInvoice') ??
+    // For who only takes money, "Thu tiền" is the next thing to do.
+    (kind === 'order' && record ? advanceOf(record)[0] : undefined);
   // Beside it, a delivery note keeps "Khách trả hàng" in the head.
   const beside = kind === 'delivery' ? offered.find((item) => item !== next) : undefined;
   // Over the limit: the button of the credit controller reads "Vẫn xác nhận", as a choice not recommended.
@@ -663,23 +694,10 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
         comments
         createItems={
           kind === 'order'
-            ? (current) => [
-                ...orderCreateItems(current).filter((item) => item.key !== next?.key),
-                // What is still to invoice can be paid ahead; after that the money is on the invoice.
-                ...(collects &&
-                viewing &&
-                ['approved', 'active'].includes(textOf(current.record.status)) &&
-                numberOf(current.record.progressInvoiced) < 100 &&
-                numberOf(current.record.advancePaid) < numberOf(current.record.grandTotal)
-                  ? [
-                      {
-                        key: 'advance',
-                        label: t('shortForms.view.advanceReceipt'),
-                        to: `${PAYMENT_PATH}/new?order=${encodeURIComponent(id)}`,
-                      },
-                    ]
-                  : []),
-              ]
+            ? (current) =>
+                [...orderCreateItems(current), ...advanceOf(current.record)].filter(
+                  (item) => item.key !== next?.key,
+                )
             : () => []
         }
         fieldLabel={(name) => {
@@ -733,8 +751,12 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
             label: t(
               viewingBack
                 ? 'shortForms.view.goodsBack'
-                : viewing
-                  ? 'shortForms.view.goods'
+                : viewing || shortEntry
+                  ? kind === 'quotation'
+                    ? 'shortForms.view.goodsQuoted'
+                    : kind === 'delivery'
+                      ? 'shortForms.view.goodsDelivered'
+                      : 'shortForms.view.goods'
                   : 'sales.screens.lines',
             ),
             count:
@@ -865,9 +887,16 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
               label: t(
                 next.key === 'deliveryNote'
                   ? 'shortForms.view.makeDelivery'
-                  : 'shortForms.view.makeInvoice',
+                  : next.key === 'advance'
+                    ? 'salesCollect.pay'
+                    : 'shortForms.view.makeInvoice',
               ),
-              icon: next.key === 'deliveryNote' ? Truck : Receipt,
+              icon:
+                next.key === 'deliveryNote'
+                  ? Truck
+                  : next.key === 'advance'
+                    ? Banknote
+                    : Receipt,
               onSelect: () => {
                 if (next.to) void navigate(next.to);
                 else next.onSelect?.();

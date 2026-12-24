@@ -48,6 +48,7 @@ import { useCatalogRows } from '../../stock/catalog-rows.js';
 import { textOf } from '../../catalogs/form-model.js';
 import { today } from '../../accounting/invoices/draft.js';
 import { daysSince } from './days.js';
+import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { useRecipient } from './use-recipient.js';
 import { useSalesDefaults } from './defaults.js';
 import {
@@ -61,7 +62,7 @@ import {
 import { OrderSourceLink, ReturnSourceLink } from '../return/notice.js';
 import { useCreditStatus } from './credit-status.js';
 import { documentTax } from './document-tax.js';
-import { CustomerDebt } from './view-bits.js';
+import { CustomerDebt, PartySub } from './view-bits.js';
 
 export type ViewKind = 'quotation' | 'order' | 'delivery';
 const KEYS = { quotation: QUOTATION_KEY, order: ORDER_KEY, delivery: DELIVERY_KEY };
@@ -113,7 +114,9 @@ export function SellingViewLeft({
   const { t } = useTranslation();
   const record = page.bundle.record;
   const customerId = textOf(record.customer);
-  const own = usePartyRecord('customer', customerId);
+  // The person who delivers may have no right to the customer catalog: the record is then not asked for (a 404 otherwise).
+  const seesCustomer = useDocumentCan('customer', 'view').can;
+  const own = usePartyRecord('customer', kind === 'delivery' && !seesCustomer ? '' : customerId);
   // A delivery is read by people with no right to the customer catalog: the document says who and where.
   const recipient = useRecipient(
     'deliveryNotes',
@@ -155,7 +158,13 @@ export function SellingViewLeft({
         label={t('sales.screens.customer')}
         id={customerId}
         name={name}
-        sub={partyLine(party, (taxId) => t('shortForms.frame.taxLine', { taxId }))}
+        to={own ? `/sales/customers/${encodeURIComponent(customerId)}` : undefined}
+        sub={
+          <PartySub
+            wide={partyLine(party, (taxId) => t('shortForms.frame.taxLine', { taxId }))}
+            credit={credit}
+          />
+        }
       >
         {credit ? <CustomerDebt credit={credit} /> : null}
       </ShortParty>
@@ -186,7 +195,7 @@ export function SellingViewLeft({
           <ViewFact label={t('shortForms.view.remarks')} secondary>
             {textOf(record.remarks)}
           </ViewFact>
-          <ShortMore />
+          <ShortMore title={t('shortForms.view.infoPaper')} />
         </ShortFacts>
       ) : (
       <ShortFacts>
@@ -300,7 +309,13 @@ export function SellingViewLeft({
         <ViewFact label={t('shortForms.view.project')} secondary>
           {refName(page, 'project', record.project)}
         </ViewFact>
-        <ShortMore />
+        <ShortMore
+          title={t(
+            kind === 'delivery'
+              ? 'shortForms.view.infoPaper'
+              : 'shortForms.view.infoOrder',
+          )}
+        />
       </ShortFacts>
       )}
       <RecordPeopleGroup />
@@ -419,6 +434,7 @@ export function SellingViewMain({
         link: {
           text: order.number ?? '',
           to: `${ORDER_PATH}/${encodeURIComponent(order.id)}`,
+          short: 1,
         },
         title: t('shortForms.view.ordered'),
         percent: 100,
@@ -484,6 +500,7 @@ export function SellingViewMain({
       link: {
         text: quotation.number ?? '',
         to: `${QUOTATION_PATH}/${encodeURIComponent(quotation.id)}`,
+        short: 1,
       },
       title: t('shortForms.view.quotationAccepted'),
       percent: 100,
@@ -589,6 +606,7 @@ export function SellingViewMain({
   );
   const delivery = kind === 'delivery';
   const lots = delivery && lines.some((line) => textOf(line.batchNo));
+  const lotRows = useCatalogRows('batch', lots);
   const figure = (
     key: string,
     header: string,
@@ -597,11 +615,10 @@ export function SellingViewMain({
   ): DocLineColumn => ({ key, header, role, width });
   const noTax = t('shortForms.view.noTax');
   const tax = documentTax(page, number, noTax);
-  // The words "no tax chosen" need more room than a rate.
-  const taxWidth =
-    tax === noTax && lines.every((line) => !textOf(line.itemTaxTemplate))
-      ? 'var(--col-tax-view,136px)'
-      : 'var(--col-tax-view,58px)';
+  // Beside the three progress columns the amount has no room for a column that says nothing: a discount and a tax
+  // stand only when a line or the document has one, as on the buying side.
+  const discounted = lines.some((line) => numberOf(line.discountPercentage) > 0);
+  const taxed = tax !== noTax || lines.some((line) => textOf(line.itemTaxTemplate));
   const columns: DocLineColumn[] = [
     { key: 'item', header: t('sales.screens.item'), role: 'name' },
     ...(lots ? [figure('lot', t('shortForms.view.lot'), 'text', 'var(--col-lot,116px)')] : []),
@@ -625,8 +642,12 @@ export function SellingViewMain({
           ...(delivery
             ? []
             : [
-                figure('discount', t('shortForms.view.discount'), 'percent', 'var(--col-discount,52px)'),
-                figure('tax', t('shortForms.view.tax'), 'text', taxWidth),
+                ...(discounted
+                  ? [figure('discount', t('shortForms.view.discount'), 'percent', 'var(--col-discount,52px)')]
+                  : []),
+                ...(taxed
+                  ? [figure('tax', t('shortForms.view.tax'), 'text', 'var(--col-tax-view,58px)')]
+                  : []),
               ]),
           figure('amount', t(back ? 'shortForms.view.refund' : 'sales.screens.amount'), 'amount', 'var(--col-amount,112px)'),
         ]
@@ -650,7 +671,34 @@ export function SellingViewMain({
     );
   };
 
-  const cell = (line: Line, column: DocLineColumn): ReactElement | string => {
+  // A phone's card says the quantity at the left and, in words, how far the goods are.
+  const moved = (line: Line, value: unknown, kindOf: 'delivered' | 'ordered'): ReactElement => {
+    const qty = numberOf(line.qty);
+    const taken = numberOf(value);
+    return (
+      <ViewDone
+        done={`${number(qty)} ${uoms.name(line.uom)}`}
+        left={
+          taken >= qty
+            ? t(`shortForms.view.card.${kindOf}All`)
+            : taken > 0
+              ? t('shortForms.view.rest', { amount: number(qty - taken) })
+              : t(`shortForms.view.card.${kindOf}None`)
+        }
+        percent={share(taken, qty)}
+      />
+    );
+  };
+
+  const cell = (
+    line: Line,
+    column: DocLineColumn,
+    surface?: string,
+  ): ReactElement | string => {
+    if (surface === 'card' && column.key === 'delivered')
+      return moved(line, line.deliveredQty, 'delivered');
+    if (surface === 'card' && column.key === 'ordered')
+      return moved(line, line.orderedQty, 'ordered');
     switch (column.key) {
       case 'item': {
         const code = textOf(line.itemCode);
@@ -667,8 +715,33 @@ export function SellingViewMain({
       }
       case 'qty':
         return <b className='font-bold'>{number(back ? Math.abs(numberOf(line.qty)) : line.qty)}</b>;
-      case 'lot':
-        return textOf(line.batchNo);
+      case 'lot': {
+        const name = textOf(line.batchNo);
+        const lot = lotRows.rows.find(
+          (row) =>
+            row.name === name &&
+            (!row.itemCode || row.itemCode === line.itemCode),
+        );
+        if (!lot || surface === 'card') return name;
+        const expiry = textOf(lot.expiryDate).slice(0, 10);
+        return (
+          <span className='grid whitespace-nowrap'>
+            <Link
+              to={`/stock/batches/${encodeURIComponent(lot.id)}`}
+              className='font-bold text-primary hover:underline'
+            >
+              {name}
+            </Link>
+            {expiry ? (
+              <small className='text-13 text-muted-foreground'>
+                {t('shortForms.purchaseView.expiresOn', {
+                  date: dayText(expiry),
+                })}
+              </small>
+            ) : null}
+          </span>
+        );
+      }
       case 'ordered':
         return done(line, line.orderedQty);
       case 'uom':
@@ -745,7 +818,8 @@ export function SellingViewMain({
           tableId={`${KEYS[kind]}.view`}
           rows={lines}
           columns={columns}
-          renderCell={(row, column) => cell(row, column)}
+          readQuantityLeads={delivery}
+          renderCell={(row, column, _index, surface) => cell(row, column, surface)}
           rowLabel={(_row, index) => String(index + 1)}
           rowTitle={(row) => refName(page, 'item', row.itemCode) || textOf(row.itemName)}
         />

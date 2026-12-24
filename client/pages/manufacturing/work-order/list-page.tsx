@@ -23,6 +23,7 @@ import {
   dayText,
   hasStarted,
   isLate,
+  startDay,
   todayKey,
   WORK_ORDER_KEY,
   WORK_ORDER_PATH,
@@ -108,7 +109,11 @@ export function WorkOrderListPage(): ReactElement {
           { wrap: true },
         ),
         column('status', 'status', 150, 130, (record) => (
-          <WorkOrderChip status={textOf(record.status) as DocumentStatus} />
+          <WorkOrderChip
+            status={
+              textOf(record.shownStatus ?? record.status) as DocumentStatus
+            }
+          />
         )),
         column(
           'qty',
@@ -149,7 +154,7 @@ export function WorkOrderListPage(): ReactElement {
           day(record.expectedEndDate, isLate(record)),
         ),
         column('plannedStartDate', 'plannedStart', 130, 110, (record) =>
-          day(record.plannedStartDate),
+          day(startDay(record)),
         ),
       ];
     },
@@ -180,7 +185,11 @@ export function WorkOrderListPage(): ReactElement {
               </RecordLink>
               <span className='ml-auto'>
                 <WorkOrderChip
-                  status={textOf(record.status) as DocumentStatus}
+                  status={
+                    textOf(
+                      record.shownStatus ?? record.status,
+                    ) as DocumentStatus
+                  }
                 />
               </span>
               <span className='relative z-10'>{card.actions}</span>
@@ -246,7 +255,8 @@ export function WorkOrderListPage(): ReactElement {
         {
           value: 'active',
           label: t('manufacturingScreens.workOrder.tabs.active'),
-          conditions: [{ field: 'status', op: 'in', value: openStatuses }],
+          // What the column says "Đang làm": the server counts an approved order with a card under way.
+          conditions: [{ field: 'status', op: 'in', value: ['active'] }],
         },
         {
           value: 'late',
@@ -273,7 +283,24 @@ export function WorkOrderListPage(): ReactElement {
     savedViews: true,
     common: ['itemId', 'bomId', 'plannedStartDate', 'expectedEndDate'],
     columns,
-    filterFields: (_description, fields) => [...fields],
+    // The order's states are offered in the words and colours of its chip ("Chưa bắt đầu" is an approved order).
+    filterFields: (_description, fields) =>
+      fields.map((field) =>
+        field.name === 'status'
+          ? {
+              ...field,
+              options: field.options?.map((option) => ({
+                ...option,
+                label: t(
+                  `manufacturingScreens.workOrder.status.${option.value}`,
+                ),
+              })),
+              renderOption: (option) => (
+                <WorkOrderChip status={option.value as DocumentStatus} />
+              ),
+            }
+          : field,
+      ),
     serverConditions: (conditions) => conditions,
     renderCard,
     emptyState: () => (

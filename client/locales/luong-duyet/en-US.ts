@@ -208,6 +208,16 @@ const luongDuyet = {
       step: 'A step above',
     },
   },
+  cond: {
+    unit: 'department',
+    otherUnit: 'Other departments',
+    gte: 'From {{value}}',
+    gt: 'Over {{value}}',
+    lt: 'Under {{value}}',
+    lte: 'Up to {{value}}',
+    eq: '{{value}}',
+    ne: 'Not {{value}}',
+  },
   fork: {
     condition: 'By condition',
     parallel: 'In parallel',

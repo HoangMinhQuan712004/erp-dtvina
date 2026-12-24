@@ -21,7 +21,7 @@ export function ProgressBar({
       aria-valuemax={100}
     >
       <div
-        className='h-full rounded-full bg-primary'
+        className={`h-full rounded-full ${shown >= 100 ? 'bg-(--status-success)' : 'bg-amber-500'}`}
         style={{ width: `${shown}%` }}
       />
     </div>

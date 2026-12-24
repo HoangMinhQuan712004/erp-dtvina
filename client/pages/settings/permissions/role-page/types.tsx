@@ -212,7 +212,7 @@ export function TypeTable({
           {word('typesOf', { column: word(`column.${column}`) })}
         </h3>
         {readOnly ? null : (
-          <Button variant='ghost' size='sm' onClick={onReset}>
+          <Button variant='link' size='sm' onClick={onReset}>
             {word('reset', { level: word(`level.${level}`) })}
           </Button>
         )}
@@ -299,6 +299,7 @@ export function TypeTable({
                           {cell ? (
                             <label className='flex min-h-9 items-center justify-center pointer-coarse:min-h-11'>
                               <Checkbox
+                                className={look.check}
                                 checked={cell.checked}
                                 disabled={readOnly}
                                 aria-label={`${row.title}: ${word(`task.${task.key}`)}`}

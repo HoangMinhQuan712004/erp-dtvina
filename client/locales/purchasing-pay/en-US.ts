@@ -111,6 +111,7 @@ export const purchasingPay = {
   tabInvoices: 'Invoices paid',
   tabOrders: 'Orders paid ahead',
   required: {
+    referenceNo: 'The bank transaction number is still missing.',
     supplier: 'Choose a supplier.',
     source: 'Choose where the money comes from.',
     amount: 'Enter an amount.',

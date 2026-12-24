@@ -489,7 +489,7 @@ function RequestRecord({ id }: { readonly id: string }): ReactElement {
       tabs={[
         {
           value: 'info',
-          label: viewing
+          label: viewing || shortEntry
             ? t('shortForms.purchaseView.needed')
             : t('purchasingScreens.request.lines'),
           count:

@@ -1160,6 +1160,11 @@ export function ReturnForm({
               mode='edit'
               short
               shortCardColumns={['qty', 'returnReason']}
+              cardLead={(row) =>
+                t('purchasingReturns.form.returnableOf', {
+                  qty: returnableText(row),
+                }).toLocaleLowerCase(i18n.language)
+              }
               tableId='purchasing.returnLines'
               rows={items.map((row) => ({ ...row, id: row.key }))}
               columns={shortColumns}

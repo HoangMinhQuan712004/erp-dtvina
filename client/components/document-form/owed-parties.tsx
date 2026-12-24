@@ -189,9 +189,11 @@ export function OwedParties<Raw>({
       { fitWidth: 320, minWidth: 180, wrap: true },
       (row) =>
         framed ? (
-          <span className='flex min-w-0 items-center gap-3'>
+          <span className='flex w-full min-w-0 items-center gap-3'>
             <Initials id={row.id} name={row.name} />
-            <span className='font-semibold'>{row.name}</span>
+            <span className='min-w-0 flex-1 font-semibold wrap-anywhere whitespace-normal'>
+              {row.name}
+            </span>
           </span>
         ) : (
           <span className='font-semibold'>{row.name}</span>

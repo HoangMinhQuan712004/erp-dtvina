@@ -51,12 +51,12 @@ describe('the invoice head places every field once', () => {
     // Plus the six print cells of ERPNext's "Print Settings" and "Terms and Conditions" sections (`letter_head`, `select_print_heading`,
     // `language`, `group_same_items`, `tc_name`, `terms`).
     // Plus Bán hàng dot 3: `updateStock`, `setWarehouse` and `taxMode`, the nine boxes of the electronic invoice, and the five of "Thu tiền luôn".
-    // Plus Bán hàng dot 6: `businessLocation` (84).
-    expect(sales).toHaveLength(84);
+    // Plus Bán hàng dot 6: `businessLocation` (84). Less the three print boxes the short edition deleted (81).
+    expect(sales).toHaveLength(81);
     // Imported goods (nhap-khau.md): the five cells of the customs declaration.
     // Buying: how it is paid at once, and receiving the goods with the invoice (two cells).
     // Plus the eight cells of the buying list (kind, the seller's name, address, identity number and phone, the place, the two signers).
-    expect(purchase).toHaveLength(91);
+    expect(purchase).toHaveLength(88);
     expect(unique(sales)).toBe(true);
     expect(unique(purchase)).toBe(true);
   });

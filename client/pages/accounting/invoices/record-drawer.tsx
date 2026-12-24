@@ -51,6 +51,7 @@ import {
 import type { RecordPageContextValue } from '#components/record-page/context';
 import {
   fieldErrorsOf,
+  isStatus,
   recordPath,
   withoutRecordTab,
   type RecordPageBundle,
@@ -107,6 +108,7 @@ import { usesShortInvoice } from '../../purchasing/invoice/invoice-short-model.j
 import {
   inheritingChanges,
   inheritingDraft,
+  relatedDocuments,
 } from '../../purchasing/model.js';
 import { usesShortSale } from '../../sales/invoice/short/model.js';
 import { InvoiceViewLeft, InvoiceViewMain } from '../../sales/invoice/invoice-view.js';
@@ -130,6 +132,10 @@ import {
 import { useLandedMenuItems } from '../../purchasing/landed/entry.js';
 import { newReturnPath as newSalesReturnPath } from '../../sales/return/model.js';
 import { StatusBadge } from '#components/status-badge';
+import {
+  LinkedDocuments,
+  linkedRows,
+} from '../../catalogs/linked-documents.js';
 
 /** A form being edited, and the version of the record it started from. */
 /** The line's field and the head's it follows while the two are the same. */
@@ -846,13 +852,19 @@ function InvoiceRecord({
             ? 'purchasingScreens.invoice.buyingList.kind'
             : viewing
               ? record.isReturn === true
-                ? 'shortForms.view.types.returnInvoice'
+                ? kind.key === 'sales'
+                  ? 'shortForms.view.types.customerReturn'
+                  : 'shortForms.view.types.returnInvoice'
                 : kind.key === 'sales'
                   ? 'shortForms.view.types.invoice'
                   : 'shortForms.view.types.purchaseInvoice'
               : undefined
         }
-        icon={kind.icon}
+        icon={
+          viewing && kind.key === 'sales' && bundle?.record.isReturn === true
+            ? Undo2
+            : kind.icon
+        }
         list={{ label: t(`${kind.copy}.title`), to: listTo }}
         recordHref={(other) =>
           `${listPath}/${encodeURIComponent(other)}${search}`
@@ -867,8 +879,30 @@ function InvoiceRecord({
               recordId={id}
               record={current.record}
               // One badge, as in the list: waiting for a correction stands in place of the payment.
-              payment={current.record.awaitingAdjustment !== true}
+              payment={
+                current.record.awaitingAdjustment !== true &&
+                !takenOff(current.record)
+              }
             >
+              {shortEntry &&
+              !isDraft &&
+              current.record.status !== 'approved' &&
+              isStatus(current.record.status) ? (
+                <StatusBadge
+                  status={current.record.status}
+                  size='sm'
+                >
+                  {t(`docs.statuses.${current.record.status}`)}
+                </StatusBadge>
+              ) : null}
+              {takenOff(current.record) ? (
+                <StatusBadge
+                  size='sm'
+                  className='border-tone-green-border bg-tone-green-surface text-tone-green-foreground'
+                >
+                  {t('shortForms.view.debtTakenOff')}
+                </StatusBadge>
+              ) : null}
               {current.record.awaitingAdjustment === true ? (
                 <StatusBadge
                   size='sm'
@@ -915,9 +949,11 @@ function InvoiceRecord({
           {
             value: 'info',
             label: t(
-              viewing
+              viewing || shortEntry
                 ? bundle?.record.isReturn === true
-                  ? 'shortForms.view.goodsBack'
+                  ? kind.key === 'sales'
+                    ? 'shortForms.view.goodsCustomerBack'
+                    : 'shortForms.view.goodsBack'
                   : kind.key === 'sales'
                     ? 'shortForms.view.goods'
                     : 'shortForms.purchaseView.goods'
@@ -968,7 +1004,10 @@ function InvoiceRecord({
           },
           {
             value: 'payments',
-            label: invoiceWord(t, kind.key === 'sales', 'tabs.payments'),
+            label:
+              shortEntry && kind.key !== 'sales'
+                ? t('shortForms.purchaseView.pay')
+                : invoiceWord(t, kind.key === 'sales', 'tabs.payments'),
             count: paymentsOf(bundle?.related.descendants ?? []).length,
             // An error in a row of the schedule or the advances opens this tab (a line key covers `<line>.<field>`).
             fields: ['paymentSchedule', 'advances'],
@@ -981,6 +1020,25 @@ function InvoiceRecord({
               />
             ),
           },
+          ...(kind.key === 'sales' && viewing
+            ? [
+                {
+                  value: 'links',
+                  label: t('purchasingScreens.links.tab'),
+                  content: (page: RecordPageContextValue) => (
+                    <LinkedDocuments
+                      rows={linkedRows(
+                        relatedDocuments(page.bundle),
+                        SALES_PAPERS,
+                        t,
+                      )}
+                      empty={t('sales.screens.links.empty')}
+                      slot='invoice-links'
+                    />
+                  ),
+                },
+              ]
+            : []),
           ...(kind.key === 'purchase'
             ? [
                 {
@@ -1291,7 +1349,10 @@ function InvoiceRecord({
         })
           ? { submitInBar: true, submitInBarOnPhone: true }
           : {})}
-        singleStatus={({ record }) => record.status === 'approved'}
+        // The view screen wears the one small label every other paper wears; the road behind an arrow is not offered there.
+        singleStatus={({ record }) =>
+          record.status === 'approved' || (shortEntry && !isDraft)
+        }
         dirtyCount={
           returned.active
             ? returned.dirtyCount
@@ -1372,6 +1433,20 @@ function InvoiceRecordPage({
 }
 
 /** A sales invoice's drawer over its list: the shared record page with the entries tab and the posting question. */
+/** Where the papers of a sales invoice open. */
+/** A confirmed sales return that came off the debt of the invoice it corrects. */
+const takenOff = (record: Readonly<Record<string, unknown>>): boolean =>
+  record.isReturn === true &&
+  record.updateOutstandingForSelf === false &&
+  ['approved', 'completed'].includes(String(record.status));
+
+const SALES_PAPERS: Readonly<Record<string, string>> = {
+  quotation: '/sales/quotations',
+  salesOrder: '/sales/orders',
+  deliveryNote: '/sales/delivery-notes',
+  salesInvoice: '/sales/sales-invoices',
+};
+
 export function SalesInvoiceRecordPage(): ReactElement {
   return <InvoiceRecordPage kind={INVOICE_KINDS.sales} />;
 }

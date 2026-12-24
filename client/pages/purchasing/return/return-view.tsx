@@ -27,7 +27,11 @@ import { dayText } from '#lib/day-text';
 import { textOf } from '../../catalogs/form-model.js';
 import { ORDER_PATH, RECEIPT_PATH } from '../config.js';
 import { INVOICE_PATH } from '../invoice/goods-model.js';
-import { useMoney, usePurchaseDefaults } from '../shared-hooks.js';
+import {
+  useMoney,
+  usePurchaseDefaults,
+  useSeesDebts,
+} from '../shared-hooks.js';
 import type { ReturnView } from './model.js';
 
 type Line = ReturnView['lines'][number];
@@ -43,13 +47,16 @@ const link = (path: string, id: string, text: string): ReactElement => (
 
 /** What is owed to the supplier in all, in the return's currency; nothing without the right to the debt reports. */
 function useSupplierDebt(view: ReturnView): number | undefined {
+  const seesDebt = useSeesDebts();
   return useListData<{
     data: {
       rows: readonly { supplier: string; currency: string; debt: number }[];
     };
   }>(
     `purchasing/payables?view=supplier&supplier=${encodeURIComponent(view.supplier)}`,
-    { active: Boolean(view.supplier) && view.money !== undefined },
+    {
+      active: seesDebt && Boolean(view.supplier) && view.money !== undefined,
+    },
   ).data?.data.rows.find(
     (row) => row.supplier === view.supplier && row.currency === view.currency,
   )?.debt;
@@ -187,7 +194,7 @@ export function ReturnViewMain({
             'lot',
             t('shortForms.view.lot'),
             'text',
-            'var(--col-lot,116px)',
+            'minmax(var(--col-lot,116px),max-content)',
           ),
         ]
       : []),
@@ -235,7 +242,7 @@ export function ReturnViewMain({
           </ShortItem>
         );
       case 'lot':
-        return lot(line);
+        return <span className='whitespace-nowrap'>{lot(line)}</span>;
       case 'qty':
         return number(line.qty);
       case 'uom':
@@ -263,6 +270,9 @@ export function ReturnViewMain({
   const money = view.money;
   // A cancelled return, or one still being approved, has taken nothing off yet.
   const settled = view.status !== 'cancelled' && view.status !== 'review';
+  // Credit of a paid invoice is netted later: "Trừ vào nợ 0 đ" would say nothing happened to it.
+  const usedLater =
+    settled && money?.takenOff === 0 && view.creditUsed && view.creditUsedIn;
   const notice = (children: ReactNode): ReactElement => (
     <div className='flex gap-3 rounded-xl border bg-card px-4 py-3 text-14'>
       <Info aria-hidden className='mt-0.5 size-4 shrink-0 text-primary' />
@@ -331,7 +341,7 @@ export function ReturnViewMain({
               },
           ]}
           total={
-            settled
+            settled && !usedLater
               ? {
                   key: 'takenOff',
                   label: t('shortForms.purchaseView.takenOff'),
@@ -344,6 +354,16 @@ export function ReturnViewMain({
                 }
           }
         />
+      ) : null}
+      {usedLater ? (
+        <p data-slot='return-used' className='text-14 font-semibold'>
+          {t(
+            view.creditUsedByPayment
+              ? 'purchasingReturns.view.usedInPayment'
+              : 'purchasingReturns.view.usedInDocument',
+            { list: view.creditUsedIn },
+          )}
+        </p>
       ) : null}
       {money && money.taxLater > 0 ? (
         <p className='text-13 text-muted-foreground'>

@@ -2,7 +2,7 @@
 const permissionMatrix = {
   adminSection: 'Quản trị',
   apply: 'Áp dụng',
-  cancel: 'Huỷ',
+  cancel: 'Thôi',
   changed: 'Đã đổi',
   levels: {
     none: 'Chưa có',

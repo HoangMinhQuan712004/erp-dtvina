@@ -3,15 +3,13 @@ import type { ReactElement } from 'react';
 
 import { StatusBadge } from '#components/status-badge';
 
-const TONE: Record<string, string> = {
-  inProgress:
-    'border-tone-amber-border bg-tone-amber-surface text-tone-amber-foreground',
-  completed:
-    'border-tone-green-border bg-tone-green-surface text-tone-green-foreground',
-  onHold:
-    'border-tone-slate-border bg-tone-slate-surface text-tone-slate-foreground',
-  open: 'border-tone-violet-border bg-tone-violet-surface text-tone-violet-foreground',
-};
+// One set of words and colours for job cards and work orders: not started and in progress orange, paused grey, done green.
+const TONE = {
+  open: 'warning',
+  inProgress: 'warning',
+  onHold: 'neutral',
+  completed: 'success',
+} as const;
 
 /** The state of the work on a card (Mở, Đang làm, Tạm dừng, Hoàn thành, Huỷ), which the server writes apart from the approval. */
 export function WorkChip({
@@ -24,7 +22,7 @@ export function WorkChip({
   const { t } = useTranslation();
   if (!status || status === 'cancelled') return null;
   return (
-    <StatusBadge size='sm' dot={dot} className={TONE[status]}>
+    <StatusBadge size='sm' dot={dot} tone={TONE[status as keyof typeof TONE]}>
       {t(`manufacturing.jobCard.options.workStatus.${status}`)}
     </StatusBadge>
   );

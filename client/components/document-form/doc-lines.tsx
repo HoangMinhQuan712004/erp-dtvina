@@ -53,6 +53,7 @@ import {
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import { ShortCardContext, type CardSub } from '../short-form/card-line.js';
+import { LineSheet, type LineSheetRow } from '../short-form/line-sheet.js';
 import type { OpenRowControl } from './open-row-control.js';
 import { actionsTrack, trackOf } from './doc-lines-track.js';
 import {
@@ -112,6 +113,8 @@ export interface DocLineColumn {
   readonly wrapHeader?: boolean;
   /** Hidden until a person shows it with the column settings (the price columns of a delivery note, mock phieu-giao-nhap). */
   readonly defaultHidden?: boolean;
+  /** Hidden because it repeats the head on every line: waits in "Column settings" only, no arrow opens the line for it. */
+  readonly quietWhenHidden?: boolean;
   /** Pinned at the left until a person arranges the table: the figures scroll sideways under it in a narrow drawer (the costing order, the invoice item). */
   readonly defaultPinned?: boolean;
 }
@@ -354,6 +357,8 @@ export interface DocLinesProps<Row extends DocLineRow> {
    * `detailsAsColumns`.
    */
   readonly short?: boolean;
+  /** A read phone card whose figure is the quantity, the money under it (a delivery note). */
+  readonly readQuantityLeads?: boolean;
   /** The columns a compact phone card shows before it is opened (with `short`). */
   readonly shortCardColumns?: readonly string[];
   /** The unit inside the quantity box of a phone card can be tapped to choose another. */
@@ -458,6 +463,15 @@ export interface DocLinesProps<Row extends DocLineRow> {
 }
 
 const NO_COLUMNS: readonly DocLineColumn[] = [];
+/** Columns that only state what is in stock or was paid last. */
+const STOCK_FACTS: ReadonlySet<string> = new Set([
+  'stock',
+  'onHand',
+  'available',
+  'after',
+  'last',
+  'lastRate',
+]);
 const noSubscribe = (): (() => void) => () => undefined;
 const noneOpen = (): null => null;
 
@@ -500,6 +514,7 @@ export function DocLines<Row extends DocLineRow>({
   columns: declaredColumns,
   detailsAsColumns: asColumns = false,
   short = false,
+  readQuantityLeads = false,
   shortCardColumns,
   shortCardUnitPick,
   shortCardLabels,
@@ -543,6 +558,7 @@ export function DocLines<Row extends DocLineRow>({
     onOpenRowChange,
     onDiscardRow,
     openControl,
+    onAdd,
   });
   useLayoutEffect(() => {
     latestRef.current = {
@@ -551,6 +567,7 @@ export function DocLines<Row extends DocLineRow>({
       onOpenRowChange,
       onDiscardRow,
       openControl,
+      onAdd,
     };
   });
   const editing = mode === 'edit';
@@ -576,6 +593,9 @@ export function DocLines<Row extends DocLineRow>({
     );
   };
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const [descriptionSlot, setDescriptionSlot] = useState<HTMLElement | null>(
+    null,
+  );
   const ownDetails = detailsAsColumns ? undefined : declaredDetails;
   const allColumns = useMemo(
     () =>
@@ -706,12 +726,15 @@ export function DocLines<Row extends DocLineRow>({
     const px = dragWidths[column.key] ?? arranged.widths[column.key];
     return px === undefined ? undefined : `${px}px`;
   };
+  const detailColumns = hiddenStayHidden
+    ? NO_COLUMNS
+    : hiddenColumns.filter((column) => !column.quietWhenHidden);
   /** A hidden column's cell is not gone: it stands in the line's panel, so a required or wrong value can still be reached. */
   const renderDetails =
-    ownDetails || (hiddenColumns.length && !hiddenStayHidden)
+    ownDetails || detailColumns.length
       ? (row: Row, index: number): readonly DocDetail[] => [
           ...(ownDetails?.(row, index) ?? []),
-          ...(hiddenStayHidden ? [] : hiddenColumns).map((column): DocDetail =>
+          ...detailColumns.map((column): DocDetail =>
             mode === 'edit'
               ? {
                   key: `column-${column.key}`,
@@ -954,13 +977,20 @@ export function DocLines<Row extends DocLineRow>({
   useEffect(() => {
     if (!enterFlow || !editing) return;
     let changed: string | undefined;
+    let first = false;
     for (const row of rows) {
       const now = enterFlow.picked(row);
       const was = pickedRef.current.get(row.id);
-      if (was !== undefined && now && now !== was) changed = row.id;
+      if (was !== undefined && now && now !== was) {
+        changed = row.id;
+        first = was === '';
+      }
       pickedRef.current.set(row.id, now);
     }
     if (changed === undefined) return;
+    // A short form keeps one empty line ready under the last one picked (mocks of every short form).
+    if (short && first && rows.at(-1)?.id === changed)
+      latestRef.current.onAdd?.();
     const rowId = changed;
     let tries = 0;
     // The picker hands the focus back to its own button a few frames after the pick; only then does the cursor move.
@@ -1279,7 +1309,12 @@ export function DocLines<Row extends DocLineRow>({
               {detailsAsColumns && !cards ? null : addExtra}
               {!cards ? (
                 <span className='text-xs text-muted-foreground'>
-                  {addHint ?? t('doc.lines.addHint')}
+                  {addHint ??
+                    (!short
+                      ? t('doc.lines.addHint')
+                      : enterFlow
+                        ? t('shortForms.enterHint')
+                        : null)}
                 </span>
               ) : null}
               {/* A short form puts the other way of adding rows at the right end of the row (mau-don-mua). */}
@@ -1408,11 +1443,8 @@ export function DocLines<Row extends DocLineRow>({
       />
     ) : null;
 
-  /**
-   * A line that is read, on a phone: two lines (owner 2026-12-23, three documents and more to a screen). The name with the
-   * money at its end, then the other main values side by side; the rest behind the arrow.
-   */
-  const shortViewCard = (row: Row, index: number): ReactNode => {
+  /** A read card of a list: the name, the figure the list leads with, the other named figures labelled. */
+  const labelledViewCard = (row: Row, index: number): ReactNode => {
     const name = columns.find((column) => column.role === 'name');
     const isOpen = expanded.has(row.id);
     const main = shortCardColumns ?? ['qty', 'rate', 'amount'];
@@ -1516,35 +1548,101 @@ export function DocLines<Row extends DocLineRow>({
     );
   };
 
-  /** A phone line of a short form: name, the main boxes, the rest behind the arrow. */
-  const shortCardRow = (row: Row, index: number): ReactNode => {
+  /**
+   * A line that is read, on a phone (mock xem-dien-thoai): the name, under it one line of figures with no labels
+   * ("1.980 kg, giá 25.000"), the money at the right and, where the goods still move, a bar at the foot. A view whose
+   * figure is the quantity (a delivery note) puts it at the right with the money under it. Columns the card does not
+   * know stay behind an arrow; with none there is no arrow.
+   */
+  const shortViewCard = (row: Row, index: number): ReactNode => {
+    // A list that names the figures of its card keeps them, labelled; the lines of a document read as below.
+    if (shortCardColumns || shortCardLabels) return labelledViewCard(row, index);
     const name = columns.find((column) => column.role === 'name');
-    const isOpen = expanded.has(row.id) || Boolean(rowErrors?.[row.id]);
-    const main = shortCardColumns ?? ['qty', 'rate', 'amount'];
-    const unit = columns.find((column) => column.key === 'uom');
-    const field = (column: DocLineColumn): ReactNode => {
-      const content = renderCell(row, column, index, 'card');
-      if (content === null || content === false) return null;
-      return (
-        <div key={column.key} data-short-card-field data-doc-col={column.key}>
-          <span>{column.header}</span>
-          <div data-short-card-value data-doc-cell data-doc-role={column.role}>
-            {content}
-          </div>
-        </div>
-      );
+    const isOpen = expanded.has(row.id);
+    const of = (key: string) => columns.find((column) => column.key === key);
+    const content = (column: DocLineColumn | undefined): ReactNode => {
+      if (!column) return null;
+      const made = renderCell(row, column, index, 'card');
+      return isBlank(made) ? null : made;
     };
+    const unit = content(of('uom'));
+    const count = content(of('qty'));
+    const quantity =
+      count === null ? null : (
+        <>
+          {count} {unit}
+        </>
+      );
+    const money = content(columns.findLast((column) => column.role === 'amount'));
+    const rate = content(of('rate'));
+    const discount = content(of('discount'));
+    const lot = content(of('lot'));
+    const moving = ['delivered', 'received', 'ordered', 'made']
+      .map(of)
+      .find(Boolean);
+    const progress = content(moving);
+    const known = new Set([
+      'qty',
+      'uom',
+      'rate',
+      'discount',
+      'amount',
+      'lot',
+      'tax',
+      'taxAmount',
+      'invoiced',
+      'delivered',
+      'received',
+      'ordered',
+      'made',
+    ]);
+    const rest = columns.filter(
+      (column) =>
+        column !== name &&
+        column.role !== 'amount' &&
+        !known.has(column.key) &&
+        !column.cardHidden &&
+        content(column) !== null,
+    );
+    const quantityLeads = readQuantityLeads || money === null;
+    const price =
+      rate === null ? null : (
+        <>
+          {progress === null && !quantityLeads ? t('shortForms.view.card.atPrice') : null}
+          {rate}
+          {discount === null ? null : (
+            <>
+              {t('shortForms.view.card.less')} {discount}%
+            </>
+          )}
+        </>
+      );
+    const lead = quantityLeads ? (
+      lot === null ? null : (
+        <>
+          {of('lot')?.header.toLocaleLowerCase()} {lot}
+        </>
+      )
+    ) : progress === null ? (
+      <>
+        {quantity}
+        {quantity !== null && price !== null ? ', ' : null}
+        {price}
+      </>
+    ) : (
+      price
+    );
     return (
       <div
         data-doc-row={row.id}
         data-short-card
+        data-view-card
         className={
           marks?.returned.has(row.id)
             ? 'ring-1 ring-destructive ring-inset'
             : undefined
         }
         data-open={isOpen || undefined}
-        data-invalid={rowErrors?.[row.id] ? true : undefined}
       >
         <div data-short-card-head>
           <div
@@ -1554,7 +1652,143 @@ export function DocLines<Row extends DocLineRow>({
             data-doc-role='name'
           >
             <ShortCardContext.Provider
-              value={{ open: isOpen, sub: cardSub?.(row, index) }}
+              value={{
+                open: false,
+                sub: cardSub?.(row, index) ?? (lead ? { text: lead } : null),
+              }}
+            >
+              {name ? renderCell(row, name, index, 'card') : null}
+            </ShortCardContext.Provider>
+          </div>
+          <div className='shrink-0 text-right whitespace-nowrap tabular-nums'>
+            {quantityLeads ? (
+              <>
+                <div className='text-14 font-bold'>{quantity}</div>
+                {money === null ? null : (
+                  <div className='text-13 text-muted-foreground'>{money}</div>
+                )}
+              </>
+            ) : (
+              <div className='text-14 font-bold'>{money}</div>
+            )}
+          </div>
+          {rest.length ? (
+            <Button
+              type='button'
+              variant='ghost'
+              size='icon-sm'
+              className='-my-3 -mr-2 size-11 shrink-0 text-muted-foreground'
+              aria-label={`${t('doc.lines.expand')} ${rowName(row, index)}`}
+              aria-expanded={isOpen}
+              onClick={() =>
+                setExpanded((held) => {
+                  const next = new Set(held);
+                  if (!next.delete(row.id)) next.add(row.id);
+                  return next;
+                })
+              }
+            >
+              <ChevronDown className={cn(isOpen && 'rotate-180')} />
+            </Button>
+          ) : null}
+        </div>
+        {progress === null ? null : (
+          <div data-view-card-moving className='mt-2'>
+            {progress}
+          </div>
+        )}
+        {isOpen ? (
+          <div className='mt-2 grid gap-1 border-t pt-2 text-13 [&_[data-doc-cell]]:p-0!'>
+            {rest.map((column) => (
+              <div
+                key={column.key}
+                data-view-field
+                data-doc-col={column.key}
+                className='flex items-baseline justify-between gap-x-3'
+              >
+                <span className='text-muted-foreground'>{column.header}</span>
+                <div data-doc-cell data-doc-role={column.role}>
+                  {content(column)}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    );
+  };
+
+  /** The box a phone card types in says which number it is while empty. */
+  const namedBox =
+    (header: string, role: DocLineColumn['role']) =>
+    (node: HTMLDivElement | null): void => {
+      const caption = node?.querySelector(':scope > span');
+      // A box under a caption that is drawn does not repeat it: an empty figure reads "0".
+      const repeats =
+        (role === 'quantity' || role === 'rate') &&
+        (caption?.getBoundingClientRect().width ?? 0) > 4;
+      for (const box of node?.querySelectorAll('input') ?? []) {
+        if (repeats) box.placeholder = '0';
+        else if (!box.placeholder) box.placeholder = header;
+      }
+    };
+
+  /** A phone line of a short form: name and the main boxes; every field in a sheet (`LineSheet`). */
+  const shortCardRow = (row: Row, index: number): ReactNode => {
+    const name = columns.find((column) => column.role === 'name');
+    const main = shortCardColumns ?? ['qty', 'rate', 'amount'];
+    const unit = columns.find((column) => column.key === 'uom');
+    const field = (column: DocLineColumn): ReactNode => {
+      const content = renderCell(row, column, index, 'card');
+      if (content === null || content === false) return null;
+      return (
+        <div
+          key={column.key}
+          ref={namedBox(column.header, column.role)}
+          data-short-card-field
+          data-doc-col={column.key}
+        >
+          <span>{column.header}</span>
+          <div data-short-card-value data-doc-cell data-doc-role={column.role}>
+            {content}
+          </div>
+        </div>
+      );
+    };
+    const lead = cardLead?.(row, index);
+    return (
+      <div
+        data-doc-row={row.id}
+        data-short-card
+        data-edit-card
+        data-lead={lead ? true : undefined}
+        className={
+          marks?.returned.has(row.id)
+            ? 'ring-1 ring-destructive ring-inset'
+            : undefined
+        }
+        data-invalid={rowErrors?.[row.id] ? true : undefined}
+      >
+        {/* A tap anywhere on the name opens the line; a line with nothing picked opens the item list. */}
+        <div
+          data-short-card-head
+          onClick={(event) => {
+            const head = event.currentTarget;
+            if (
+              head.querySelector('[data-short-item]:not([data-blank])') &&
+              !(event.target as HTMLElement).closest('button')
+            )
+              setOpen(row.id);
+          }}
+        >
+          <div
+            data-doc-cell
+            data-doc-first
+            data-doc-col={name?.key}
+            data-doc-role='name'
+          >
+            <ShortCardContext.Provider
+              value={{ open: false, sub: cardSub?.(row, index) }}
             >
               {name ? renderCell(row, name, index, 'card') : null}
             </ShortCardContext.Provider>
@@ -1563,35 +1797,25 @@ export function DocLines<Row extends DocLineRow>({
             type='button'
             variant='ghost'
             size='icon-sm'
+            data-short-card-open
             className='size-11 shrink-0 text-muted-foreground'
             aria-label={`${t('doc.lines.expand')} ${rowName(row, index)}`}
-            aria-expanded={isOpen}
-            onClick={() =>
-              setExpanded((held) => {
-                const next = new Set(held);
-                if (!next.delete(row.id)) next.add(row.id);
-                return next;
-              })
-            }
+            aria-haspopup='dialog'
+            onClick={() => setOpen(row.id)}
           >
-            <ChevronDown className={cn(isOpen && 'rotate-180')} />
+            <ChevronDown />
           </Button>
         </div>
         <div
           data-short-card-main
           data-card-labels={shortCardLabels || undefined}
         >
-          {!isOpen && cardLead ? (
-            <span data-short-card-lead>{cardLead(row, index)}</span>
-          ) : null}
+          {lead ? <span data-short-card-lead>{lead}</span> : null}
           {columns
             .filter((column) => main.includes(column.key))
             .flatMap((column) => [
               field(column),
-              !isOpen &&
-              column.key === 'qty' &&
-              unit &&
-              !main.includes('uom') ? (
+              column.key === 'qty' && unit && !main.includes('uom') ? (
                 <div
                   key='unit'
                   data-short-card-unit
@@ -1603,19 +1827,102 @@ export function DocLines<Row extends DocLineRow>({
               ) : null,
             ])}
         </div>
-        {isOpen ? (
-          <div data-short-card-main>
-            {columns
-              .filter((column) => column !== name && !main.includes(column.key))
-              .map(field)}
-            <div className='ml-auto flex gap-1'>
-              {copier(row, index)}
-              {remover(row, index)}
-            </div>
-          </div>
-        ) : null}
         {errorLine(row)}
       </div>
+    );
+  };
+
+  /** The open line of a phone's short form, whole. */
+  const lineSheet = (row: Row, index: number): ReactNode => {
+    const name = columns.find((column) => column.role === 'name');
+    const unit = columns.find((column) => column.key === 'uom');
+    const quantity =
+      columns.find((column) => column.key === 'qty') ??
+      columns.find((column) => column.role === 'quantity');
+    const amount = columns.findLast(
+      (column) => column.role === 'amount' && !column.cardHidden,
+    );
+    // A fact the line under the name already says is not repeated as a row.
+    const said = Boolean(cardSub?.(row, index) || cardLead?.(row, index));
+    const rows = columns.flatMap((column): LineSheetRow[] => {
+      if (
+        column === name ||
+        // What the table does not show, the sheet does not either (the prices of a delivery note).
+        column.defaultHidden ||
+        (said && STOCK_FACTS.has(column.key)) ||
+        column === quantity ||
+        column === amount ||
+        column.cardHidden ||
+        (column === unit && quantity)
+      )
+        return [];
+      const content = renderCell(row, column, index, 'card');
+      const discount = column.key === 'discountPercentage';
+      return content === null || content === false
+        ? []
+        : [
+            {
+              key: column.key,
+              label: discount ? t('shortForms.frame.discount') : column.header,
+              suffix: discount ? '%' : undefined,
+              figure: ['quantity', 'rate', 'percent', 'amount'].includes(
+                column.role,
+              ),
+              content,
+            },
+          ];
+    });
+    return (
+      <LineSheet
+        title={rowTitle?.(row, index) || rowName(row, index)}
+        head={
+          <ShortCardContext.Provider
+            value={{
+              open: false,
+              sub: cardSub?.(row, index),
+              descriptionSlot,
+            }}
+          >
+            {name ? renderCell(row, name, index, 'card') : null}
+          </ShortCardContext.Provider>
+        }
+        descriptionRef={setDescriptionSlot}
+        quantity={
+          quantity
+            ? {
+                key: quantity.key,
+                // "Số lượng" unless the line counts more than one quantity (Phiếu nhận), where the head says which.
+                label:
+                  quantity.key === 'qty' &&
+                  !columns.some((column) => column.key === 'documentQty')
+                    ? t('shortForms.frame.qty')
+                    : quantity.header,
+                required: quantity.markRequired || quantity.required,
+                content: renderCell(row, quantity, index, 'card'),
+                unit: unit ? renderCell(row, unit, index, 'card') : null,
+              }
+            : null
+        }
+        rows={rows}
+        amount={
+          amount && !amount.defaultHidden
+            ? {
+                label: amount.header,
+                content: renderCell(row, amount, index, 'card'),
+              }
+            : null
+        }
+        error={rowErrors?.[row.id]}
+        onRemove={
+          onRemove
+            ? () => {
+                setOpen(null);
+                latestRef.current.onRemove?.(row, index);
+              }
+            : undefined
+        }
+        onClose={() => setOpen(null)}
+      />
     );
   };
 
@@ -1648,7 +1955,9 @@ export function DocLines<Row extends DocLineRow>({
           />
         ))}
         {addRow}
-        {hostNode}
+        {short && editing && openRow && !openPlan?.panel
+          ? lineSheet(openRow, openIndex)
+          : hostNode}
       </div>
     );
   }
@@ -2098,7 +2407,7 @@ export function DocLines<Row extends DocLineRow>({
                             <div className='flex min-w-0 items-start gap-0.5'>
                               {/* A short form has no ▸, so no room is kept for one (chủ dự án 2026-12-22). */}
                               {detailsAsColumns &&
-                              (!hiddenColumns.length || hiddenStayHidden) &&
+                              !detailColumns.length &&
                               !plan.panel ? null : (
                                 <span className='flex h-8 w-6 shrink-0 items-center justify-center pointer-coarse:h-11 pointer-coarse:w-11'>
                                   {expander(row, index, plan)}

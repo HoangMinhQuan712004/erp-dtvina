@@ -232,12 +232,16 @@ describe('DataTable cards on phones', () => {
       />,
       { namespace, namespaces },
     );
-    const all = screen.getByRole('checkbox', { name: 'Select all' });
-    expect(screen.getByText('Select all on this page')).toBeVisible();
+    // The row appears with the first selected card, not before.
+    expect(
+      screen.queryByText('Select all on this page'),
+    ).not.toBeInTheDocument();
 
     await user.click(
       screen.getByRole('checkbox', { name: 'Select card row-0' }),
     );
+    const all = screen.getByRole('checkbox', { name: 'Select all' });
+    expect(screen.getByText('Select all on this page')).toBeVisible();
     expect(all).not.toBeChecked();
     expect(all).toHaveProperty('indeterminate', true);
 
@@ -246,16 +250,17 @@ describe('DataTable cards on phones', () => {
     expect(all).toBeChecked();
     expect(screen.getByText('10 of 12 row(s) selected.')).toBeVisible();
 
-    // Select all covers the current page only.
+    // Another page starts with nothing selected, so the row leaves with the selection.
     await user.click(screen.getByRole('button', { name: 'Go to next page' }));
-    expect(all).not.toBeChecked();
+    expect(
+      screen.queryByText('Select all on this page'),
+    ).not.toBeInTheDocument();
     await user.click(
       screen.getByRole('button', { name: 'Go to previous page' }),
     );
-    await user.click(all);
-    expect(screen.queryByText(/row\(s\) selected/u)).toHaveTextContent(
-      '0 of 12 row(s) selected.',
-    );
+    expect(
+      screen.getByRole('checkbox', { name: 'Select card row-0' }),
+    ).not.toBeChecked();
   });
 
   it.each([
@@ -401,13 +406,12 @@ describe('DataTable cards on phones', () => {
       />,
       { namespace, namespaces },
     );
-    const all = screen.getByRole('checkbox', {
-      name: 'Select all on this page',
-    });
-    expect(all).toHaveAccessibleName('Select all on this page');
     await user.click(
       screen.getByRole('checkbox', { name: 'Select card row-0' }),
     );
+    const all = screen.getByRole('checkbox', {
+      name: 'Select all on this page',
+    });
     expect(all).toHaveAttribute('aria-checked', 'mixed');
     expect(all).toHaveAccessibleName('Select all on this page');
     // The visible text stays a tap target.

@@ -18,7 +18,7 @@ import { z } from 'zod';
 import { ASSET } from '../accounting/asset-types.js';
 import { auditServiceToken } from '../audit/service.js';
 import { assetsBoard } from '../assets/board.js';
-import { cardMoves } from '../assets/card-moves.js';
+import { cardMoves, movementCards } from '../assets/card-moves.js';
 import { declareCost } from '../assets/declare-cost.js';
 import { ASSETS_REPORTS } from '../assets/access.js';
 import { assetsByLocation, maintenanceDue } from '../assets/reports.js';
@@ -77,7 +77,12 @@ const DeclareBody = z
   .object({
     netPurchaseAmount: z.number().gt(0).max(1e15),
     openingAccumulatedDepreciation: z.number().min(0).max(1e15).default(0),
-    openingNumberOfBookedDepreciations: z.number().int().min(0).max(100_000).default(0),
+    openingNumberOfBookedDepreciations: z
+      .number()
+      .int()
+      .min(0)
+      .max(100_000)
+      .default(0),
     calculateDepreciation: z.boolean(),
     depreciationStartDate: day.optional(),
     costCenter: id.optional(),
@@ -85,7 +90,11 @@ const DeclareBody = z
   .strict();
 
 const textOf = (value: unknown): string =>
-  typeof value === 'string' ? value : typeof value === 'number' ? String(value) : '';
+  typeof value === 'string'
+    ? value
+    : typeof value === 'number'
+      ? String(value)
+      : '';
 
 const clean = <T extends Record<string, unknown>>(value: T): T =>
   Object.fromEntries(
@@ -165,7 +174,7 @@ export const assetsRoutes: AppApiRouteContribution<Application> =
     read(
       'maintenanceDue',
       'Maintenance due and overdue',
-      "The tasks of the maintenance schedules whose next due date falls within `withinDays` (30 by default) or is already past, the nearest first, with the days left, the assignee and the last completion; `overdue` counts the late ones. `onlyOverdue` keeps those. ERPNext's report \"Asset Maintenance\".",
+      'The tasks of the maintenance schedules whose next due date falls within `withinDays` (30 by default) or is already past, the nearest first, with the days left, the assignee and the last completion; `overdue` counts the late ones. `onlyOverdue` keeps those. ERPNext\'s report "Asset Maintenance".',
       'getAssetMaintenanceDue',
       MaintenanceDueBody,
       async ({ page, limit, ...filters }) =>
@@ -217,7 +226,8 @@ export const assetsRoutes: AppApiRouteContribution<Application> =
       authz.middleware(),
       describeRoute({
         tags,
-        summary: 'Places, categories or teams for the filters of the equipment reports',
+        summary:
+          'Places, categories or teams for the filters of the equipment reports',
         description:
           'Twenty places (`location`), asset categories (`assetCategory`) or maintenance teams (`maintenanceTeam`) that match `search`, or the ones `ids` names (comma-separated, at most 100). Needs `assets.reports` view.',
         operationId: 'listAssetsReportOptions',
@@ -226,7 +236,9 @@ export const assetsRoutes: AppApiRouteContribution<Application> =
       apiValidator(
         'param',
         z
-          .object({ kind: z.enum(['location', 'assetCategory', 'maintenanceTeam']) })
+          .object({
+            kind: z.enum(['location', 'assetCategory', 'maintenanceTeam']),
+          })
           .strict(),
       ),
       apiValidator(
@@ -253,7 +265,9 @@ export const assetsRoutes: AppApiRouteContribution<Application> =
           .split(/\s+/u)
           .filter(Boolean)
           .slice(0, 5);
-        const rows: { id: unknown; name: unknown }[] = await (await knex())(table)
+        const rows: { id: unknown; name: unknown }[] = await (
+          await knex()
+        )(table)
           .select('id', 'name')
           .modify((query) => {
             if (named?.length) query.whereIn('id', named);
@@ -264,7 +278,10 @@ export const assetsRoutes: AppApiRouteContribution<Application> =
             }
           });
         return context.json({
-          data: rows.map((row) => ({ id: textOf(row.id), name: textOf(row.name) })),
+          data: rows.map((row) => ({
+            id: textOf(row.id),
+            name: textOf(row.name),
+          })),
         });
       },
     );
@@ -276,12 +293,15 @@ export const assetsRoutes: AppApiRouteContribution<Application> =
       apiValidator(
         'query',
         z
-          .object({ step: z.enum(['places', 'drafts', 'movements']).optional() })
+          .object({
+            step: z.enum(['places', 'drafts', 'movements']).optional(),
+          })
           .strict(),
       ),
       describeRoute({
         tags,
-        summary: 'The overview of Tài sản: the equipment by place and what is not yet confirmed',
+        summary:
+          'The overview of Tài sản: the equipment by place and what is not yet confirmed',
         description:
           'Cards and movements are read by the view scope of the person; a list they may not see is left out. No money.',
         operationId: 'getAssetsHomeBoard',
@@ -308,6 +328,39 @@ export const assetsRoutes: AppApiRouteContribution<Application> =
             });
           return board;
         });
+        return context.json({ data });
+      },
+    );
+
+    router.get(
+      '/assets/movement-cards',
+      auth.required(),
+      authz.middleware(),
+      apiValidator(
+        'query',
+        z.object({ ids: z.string().min(1).max(8000) }).strict(),
+      ),
+      describeRoute({
+        tags,
+        summary:
+          'The machines and places of the movements of one page of the list',
+        description:
+          'At most 100 ids, comma separated. Movements outside the view scope of the person are left out. No money.',
+        operationId: 'listAssetMovementCards',
+        responses: { '200': dataResponse(z.array(anyData)), ...errors },
+      }),
+      async (context) => {
+        const ids = context.req.valid('query').ids.split(',').slice(0, 100);
+        const data = await translate(() =>
+          movementCards(
+            {
+              documents: app.container.resolve(documentServiceToken),
+              connection: connection(),
+            },
+            callerOf(context),
+            ids,
+          ),
+        );
         return context.json({ data });
       },
     );
@@ -351,7 +404,11 @@ export const assetsRoutes: AppApiRouteContribution<Application> =
           'The "Khai nguyên giá" button: an approved card that has no cost is given its net purchase amount, the depreciation already booked before (`openingAccumulatedDepreciation`, `openingNumberOfBookedDepreciations`) and, with `calculateDepreciation`, the first day of depreciation (`depreciationStartDate`, today by default), as ERPNext enters an existing asset. Nothing is booked and no earlier period is depreciated. Once only (400 `ACCOUNTING_ASSET_DECLARE_NOT_ALLOWED` after). 404 `FEATURE_OFF` while Kế toán is off. Needs update of the card. ' +
           RECEIPT_NOTE,
         operationId: 'declareAssetCost',
-        responses: { '200': dataResponse(z.object({ id })), '409': apiErrorResponse(409), ...errors },
+        responses: {
+          '200': dataResponse(z.object({ id })),
+          '409': apiErrorResponse(409),
+          ...errors,
+        },
       }),
       apiValidator('param', z.object({ id }).strict()),
       apiValidator('json', DeclareBody),
@@ -369,7 +426,10 @@ export const assetsRoutes: AppApiRouteContribution<Application> =
         const documents = app.container.resolve(documentServiceToken);
         const type = app.container.resolve(documentRegistryToken).get(ASSET);
         const need = async (): Promise<void> => {
-          if (!type || (await documents.roleScope(caller, type, 'update')) === false)
+          if (
+            !type ||
+            (await documents.roleScope(caller, type, 'update')) === false
+          )
             throw new ApiError({
               status: 'PERMISSION_DENIED',
               reason: 'ACTION_DENIED',
@@ -380,7 +440,9 @@ export const assetsRoutes: AppApiRouteContribution<Application> =
         await need();
         // The card, read as the caller: its data scope applies (a card they cannot see is a 404).
         await translate(() => documents.assertCanView(caller, ASSET));
-        const card = await translate(() => documents.get(caller, ASSET, assetId));
+        const card = await translate(() =>
+          documents.get(caller, ASSET, assetId),
+        );
         const receipt = operationReceipt(context, app.appName, caller.userId);
         const call = receiptCall(receipt, {
           operation: 'assets.declareCost',
@@ -402,7 +464,9 @@ export const assetsRoutes: AppApiRouteContribution<Application> =
                 action: 'asset.declareCost',
                 objectType: ASSET,
                 objectId: assetId,
-                ...(typeof card.number === 'string' ? { objectLabel: card.number } : {}),
+                ...(typeof card.number === 'string'
+                  ? { objectLabel: card.number }
+                  : {}),
                 changes: { details: body },
               });
             }),

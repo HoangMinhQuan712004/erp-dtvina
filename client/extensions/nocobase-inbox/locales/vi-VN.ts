@@ -45,7 +45,7 @@ const viVN: InboxLocale = {
   'inbox.open': 'Mở',
   'inbox.keyMove': 'Di chuyển',
   'inbox.keyOpen': 'Mở',
-  'inbox.cancel': 'Huỷ',
+  'inbox.cancel': 'Thôi',
   'inbox.request.approve': 'Duyệt',
   'inbox.request.reject': 'Từ chối',
   'inbox.request.commentPlaceholder': 'Viết gì đó…',

@@ -37,3 +37,20 @@ export function usePhone(): boolean {
     () => false,
   );
 }
+
+/** Under `xl`, where a list whose columns do not fit is cards (`DataTable`'s `cardsBelow='xl'`). */
+const BELOW_XL = '(max-width: 1279px)';
+function subscribeBelowXl(onChange: () => void): () => void {
+  if (!hasMedia()) return () => {};
+  const media = window.matchMedia(BELOW_XL);
+  media.addEventListener('change', onChange);
+  return () => media.removeEventListener('change', onChange);
+}
+
+export function useBelowXl(): boolean {
+  return useSyncExternalStore(
+    subscribeBelowXl,
+    () => hasMedia() && window.matchMedia(BELOW_XL).matches,
+    () => false,
+  );
+}

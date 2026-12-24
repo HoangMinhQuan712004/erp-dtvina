@@ -1,3 +1,4 @@
+import { useApiClient } from '@nocobase/app-client';
 /**
  * The Inbox page (docs/design/inbox-redo.md, direction A with the batch bar of B and the file card of C): one list of
  * what needs the viewer (approvals, assigned work) and what was sent to them (notifications), grouped by day, with
@@ -24,6 +25,7 @@ import {
   MoreHorizontalIcon,
   ListFilterIcon,
   SearchIcon,
+  MailIcon,
   Trash2Icon,
   UserRoundCheckIcon,
   XIcon,
@@ -81,6 +83,8 @@ import { cn } from 'cn';
 import { DelegationsSheet } from '../../pages/approval/inbox.js';
 import { DelegationDialog } from '../../pages/approval/delegations.js';
 import { APPROVAL_QUERY } from '../../pages/approval/inbox-model.js';
+import type { DocumentRoad } from '#components/approval/road-model';
+import { afterWords, lastLevel } from './after-words.js';
 import { useDeferredApprovals } from './deferred-context.js';
 import { DeferredApprovalsProvider } from './deferred-decisions.js';
 import { InboxDrawer } from './inbox-drawer.js';
@@ -395,6 +399,7 @@ function InboxContent({
   // Selection: the drawer's row, the keyboard's cursor and the checked rows.
   const selection = readSelection(params);
   const selectedKey = selection ? selectionKey(selection) : null;
+  const [openedAt] = useState(clockText);
   const selectedRow = useMemo(() => {
     if (!selection) return null;
     const found = rows.find(
@@ -415,7 +420,7 @@ function InboxContent({
               ? 'sent'
               : 'system',
       selection,
-      at: new Date().toISOString(),
+      at: openedAt,
       title: t('inboxPage.drawer.untitled'),
       sentence: null,
       needsAction: false,
@@ -431,7 +436,7 @@ function InboxContent({
       doc: null,
       statusKey: null,
     } satisfies InboxRow;
-  }, [selection, selectedKey, rows, t]);
+  }, [selection, selectedKey, rows, t, openedAt]);
   const [cursor, setCursor] = useState<string | null>(null);
   // The row the reading pane and the drawer show is always the one drawn as open, even when it is a merged row whose
   // key is another message's (`?item=` names one of its messages): inbox.md rule 23.
@@ -573,12 +578,27 @@ function InboxContent({
           .filter(Boolean)
           .join(' ')
       : row.title;
+  const api = useApiClient();
+  const roadAfter = (task: NonNullable<InboxRow['task']>) =>
+    api
+      .request<{ data: DocumentRoad }>({
+        path: `work/route/${encodeURIComponent(task.type)}/${encodeURIComponent(task.recordId)}`,
+      })
+      .then(
+        (response) =>
+          lastLevel(response.data, task.level?.index ?? 0)
+            ? afterWords(response.data, t, language)
+            : undefined,
+        () => undefined,
+      );
   const approveRows = useStable((list: readonly InboxRow[]): void => {
     defer(
       list.map((row) => ({
         taskId: row.task!.taskId,
         title: spoken(row),
         comment: '',
+        // The ✓ on a row says where the work goes, as the button in the document does.
+        after: roadAfter(row.task!),
       })),
     );
     setChecked(new Set());
@@ -849,6 +869,20 @@ function InboxContent({
     setParams,
   ]);
 
+  // Two columns arrive with the first message already open (mockup `mo-hop-thu`): once, without marking it read, and
+  // never over a message the address names.
+  const greeted = useRef(false);
+  const firstRow = visible[0];
+  useEffect(() => {
+    if (greeted.current || !wide || !firstRow) return;
+    greeted.current = true;
+    if (readSelection(paramsRef.current)) return;
+    // The row draws as open from the address alone.
+    setParams(selectionParams(paramsRef.current, firstRow.selection), {
+      replace: true,
+    });
+  }, [wide, firstRow, setParams]);
+
   // The row the pane shows scrolls into view when it is chosen by the address, J and K, a click at the edge or Back from
   // a record; a list that draws 60 rows at a time first draws as far as that row.
   const scrolledTo = useRef<string | null>(null);
@@ -913,6 +947,66 @@ function InboxContent({
         <MoreHorizontalIcon />
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end' className='w-auto min-w-48'>
+        {phone ? (
+          <>
+            <DropdownMenuItem
+              className='min-h-11'
+              disabled={actions.pending || unreadShown.length === 0}
+              onClick={() => void readAll()}
+            >
+              <CheckCheckIcon />
+              {t('inboxPage.readAll')}
+            </DropdownMenuItem>
+            {INBOX_KINDS.filter(
+              (value) =>
+                (value !== 'sent' || tab === 'done') &&
+                (value !== 'accounting' || !noAccounting),
+            ).map((value) => (
+              <DropdownMenuCheckboxItem
+                key={value}
+                className='min-h-11'
+                checked={kind === value}
+                onCheckedChange={() =>
+                  setFilter({ kind: kind === value ? null : value })
+                }
+              >
+                {t(`inboxPage.kinds.${value}`)}
+                {counted.byKind[value] > 0
+                  ? ` (${capCount(counted.byKind[value])})`
+                  : ''}
+              </DropdownMenuCheckboxItem>
+            ))}
+            <DropdownMenuCheckboxItem
+              className='min-h-11'
+              checked={overdue}
+              onCheckedChange={() => setFilter({ overdue: !overdue })}
+            >
+              {t('inboxPage.chips.overdue')}
+            </DropdownMenuCheckboxItem>
+          </>
+        ) : null}
+        {selectedRow && selectedRow.itemIds.length > 0 ? (
+          <>
+            <DropdownMenuItem
+              className='pointer-coarse:min-h-11'
+              onClick={() => act(selectedRow, 'unread')}
+            >
+              <MailIcon />
+              {t('inboxPage.actions.markUnread')}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              className='pointer-coarse:min-h-11'
+              onClick={() => {
+                act(selectedRow, 'delete');
+                if (!step(1))
+                  void navigate(closeDrawerTo(), { replace: true });
+              }}
+            >
+              <Trash2Icon />
+              {t('inboxPage.actions.delete')}
+            </DropdownMenuItem>
+          </>
+        ) : null}
         <DropdownMenuItem
           className='pointer-coarse:min-h-11'
           onClick={() => setDelegations(true)}
@@ -1157,8 +1251,20 @@ function InboxContent({
     </div>
   );
 
+  const searchBox = (
+          <SearchBox
+            key={searchReset}
+            initial={settled}
+            narrow={wide || phone}
+            settled={settled}
+            inputRef={searchRef}
+            onSettled={setSettled}
+          />
+  );
+
   const topBlock = (
     <>
+      {phone ? null : (
       <header className='flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-2 pb-1 md:px-6 md:pt-3 md:pb-3'>
         <h1 className='font-heading text-20 font-semibold tracking-tight max-md:sr-only'>
           {t('inboxPage.title')}
@@ -1166,7 +1272,7 @@ function InboxContent({
         {todoCount !== undefined && todoCount > 0 ? (
           <span
             data-testid='inbox-todo-label'
-            className='inline-flex h-[1.375rem] items-center gap-1.5 rounded-full bg-tone-amber-surface max-md:mr-auto px-2.5 text-xs font-semibold whitespace-nowrap text-tone-amber-foreground tabular-nums before:size-1.5 before:rounded-full before:bg-current before:content-[""]'
+            className='inline-flex h-[1.375rem] items-center gap-1.5 rounded-full bg-tone-amber-surface max-md:mr-auto px-2.5 text-xs font-semibold whitespace-nowrap text-tone-amber-foreground tabular-nums'
           >
             <span className='max-md:hidden'>
               {t('inboxPage.todoLabel', { count: todoCount })}
@@ -1195,14 +1301,7 @@ function InboxContent({
             wide && 'w-full',
           )}
         >
-          <SearchBox
-            key={searchReset}
-            initial={settled}
-            narrow={wide}
-            settled={settled}
-            inputRef={searchRef}
-            onSettled={setSettled}
-          />
+          {searchBox}
           <Button
             variant='outline'
             className='pointer-coarse:min-h-11 max-md:size-11 max-md:px-0'
@@ -1216,15 +1315,16 @@ function InboxContent({
           {moreMenu}
         </div>
       </header>
+      )}
 
       {checkedRows.length > 0 ? (
         selectionBar
       ) : (
         <div className='shrink-0 max-md:contents'>
-          <div className='flex items-center gap-4 bg-background px-4 py-0 max-md:sticky max-md:top-0 max-md:z-[2] md:px-6 md:pt-0 md:pb-3'>
+          <div className='flex items-center gap-4 bg-background px-4 py-0 max-md:sticky max-md:top-0 max-md:z-[2] max-md:flex-wrap max-md:gap-x-1 max-md:py-1 md:px-6 md:pt-0 md:pb-3'>
             <Tabs
               value={tab}
-              className='min-w-0 max-w-full'
+              className='min-w-0 max-w-full max-md:flex-1 max-md:basis-0'
               onValueChange={(value) => setFilter({ tab: value as InboxTab })}
             >
               <TabsList
@@ -1268,8 +1368,15 @@ function InboxContent({
             >
               {t('inboxPage.sort')}
             </span>
+            {phone ? (
+              <>
+                {searchBox}
+                {moreMenu}
+              </>
+            ) : null}
           </div>
-          <div className='relative'>
+          {/* A phone filters by kind from "⋯": one row of tabs above the list. */}
+          <div className='relative max-md:hidden'>
             <div
               role='group'
               aria-label={t('inboxPage.chips.label')}
@@ -1754,6 +1861,9 @@ function InboxContent({
   );
 }
 
+/** When the page opened, for the placeholder of a selection not yet in the list. */
+const clockText = () => new Date().toISOString();
+
 /**
  * A chip of the type filter (the mockup's): a square icon in the type's colour, its name and how many rows it holds
  * under the open tab. Pressed while its type shows; pressing it again shows every type.
@@ -1766,7 +1876,7 @@ function Chip({
   compact = false,
   children,
 }: {
-  /** The laptop's small chip (28 px, a colour dot and a plain count) that wraps onto the next line. */
+  /** The laptop's small chip (28 px, a word and a plain count) that wraps onto the next line. */
   readonly compact?: boolean;
   readonly kind: InboxKind | 'overdue';
   readonly count: number;
@@ -1792,12 +1902,6 @@ function Chip({
             : 'border-border bg-background hover:bg-hover',
         )}
       >
-        <span
-          aria-hidden='true'
-          className='size-2 rounded-[3px]'
-          // The tone's own hue (the mockup's saturated dot), not the dark text colour of its surface.
-          style={{ backgroundColor: `var(--tone-${tone})` }}
-        />
         {children}
         {count > 0 ? (
           <span className='text-muted-foreground tabular-nums'>

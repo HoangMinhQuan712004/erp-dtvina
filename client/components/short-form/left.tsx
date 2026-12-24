@@ -1,8 +1,9 @@
 /** The blocks of the left column of a short form, always in this order: party, big amount, facts, switches. */
 import { useTranslation } from '@nocobase/i18n/client';
-import { Box, X } from 'lucide-react';
+import { Box, Building2, ChevronRight, UserRound, X } from 'lucide-react';
 import { useId, type ReactElement, type ReactNode } from 'react';
 import { cn } from 'cn';
+import { Link } from 'react-router';
 
 import { TONE_CLASSES, toneOf } from '#components/tone';
 import { Switch } from '#components/ui/switch';
@@ -30,7 +31,10 @@ export function ShortParty({
   clearLabel,
   error,
   children,
+  to,
 }: {
+  /** A read card: its profile. The whole card opens it. */
+  readonly to?: string;
   /** The `data-doc-field` the error strip scrolls to. */
   readonly field?: string;
   readonly label: ReactNode;
@@ -51,9 +55,12 @@ export function ShortParty({
 }): ReactElement {
   const { t } = useTranslation();
   const initials = name ? initialsOf(name) : '';
+  const EmptyIcon =
+    field === 'customer' ? UserRound : field === 'supplier' ? Building2 : Box;
   return (
     <section
       data-short-party
+      data-short-opens={to ? true : undefined}
       data-doc-field={field}
       data-invalid={error ? true : undefined}
     >
@@ -64,7 +71,7 @@ export function ShortParty({
           data-empty={!initials || undefined}
           className={cn(initials && TONE_CLASSES[toneOf(id || name!)].soft)}
         >
-          {initials || <Box />}
+          {initials || <EmptyIcon />}
         </span>
         <div data-short-party-text>
           <span data-short-label>
@@ -72,10 +79,18 @@ export function ShortParty({
             {required ? <span data-short-star>{'\u00a0*'}</span> : null}
           </span>
           <div data-short-party-name>
-            {control ?? <span data-short-party-plain>{name}</span>}
+            {control ??
+              (to ? (
+                <Link to={to} data-short-party-plain data-short-party-open>
+                  {name}
+                </Link>
+              ) : (
+                <span data-short-party-plain>{name}</span>
+              ))}
           </div>
           {sub ? <span data-short-sub>{sub}</span> : null}
         </div>
+        {to ? <ChevronRight aria-hidden data-short-party-arrow /> : null}
         {onClear ? (
           <button
             type='button'

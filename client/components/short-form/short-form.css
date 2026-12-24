@@ -65,7 +65,7 @@
   min-width: 0;
   padding: 16px;
 }
-[data-short-form] > [data-slot='doc-bar'] {
+:is([data-short-form], [data-slot='record-draft-foot']) > [data-slot='doc-bar'] {
   flex: none;
 }
 
@@ -165,6 +165,7 @@
 }
 [data-short-party-extra] {
   display: grid;
+  padding-right: 8px;
   gap: 8px;
   margin-top: 13px;
   padding-top: 12px;
@@ -351,6 +352,10 @@
   gap: 8px 12px;
   align-items: center;
   min-height: 40px;
+}
+/* Only a phone makes a box of the heading (below). */
+[data-short-heading] {
+  display: contents;
 }
 [data-short-title] {
   font-size: var(--text-16);
@@ -570,7 +575,7 @@
   padding: 0 12px;
 }
 
-:root[data-theme] [data-short-form] > [data-slot='doc-bar'] div {
+:root[data-theme] :is([data-short-form], [data-slot='record-draft-foot']) > [data-slot='doc-bar'] div {
   column-gap: 12px;
 }
 .short-sale-invoice [data-slot='short-tax'] > [data-doc-field] {
@@ -985,7 +990,7 @@
     padding-inline: 12px;
   }
   [data-short-table] {
-    --short-name: 190px;
+    --short-name: 200px;
     --short-actions: 60px;
     --col-qty: 78px;
     --col-uom: 66px;
@@ -1112,7 +1117,7 @@
 
 /* The second buttons: white, grey border, black words, so only the main one is blue. Over the theme's blue outline. */
 :root[data-theme]
-  [data-short-form]
+  :is([data-short-form], [data-slot='record-draft-foot'])
   :is([data-short-actions], [data-short-notice-actions], [data-slot='doc-bar'])
   .group\/button.border-border.bg-background:is(.px-2, .px-2\.5):not(
     [aria-invalid='true'],
@@ -1123,7 +1128,7 @@
   color: var(--foreground);
 }
 :root[data-theme]
-  [data-short-form]
+  :is([data-short-form], [data-slot='record-draft-foot'])
   :is([data-short-actions], [data-short-notice-actions], [data-slot='doc-bar'])
   .group\/button.border-border.bg-background:is(.px-2, .px-2\.5):not(
     [aria-invalid='true'],
@@ -1197,7 +1202,8 @@
   [data-short-more-value] {
     display: -webkit-box;
     overflow: hidden;
-    padding-block: 6px;
+    /* Margin, not padding: a third line would show in the padding under the two. */
+    margin-block: 6px;
     color: var(--muted-foreground);
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -1386,17 +1392,17 @@
 }
 
 /* The foot: 40px buttons, 44px under a finger. */
-:root[data-theme] [data-short-form] > [data-slot='doc-bar'] {
+:root[data-theme] :is([data-short-form], [data-slot='record-draft-foot']) > [data-slot='doc-bar'] {
   column-gap: 12px;
 }
-:root[data-theme] [data-short-form] > [data-slot='doc-bar'] button {
+:root[data-theme] :is([data-short-form], [data-slot='record-draft-foot']) > [data-slot='doc-bar'] button {
   gap: 10px;
   height: 40px;
   padding-inline: 18px;
   font-size: var(--text-14);
 }
 @media (pointer: coarse) {
-  [data-short-form] > [data-slot='doc-bar'] button {
+  :is([data-short-form], [data-slot='record-draft-foot']) > [data-slot='doc-bar'] button {
     height: 44px;
   }
 }
@@ -1487,6 +1493,12 @@
 }
 [data-short-fact-value] [data-short-time] input {
   width: 48px;
+}
+/* A saved draft with no hour says "Bây giờ" in the box, whole. */
+[data-short-fact-value] [data-short-time] input:not([placeholder='HH:MM']):placeholder-shown {
+  width: 56px;
+  padding-inline: 2px;
+  font-size: 12px !important;
 }
 
 /* Never three lines in a cell: a name that took two says "Thêm mô tả" only while the cell is being used. */
@@ -2005,6 +2017,12 @@
     input {
     padding-right: 46px !important;
   }
+  /* "Số lượng" stands whole before the unit in an empty box. */
+  [data-short-table]
+    [data-short-card-field]:has(+ [data-short-card-unit])
+    input::placeholder {
+    font-size: var(--text-13);
+  }
 }
 
 /* A picker in a cell keeps room for its arrow. */
@@ -2060,7 +2078,7 @@
   font-weight: 650;
 }
 /* Keys on the foot's buttons (mock hoa-don-ban). */
-[data-short-form] > [data-slot='doc-bar'] button kbd {
+:is([data-short-form], [data-slot='record-draft-foot']) > [data-slot='doc-bar'] button kbd {
   padding-inline: 7px;
 }
 :is(.short-sale-invoice, .short-buy-invoice)
@@ -2204,7 +2222,7 @@
 }
 /* Where the strip is short "Được khấu trừ" takes a line of its own under the tax boxes and the strip grows (khung-man-that.md):
  * a total in the billions ran over it at 1024. */
-@container doc (min-width: 640px) and (max-width: 1099px) {
+@container doc (min-width: 640px) and (max-width: 1499px) {
   .short-buy-invoice [data-short-totals] {
     height: auto;
     min-height: 84px;
@@ -2235,10 +2253,12 @@
   margin-right: 8px;
 }
 
-/* Đơn mua at 1440 has one column more than the pane holds at 190px a name (mau-that/don-mua draws it narrower). */
-@container doc (min-width: 1180px) and (max-width: 1499px) {
+/* A name keeps room for two lines at most, with the number of its work order under it: where the pane holds no more
+ * the table scrolls sideways under the pinned actions. */
+@container doc (min-width: 640px) and (max-width: 1499px) {
   [data-short-form].short-buy-order [data-short-table] {
-    --short-name: 175px;
+    --short-name: 200px;
+    --col-own: 132px;
   }
 }
 
@@ -2476,7 +2496,7 @@
   [data-short-table]
     [data-short-card-field]:has(+ [data-short-card-unit])
     input {
-    padding-right: 40px !important;
+    padding-right: 48px !important;
   }
   [data-short-table]
     [data-short-card-head]
@@ -2536,7 +2556,7 @@
     font-weight: 500;
   }
   /* "Lưu nháp" narrow, the main action the rest. */
-  :root[data-theme] [data-short-form] > [data-slot='doc-bar'] button {
+  :root[data-theme] :is([data-short-form], [data-slot='record-draft-foot']) > [data-slot='doc-bar'] button {
     min-height: 48px;
     font-size: var(--text-15);
   }
@@ -2545,7 +2565,7 @@
     color: var(--primary);
     font-weight: 700;
   }
-  [data-short-form]
+  :is([data-short-form], [data-slot='record-draft-foot'])
     > [data-slot='doc-bar']
     div:has(> [data-slot='doc-bar-primary']):not(:last-child) {
     flex: 0 0 105px;
@@ -2705,5 +2725,704 @@
   :root[data-theme] [data-short-form] [data-slot='doc-line-add'] button[data-slot='button'] {
     background: var(--card);
     border: 1px solid var(--border);
+  }
+}
+
+/* ---- A phone line: the closed card and its sheet (mock mb-moi-dien-thoai) ------------------------------------------- */
+@container doc (max-width: 639px) {
+  [data-short-table] [data-edit-card] [data-short-card-head] {
+    cursor: pointer;
+  }
+  /* A tap on a picked item opens the line; the item is changed from the sheet. */
+  [data-short-table]
+    [data-edit-card]:has([data-short-item]:not([data-blank]))
+    [data-short-card-head]
+    > [data-doc-cell] {
+    pointer-events: none;
+  }
+  /* Nothing picked: "Chọn mặt hàng" alone, no empty boxes under it. */
+  [data-short-table]
+    [data-edit-card]:has([data-short-item][data-blank])
+    :is([data-short-card-main], [data-short-card-open]) {
+    display: none;
+  }
+  /* A form with only a quantity: its words at the left, the box half the card at the right. */
+  [data-short-table]
+    [data-edit-card]
+    [data-short-card-head]
+    + [data-short-card-main]:not(:has(> [data-short-card-field] ~ [data-short-card-field]))
+    > [data-short-card-field] {
+    flex: 0 0 50%;
+    margin-left: auto;
+  }
+}
+
+[data-line-sheet] {
+  gap: 0;
+  max-height: 92dvh;
+  border-radius: 20px 20px 0 0;
+}
+[data-line-sheet-handle] {
+  flex: none;
+  width: 48px;
+  height: 5px;
+  margin: 10px auto 2px;
+  border-radius: 3px;
+  background: var(--border);
+}
+[data-line-sheet-body] {
+  display: grid;
+  gap: 14px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px 16px 14px;
+  overscroll-behavior: contain;
+}
+[data-line-sheet-head] [data-short-item] {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+[data-line-sheet-head] [data-short-item-text] {
+  flex: 1;
+  min-width: 0;
+}
+[data-line-sheet-head] :is([role='combobox'], button[aria-haspopup]) {
+  width: 100%;
+  min-height: 32px;
+  height: auto !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: var(--text-16);
+  font-weight: 700;
+  text-align: left;
+}
+[data-line-sheet-head] small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: var(--text-13);
+}
+[data-line-sheet-head] small[data-tone='warn'] {
+  color: var(--warning-foreground, var(--warning));
+}
+[data-line-sheet-head] small[data-tone='danger'] {
+  color: var(--destructive);
+}
+[data-line-sheet-qty] > span {
+  color: var(--muted-foreground);
+  font-size: var(--text-13);
+  font-weight: 600;
+}
+[data-line-sheet-qty] > span b {
+  color: var(--destructive);
+}
+[data-line-sheet-qty] > div {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 6px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+[data-line-sheet-qty] > div:focus-within {
+  border: 2px solid var(--primary);
+  padding: 0 15px;
+}
+[data-line-sheet-qty] > div > [data-doc-cell] {
+  flex: 1;
+  min-width: 0;
+}
+[data-line-sheet-qty] > div > [data-doc-cell] :is(input) {
+  width: 100%;
+  height: 64px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 30px !important;
+  font-weight: 700;
+  text-align: left !important;
+}
+[data-line-sheet-unit] {
+  flex: none;
+  color: var(--muted-foreground);
+  font-size: var(--text-16);
+  white-space: nowrap;
+}
+[data-line-sheet-unit] :is([role='combobox'], button[aria-haspopup]) {
+  min-height: 44px;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: inherit;
+  font-size: inherit;
+}
+[data-line-sheet-rows] {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+[data-line-sheet-description]:empty {
+  display: none;
+}
+[data-line-sheet-row] {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  min-height: 48px;
+  padding: 2px 14px;
+  font-size: var(--text-15);
+}
+[data-line-sheet-rows] > * + [data-line-sheet-row],
+[data-line-sheet-description]:not(:empty) {
+  border-top: 1px solid var(--border);
+}
+[data-line-sheet-row] > span:first-child {
+  color: var(--muted-foreground);
+  font-size: var(--text-14);
+}
+[data-line-sheet-row] > div {
+  min-width: 0;
+}
+[data-line-sheet-row][data-figure] > div {
+  text-align: right;
+}
+[data-line-sheet-row] :is(input, textarea, [role='combobox'], button[aria-haspopup]) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: var(--text-16) !important;
+  font-weight: 600;
+}
+[data-line-sheet-row][data-figure] input {
+  text-align: right;
+}
+[data-line-sheet-row] input::placeholder {
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+[data-line-sheet-amount] {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  justify-content: space-between;
+  color: var(--muted-foreground);
+  font-size: var(--text-14);
+}
+[data-line-sheet-amount] b {
+  color: var(--foreground);
+  font-size: var(--text-24, 24px);
+  font-variant-numeric: tabular-nums;
+}
+[data-line-sheet-amount] b * {
+  justify-content: flex-end;
+  font-size: inherit;
+}
+[data-line-sheet-error] {
+  color: var(--destructive);
+  font-size: var(--text-13);
+}
+[data-line-sheet-foot] {
+  display: flex;
+  flex: none;
+  gap: 12px;
+  padding: 10px 16px max(12px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+}
+[data-line-sheet-foot] > button {
+  flex: 1;
+  height: 48px;
+  font-size: var(--text-15);
+  font-weight: 700;
+}
+[data-line-sheet-foot] > button:not(:last-child) {
+  flex: 0 0 auto;
+  padding-inline: 20px;
+  border-color: color-mix(in oklab, var(--destructive) 40%, var(--card));
+  color: var(--destructive);
+}
+
+[data-short-more][hidden] {
+  display: none !important;
+}
+@media (min-width: 640px) {
+  [data-phone-only] {
+    display: none;
+  }
+}
+@container doc (max-width: 639px) {
+  [data-short-party] {
+    min-height: 0;
+  }
+  [data-short-choices='stacked'] [data-short-choice-text] {
+    justify-content: center;
+  }
+  /* The unit stands in the middle of the quantity box, right after the number. */
+  [data-short-table] [data-short-card-unit] > span {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: 44px;
+  }
+  /* A placeholder is not a value. */
+  [data-line-sheet] [data-placeholder],
+  [data-short-table] [data-edit-card] [data-placeholder] {
+    color: var(--muted-foreground);
+    font-weight: 400;
+  }
+}
+[data-line-sheet-row] [data-placeholder] {
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+[data-line-sheet-foot] > button:not(:last-child) {
+  border-color: color-mix(in oklab, var(--destructive) 40%, var(--card)) !important;
+  color: var(--destructive) !important;
+}
+/* "Chưa chọn thuế" keeps clear of its arrow. */
+@container doc (max-width: 639px) {
+  [data-short-total-value] [data-slot='catalog-picker'] {
+    padding-right: 32px !important;
+  }
+}
+@container doc (max-width: 639px) {
+  [data-short-total-value] [data-doc-field='taxesAndCharges'] {
+    min-width: 12rem;
+  }
+}
+
+[data-line-sheet-row] > div:has(> i) {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+[data-line-sheet-row] > div > i {
+  color: var(--muted-foreground);
+  font-style: normal;
+}
+[data-line-sheet-row] [data-slot='catalog-picker'] .text-muted-foreground,
+[data-line-sheet-row] :is(button, input)[data-placeholder] {
+  font-weight: 400;
+}
+[data-line-sheet-head] > * {
+  min-width: 0;
+}
+@container doc (max-width: 639px) {
+  [data-short-actions] > div:has(> [data-short-scan]) {
+    box-sizing: border-box;
+    padding: 0;
+  }
+  [data-short-toolbar] [data-short-actions] {
+    margin-left: auto;
+  }
+}
+/* A phone: the total stands right above the buttons, whatever follows it in the column (the approval road scrolls). */
+@container doc (max-width: 639px) {
+  [data-short-body] {
+    display: flex;
+    flex-direction: column;
+  }
+  [data-short-columns] {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    /* A scroll box of its own would hold the sticky total inside it: the drawer is what scrolls. */
+    overflow: visible !important;
+  }
+  [data-short-right] {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+  }
+  [data-short-right] > * {
+    flex: none;
+  }
+  /* The totals wrapper is `display: contents`: only its last figure can be moved. */
+  [data-short-right]
+    > :is([data-short-totals], [data-slot='pay-totals'])
+    > [data-short-grand] {
+    order: 1;
+    margin-top: auto;
+  }
+}
+@container doc (max-width: 639px) {
+  [data-short-actions]:has([data-short-scan]) {
+    width: 100%;
+    margin-inline: 0;
+  }
+  :root[data-theme]
+    [data-short-form]
+    [data-short-scan]
+    button[data-slot='scan-camera']
+    > svg {
+    display: none;
+  }
+  :root[data-theme]
+    [data-short-form]
+    [data-short-scan]
+    button[data-slot='scan-camera']
+    > svg[data-scan-barcode] {
+    display: inline !important;
+  }
+  /* "Lấy từ …" stays whole on the title's row; a count too long for the room beside it goes under the title. */
+  [data-short-heading] {
+    display: flex;
+    flex: 1 1 0;
+    flex-wrap: wrap;
+    column-gap: 12px;
+    align-items: baseline;
+    min-width: 0;
+  }
+  [data-short-heading] > [data-short-count] {
+    flex: 1 0 auto;
+    max-width: 100%;
+    white-space: normal;
+  }
+  [data-short-total-value] > :has([data-slot='catalog-picker']) {
+    min-width: 12rem;
+  }
+  :is(.short-buy-receipt, .short-buy-return)
+    [data-short-fact-value]
+    > div:has([data-short-time])
+    > [data-slot='date-picker']
+    button[aria-haspopup]
+    > svg {
+    display: inline;
+  }
+}
+/* A table wider than its box says so: a bar that is always drawn, under the rows. */
+[data-short-table] [data-slot='doc-lines'][data-layout='table'] {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--muted-foreground) 45%, transparent)
+    var(--muted);
+}
+/* The money source is read whole, its last four digits too: two lines before it is cut. */
+[data-short-form] [data-short-fact]:has([id$='source']) button[aria-haspopup],
+[data-short-form] [data-doc-field='source'] button[aria-haspopup] {
+  height: auto !important;
+  min-height: 44px;
+}
+[data-short-form] [data-short-fact]:has([id$='source']) button[aria-haspopup] span,
+[data-short-form] [data-doc-field='source'] button[aria-haspopup] span {
+  overflow: visible;
+  text-align: left;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+/* A payment's tick stands in the middle of its two-line row. */
+[data-short-form] [data-slot^='pay-lines'] :is(td, [role='cell']) {
+  align-content: center;
+  align-items: center;
+  vertical-align: middle;
+}
+/* A phone: the frame is as tall as what it holds, so the drawer scrolls it and the buttons stay at the screen's foot. */
+@media (max-width: 639px) {
+  [data-slot='document-frame'][data-short-form],
+  div:has(> [data-slot='document-frame'][data-short-form]),
+  div:has(> fieldset > [data-slot='document-frame'][data-short-form]),
+  [data-short-form] > [data-short-body] {
+    flex: 1 0 auto !important;
+    min-height: auto !important;
+    height: auto !important;
+  }
+}
+@container doc (max-width: 639px) {
+  /* The scan button is as wide as a line card. */
+  [data-short-actions] > div:has([data-short-scan]) {
+    flex: 1 0 100%;
+  }
+  /* A price box on a card holds the number alone: the currency pushed it to a second line. */
+  [data-short-card-value][data-doc-role='rate']
+    [data-slot='input-group-addon'][data-align='inline-end'] {
+    display: none;
+  }
+  [data-short-table]
+    [data-short-card-value][data-doc-role='rate']
+    :is([data-slot='input-group'], [data-slot='input-group'] input) {
+    height: 44px !important;
+    min-height: 44px !important;
+    padding-inline: 0 !important;
+  }
+  [data-short-table]
+    [data-short-card-value][data-doc-role='rate']
+    [data-slot='input-group']
+    input {
+    padding-inline: 10px !important;
+  }
+  /* A picker with the focus wears one ring, its own, drawn inside the card. */
+  [data-short-form] [data-doc-row] [data-doc-cell][data-doc-col='item'] {
+    box-shadow: none !important;
+  }
+  [data-short-form]
+    [data-doc-row]
+    [data-doc-col='item']
+    button[data-slot='catalog-picker'] {
+    outline-offset: -2px !important;
+  }
+  [data-short-form]
+    [data-doc-row]:has([data-short-item][data-blank])
+    [data-doc-col='item']
+    button[data-slot='catalog-picker'] {
+    padding-inline: 8px !important;
+  }
+  /* "You confirm, then they receive" stays on one row: long names are cut, not wrapped. */
+  [data-short-form] [data-slot='send-strip'] ol {
+    flex-wrap: nowrap;
+    width: 100%;
+    min-width: 0;
+  }
+  [data-short-form] [data-slot='send-strip'] li {
+    min-width: 0;
+    gap: 6px;
+  }
+  [data-short-form] [data-slot='send-strip'] li:first-child {
+    flex: none;
+  }
+  [data-short-form] [data-slot='send-strip'] ol {
+    column-gap: 6px;
+  }
+  [data-short-form] [data-slot='send-strip'] li > [data-slot='avatar'],
+  [data-short-form] [data-slot='send-strip'] li > [data-slot='person-avatar'] {
+    display: none;
+  }
+  [data-short-form] [data-slot='send-strip'] [data-slot='send-strip-branch'] {
+    flex: none;
+    white-space: nowrap;
+  }
+  [data-short-form] [data-slot='send-strip'] li > span[aria-hidden].h-0\.5 {
+    width: 12px;
+    flex: none;
+  }
+  [data-short-form] [data-slot='send-strip'] li > span.grid {
+    min-width: 0;
+  }
+  [data-short-form] [data-slot='send-strip'] li > span.grid > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+/* The head of a drawer stays above the controls that scroll under it (a picker's clear button showed through). */
+@media (max-width: 639px) {
+  [data-slot='sheet-content']:has([data-short-form]) header,
+  :has(> [data-slot='document-frame'][data-short-form]) header {
+    z-index: 30;
+  }
+}
+/* The foot's bar (min-h-16) covers the drawer's last 64px: the pinned total stands above it. */
+@container doc (max-width: 639px) {
+  [data-short-form]:has(> [data-slot='doc-bar']) [data-short-grand] {
+    bottom: 64px !important;
+  }
+}
+
+/* The tax of a purchase invoice: when the cell is narrow the money box keeps its width and the rest goes to the next row. */
+.short-buy-invoice [data-slot='short-tax']:has(> .w-32) {
+  flex-wrap: wrap;
+}
+.short-buy-invoice [data-slot='short-tax'] > .w-32 {
+  width: 9rem !important;
+  flex: none;
+}
+
+/* A tablet (640 to 899): the party takes the whole row, the scan box and its button share one, a line's unit stands level. */
+@container doc (min-width: 640px) and (max-width: 899px) {
+  [data-short-left] > [data-short-party] {
+    grid-column: 1 / -1;
+  }
+  [data-short-left]:has(> [data-short-party]) > [data-short-facts] {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+  }
+  [data-short-actions] > div:has(> [data-short-scan]) {
+    width: 100%;
+  }
+  [data-short-scan] > div:first-child {
+    flex-wrap: nowrap;
+  }
+}
+[data-short-table] [data-doc-cell][data-doc-col='uom'] {
+  display: flex;
+  align-items: center !important;
+  align-content: center;
+}
+/* The unit's own box is 44px tall under a finger: its word stands in the middle of it. */
+[data-short-table] [data-doc-cell][data-doc-col='uom'] > span {
+  display: flex;
+  align-items: center;
+}
+
+/* A tablet: the pinned totals stand flush on the foot (or the screen's edge), so no line shows under them, and wrap. */
+@container doc (min-width: 640px) and (max-width: 899px) {
+  [data-short-totals] {
+    bottom: 0;
+    flex-wrap: wrap;
+    height: auto;
+    border-bottom-right-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+  [data-short-form]:has(> [data-slot='doc-bar']) [data-short-totals] {
+    bottom: 64px;
+  }
+}
+
+/* A mistyped hour says so on its own line under the row: beside the box it squeezed the date to "24/1…". */
+[data-short-form][data-short-form]
+  [data-short-fact-value]
+  > div:has(> [data-short-time] [role='alert']) {
+  flex-wrap: wrap;
+}
+[data-short-form][data-short-form]
+  [data-short-fact-value]
+  > div:has(> [data-short-time] [role='alert'])
+  > [data-slot='date-picker'] {
+  flex: 1 0 100%;
+}
+/* With a wrong hour the time and its message take their own line, under the date. */
+[data-short-form][data-short-form]
+  [data-short-fact-value]
+  [data-short-time]:has([role='alert']) {
+  flex-basis: 100%;
+}
+[data-short-form] [data-short-time] > span {
+  align-items: flex-start;
+}
+[data-short-form] [data-short-time] [role='alert'] {
+  max-width: none;
+  padding-bottom: 6px;
+}
+
+/* The box around a phone's form fills the drawer's scroll area, so the foot stands at the screen's foot with few lines too. */
+@media (max-width: 639px) {
+  div:has(> [data-slot='document-frame'][data-short-form] > [data-slot='doc-bar']),
+  div:has(> fieldset > [data-slot='document-frame'][data-short-form] > [data-slot='doc-bar']) {
+    min-height: 100% !important;
+  }
+}
+
+/* The word before a done figure belongs to the phone card; a table says it in its heading. */
+[data-view-card-word] {
+  display: none;
+}
+[data-view-card] [data-view-card-word] {
+  display: inline;
+}
+/* A card with done bars is read from its top line: the figures without a bar do not sink to the middle. */
+[data-view-card]:has([data-view-done]) > div:has(> [data-view-field]) {
+  align-items: flex-start;
+}
+/* The row being typed in wears the one ring; its control adds none of its own inside it. */
+[data-short-fact]
+  [data-short-fact-value]
+  :is(input, textarea, [role='combobox'], button[aria-haspopup], [data-slot='input-group']):focus-visible,
+[data-short-fact] [data-short-fact-value] [data-slot='input-group']:focus-within {
+  outline: none !important;
+}
+
+/* The party card with its name in hand: the ring is the card's own, a box around the name ran over its label. */
+[data-short-form]
+  [data-short-party]
+  [data-short-party-head]
+  :is(input, [role='combobox'], button[aria-haspopup]):focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+[data-short-form]
+  [data-short-party]:has(
+    [data-short-party-head]
+      :is(input, [role='combobox'], button[aria-haspopup]):focus-visible
+  ) {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+
+/* A long party name never touches the arrow of its picker. */
+[data-short-party-head] :is([role='combobox'], button[aria-haspopup]) {
+  column-gap: 8px !important;
+}
+
+/* ---- A saved draft (ban-cuoi R1-R5): the head of a view, one foot at the bottom of the drawer. --------------------- */
+/* The foot stands under everything: what the form pins to its own bottom stays clear of it. */
+[data-record-draft] [data-slot='record-draft-foot']:has([data-slot='doc-bar']) {
+  background: var(--card);
+}
+/* The body fills what the head and the foot leave, and the form stretches in it, with few lines too. */
+[data-record-draft] [data-slot='record-body'] {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(
+    var(--record-viewport-height, 100dvh) - var(--record-sticky-height, 0px) -
+      59px
+  ) !important;
+}
+[data-record-draft] [data-slot='record-main'],
+[data-record-draft] [data-slot='record-main'] > [data-slot='tabs-content']:not([hidden]),
+[data-record-draft] [data-slot='tabs-content']:not([hidden]) div:has([data-short-form]) {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+[data-record-draft] [data-slot='tabs'] > [data-slot='record-draft-foot'] {
+  flex: none;
+}
+[data-record-draft] [data-slot='record-header'] [data-slot='badge'] {
+  border-radius: 6px;
+}
+[data-record-draft] [data-slot='record-header'] [data-slot='badge'][data-dot]::before {
+  display: none;
+}
+/* A record whose two tabs each bring a bar (the bill of materials of a short form) keeps one in the foot. */
+[data-record-draft] [data-slot='record-draft-foot'] > [data-slot='doc-bar'] ~ [data-slot='doc-bar'] {
+  display: none;
+}
+@media (max-width: 899px) {
+  [data-record-draft] [data-short-grand] {
+    bottom: 65px !important;
+  }
+}
+@media (max-width: 639px) {
+  [data-record-draft] [data-slot='record-header'] h1 {
+    display: block;
+  }
+  [data-record-draft] [data-slot='record-header'] [data-slot='record-type-word'] {
+    display: inline-block;
+    margin-left: 0;
+  }
+}
+/* The draft's body already leaves room for the foot: the frame takes the body's height, not the screen's. */
+[data-record-draft] [data-slot='document-frame'][data-short-form] {
+  min-height: 0 !important;
+}
+/* The wrapper a record drawer puts around the frame asks for a whole screen: the foot then lay over the totals. */
+[data-record-draft] div:has(> [data-slot='document-frame'][data-short-form]) {
+  min-height: 0 !important;
+}
+
+/* The purchase invoice with the warehouse of a line has one column more than the pane holds at 1440. */
+@container doc (min-width: 1180px) and (max-width: 1499px) {
+  [data-short-form].short-buy-invoice [data-short-table] {
+    --short-name: 200px;
+    --short-actions: 52px;
+    --col-own: 164px;
+  }
+}
+
+/* A phone with something wrong: the sentence has its own line over the buttons, so the pinned total stands higher. */
+@media (max-width: 639px) {
+  [data-short-form]:has(> [data-slot='doc-bar'] [data-slot='doc-bar-errors'])
+    [data-short-grand],
+  [data-record-draft]:has([data-slot='doc-bar-errors']) [data-short-grand] {
+    bottom: 112px !important;
   }
 }

@@ -27,6 +27,7 @@ export function CostingCreatePage(): ReactElement {
     `documents/${COSTING_KEY}`,
   );
   const description = useVisibleDescription(COSTING_KEY, described.data?.data);
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [first] = useState(() => new Date());
   const from = new Date(first.getFullYear(), first.getMonth(), 1);
   const to = new Date(first.getFullYear(), first.getMonth() + 1, 0);

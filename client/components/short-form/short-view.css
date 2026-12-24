@@ -58,7 +58,8 @@
 /* A read table is only words and figures: it gives up air before it scrolls a column under the pinned one. */
 @container doc (min-width: 640px) and (max-width: 1179px) {
   [data-short-form='view'] [data-short-table] {
-    --short-name: 140px;
+    /* A name keeps 14rem and the table scrolls sideways: cut to four letters it says nothing. */
+    --short-name: 14rem;
     --col-tax: 100px;
     --col-discount: 44px;
     --col-done: 104px;
@@ -82,51 +83,112 @@
   padding: 16px 6px 0;
 }
 @media (max-width: 639px) {
-  /* The one main button stands at the foot of the screen; the head keeps back, the number and "…". */
+}
+
+/* ---- A phone (mock xem-dien-thoai): facts folded into one row, the steps above the tabs, a bar at the foot. ---- */
+@media (max-width: 639px) {
+  [data-short-form='view'] [data-short-left] {
+    gap: 12px;
+    padding: 12px 14px 0;
+    border-bottom: 0;
+    background: var(--card);
+  }
+  /* One row, "Thông tin đơn" and the values faded; a touch opens the facts under it. */
+  [data-short-form='view'] [data-short-facts]:has(> [data-short-more]) {
+    display: flex !important;
+    flex-direction: column;
+  }
   [data-short-form='view']
-    [data-slot='record-header-actions']
-    > :is(button, a):not([data-record-more]) {
-    position: fixed;
-    right: 16px;
-    bottom: 12px;
-    left: 16px;
+    [data-short-facts]:has(> [data-short-more]:not(.is-open))
+    > :not([data-short-more]) {
+    display: none !important;
+  }
+  [data-short-form='view'] [data-short-more] {
+    display: flex;
+    order: -1;
+    min-height: 48px;
+    gap: 12px;
+  }
+  [data-short-form='view'] [data-short-more] [data-short-more-value] {
+    overflow: hidden;
+    min-width: 0;
+    flex: 1;
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  [data-view-steps] {
+    padding: 12px 14px 0;
+  }
+  [data-view-steps]:empty {
+    display: none;
+  }
+  [data-view-step-head],
+  [data-view-step-figures] {
+    flex-wrap: nowrap !important;
+  }
+  [data-view-step-name] {
+    min-width: 0;
+    white-space: nowrap;
+  }
+  [data-view-foot] {
+    position: sticky;
     z-index: 30;
-    height: 48px;
+    bottom: 0;
+    margin-top: auto;
+    border-top: 1px solid var(--border);
+    background: var(--card);
+  }
+  [data-view-foot-total]:empty,
+  [data-view-foot-buttons]:empty {
+    display: none;
+  }
+  [data-view-foot-total] > [data-short-grand] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 2px 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    background: color-mix(in oklab, var(--primary) 4%, var(--card));
+  }
+  [data-view-foot-total] [data-short-total-label] {
+    color: var(--muted-foreground);
+    font-size: var(--text-14);
+  }
+  [data-view-foot-total] b {
+    font-size: var(--text-20);
+    font-variant-numeric: tabular-nums;
+  }
+  [data-view-foot-buttons] {
+    display: flex;
+    gap: 10px;
+    padding: 12px 16px;
+  }
+  [data-view-foot-buttons] > * {
+    min-height: 48px;
     justify-content: center;
   }
-  /* A menu of actions is the main button there too: an outline one would let the list show through (mau-tai-san). */
-  [data-short-form='view']
-    [data-slot='record-header-actions']
-    > [data-action='asset-actions'] {
+  /* The last button is the main one and takes the room. */
+  [data-view-foot-buttons] > :last-child {
+    flex: 1;
+  }
+  [data-view-foot-buttons] > [data-action='asset-actions'] {
     border-color: var(--primary);
     background: var(--primary);
     color: var(--primary-foreground);
   }
-  /* A second button there ("Báo máy ngừng" of a machine) shares the foot with it instead of lying under it. */
-  [data-short-form='view']
-    [data-slot='record-header-actions']:has(> [data-action='asset-actions'])
-    > :is(button, a):not([data-record-more], [data-action='asset-actions']) {
-    right: calc(50% + 4px);
+}
+[data-view-narrow] {
+  display: none !important;
+}
+@media (max-width: 639px) {
+  [data-view-wide] {
+    display: none !important;
   }
-  [data-short-form='view']
-    [data-slot='record-header-actions']:has(
-      > :is(button, a):not([data-record-more], [data-action='asset-actions'])
-    )
-    > [data-action='asset-actions'] {
-    left: calc(50% + 4px);
-  }
-  [data-short-form='view'] [data-short-right] {
-    padding-bottom: 76px;
-  }
-  /* "Thông tin khác" opens the rest of the facts. */
-  [data-short-form='view']
-    [data-short-facts]:not(:has([data-short-more].is-open))
-    [data-secondary] {
-    display: none;
-  }
-  [data-short-form='view'] [data-short-more] {
-    display: flex;
-    min-height: 44px;
+  [data-view-narrow] {
+    display: revert !important;
   }
 }
 [data-short-form='view'] [data-short-right] [data-slot='record-body'] {
@@ -223,6 +285,7 @@
   font-size: var(--text-13);
 }
 [data-view-step-name] > svg {
+  flex: none;
   width: 16px;
   height: 16px;
 }
@@ -255,6 +318,10 @@
   [data-short-progress] > li:nth-child(n + 3) {
     border-top: 1px solid var(--border);
   }
+  /* An odd last step takes the row: no empty corner. */
+  [data-short-progress] > li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
 }
 
 /* ---- Bars ------------------------------------------------------------------------------------------------------- */
@@ -274,7 +341,10 @@
   background: var(--bar-ok, var(--status-success));
 }
 [data-view-bar][data-tone='part'] > i {
-  background: var(--status-warning);
+  background: var(--tone-amber);
+}
+[data-short-progress] > li[data-current] {
+  background: color-mix(in oklab, var(--primary) 4%, var(--card));
 }
 [data-view-done] {
   display: grid;
@@ -304,6 +374,10 @@
 [data-short-form='view'] [data-short-table] [data-doc-cell],
 [data-short-form='view'] [data-short-table] [role='cell'] {
   background: var(--card) !important;
+}
+/* A phone's line is a rounded card: the white ground of its inside keeps the corner, or it paints over the border's arc. */
+[data-short-form='view'] [data-short-table] [data-doc-row].rounded-xl > * {
+  border-radius: inherit;
 }
 [data-short-form='view'] [data-slot='view-item'] {
   display: flex;
@@ -339,9 +413,6 @@
   }
   [data-short-form='view'] [data-slot='record-header'] h1 {
     display: block;
-  }
-  [data-short-form='view'] [data-slot='record-type-word'] {
-    display: none;
   }
   [data-short-form='view'] [data-slot='record-header-actions'] {
     grid-column: 3;
@@ -426,7 +497,7 @@
   }
   [data-short-form='view']
     [data-slot='record-header-actions']
-    > :is(button, a):not(
+    > :is(button, a, [data-slot='approval-submit']):not(
       [data-record-more],
       [data-slot='record-print-button']
     ) {
@@ -505,21 +576,14 @@
 [data-short-form='view'] [data-short-party] {
   min-height: 0;
 }
-@media (max-width: 639px) {
-  [data-short-form='view'] [data-slot='record-header'] [data-slot='record-code-inline'] {
-    display: block;
-    margin-left: 0;
-  }
-}
 
 /* The comments tab of a phone ends in its own box for writing: the screen's main button does not stand on it (mock
  * xem-binh-luan-dt). The other tabs keep the button. */
 @media (max-width: 639px) {
   [data-slot='record-page'][data-short-form='view']:has(
-      [data-slot='comment-composer']
+      [data-slot='tabs-content']:not([hidden]) [data-slot='comment-composer']
     )
-    [data-slot='record-header-actions']
-    > :is(button, a):not([data-record-more]) {
+    [data-view-foot] {
     display: none;
   }
 }
@@ -533,4 +597,169 @@
     padding-block: 8px;
     background: var(--card);
   }
+}
+/* A card's bar of goods: what is not there yet is said in amber (mock xem-dien-thoai). */
+[data-view-card] [data-view-done][data-tone='none'] b {
+  color: var(--tone-amber-foreground);
+}
+
+/* A read party card opens its profile wherever it is touched (mock xem-dien-thoai). */
+[data-short-form='view'] [data-short-opens] {
+  position: relative;
+}
+[data-short-form='view'] [data-short-party-open]::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+[data-short-form='view'] [data-short-party-arrow] {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--muted-foreground);
+}
+@media (min-width: 640px) {
+  [data-short-form='view'] [data-short-party-arrow] {
+    display: none;
+  }
+}
+/* A record with a code: "NCC00012, đang dùng" on one row under the name; the type's word gives only the line break. */
+@media (max-width: 639px) {
+  [data-slot='record-page'][data-short-form='view']
+    [data-slot='record-header']
+    h1:has([data-slot='record-code-inline'])
+    [data-slot='record-type-word'] {
+    display: block;
+    height: 0;
+    margin: 0;
+    overflow: hidden;
+  }
+  [data-slot='record-page'][data-short-form='view']
+    [data-slot='record-header']
+    [data-slot='record-code-inline'] {
+    display: inline;
+    margin-left: 0;
+  }
+}
+/* What a customer or a supplier owes is said under their name on a phone; the block under the card is for a desk. */
+@media (max-width: 639px) {
+  [data-short-form='view'] [data-short-party]:has([data-view-debt]) [data-short-party-extra] {
+    display: none;
+  }
+}
+@media (max-width: 639px) {
+  /* A phone's step says its name, its count and one figure (mock xem-dien-thoai). */
+  [data-view-step-figures] > small,
+  [data-view-step-link][data-tone='plain'] {
+    display: none;
+  }
+  [data-short-progress] > li {
+    padding: 12px 14px;
+  }
+  [data-view-step-head] {
+    min-height: 20px;
+  }
+}
+[data-view-card] [data-slot='short-item-sub'] b,
+[data-view-card] small b {
+  font-weight: inherit;
+}
+/* A read table's text sits level with its figures, and its last line has a rule under it. */
+[data-short-form='view'] [data-short-table] [data-doc-row] > * > span:only-child:not([data-view-done]) {
+  padding-block: 0;
+}
+[data-short-form='view'] [data-short-table] [data-doc-row]:not([data-view-card]):not(:has(~ [data-doc-row])) > * {
+  border-bottom: 1px solid var(--border);
+}
+@media (min-width: 640px) {
+  [data-short-form='view'] [data-slot='record-header'] {
+    align-items: center;
+  }
+  [data-short-form='view'] [data-slot='record-header'] > * {
+    align-self: center;
+  }
+  [data-short-form='view']
+    [data-slot='record-header-actions']
+    > :is(button, a, span > button, span > a),
+  [data-short-form='view'] [data-slot='record-header-actions'] > span > :is(button, a) {
+    min-height: 36px;
+    min-width: 36px;
+  }
+}
+/* A phone's lines are as wide as the blocks over them. */
+@media (max-width: 639px) {
+  [data-short-form='view'] [data-slot='view-main'] {
+    padding-inline: 14px;
+  }
+}
+/* A record whose amount has a card of its own on a phone (money in, money out) does not print it again at the foot. */
+@media (max-width: 639px) {
+  [data-slot='record-page'][data-short-form='view']:has([data-short-left] > :is([data-short-amount], [data-short-paid], [data-slot='party-debt']))
+    [data-view-foot-total] {
+    display: none;
+  }
+}
+/* A tablet (mock-less, ban-cuoi.md L): the blocks over the tabs wrap, and the last of a row takes what is left. */
+@container record (max-width: 73.69rem) {
+  @media (min-width: 640px) {
+    [data-slot='record-page'][data-short-form='view'] [data-short-left] {
+      display: flex;
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: stretch;
+    }
+    [data-slot='record-page'][data-short-form='view'] [data-short-left] > * {
+      flex: 1 1 18rem;
+      min-width: min(18rem, 100%);
+    }
+    [data-slot='record-page'][data-short-form='view']
+      [data-short-left]
+      > :is([data-short-facts]:not([data-short-paid]), :has(> [data-short-facts])) {
+      flex-basis: 100%;
+    }
+    /* A table is as tall as its lines; the totals stand on the floor of the drawer, solid. */
+    [data-slot='record-page'][data-short-form='view'] [data-short-columns] {
+      grid-template-rows: auto 1fr;
+    }
+    [data-slot='record-page'][data-short-form='view']
+      [data-slot='view-main']
+      [data-short-table] {
+      flex: none;
+      min-height: 0;
+    }
+    [data-slot='record-page'][data-short-form='view'] [data-short-totals] {
+      position: sticky;
+      z-index: 12;
+      bottom: 0;
+      flex-wrap: wrap;
+      height: auto;
+      margin: auto -22px -16px;
+      border-width: 1px 0 0;
+      border-radius: 0;
+      background: color-mix(in oklab, var(--primary) 5%, var(--card));
+    }
+    [data-slot='record-page'][data-short-form='view'] [data-short-total] {
+      flex: 1 1 8rem;
+      min-width: 0;
+      padding: 10px 16px;
+    }
+    [data-slot='record-page'][data-short-form='view'] [data-short-grand] {
+      flex-basis: 14rem;
+    }
+  }
+}
+/* The rows' scroller ends where the last line does: rounded corners there would clip that line's rule at both ends. */
+[data-short-form='view'] [data-short-table] [data-layout] {
+  border-radius: 0;
+}
+
+/* A read row: a one-line name keeps no 24px floor, or its words sit 3px above the figures beside it. */
+[data-short-form='view'] [data-short-item]:not([data-described]) [data-short-item-name] {
+  min-height: 0;
+}
+
+/* A profile's overview stacks several short tables: each frame holds its own rows, no floor of an empty sheet. */
+[data-short-form='view'] :is([data-slot='supplier-overview'], [data-slot='customer-overview']) :is([data-short-table], [data-slot='doc-lines-shell']) {
+  flex: none;
+  min-height: 0;
 }

@@ -90,7 +90,8 @@ function PayInput({ row }: { readonly row: PayLine }): ReactElement {
         value={paid[row.id] ?? ''}
         unit='money'
         label={t('purchasingPay.payNowOf', { number: nameOf(row) })}
-        placeholder='0'
+        // A line not ticked stands blank, as in the mock.
+        placeholder={paid[row.id] === undefined ? '' : '0'}
         onChange={(next) => tick(row.id, Number(next) > 0 ? next : undefined)}
         className='bg-background'
       />

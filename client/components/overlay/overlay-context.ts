@@ -12,10 +12,10 @@ import { PHONE_GRAB_BAR, PHONE_SHEET_FRAME } from '#lib/phone-sheet';
 export type OverlaySize = 'sm' | 'md' | 'lg' | 'xl';
 
 export const OVERLAY_SIZE: Record<OverlaySize, string> = {
-  sm: 'sm:max-w-[30rem]',
-  md: 'sm:max-w-[37.5rem]',
-  lg: 'sm:max-w-[45rem]',
-  xl: 'sm:max-w-[55rem]',
+  sm: 'sm:max-w-[min(30rem,calc(100vw-3rem))]',
+  md: 'sm:max-w-[min(37.5rem,calc(100vw-3rem))]',
+  lg: 'sm:max-w-[min(45rem,calc(100vw-3rem))]',
+  xl: 'sm:max-w-[min(55rem,calc(100vw-3rem))]',
 };
 
 /**

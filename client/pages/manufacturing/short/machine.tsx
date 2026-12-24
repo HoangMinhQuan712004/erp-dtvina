@@ -2,6 +2,7 @@
  * The machine of a station in a project of short forms (`noi-8`, `noi-9`): the work waiting on it on the asset card, stopping
  * it with the unfinished work moved, and naming it from either side. `server/manufacturing/machines.ts` keeps the figures.
  */
+import { cn } from 'cn';
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { CirclePause, Factory, Play } from 'lucide-react';
@@ -9,6 +10,7 @@ import { useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { operationKey } from '#lib/server-clock';
+import { useIsMobile } from '#hooks/use-mobile';
 import { DatePicker } from '#components/date-picker';
 import { DocLines, type DocLineColumn } from '#components/document-form';
 import type { RecordPageContextValue } from '#components/record-page/context';
@@ -92,7 +94,8 @@ export function useMachinesOn(): boolean {
   return short && !off;
 }
 
-function useMachine(
+// eslint-disable-next-line react-refresh/only-export-components -- the card's screen orders its tabs by it
+export function useMachine(
   by: 'asset' | 'station',
   id: string,
   active = true,
@@ -176,6 +179,7 @@ export function MachineWork({
 }): ReactElement | null {
   const machine = useMachine(by, id);
   const { text, figure, hours } = useWords();
+  const phone = useIsMobile();
   if (!machine) return null;
   if (!machine.station)
     return (
@@ -192,19 +196,34 @@ export function MachineWork({
   const down = machine.station.down;
   const orders = (rows: readonly Work[]): number =>
     new Set(rows.map((row) => row.workOrderId)).size;
+  const stateOf = (row: Work): ReactElement => (
+    <StatusBadge
+      size='sm'
+      dot={false}
+      // As wide as its words, with the corner of the badges of the record's head.
+      className={cn(
+        'w-fit shrink-0 justify-self-start rounded-[6px]!',
+        row.running
+          ? 'border-tone-amber-border bg-tone-amber-surface text-tone-amber-foreground'
+          : 'border-tone-slate-border bg-tone-slate-surface text-tone-slate-foreground',
+      )}
+    >
+      {text(row.running ? 'stateRunning' : 'stateWaiting')}
+    </StatusBadge>
+  );
   const columns: DocLineColumn[] = [
     {
       key: 'order',
       header: text('order'),
       role: 'name',
-      width: 'minmax(14rem,1fr)',
+      width: 'minmax(16.5rem,1fr)',
       keepFloor: true,
     },
     {
       key: 'operation',
       header: text('operation'),
       role: 'text',
-      width: '8rem',
+      width: '7rem',
       card: 'pair',
     },
     {
@@ -218,24 +237,34 @@ export function MachineWork({
       key: 'uom',
       header: text('uom'),
       role: 'text',
-      width: '4rem',
+      width: '3.5rem',
       card: 'pair',
     },
     {
       key: 'time',
       header: text('time'),
       role: 'text',
-      width: '9rem',
+      width: '8rem',
       card: 'pair',
     },
     {
       key: 'due',
       header: text('due'),
       role: 'text',
-      width: '5.5rem',
+      width: '5rem',
       card: 'pair',
     },
-    { key: 'state', header: text('state'), role: 'text', width: '7.5rem' },
+    // A phone's card says the state at the right of the name.
+    ...(phone
+      ? []
+      : [
+          {
+            key: 'state',
+            header: text('state'),
+            role: 'text' as const,
+            width: '7rem',
+          },
+        ]),
   ];
   const figures = (
     label: ReactNode,
@@ -244,6 +273,8 @@ export function MachineWork({
     note: ReactNode,
     below?: ReactNode,
     tinted = false,
+    // Hours are one figure; a product's name may wrap.
+    nowrap = !tinted,
   ): ReactElement => (
     <div
       className={`grid min-w-0 content-start gap-1 px-4 py-3 ${tinted ? 'bg-primary/[0.03]' : ''}`}
@@ -252,8 +283,11 @@ export function MachineWork({
         <span className='flex items-center gap-2'>{label}</span>
         <span>{aside}</span>
       </span>
-      <span className='flex min-w-0 items-baseline justify-between gap-3'>
-        <b className='truncate'>{value}</b>
+      {/* The figure stays on one line; its note moves under it when the two do not fit. */}
+      <span className='flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1'>
+        <b className={cn('min-w-0', nowrap ? 'whitespace-nowrap' : 'break-words')}>
+          {value}
+        </b>
         <span className='text-13 whitespace-nowrap text-muted-foreground tabular-nums'>
           {note}
         </span>
@@ -262,7 +296,7 @@ export function MachineWork({
     </div>
   );
   return (
-    <div className='mfg-short mfg-wo grid min-w-0 gap-4'>
+    <div className='mfg-short mfg-wo mfg-machine grid min-w-0 gap-4'>
       {down ? (
         <p className='rounded-lg border border-destructive/40 px-4 py-3 text-13 text-destructive'>
           {text('downNow', { reason: down.reason })}
@@ -320,8 +354,11 @@ export function MachineWork({
                 case 'order':
                   return (
                     <ShortItem itemCode={row.itemId ?? ''} title={row.itemName}>
-                      <span className='flex min-w-0 flex-col'>
-                        <b className='truncate'>{row.itemName}</b>
+                      <span className='flex min-w-0 flex-1 flex-col'>
+                        <span className='flex items-start justify-between gap-2'>
+                          <b className='min-w-0 break-words'>{row.itemName}</b>
+                          {phone ? stateOf(row) : null}
+                        </span>
                         {orderLink(row)}
                       </span>
                     </ShortItem>
@@ -354,19 +391,7 @@ export function MachineWork({
                     <span>{row.due ? dayText(row.due).slice(0, 5) : ''}</span>
                   );
                 case 'state':
-                  return (
-                    <StatusBadge
-                      size='sm'
-                      dot={false}
-                      className={
-                        row.running
-                          ? 'border-tone-amber-border bg-tone-amber-surface text-tone-amber-foreground'
-                          : 'border-tone-slate-border bg-tone-slate-surface text-tone-slate-foreground'
-                      }
-                    >
-                      {text(row.running ? 'stateRunning' : 'stateWaiting')}
-                    </StatusBadge>
-                  );
+                  return stateOf(row);
                 default:
                   return null;
               }
@@ -393,6 +418,7 @@ function StopDialog({
   readonly machine: Machine;
   readonly onClose: () => void;
 }): ReactElement {
+  const { t } = useTranslation();
   const { text, figure } = useWords();
   const send = useCommand();
   const [reason, setReason] = useState('');
@@ -455,6 +481,7 @@ function StopDialog({
               label={text('back')}
               value={until}
               onChange={setUntil}
+              placeholder={text('pickDay')}
             />
           </label>
         </div>
@@ -474,15 +501,25 @@ function StopDialog({
                     <span className='flex min-w-0 flex-col text-13'>
                       <b className='truncate'>{row.itemName}</b>
                       {orderLink(row)}
+                      <span className='text-muted-foreground'>
+                        {row.done > 0
+                          ? text('stillLeft', { qty: figure(row.left) })
+                          : text('notStarted')}
+                      </span>
                     </span>
                   </ShortItem>
                   <span className='text-13'>
-                    {row.due ? dayText(row.due).slice(0, 5) : ''}
-                    <span className='block text-muted-foreground'>
-                      {row.done > 0
-                        ? text('stillLeft', { qty: figure(row.left) })
-                        : text('notStarted')}
+                    {/* A phone has no column heading: the day says what it is. */}
+                    <span className='text-muted-foreground sm:hidden'>
+                      {`${text('due')}: `}
                     </span>
+                    {row.due ? (
+                      dayText(row.due).slice(0, 5)
+                    ) : (
+                      <span className='text-muted-foreground'>
+                        {t('manufacturingShort.view.noDay')}
+                      </span>
+                    )}
                   </span>
                   <Select
                     items={choices}
@@ -510,21 +547,21 @@ function StopDialog({
             </ul>
           </div>
         ) : null}
-        <DialogFooter className='items-center max-sm:mt-auto'>
+        <DialogFooter className='items-center max-sm:mt-auto max-sm:flex-row max-sm:flex-wrap'>
           {orderCount > 0 ? (
-            <p className='text-13 text-muted-foreground sm:mr-auto'>
+            <p className='text-13 text-muted-foreground max-sm:w-full sm:mr-auto'>
               {text('told', { count: orderCount })}
             </p>
           ) : null}
           <Button
             variant='outline'
-            className='pointer-coarse:h-11'
+            className='pointer-coarse:h-11 max-sm:flex-1'
             onClick={onClose}
           >
             {text('cancel')}
           </Button>
           <Button
-            className='pointer-coarse:h-11'
+            className='pointer-coarse:h-11 max-sm:flex-1'
             disabled={busy || !reason.trim()}
             onClick={() => void submit()}
           >
@@ -581,7 +618,13 @@ export function MachineActions({
           onClick={() => setOpen(true)}
         >
           <CirclePause data-icon='inline-start' />
-          {text('stop')}
+          {/* A tablet's drawer keeps the three buttons of the head on one row: the short word there. */}
+          <span className='@min-[36rem]/record:@max-[73.75rem]/record:hidden'>
+            {text('stop')}
+          </span>
+          <span className='hidden @min-[36rem]/record:@max-[73.75rem]/record:inline'>
+            {text('stopShort')}
+          </span>
         </Button>
       )}
       {open ? (

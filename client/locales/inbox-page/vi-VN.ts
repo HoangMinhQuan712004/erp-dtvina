@@ -106,6 +106,10 @@ export const inboxPage = {
   },
   facts: {
     priceChange: 'Giá so với lần trước',
+    stockShort: 'Hàng thiếu trong kho',
+    stockEnough: 'Đủ hàng',
+    stockShortOne: '{{item}} thiếu {{quantity}}',
+    stockShortMany: '{{quantity}} mặt hàng thiếu',
     priceSame: 'Không đổi',
     priceUp: '{{item}} tăng {{money}}',
     priceDown: '{{item}} giảm {{money}}',

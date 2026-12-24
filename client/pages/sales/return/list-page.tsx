@@ -5,7 +5,12 @@ import type {
   PaginationState,
   Row,
 } from '@tanstack/react-table';
-import { Plus, Search as SearchIcon, Undo2 } from 'lucide-react';
+import {
+  FileSpreadsheet,
+  Plus,
+  Search as SearchIcon,
+  Undo2,
+} from 'lucide-react';
 import {
   useCallback,
   useMemo,
@@ -17,12 +22,19 @@ import { Link, Outlet, useSearchParams } from 'react-router';
 
 import { CutText } from '#components/cut-text';
 import { DataTable, DataTableColumnHeader } from '#components/data-table';
+import {
+  toServerConditions,
+  type DataTableFilterField,
+} from '#components/data-table/filter-model';
 import { EmptyState } from '#components/empty-state';
+import { useExcelExport } from '#components/excel/use-excel-export';
 import { useToolbarUrlState } from '#components/list-toolbar/use-toolbar-state';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { RecordLink } from '#components/record-link';
 import { StatusBadge } from '#components/status-badge';
+import { DropdownMenuItem } from '#components/ui/dropdown-menu';
+import { Button } from '#components/ui/button';
 import {
   InputGroup,
   InputGroupAddon,
@@ -30,6 +42,7 @@ import {
 } from '#components/ui/input-group';
 import { useListData } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
+import { useTableFilterUrlState } from '#hooks/use-table-url-state';
 import { dayText } from '#lib/day-text';
 
 import { useDocumentCan } from '../../../routing/document-view-access.js';
@@ -49,30 +62,33 @@ interface Found {
 const TABS: readonly Tab[] = ['all', 'draft', 'owed'];
 const PAGE_SIZE = 50;
 
-/** One chip for a return: the draft and the cancelled ones as everywhere, a confirmed one in the colour of its kind. */
+/** The status of a return: draft, in review, sent back and cancelled as everywhere, anything confirmed in green. */
 function ReturnChip({ row }: { readonly row: ReturnRow }): ReactElement {
   const { t } = useTranslation();
   if (
     row.status === 'draft' ||
-    row.status === 'cancelled' ||
-    row.status === 'review'
+    row.status === 'review' ||
+    row.status === 'returned' ||
+    row.status === 'cancelled'
   )
     return (
       <StatusBadge size='sm' status={row.status}>
-        {t(`sales.returns.status.${row.status}`, { defaultValue: row.status })}
+        {t(`sales.returns.status.${row.status}`)}
       </StatusBadge>
     );
   return (
     <StatusBadge
       size='sm'
-      className='border-tone-amber-border bg-tone-amber-surface text-tone-amber-foreground'
+      className='border-tone-green-border bg-tone-green-surface text-tone-green-foreground'
     >
-      {t(
-        `sales.returns.kind.${row.type === 'deliveryNote' ? 'note' : row.returnKind}Chip`,
-      )}
+      {t('sales.returns.status.confirmed')}
     </StatusBadge>
   );
 }
+
+/** What kind of return the row is: the note that takes goods back, or what its invoice gives. */
+const kindKey = (row: ReturnRow): string =>
+  `sales.returns.kind.${row.type === 'deliveryNote' ? 'note' : row.returnKind}Chip`;
 
 /** "Trả lại hàng bán": the return notes and the return invoices in one list; a row opens its own document. */
 export function ReturnListPage(): ReactElement {
@@ -80,6 +96,10 @@ export function ReturnListPage(): ReactElement {
   const search = usePageSearch();
   const fromNote = useDocumentCan('deliveryNote', 'create').can;
   const fromInvoice = useDocumentCan('salesInvoice', 'create').can;
+  const excel = useExcelExport();
+  const exportNotes = useDocumentCan('deliveryNote', 'export').can;
+  const exportInvoices = useDocumentCan('salesInvoice', 'export').can;
+  const canExport = exportNotes || exportInvoices;
   const [params] = useSearchParams();
   const [tab, setTab] = useState<Tab>(
     () => TABS.find((value) => value === params.get('tab')) ?? 'all',
@@ -90,6 +110,24 @@ export function ReturnListPage(): ReactElement {
     pageIndex: 0,
     pageSize: PAGE_SIZE,
   });
+  const fields = useMemo<DataTableFilterField[]>(
+    () => [
+      {
+        name: 'customerName',
+        label: t('sales.returns.list.customer'),
+        kind: 'string',
+      },
+      { name: 'date', label: t('sales.returns.list.date'), kind: 'date' },
+      { name: 'number', label: t('sales.returns.list.number'), kind: 'string' },
+      {
+        name: 'returnReason',
+        label: t('sales.returns.list.reason'),
+        kind: 'string',
+      },
+    ],
+    [t],
+  );
+  const filter = useTableFilterUrlState({ fields });
   const toggles = useMemo(
     () => [
       {
@@ -101,13 +139,19 @@ export function ReturnListPage(): ReactElement {
     ],
     [t],
   );
-  const bar = useToolbarUrlState({ toggles, fields: [] });
+  const bar = useToolbarUrlState({ toggles, fields });
   const withCancelled = bar.toggles[0]?.on === true;
+  const conditions = useMemo(
+    () => toServerConditions(filter.conditions, fields),
+    [filter.conditions, fields],
+  );
+  const filterText = conditions.length ? JSON.stringify(conditions) : '';
   const path = `sales/returns?${new URLSearchParams({
     tab,
     page: String(page.pageIndex + 1),
     pageSize: String(page.pageSize),
     ...(q ? { search: q } : {}),
+    ...(filterText ? { filter: filterText } : {}),
     ...(withCancelled ? { includeCancelled: 'true' } : {}),
   }).toString()}`;
   const read = useListData<{ data: Found }>(path, {
@@ -118,9 +162,12 @@ export function ReturnListPage(): ReactElement {
   const first = (): void => setPage((held) => ({ ...held, pageIndex: 0 }));
   const prices =
     found?.rows.some((row) => row.grandTotal !== undefined) ?? false;
+  // What goes back is said as a plain figure, like the returns of Mua hàng.
   const figure = useCallback(
     (value: number | undefined): string =>
-      value === undefined ? '' : formatAmount(String(value), i18n.language),
+      value === undefined
+        ? ''
+        : formatAmount(String(Math.abs(value)), i18n.language),
     [i18n.language],
   );
   const to = useCallback(
@@ -175,6 +222,12 @@ export function ReturnListPage(): ReactElement {
         { fitWidth: 200, minWidth: 150 },
         (row) => row.status,
         (row) => <ReturnChip row={row} />,
+      ),
+      column(
+        'kind',
+        { fitWidth: 160, minWidth: 130 },
+        (row) => row.type,
+        (row) => <span>{t(kindKey(row))}</span>,
       ),
       column(
         'date',
@@ -257,7 +310,9 @@ export function ReturnListPage(): ReactElement {
           </div>
           <div className='flex justify-between gap-x-3 text-13 text-muted-foreground'>
             <span className='min-w-0 break-words'>
-              {record.returnReason ?? ''}
+              {[t(kindKey(record)), record.returnReason]
+                .filter(Boolean)
+                .join(', ')}
             </span>
             <span className='whitespace-nowrap tabular-nums'>
               {record.date ? dayText(record.date) : ''}
@@ -267,6 +322,43 @@ export function ReturnListPage(): ReactElement {
       );
     },
     [to, figure, t],
+  );
+
+  const send = async (ids: readonly string[]): Promise<void> => {
+    await excel.start(
+      'sales/returns/export',
+      {
+        tab,
+        ...(q ? { search: q } : {}),
+        conditions,
+        includeCancelled: withCancelled,
+        ...(ids.length ? { ids: ids.slice(0, 1000) } : {}),
+        language: i18n.language,
+      },
+      t('sales.returns.title'),
+    );
+  };
+  const exportButton = !canExport ? null : (
+    <Button
+      type='button'
+      variant='outline'
+      className='pointer-coarse:min-h-11'
+      disabled={!found?.total}
+      onClick={() => void send([])}
+    >
+      <FileSpreadsheet aria-hidden className='size-4' />
+      {t('sales.returns.list.export')}
+    </Button>
+  );
+  // In a phone's "⋯" menu the export is a row like the others, not a button inside the menu.
+  const exportItem = !canExport ? null : (
+    <DropdownMenuItem
+      disabled={!found?.total}
+      onClick={() => void send([])}
+    >
+      <FileSpreadsheet aria-hidden />
+      {t('sales.returns.list.export')}
+    </DropdownMenuItem>
   );
 
   const onPage: OnChangeFn<PaginationState> = (updater) =>
@@ -285,7 +377,6 @@ export function ReturnListPage(): ReactElement {
             ? {
                 label: t('sales.returns.list.make'),
                 icon: Plus,
-                labelOnPhone: true,
                 render: (
                   <Link to={{ pathname: `${RETURNS_PATH}/new`, search }} />
                 ),
@@ -305,7 +396,7 @@ export function ReturnListPage(): ReactElement {
           tableLabel={t('sales.returns.title')}
           columns={columns}
           data={found?.rows ?? []}
-          getRowId={(row) => `${row.type}:${row.id}`}
+          getRowId={(row) => row.id}
           loading={!found}
           loadingIdentity={path}
           manualPagination
@@ -341,15 +432,40 @@ export function ReturnListPage(): ReactElement {
               />
             </InputGroup>
           }
+          conditions={{
+            fields,
+            value: filter.conditions,
+            onChange: (next) => {
+              filter.setConditions(next);
+              first();
+            },
+            mainGroup: t('documents.list.documentFields'),
+          }}
           toggles={bar.toggles}
           savedViews={bar.savedViews}
-          filtered={Boolean(q) || tab !== 'all'}
+          filtered={Boolean(q) || tab !== 'all' || filter.conditions.length > 0}
           onClearFilters={() => {
             setTyped('');
             setTab('all');
             bar.savedViews.reset();
             first();
           }}
+          toolbar={() => exportButton}
+          moreMenu={() => exportItem}
+          bulkActions={
+            canExport
+              ? () => [
+                  {
+                    key: 'excel',
+                    label: t('excel.export.selected'),
+                    icon: FileSpreadsheet,
+                    onSelect: (rows) =>
+                      send(rows.map((row) => row.original.id)),
+                  },
+                ]
+              : undefined
+          }
+          selectOnDemand
           renderCard={renderCard}
           emptyState={
             <EmptyState
@@ -361,6 +477,7 @@ export function ReturnListPage(): ReactElement {
           }
         />
       )}
+      {excel.dialog}
       <Outlet />
     </PageContainer>
   );

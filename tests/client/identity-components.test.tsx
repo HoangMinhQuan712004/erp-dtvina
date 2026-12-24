@@ -29,31 +29,27 @@ const namespaces = {
 const app = { namespace, namespaces };
 
 describe('initialsOf (visual-language.md, Vietnamese names)', () => {
-  it('shows the last word at 24px and the first and last word from 32px', () => {
-    expect(initialsOf('Nguyễn Văn An', 24)).toBe('A');
-    expect(initialsOf('Nguyễn Văn An', 32)).toBe('NA');
-    expect(initialsOf('Nguyễn Văn An', 48)).toBe('NA');
+  it('shows the last two words, the same at every size', () => {
+    expect(initialsOf('Nguyễn Văn An')).toBe('VA');
   });
 
-  it('shows one letter for a one-word name at every size', () => {
-    expect(initialsOf('An', 24)).toBe('A');
-    expect(initialsOf('An', 32)).toBe('A');
-    expect(initialsOf('张伟', 40)).toBe('张');
+  it('shows one letter for a one-word name', () => {
+    expect(initialsOf('An')).toBe('A');
+    expect(initialsOf('张伟')).toBe('张');
   });
 
   it('keeps Vietnamese letters and accents, composed or decomposed', () => {
-    expect(initialsOf('Đặng Thị Ánh', 24)).toBe('Á');
-    expect(initialsOf('Đặng Thị Ánh', 32)).toBe('ĐÁ');
-    expect(initialsOf('đỗ ư', 32)).toBe('ĐƯ');
+    expect(initialsOf('Đặng Thị Ánh')).toBe('TÁ');
+    expect(initialsOf('đỗ ư')).toBe('ĐƯ');
     // "Ánh" typed as A + combining acute accent.
-    expect(initialsOf('Lê Ánh', 32)).toBe('LÁ');
-    expect(initialsOf('Lê Ánh', 32)).toHaveLength(2);
+    expect(initialsOf('Lê Ánh')).toBe('LÁ');
+    expect(initialsOf('Lê Ánh')).toHaveLength(2);
   });
 
   it('ignores extra spaces and punctuation, and gives nothing for an empty name', () => {
-    expect(initialsOf('  trần   bình  ', 32)).toBe('TB');
-    expect(initialsOf('(Lê) Minh', 32)).toBe('LM');
-    expect(initialsOf('   ', 32)).toBe('');
+    expect(initialsOf('  trần   bình  ')).toBe('TB');
+    expect(initialsOf('(Lê) Minh')).toBe('LM');
+    expect(initialsOf('   ')).toBe('');
   });
 });
 
@@ -169,12 +165,12 @@ describe('PersonAvatar and AvatarStack', () => {
       app,
     );
     const avatar = screen.getByRole('img', { name: 'Nguyễn Văn An' });
-    expect(avatar).toHaveTextContent('NA');
+    expect(avatar).toHaveTextContent('VA');
     expect(avatar).toHaveAttribute('data-tone', toneOf('u-7'));
     expect(avatar).toHaveClass('rounded-full', 'size-8');
     // The decorative one beside a written name is hidden from assistive technology.
     expect(screen.getAllByRole('img')).toHaveLength(1);
-    expect(screen.getByText('A')).toBeInTheDocument();
+    expect(screen.getAllByText('VA')).toHaveLength(2);
   });
 
   it('names a person without a name and shows an icon instead of letters', async () => {

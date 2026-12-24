@@ -406,6 +406,8 @@ export interface DataTableProps<TData, TValue = unknown> {
   readonly onSelectionChange?: (rows: readonly TData[]) => void;
   /** With `bulkActions` for the checkboxes only: no "N selected" bar, in the header or docked under the cards. */
   readonly quietSelection?: boolean;
+  /** The table keeps its header while rows are selected; the bar docks at the bottom as on cards. */
+  readonly bulkDocked?: boolean;
   /**
    * Draws the rows as a tree: the column the prop names is indented by each row's depth and carries the open and close
    * arrow, a row can be a placeholder for a branch being read, and the toolbar gets "Open all" and "Close all". Every
@@ -633,6 +635,7 @@ export function DataTable<TData, TValue = unknown>({
   rowKeyboard,
   onSelectionChange,
   quietSelection,
+  bulkDocked,
   manualPagination = false,
   rowCount,
   paginationState,
@@ -2014,7 +2017,7 @@ export function DataTable<TData, TValue = unknown>({
       data-slot='data-table-settings'
       aria-label={t('dataTable.columns.title')}
       // Solid backing 8px wider each side than the button, so a heading scrolled under it never shows half a word.
-      className='relative z-10 bg-muted shadow-[-8px_0_0_0_var(--muted),8px_0_0_0_var(--muted)]'
+      className='relative z-10 bg-table-head shadow-[-8px_0_0_0_var(--table-head),8px_0_0_0_var(--table-head)]'
       style={
         shift ? { transform: 'translateX(var(--gear-shift, 0px))' } : undefined
       }
@@ -2240,7 +2243,11 @@ export function DataTable<TData, TValue = unknown>({
               ) : null}
             </div>
           ) : null}
-          {showRows && selectionHeader ? (
+          {showRows && selectionHeader &&
+          // Also a table whose host has no bulk bar: its ticked card brings the row too.
+          (table.getIsSomeRowsSelected() ||
+            table.getIsAllRowsSelected() ||
+            (selectOnDemand && selectMode)) ? (
             // Select all on this page stays available without the table header (mobile.md M3.2).
             <div
               data-slot='data-table-card-select-all'
@@ -2385,7 +2392,7 @@ export function DataTable<TData, TValue = unknown>({
               >
                 {colgroup}
                 <TableHeader ref={headerRef}>
-                  {barRows.length ? (
+                  {barRows.length && !bulkDocked ? (
                     <TableRow data-slot='data-table-selection-bar'>
                       {table
                         .getHeaderGroups()
@@ -2663,7 +2670,20 @@ export function DataTable<TData, TValue = unknown>({
           />
         </div>
       ) : null}
-      {cards && showRows && barRows.length > 0 && cardBarHeight ? (
+      {!cards && bulkDocked && showRows && barRows.length ? (
+        <CardSelectionBar phone={false} onHeight={setCardBarHeight}>
+          <SelectionBar
+            count={barRows.length}
+            actions={actions}
+            rows={barRows}
+            onDone={() => table.resetRowSelection()}
+          />
+        </CardSelectionBar>
+      ) : null}
+      {(cards || bulkDocked) &&
+      showRows &&
+      barRows.length > 0 &&
+      cardBarHeight ? (
         // The last thing of the list, after the pagination: as tall as the docked bulk bar (its safe-area padding
         // included) and a gap, so the last card and the pagination scroll up clear of it.
         <div
@@ -3022,7 +3042,6 @@ function DataTableLineRow<TData>({
         const id = column.id;
         if (covered.has(id)) return null;
         const own = layout.cells[id] ?? {};
-        const reserved = reservedIds.includes(id);
         const first = span > 0 && id === dataIds[0];
         const align = metaOf(column as Column<unknown, unknown>).align;
         return (
@@ -3044,7 +3063,8 @@ function DataTableLineRow<TData>({
                 ...(own.left === undefined ? {} : { left: own.left }),
               }}
             >
-              {reserved ? null : first ? line.label : line.cells?.[id]}
+              {/* A host may put a control in a reserved column too: the × of a line still being typed. */}
+              {first ? line.label : line.cells?.[id]}
             </TableCell>
           </Fragment>
         );

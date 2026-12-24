@@ -17,6 +17,7 @@ const messages = {
   pdfPreviewMarkup: 'Tệp URL trả về HTML hoặc XML thay vì PDF.',
   previewFailed: 'Không thể tải bản xem trước tệp.',
   'files.empty': 'Không có tập tin.',
+  'files.openTab': 'Mở thẻ mới',
   'files.preview': 'Xem trước',
   'files.download': 'Tải xuống',
   'files.remove': 'Loại bỏ',

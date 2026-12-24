@@ -117,6 +117,7 @@ import {
   numberingV2,
   printRedo,
 } from './lam-lai-5-module/zh-CN.js';
+import meNotices from './me-notices/zh-CN.js';
 import notificationSettings from './notification-settings/zh-CN.js';
 import systemStatus from './system-status/zh-CN.js';
 import settingsAttention, { companyPage } from './settings-attention/zh-CN.js';
@@ -977,6 +978,29 @@ const zhCN: AppResource = {
   shortForms: shortForms.messages,
   homeBoard: homeBoard.messages,
   stockShort: stockShort.messages,
+  // A group of a short project opens on what it holds (mau xem-nhom).
+  groupView: {
+    name: '名称',
+    parent: '所属分组',
+    hasChildren: '包含子分组',
+    owner: '负责人',
+    item: '物料',
+    customer: '客户',
+    supplier: '供应商',
+    tab: { item: '物料', customer: '客户', supplier: '供应商' },
+    code: '编码',
+    stock: '库存',
+    unit: '单位',
+    phone: '电话',
+    state: '状态',
+    failed: '无法加载列表。',
+    empty: {
+      item: '该分组还没有物料。',
+      customer: '该分组还没有客户。',
+      supplier: '该分组还没有供应商。',
+    },
+    more: '显示 {{shown}} / {{total}}。',
+  },
   priceBoard: priceBoard.messages,
   groupForm: groupForm.messages,
   salesShort: salesShort.messages,
@@ -2760,6 +2784,7 @@ const zhCN: AppResource = {
   luotChay,
   orgChart,
   // System settings › Thông báo (docs/design/notification-settings.md).
+  meNotices,
   notificationSettings,
   // Cài đặt hệ thống › Tình trạng hệ thống (docs/design/cai-dat-gon.md, mục 5).
   systemStatus,
@@ -5149,6 +5174,8 @@ const zhCN: AppResource = {
       rejected: '已拒绝。',
       failed: '操作未成功，请重试。',
       sendBack: '退回',
+      sendBackDocTitle: '退回{{type}}',
+      sendBackName: '退回给 {{name}}',
       sendBackTitle: '退回此单据',
       sentBack: '已退回。',
       rejectTitle: '拒绝此单据',
@@ -5880,6 +5907,7 @@ const zhCN: AppResource = {
   },
   // UX review 2026-11-21 (build-decisions.md, "Sửa sau rà soát UX trang quản trị"): the template's denied page names
   // the route id; the application's wording does not.
+  'status.routeFailedDescription': '无法打开此页面。',
   'status.deniedDescription': '你没有权限打开此页面。请联系管理员。',
   // The shared rule for unit codes and role keys (server/shared/codes.ts): hint and error use the same words.
   codes: {
@@ -6393,6 +6421,7 @@ const zhCN: AppResource = {
   // Label of the place a record returns to when it was opened from the bell (`#lib/return-origin`).
   returnOrigin: { previous: '上一页' },
   recordPage: {
+    saveDraft: '保存草稿',
     drawerTitle: '记录',
     tabs: '记录分区',
     side: '记录信息',
@@ -6405,6 +6434,8 @@ const zhCN: AppResource = {
     saved: '已保存',
     saveFailed: '记录未保存，请重试。',
     saveInvalid: '未保存：有字段需要修改，出错的标签页已标出。',
+    waitingYou: '待您审批',
+    waitingFor: '待 {{name}} 审批',
     unsaved: '未保存',
     tabHasError: '（有错误）',
     readOnlyReview: '此单据正在等待审批，只能查看。',

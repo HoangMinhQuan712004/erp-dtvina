@@ -165,6 +165,36 @@ export function dueLabel(
   return { text: shortDate(date.toISOString()), late };
 }
 
+/**
+ * When an item is wanted: the source's own date (a whole day) or the item's deadline, whichever comes first. `at` is the
+ * moment it is late from.
+ */
+function wanted(
+  item: WorkItem,
+): { readonly iso: string; readonly day: boolean; readonly at: number } | null {
+  const date = item.summary?.due
+    ? {
+        iso: item.summary.due,
+        day: true,
+        at: new Date(`${item.summary.due}T23:59:59`).getTime(),
+      }
+    : null;
+  const own = item.dueAt
+    ? { iso: item.dueAt, day: false, at: new Date(item.dueAt).getTime() }
+    : null;
+  if (!date || !own) return date ?? own;
+  return own.at < date.at ? own : date;
+}
+
+/** For sorting: what is wanted soonest first, what has no date last. */
+export const dueTime = (item: WorkItem): number =>
+  wanted(item)?.at ?? Number.MAX_SAFE_INTEGER;
+
+export function workDue(item: WorkItem, t: Translate, now: number) {
+  const due = wanted(item);
+  return due ? dueLabel(due.iso, t, now, due.day) : null;
+}
+
 /** When something happened: the time today, "hôm qua", else the day. */
 export function whenLabel(iso: string, t: Translate, now: number): string {
   const days = dayNumber(new Date(now)) - dayNumber(new Date(iso));

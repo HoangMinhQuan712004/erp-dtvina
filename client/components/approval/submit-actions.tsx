@@ -1,4 +1,5 @@
 import { resendNote } from '#components/approval/resend-note';
+import { approverOf, sendWording } from '#components/approval/send-preview';
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Send, Undo2 } from 'lucide-react';
@@ -58,6 +59,8 @@ export interface SubmitGate {
   readonly onError?: (error: unknown) => boolean;
   /** Other words for the submit button, drawn as a choice not recommended ("Vẫn trả tiền mặt"). */
   readonly warningLabel?: string;
+  /** Drawn as an outline: the screen has another main step first (a job card with no run yet: "Bắt đầu lượt"). */
+  readonly quiet?: boolean;
 }
 
 function reasonOf(error: unknown): string | undefined {
@@ -79,6 +82,8 @@ export interface SubmitStep {
   readonly label: string;
   readonly send: () => void;
   readonly withdraw: () => void;
+  /** Sends what has just been saved: the version is read again first. */
+  readonly sendSaved: () => Promise<void>;
 }
 
 /** Who Gửi duyệt asks first, so the button names the person; read once per version of a sendable document. */
@@ -93,37 +98,9 @@ function useFirstApprover(
   useEffect(() => {
     if (!key) return;
     const request = new AbortController();
-    api
-      .request<{
-        data: {
-          approval: {
-            steps: readonly {
-              status: string;
-              groups: readonly {
-                members: readonly {
-                  name: string | null;
-                  delegate: { name: string | null } | null;
-                }[];
-              }[];
-            }[];
-          } | null;
-        };
-      }>({
-        path: 'work/route/preview',
-        method: 'POST',
-        json: { type, id },
-        signal: request.signal,
-      })
-      .then((answer) => {
-        const member = answer.data.approval?.steps.find(
-          (step) => step.status !== 'skipped',
-        )?.groups[0]?.members[0];
-        setFound({
-          key,
-          name: member?.delegate?.name ?? member?.name ?? null,
-        });
-      })
-      .catch(() => undefined);
+    void approverOf(api, type, id, request.signal).then((name) => {
+      if (!request.signal.aborted) setFound({ key, name });
+    });
     return () => request.abort();
   }, [api, key, type, id]);
   return found && found.key === key ? found.name : null;
@@ -136,12 +113,15 @@ export function useSubmitStep({
   recordId,
   onChanged,
   gate,
+  active = true,
 }: {
   readonly type: string;
   readonly recordId: string;
   /** After a step: read the document again. */
   readonly onChanged?: () => void;
   readonly gate?: SubmitGate;
+  /** False reads nothing: a catalog record has no process to ask for. */
+  readonly active?: boolean;
 }): SubmitStep | null {
   const { t } = useTranslation();
   // The list behind the drawer shows the new state at once (a record sent, withdrawn, approved), not at its next visit.
@@ -154,6 +134,7 @@ export function useSubmitStep({
   const navigate = useNavigate();
   const process = useListData<{ data: ProcessView }>(
     `documents/${encodeURIComponent(type)}/records/${encodeURIComponent(recordId)}/process`,
+    { active },
   );
   const [busy, setBusy] = useState<string | null>(null);
   // One operation key per click, reused by its retries, so a retried request changes nothing the second time; the
@@ -183,19 +164,19 @@ export function useSubmitStep({
   );
   if (!submit && !withdraw) return null;
 
-  async function fire(name: string): Promise<void> {
-    if (!view) return;
+  async function fire(name: string, version = view?.version): Promise<void> {
+    if (!view || version === undefined) return;
     setBusy(name);
     try {
       const path = `documents/${encodeURIComponent(type)}/records/${encodeURIComponent(recordId)}/transitions/${name}`;
       const note = name === 'submit' ? resendNote.get(recordId) : '';
       const json = {
-        expectVersion: view.version,
+        expectVersion: version,
         ...(note ? { reason: note.slice(0, 500) } : {}),
       };
       const sent = await submissions.run(
         'transition',
-        String(view.version),
+        String(version),
         { path, json },
         (key, signal) =>
           api
@@ -231,13 +212,10 @@ export function useSubmitStep({
       }
       toaster.show({
         type: 'success',
-        title: t(
+        title:
           name === 'withdraw'
-            ? 'approval.submit.withdrawn'
-            : view.submitLabel === 'confirm'
-              ? 'approval.submit.confirmed'
-              : 'approval.submit.submitted',
-        ),
+            ? t('approval.submit.withdrawn')
+            : sendWording(t, view.submitLabel, undefined, firstApprover).sent,
       });
       // A budget set to `Warn` lets the step through and tells the person who pressed it, once (ERPNext's msgprint); nothing is kept.
       for (const [index, notice] of sent.notices.entries()) {
@@ -315,14 +293,7 @@ export function useSubmitStep({
 
   const label =
     gate?.warningLabel ??
-    (firstApprover
-      ? t('docRoad.sendTo', { name: firstApprover })
-      : undefined) ??
-    t(
-      view.submitLabel === 'confirm'
-        ? 'approval.submit.confirm'
-        : 'approval.submit.submit',
-    );
+    sendWording(t, view.submitLabel, undefined, firstApprover).label;
   return {
     busy: busy !== null,
     canSubmit: Boolean(submit),
@@ -335,6 +306,12 @@ export function useSubmitStep({
         ? gate.before(() => fire('submit'))
         : void fire('submit'),
     withdraw: () => void fire('withdraw'),
+    sendSaved: async () => {
+      const now = await api.request<{ data: ProcessView }>({
+        path: `documents/${encodeURIComponent(type)}/records/${encodeURIComponent(recordId)}/process`,
+      });
+      await fire('submit', now.data.version);
+    },
   };
 }
 
@@ -356,7 +333,10 @@ export function ApprovalSubmitActions({
   const step = useSubmitStep({ type, recordId, onChanged, gate });
   if (!step) return null;
   return (
-    <div className={cn('flex flex-wrap items-center gap-2', className)}>
+    <div
+      data-slot='approval-submit'
+      className={cn('flex flex-wrap items-center gap-2', className)}
+    >
       {step.canWithdraw ? (
         <Button
           variant='outline'
@@ -370,7 +350,7 @@ export function ApprovalSubmitActions({
       ) : null}
       {step.canSubmit ? (
         <Button
-          variant={gate?.warningLabel ? 'outline' : 'default'}
+          variant={gate?.warningLabel || gate?.quiet ? 'outline' : 'default'}
           className='pointer-coarse:min-h-11'
           disabled={step.busy}
           onClick={step.send}

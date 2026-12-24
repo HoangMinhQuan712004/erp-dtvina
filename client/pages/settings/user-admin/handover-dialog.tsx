@@ -212,6 +212,13 @@ function PersonLeave({
         .map((person) => [person.id, person]),
     ).values(),
   ];
+  // A unit's own name may start with the word "Phòng" or "Tổ" already: the label says it once.
+  const headOf = (title: string): string => {
+    const team = /^tổ\s+/iu;
+    return team.test(title)
+      ? word('headTeam', { unit: title.replace(team, '') })
+      : word('head', { unit: title.replace(/^phòng\s+/iu, '') });
+  };
   const successorOf = (unit: OrgUnitRow): string => {
     const chosen = picked[unit.id];
     if (chosen) return chosen;
@@ -283,11 +290,11 @@ function PersonLeave({
             ? headed.map((unit) => (
                 <Row
                   key={unit.id}
-                  title={word('head', { unit: unit.title })}
+                  title={headOf(unit.title)}
                   note={word('headNote')}
                 >
                   <PersonSelect
-                    label={word('head', { unit: unit.title })}
+                    label={headOf(unit.title)}
                     value={successorOf(unit)}
                     people={members.get(unit.id) ?? []}
                     none={word('leaveEmpty')}

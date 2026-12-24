@@ -1,7 +1,9 @@
 /** The pictures of the Tài sản overview, generated from the approved mock (cu/k31.py); colours of the module are variables. */
 export const ASSET_ART: Readonly<
-  Record<'drafts' | 'places' | 'movements', string>
+  Record<'drafts' | 'places' | 'movements' | 'factory', string>
 > = {
+  factory:
+    '<svg aria-hidden="true" focusable="false" viewBox="0 0 48 48" stroke-linejoin="round" stroke-linecap="round"><ellipse cx="24" cy="44" rx="20" ry="2.500" fill="#0f172a" opacity=".08"/><path d="M11 8h7l1 18h-9z" fill="var(--mb-deep)"/><path d="M5 42V23l11 7v-7l11 7v-7l16 4v19z" fill="var(--mb-main)"/><rect x="11" y="33" width="6" height="5" rx="1" fill="#fff"/><rect x="20" y="33" width="6" height="5" rx="1" fill="#fff"/><rect x="30" y="30" width="9" height="12" fill="var(--mb-pale)"/><path d="M32 34h5M32 37h5" stroke="var(--mb-light)" stroke-width="1.500"/><path d="M19 6c2-2 4-2 6-4" stroke="var(--mb-light)" stroke-width="2" fill="none"/></svg>',
   drafts:
     '<svg aria-hidden="true" focusable="false" viewBox="0 0 96 96" fill="none" stroke-linejoin="round" stroke-linecap="round"><ellipse cx="48" cy="86" rx="40" ry="4" fill="#0f172a" opacity=".07"/><rect x="8" y="18" width="80" height="62" rx="9" fill="#fff" stroke="var(--mb-light)" stroke-width="2.500"/><path d="M8 27a9 9 0 0 1 9-9h62a9 9 0 0 1 9 9v7H8z" fill="var(--mb-main)"/><circle cx="19" cy="26" r="3" fill="#fff"/><path d="M28 26h22" stroke="#fff" stroke-width="4" opacity=".75"/><svg x="11" y="36" width="40" height="40" viewBox="0 0 64 64" fill="none"><rect x="4" y="40" width="56" height="11" rx="2" fill="#64748b"/><rect x="7" y="26" width="19" height="14" rx="2" fill="#94a3b8"/><rect x="26" y="30" width="16" height="7" fill="#cbd5e1"/><rect x="42" y="21" width="15" height="19" rx="2" fill="var(--mb-main)"/><path d="M11 13h11l-3 13h-5z" fill="#a78bfa"/><rect x="8" y="51" width="7" height="4" fill="#475569"/><rect x="49" y="51" width="7" height="4" fill="#475569"/></svg><path d="M58 47h20M58 57h20M58 67h11" stroke="var(--mb-light)" stroke-width="4"/></svg>',
   places:

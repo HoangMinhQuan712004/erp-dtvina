@@ -102,7 +102,7 @@ describe('a voucher seen without the price group', () => {
       ).status,
     ).toBe(200);
 
-    // The keeper: rows stay (the quantities are theirs) but every value is null.
+    // The keeper: rows stay (the quantities are theirs) but no value is sent at all (`withoutCost`).
     const seen = await call(keeper, `/purchasing/landedCosts/${id}/ledger`);
     expect(seen.status).toBe(200);
     const rows = (
@@ -110,9 +110,9 @@ describe('a voucher seen without the price group', () => {
     ).rows;
     expect(rows.length).toBe(fullRows.length);
     for (const row of rows) {
-      expect(row.stockValue).toBeNull();
-      expect(row.stockValueDifference).toBeNull();
-      expect(row.valuationRate).toBeNull();
+      expect(row).not.toHaveProperty('stockValue');
+      expect(row).not.toHaveProperty('stockValueDifference');
+      expect(row).not.toHaveProperty('valuationRate');
     }
     expect(JSON.stringify(seen.body)).not.toContain('50000');
 

@@ -72,11 +72,13 @@ export function usePayData(
   options: {
     readonly companyCurrency: string;
     readonly active: boolean;
+    /** A saved draft shows what it holds: an empty source stays empty, so that opening it changes nothing. */
+    readonly keepSource?: boolean;
     /** Takes what the screen fills by itself (the day's rate), which is no edit of the person. */
     readonly onFill?: (form: PayForm) => void;
   },
 ): PayData {
-  const { companyCurrency, active, onFill } = options;
+  const { companyCurrency, active, keepSource, onFill } = options;
   const api = useApiClient();
   const read = useListData<{ data: PayOpen }>(
     `purchasing/pay/open?supplier=${encodeURIComponent(form.supplier)}`,
@@ -100,7 +102,7 @@ export function usePayData(
   const [choice, setChoice] = useState<Choice>('week');
   // The source is chosen already when the screen opens: the company's first bank account, else cash.
   const wanted =
-    active && !form.source && listed?.length
+    active && !keepSource && !form.source && listed?.length
       ? (listed.find((one) => one.id !== 'cash')?.id ?? 'cash')
       : '';
   useEffect(() => {

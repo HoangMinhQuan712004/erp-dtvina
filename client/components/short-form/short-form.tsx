@@ -7,13 +7,16 @@ import {
   type ReactNode,
   useContext,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { cn } from 'cn';
 
 import { DateEmptyText } from '#components/date-empty-text';
 
 import { ShortScanContext } from './scan-context.js';
 
+import { PickerNoneContext } from '#components/picker-none';
 import { AboveBarContext } from './above-bar.js';
+import { ViewSlotsContext } from './view-slots.js';
 import './short-form.css';
 
 /**
@@ -95,8 +98,10 @@ export function ShortToolbar({
 }): ReactElement {
   return (
     <div data-short-toolbar>
-      {title ? <h3 data-short-title>{title}</h3> : null}
-      {count ? <span data-short-count>{count}</span> : null}
+      <div data-short-heading>
+        {title ? <h3 data-short-title>{title}</h3> : null}
+        {count ? <span data-short-count>{count}</span> : null}
+      </div>
       {tabs}
       <ShortScanContext.Provider value>
         <div data-short-actions>{children}</div>
@@ -254,6 +259,11 @@ export function ShortTotals({
   readonly after?: readonly (ShortTotal | false | null | undefined)[];
   readonly total: ShortTotal;
 }): ReactElement {
+  const { t } = useTranslation();
+  // On a phone's view of a record the total stands in the bar at the foot.
+  const foot = useContext(ViewSlotsContext)?.total;
+  const atFoot = (line: ReactElement): ReactNode =>
+    foot ? createPortal(line, foot) : line;
   const figures = (
     list: readonly (ShortTotal | false | null | undefined)[] | undefined,
   ): ReactNode =>
@@ -269,6 +279,7 @@ export function ShortTotals({
       ) : null,
     );
   return (
+    <PickerNoneContext value={t('shortForms.frame.noTax')}>
     <div data-short-totals data-slot={slot}>
       {figures(cells)}
       {middle ? (
@@ -277,25 +288,58 @@ export function ShortTotals({
         </div>
       ) : null}
       {figures(after)}
+      {atFoot(
       <div data-short-total data-short-grand data-row={total.key}>
-        <span data-short-total-label>{total.label}</span>
+        <span data-short-total-label>
+          {total.label}
+          {typeof total.label === 'string' &&
+          cells?.some((cell) => cell && cell.key === 'tax') ? (
+            <span data-phone-only>{t('shortForms.frame.withTax')}</span>
+          ) : null}
+        </span>
         <b data-slot='foot-total'>{total.value}</b>
-      </div>
+      </div>,
+      )}
     </div>
+    </PickerNoneContext>
   );
 }
 
 /** Under a phone, what the left column holds past the first facts is folded behind "Thông tin khác". */
+/** A note or a yes and no says nothing on the folded row of a phone. */
+const UNTOLD = /^(ghi chú|note|备注)|^(có|không|yes|no|是|否)$/iu;
+
+/** One fact on that row: a bare date is said with its label ("Giao 30/12/2026"), anything else as it is. */
+function foldedWords(value: Element): string {
+  const said = (value.firstChild?.textContent ?? '').trim();
+  let row = value.parentElement;
+  while (row && !row.querySelector('[data-short-info-label]'))
+    row = row.parentElement;
+  const label = (
+    row?.querySelector('[data-short-info-label]')?.textContent ?? ''
+  )
+    .replace(/\s*\*$/u, '')
+    .trim();
+  if (UNTOLD.test(said) || UNTOLD.test(label)) return '';
+  if (!/^\d{2}\/\d{2}\/\d{4}/u.test(said)) return said;
+  const word = label.replace(/^ngày\s+/iu, '');
+  return `${word.charAt(0).toLocaleUpperCase()}${word.slice(1)} ${said}`;
+}
+
 export function ShortMore({
   summary,
+  title,
 }: {
   readonly summary?: ReactNode;
+  /** On the view of a record under a phone, what the one folded row is called ("Thông tin đơn"). */
+  readonly title?: string;
 }): ReactElement {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   // Without its own words the row says what it holds: the labels of the rows folded behind it.
   const self = useRef<HTMLButtonElement>(null);
   const [held, setHeld] = useState('');
+  const [folded, setFolded] = useState('');
   useLayoutEffect(() => {
     const labels = [
       ...(self.current
@@ -305,8 +349,27 @@ export function ShortMore({
       const words = (label.textContent ?? '').replace(/\s*\*$/u, '').trim();
       return at ? words.charAt(0).toLocaleLowerCase() + words.slice(1) : words;
     });
+    // A view folds every fact: the row then says their values ("23/12/2026, Kho thành phẩm").
+    const view = self.current?.closest('[data-short-form="view"]');
+    const values = view
+      ? [
+          ...(self.current
+            ?.closest('[data-short-facts]')
+            ?.querySelectorAll('[data-view-value]') ?? []),
+        ].map(foldedWords)
+      : [];
+    setFolded(values.filter(Boolean).join(', '));
     setHeld(labels.join(', '));
-  }, [open]);
+    // A row with nothing behind it is not drawn (a form whose other facts are all out, or hidden by the type).
+    const left = self.current?.closest('[data-short-left]');
+    if (self.current)
+      self.current.hidden =
+        summary === undefined &&
+        !view &&
+        !left?.querySelector(
+          '[data-secondary], [data-short-party-extra], [data-short-party-rows], [data-slot="delivery-print"]',
+        );
+  }, [open, summary]);
   return (
     <button
       ref={self}
@@ -316,8 +379,27 @@ export function ShortMore({
       className={cn(open && 'is-open')}
       onClick={() => setOpen(!open)}
     >
-      <span data-short-info-label>{t('shortForms.frame.more')}</span>
-      <span data-short-more-value>{summary ?? held}</span>
+      {folded ? (
+        <>
+          <span data-short-info-label data-view-wide>
+            {t('shortForms.frame.more')}
+          </span>
+          <span data-short-info-label data-view-narrow>
+            {title ?? t('shortForms.view.info')}
+          </span>
+          <span data-short-more-value data-view-wide>
+            {summary ?? held}
+          </span>
+          <span data-short-more-value data-view-narrow>
+            {summary ?? folded}
+          </span>
+        </>
+      ) : (
+        <>
+          <span data-short-info-label>{t('shortForms.frame.more')}</span>
+          <span data-short-more-value>{summary ?? held}</span>
+        </>
+      )}
       <span aria-hidden data-short-chevron />
     </button>
   );

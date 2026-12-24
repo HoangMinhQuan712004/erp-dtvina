@@ -24,6 +24,7 @@ export function TimeInput({
   label,
   disabled,
   className,
+  placeholder = 'HH:MM',
 }: {
   readonly id?: string;
   readonly value: string;
@@ -31,6 +32,7 @@ export function TimeInput({
   readonly label: string;
   readonly disabled?: boolean;
   readonly className?: string;
+  readonly placeholder?: string;
 }): ReactElement {
   const { t } = useTranslation();
   const [typed, setTyped] = useState<string | undefined>();
@@ -44,7 +46,7 @@ export function TimeInput({
         inputMode='numeric'
         autoComplete='off'
         maxLength={5}
-        placeholder='HH:MM'
+        placeholder={placeholder}
         aria-label={label}
         aria-invalid={wrong || undefined}
         aria-describedby={wrong ? messageId : undefined}

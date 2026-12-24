@@ -10,11 +10,14 @@ import {
   installErrorReporter,
   type ErrorReporter,
 } from './lib/error-reporter.js';
+import { installRefusalMetadata } from './lib/refusal-metadata.js';
 import { rightRefusal, rightRefusalWords } from './lib/right-refusal.js';
 import { clockMessage } from './lib/server-clock.js';
 import { createToaster } from './lib/toaster.js';
 
 type ApiRequest = (options: never) => Promise<unknown>;
+
+installRefusalMetadata();
 
 // Application change (perf-client3, docs/design/perf-client.md): app-plugin-users' locale provider writes
 // `PUT i18n/locale` twice on every page load (its effect runs once when the identity is known and again when the

@@ -5,7 +5,7 @@ import type { ScreenConfig } from './types.js';
 /** What a route needs of a screen: where it lives and what it is called, no component (the screens load lazily). */
 export type ScreenStatic = Pick<
   ScreenConfig,
-  'key' | 'icon' | 'path' | 'routeName' | 'titleKey' | 'shortTitleKey' | 'text' | 'base'
+  'key' | 'icon' | 'path' | 'routeName' | 'titleKey' | 'shortTitleKey' | 'shortNewKey' | 'text' | 'base'
 >;
 
 type Loader = NonNullable<AppClientRouteDefinition['componentLoader']>;

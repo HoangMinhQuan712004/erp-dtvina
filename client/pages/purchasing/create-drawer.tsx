@@ -12,7 +12,9 @@ import {
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import {
+  approverOf,
   firstApproverOf,
+  sendWording,
   SendEstimateContext,
   useSendPreview,
 } from '#components/approval/send-preview';
@@ -58,6 +60,8 @@ export interface CreateFormProps {
   readonly draft: CatalogDraft;
   readonly onChange: (draft: CatalogDraft) => void;
   readonly problems: Readonly<Record<string, string>>;
+  /** Head values the form fills in by itself: part of the document as it opened, so not counted as typed work. */
+  readonly onFill: (values: Readonly<Record<string, string>>) => void;
   readonly bar: {
     readonly onSave: () => void;
     readonly busy: boolean;
@@ -88,7 +92,7 @@ function withFirstRows(
 }
 
 /** A component of its own: the drawer's buttons are read inside `RouteDrawer`, never by the component that draws it. */
-function CreateHead({
+export function CreateHead({
   icon: Icon,
   eyebrow,
   title,
@@ -258,7 +262,12 @@ export function PurchaseCreateDrawer({
   const [started, setStarted] = useState<CatalogDraft>();
   // Kept from the first read: the page builds it anew on every draw, with the clock in it.
   if (initialDraft && !started) setStarted(initialDraft);
-  const base = initialDraft
+  const [fills, setFills] = useState<Readonly<Record<string, string>>>({});
+  const filled = (from: CatalogDraft): CatalogDraft => ({
+    ...from,
+    values: { ...from.values, ...fills },
+  });
+  const opened = initialDraft
     ? description
       ? started
       : undefined
@@ -269,22 +278,26 @@ export function PurchaseCreateDrawer({
           ? withFirstRows(draftOf(description, initial), description)
           : undefined
       : undefined;
+  const base = opened && filled(opened);
   const draft = typed ?? base;
   // "Gửi đi sẽ qua ai": asked again when a header value or what the lines add up to changes.
   const [estimate, setEstimate] = useState<Readonly<Record<string, number>>>();
   const header = useMemo(() => {
     if (description?.submitLabel !== 'submit' || !draft) return undefined;
-    const { lines: _lines, ...values } = createBody(
-      description,
-      draft,
-    ) as Record<string, unknown>;
-    return { ...values, ...estimate };
+    return { ...createBody(description, draft).values, ...estimate };
   }, [description, draft, estimate]);
   const preview = useSendPreview(typeKey, header);
   const approver = firstApproverOf(preview);
-  const sendName = approver
-    ? t('docRoad.sendTo', { name: approver })
-    : undefined;
+  // A page's own words stand ("Trả hàng"); the general send words, its own or ours, follow the road these values take.
+  const generic =
+    confirm?.label === t('approval.submit.submit') ||
+    confirm?.label === t('approval.submit.confirm');
+  const sendName =
+    confirm && !(generic && preview)
+      ? approver
+        ? t('docRoad.sendTo', { name: approver })
+        : undefined
+      : sendWording(t, description?.submitLabel, preview).label;
   const edited = draft && base ? editedCells(base, draft) : 0;
   const dirty = typed !== undefined && edited > 0;
   const leave = usePageLeave(dirty && !busy, busy, () => setTyped(undefined), {
@@ -368,6 +381,10 @@ export function PurchaseCreateDrawer({
       }>({ path: `${record}/process` });
       const path = `${record}/transitions/submit`;
       const json = { expectVersion: data.version };
+      const asked =
+        data.submitLabel === 'submit'
+          ? await approverOf(api, typeKey, id)
+          : null;
       await step.run({ path, body: json }, (key, signal) =>
         api
           .request({
@@ -382,11 +399,7 @@ export function PurchaseCreateDrawer({
       announceDataChange({ scopes: [`documents/${typeKey}`] });
       toaster.show({
         type: 'success',
-        title: t(
-          data.submitLabel === 'confirm'
-            ? 'approval.submit.confirmed'
-            : 'approval.submit.submitted',
-        ),
+        title: sendWording(t, data.submitLabel, undefined, asked).sent,
       });
       return true;
     } catch (error) {
@@ -446,11 +459,13 @@ export function PurchaseCreateDrawer({
               <Button
                 type='button'
                 className='pointer-coarse:min-h-11'
-                disabled={busy || sendAction.disabled}
+                disabled={busy || sendAction.disabled || preview?.blocked}
                 onClick={() => void submit(true)}
               >
                 <Send data-icon='inline-start' />
-                {sendName ?? sendAction.label}
+                {preview?.blocked
+                  ? t('docRoad.cannotSend')
+                  : (sendName ?? sendAction.label)}
               </Button>
             ) : null
           }
@@ -488,7 +503,21 @@ export function PurchaseCreateDrawer({
                   params.get('workItem') ? (
                     <WorkFormBar itemId={params.get('workItem')!} />
                   ) : preview ? (
-                    <SendStrip preview={preview} />
+                    <SendStrip
+                      preview={preview}
+                      send={
+                        sendAction && !headAction
+                          ? {
+                              label: preview.blocked
+                                ? t('docRoad.cannotSend')
+                                : (sendName ?? sendAction.label),
+                              disabled:
+                                busy || sendAction.disabled || preview.blocked,
+                              onSelect: () => void submit(true),
+                            }
+                          : undefined
+                      }
+                    />
                   ) : null
                 }
               >
@@ -500,6 +529,16 @@ export function PurchaseCreateDrawer({
                     setProblems({});
                   }}
                   problems={problems}
+                  onFill={(patch) => {
+                    setFills((held) => ({ ...held, ...patch }));
+                    setTyped(
+                      (held) =>
+                        held && {
+                          ...held,
+                          values: { ...held.values, ...patch },
+                        },
+                    );
+                  }}
                   bar={{
                     send:
                       sendInBar && sendAction

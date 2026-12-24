@@ -2,15 +2,18 @@
  * "Thêm người" as rows on the list itself (mock `mo-them-nguoi`, `fullEntry` off): several people typed one under the
  * other, then added at once. "Đặt mật khẩu luôn" creates the accounts (the same calls the create form makes) and shows
  * each password once; "Gửi lời mời qua email" sends invitations, which carry an email and a role only, so the name,
- * unit and seat are not asked there.
+ * unit and seat are not asked there. On a wide screen the drafts are the first rows of the table itself, the bar with
+ * the count at the bottom; `children` draws the table with them.
  */
 import { useApiClient, useSubmission } from '@nocobase/app-client';
 import { UsersClient } from '@nocobase/app-plugin-users/client/user-client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
-import { Plus, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 
-import { usePhone } from '#components/list-toolbar/use-phone';
+import type { DataTableLine } from '#components/data-table/report-lines';
+
+import { useBelowXl } from '#components/list-toolbar/use-phone';
 import { Button } from '#components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '#components/ui/dialog';
 import { Input } from '#components/ui/input';
@@ -44,6 +47,9 @@ interface Made {
   readonly password?: string;
   readonly problem?: string;
 }
+
+/** A line the server refused: nothing was created for it. */
+const failed = (row: Made): boolean => Boolean(row.problem) && !row.password;
 
 const blank = (key: number): Draft => ({
   key,
@@ -110,12 +116,18 @@ function Field({
 }
 
 export function NewPeople({
+  active,
+  children,
   canInvite,
   canCreate,
   onClose,
   onAdded,
   onFullForm,
 }: {
+  /** "Thêm người" is open. */
+  readonly active: boolean;
+  /** The table of people, given the draft rows to draw above its own. */
+  readonly children: (lines: readonly DataTableLine[]) => ReactNode;
   readonly canInvite: boolean;
   readonly canCreate: boolean;
   readonly onClose: () => void;
@@ -126,9 +138,12 @@ export function NewPeople({
   const api = useApiClient();
   const submission = useSubmission();
   const { locale } = useLocale();
-  const phone = usePhone();
+  // Below `xl` the list under the drafts is cards, where a row of boxes does not exist: a tablet takes the phone's screen.
+  const phone = useBelowXl();
   const roles = useRoleCatalog();
-  const units = useSettingsData<{ data: readonly OrgUnitRow[] }>('org/units');
+  const units = useSettingsData<{ data: readonly OrgUnitRow[] }>('org/units', {
+    active,
+  });
   const client = useMemo(() => new UsersClient(api), [api]);
   const [rows, setRows] = useState<readonly Draft[]>([blank(1)]);
   const [way, setWay] = useState<Way>(canCreate ? 'password' : 'invite');
@@ -251,8 +266,12 @@ export function NewPeople({
                 : { problem: word('notInvited') }),
             });
         }
-      setMade((old) => [...(old ?? []), ...done]);
-      setGoing(more);
+      // Nobody was added (the server refused every line): the lines stay as typed, with the reason above them, so the
+      // role can be changed and the same button pressed again.
+      const none = done.every(failed);
+      setMade((old) => [...(old?.every(failed) ? [] : (old ?? [])), ...done]);
+      setGoing(more || none);
+      if (none) return;
       if (more) {
         const last = filled.at(-1)!;
         setRows([
@@ -274,7 +293,9 @@ export function NewPeople({
 
   const results = made ? (
     <>
-      <p className='text-sm font-semibold'>{word(`done.${way}`)}</p>
+      <p className='text-sm font-semibold'>
+        {word(made.every(failed) ? 'noneAdded' : `done.${way}`)}
+      </p>
       <ul className='flex flex-col gap-1 text-sm'>
         {made.map((row) => (
           <li key={row.email} className='flex flex-wrap gap-x-4'>
@@ -297,7 +318,7 @@ export function NewPeople({
       <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
         <DialogContent
           showCloseButton={false}
-          className='flex h-dvh max-h-none w-screen max-w-none flex-col gap-3 rounded-none p-3 ring-0'
+          className='flex h-dvh max-h-none w-screen max-w-none flex-col sm:max-w-none gap-3 rounded-none p-3 ring-0 md:px-[max(0.75rem,calc(50%-24rem))]'
         >
           <div className='-mx-3 -mt-1 flex items-center gap-2 border-b px-2 pb-2'>
             <Button
@@ -322,14 +343,35 @@ export function NewPeople({
   const label = (key: string): string | undefined =>
     phone ? word(key) : undefined;
 
+  // Closing forgets what was typed: the next "Thêm người" starts empty.
+  const [wasActive, setWasActive] = useState(active);
+  if (active !== wasActive) {
+    setWasActive(active);
+    if (active) {
+      setRows([blank(1)]);
+      setMade(undefined);
+      setGoing(false);
+      setTried(false);
+      setError(undefined);
+      // The rights are known by now, not when the page was first drawn.
+      setWay(canCreate ? 'password' : 'invite');
+    }
+  }
+  if (!active) return <>{children([])}</>;
+
   if (made && !going)
-    return screen(
-      <section className='flex flex-col gap-2 rounded-lg border p-3'>
-        {results}
-        <Button variant='outline' className='self-start' onClick={onClose}>
-          {word('close')}
-        </Button>
-      </section>,
+    return (
+      <>
+        {screen(
+          <section className='flex flex-col gap-2 rounded-lg border p-3'>
+            {results}
+            <Button variant='outline' className='self-start' onClick={onClose}>
+              {word('close')}
+            </Button>
+          </section>,
+        )}
+        {children([])}
+      </>
     );
 
   const unitOptions = (units.data?.data ?? [])
@@ -372,165 +414,235 @@ export function NewPeople({
       </div>
     ) : null;
 
-  return screen(
-    <section
-      aria-label={word('title')}
-      className={
-        phone
-          ? 'flex min-h-0 flex-1 flex-col gap-3'
-          : 'flex flex-col gap-3 rounded-lg border bg-muted/40 p-3'
+  const nameBox = (row: Draft): ReactElement => (
+    <Input
+      autoFocus
+      aria-label={word('name')}
+      placeholder={word('name')}
+      disabled={busy || way === 'invite'}
+      aria-invalid={
+        tried && way === 'password' && !row.name.trim() && !!row.email
       }
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
-          event.preventDefault();
-          another();
-        }
-      }}
+      value={way === 'invite' ? '' : row.name}
+      onChange={(event) => change(row.key, { name: event.target.value })}
+    />
+  );
+  const emailBox = (row: Draft): ReactElement => (
+    <Input
+      type='email'
+      aria-label={word('email')}
+      placeholder={word('email')}
+      disabled={busy}
+      aria-invalid={
+        tried && !!(row.name || row.email) && !EMAIL.test(row.email.trim())
+      }
+      value={row.email}
+      onChange={(event) => change(row.key, { email: event.target.value })}
+    />
+  );
+  const pick = (
+    row: Draft,
+    field: 'unit' | 'position' | 'role',
+    options: readonly { value: string; label: string }[],
+  ): ReactElement => (
+    <Pick
+      label={word(field)}
+      value={row[field]}
+      options={options}
+      onChange={(next) => change(row.key, { [field]: next })}
+    />
+  );
+  const removeButton = (row: Draft): ReactElement => (
+    <Button
+      variant='ghost'
+      size='icon'
+      aria-label={word('remove')}
+      disabled={busy}
+      onClick={() =>
+        rows.length > 1
+          ? setRows((old) => old.filter((item) => item.key !== row.key))
+          : onClose()
+      }
     >
-      {results ? (
-        <div className='flex flex-col gap-2 rounded-lg border bg-background p-3'>
-          {results}
-        </div>
-      ) : null}
-      <div className={phone ? 'flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto' : 'contents'}>
-      {rows.map((row) => (
-        <div
-          key={row.key}
-          className={
-            phone
-              ? 'grid grid-cols-2 content-start gap-3 border-b pb-3 last:border-b-0 last:pb-0 [&>*]:col-span-2 [&>.half]:col-span-1'
-              : 'grid gap-2 border-b pb-3 last:border-b-0 last:pb-0 md:grid-cols-[1fr_1fr_1fr_9rem_1fr] md:border-b-0 md:pb-0'
-          }
-        >
-          <Field label={label('name')}>
-            <div className='flex min-w-0 items-center gap-1'>
-              <Input
-                autoFocus
-                aria-label={word('name')}
-                placeholder={word('name')}
-                disabled={busy || way === 'invite'}
-                aria-invalid={
-                  tried && way === 'password' && !row.name.trim() && !!row.email
-                }
-                value={way === 'invite' ? '' : row.name}
-                onChange={(event) => change(row.key, { name: event.target.value })}
-              />
-              {rows.length > 1 ? (
-                <Button
-                  variant='ghost'
-                  size='icon'
-                  aria-label={word('remove')}
-                  disabled={busy}
-                  onClick={() =>
-                    setRows((old) =>
-                      old.filter((item) => item.key !== row.key),
-                    )
-                  }
-                >
-                  <X aria-hidden />
-                </Button>
-              ) : null}
-            </div>
-          </Field>
-          <Field label={label('email')}>
-          <Input
-            type='email'
-            aria-label={word('email')}
-            placeholder={word('email')}
-            disabled={busy}
-            aria-invalid={
-              tried &&
-              !!(row.name || row.email) &&
-              !EMAIL.test(row.email.trim())
-            }
-            value={row.email}
-            onChange={(event) => change(row.key, { email: event.target.value })}
-          />
-          </Field>
-          {way === 'password' ? (
-            <>
-<Field label={label('unit')}>
-              <Pick
-                label={word('unit')}
-                value={row.unit}
-                options={unitOptions}
-                onChange={(unit) => change(row.key, { unit })}
-              />
-</Field>
-<Field label={label('position')} half>
-              <Pick
-                label={word('position')}
-                value={row.position}
-                options={positions}
-                onChange={(position) => change(row.key, { position })}
-              />
-</Field>
-            </>
-          ) : (
-            <p className='self-center text-xs text-muted-foreground md:col-span-2'>
-              {word('inviteOnly')}
-            </p>
-          )}
-<Field label={label('role')} half>
-          <Pick
-            label={word('role')}
-            value={row.role}
-            options={roleOptions}
-            onChange={(role) => change(row.key, { role })}
-          />
-</Field>
-        </div>
-      ))}
-      <div className='flex flex-wrap items-center gap-2'>
-        <Button variant='ghost' size='sm' disabled={busy} onClick={another}>
-          <Plus aria-hidden />
-          {word('another')}
-        </Button>
-        <Button variant='link' size='sm' onClick={onFullForm}>
-          {word('fullForm')}
-        </Button>
-      </div>
-      {phone ? toggle : null}
+      <X aria-hidden />
+    </Button>
+  );
+  const enter = (event: React.KeyboardEvent): void => {
+    if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
+      event.preventDefault();
+      another();
+    }
+  };
+  const problems = (
+    <>
       {error ? <SettingsError error={error} inline /> : null}
       {tried && filled.some(wrong) ? (
         <p role='alert' className='text-sm text-destructive'>
           {word('fill')}
         </p>
       ) : null}
-      </div>
-      <div className='flex flex-wrap items-center gap-3 border-t pt-3'>
-        {phone ? null : (
-          <p className='text-sm font-semibold'>
-            {word('count', { count: filled.length })}
-          </p>
-        )}
-        {phone ? null : toggle}
-        {phone ? null : <span className='flex-1' />}
-        {phone ? null : (
-          <Button variant='outline' disabled={busy} onClick={onClose}>
-            {word('discard')}
-          </Button>
-        )}
+    </>
+  );
+  const addButtons = (
+    <>
+      {/* On a wide screen the rows stay open and Enter adds the next one (mock `mo-them-nguoi`). */}
+      {phone ? (
         <Button
           variant='outline'
-          className={phone ? 'h-11 flex-1' : undefined}
+          className='h-11 flex-1'
           disabled={busy || !filled.length}
           onClick={() => void add(true)}
         >
           {word('addMore')}
         </Button>
-        <Button
-          className={phone ? 'h-11 flex-1' : undefined}
-          disabled={busy || !filled.length}
-          onClick={() => void add()}
+      ) : null}
+      <Button
+        className={phone ? 'h-11 flex-1' : undefined}
+        disabled={busy || !filled.length}
+        onClick={() => void add()}
+      >
+        {phone && filled.length < 2
+          ? word('addOne')
+          : filled.length
+            ? word('add', { count: filled.length })
+            : word('title')}
+      </Button>
+    </>
+  );
+
+  if (!phone) {
+    const unitName = (id: string): string =>
+      unitOptions.find((unit) => unit.value === id)?.label ?? '';
+    const lines = rows.map((row, index): DataTableLine => {
+      // A draft cell is as wide as the column of saved rows under it, so typing a new person does not widen the table
+      // (mock `mo-them-nguoi`).
+      const cell = (width: string, content: ReactNode): ReactElement => (
+        <div className={width} onKeyDown={enter}>
+          {content}
+        </div>
+      );
+      return {
+        key: `new:${row.key}`,
+        cells: {
+          name: cell(
+            'w-full min-w-56',
+            <div className='flex min-w-0 items-center gap-2 *:w-0 *:flex-1'>
+              {nameBox(row)}
+              {emailBox(row)}
+            </div>,
+          ),
+          ...(way === 'password'
+            ? {
+                primaryUnit: cell('w-full min-w-28', pick(row, 'unit', unitOptions)),
+                position: cell('w-full min-w-28', pick(row, 'position', positions)),
+              }
+            : {}),
+          roles: cell('w-full min-w-28', pick(row, 'role', roleOptions)),
+          openWork: (
+            <span className='block w-full min-w-0 text-xs whitespace-normal text-muted-foreground'>
+              {way === 'invite'
+                ? word('inviteOnly')
+                : index === rows.length - 1
+                  ? word('enterMore')
+                  : row.unit && !row.role
+                    ? word('fromUnit', { unit: unitName(row.unit) })
+                    : null}
+            </span>
+          ),
+          actions: removeButton(row),
+        },
+      };
+    });
+    return (
+      <>
+        {results ? (
+          <div className='flex flex-col gap-2 rounded-lg border p-3'>
+            {results}
+          </div>
+        ) : null}
+        {children(lines)}
+        <section
+          aria-label={word('title')}
+          className='sticky bottom-3 z-30 flex flex-wrap items-center gap-3 rounded-lg border bg-card p-3 shadow-lg'
         >
-          {phone && filled.length < 2
-            ? word('addOne')
-            : filled.length
-              ? word('add', { count: filled.length })
-              : word('title')}
-        </Button>
+          <p className='text-sm font-semibold'>
+            {word('count', { count: filled.length })}
+          </p>
+          {toggle}
+          <Button variant='link' size='sm' onClick={onFullForm}>
+            {word('fullForm')}
+          </Button>
+          {problems}
+          <span className='flex-1' />
+          <Button variant='outline' disabled={busy} onClick={onClose}>
+            {word('discard')}
+          </Button>
+          {addButtons}
+        </section>
+      </>
+    );
+  }
+
+  const phoneScreen = screen(
+    <section
+      aria-label={word('title')}
+      className='flex min-h-0 flex-1 flex-col gap-3'
+      onKeyDown={enter}
+    >
+      {results ? (
+        <div className='flex flex-col gap-2 rounded-lg border bg-background p-3'>
+          {results}
+        </div>
+      ) : null}
+      <div className='flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto'>
+        {rows.map((row) => (
+          <div
+            key={row.key}
+            className='grid grid-cols-2 content-start gap-3 border-b pb-3 last:border-b-0 last:pb-0 [&>*]:col-span-2 md:[&>*]:col-span-1 [&>.half]:col-span-1'
+          >
+            <Field label={label('name')}>
+              <div className='flex min-w-0 items-center gap-1'>
+                {nameBox(row)}
+                {rows.length > 1 ? removeButton(row) : null}
+              </div>
+            </Field>
+            <Field label={label('email')}>{emailBox(row)}</Field>
+            {way === 'password' ? (
+              <>
+                <Field label={label('unit')}>
+                  {pick(row, 'unit', unitOptions)}
+                </Field>
+                <Field label={label('position')} half>
+                  {pick(row, 'position', positions)}
+                </Field>
+              </>
+            ) : (
+              <p className='self-center text-xs text-muted-foreground'>
+                {word('inviteOnly')}
+              </p>
+            )}
+            <Field label={label('role')} half>
+              {pick(row, 'role', roleOptions)}
+            </Field>
+          </div>
+        ))}
+        <div className='flex flex-wrap items-center gap-2'>
+          <Button variant='link' size='sm' onClick={onFullForm}>
+            {word('fullForm')}
+          </Button>
+        </div>
+        {toggle}
+        {problems}
+      </div>
+      <div className='flex flex-wrap items-center gap-3 border-t pt-3'>
+        {addButtons}
       </div>
     </section>
+  );
+  return (
+    <>
+      {phoneScreen}
+      {children([])}
+    </>
   );
 }

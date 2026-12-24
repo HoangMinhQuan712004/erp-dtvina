@@ -29,17 +29,26 @@ import { resendNote } from './resend-note.js';
 import type { StepState } from './step-state.js';
 import { StepStrip, type StripCell } from './step-strip.js';
 
-function useWhen(): (at: string | null) => string {
+/**
+ * When something happened on the road: today only the time, another day its date ("23/12"); `full` keeps both, for the
+ * history.
+ */
+function useWhen(): (at: string | null, full?: boolean) => string {
   const { i18n } = useTranslation();
-  return (at) =>
-    at
-      ? new Intl.DateTimeFormat(i18n.language, {
-          day: '2-digit',
-          month: '2-digit',
-          hour: '2-digit',
-          minute: '2-digit',
-        }).format(new Date(at))
-      : '';
+  const part = (options: Intl.DateTimeFormatOptions, date: Date) =>
+    new Intl.DateTimeFormat(i18n.language, options).format(date);
+  return (at, full) => {
+    if (!at) return '';
+    const date = new Date(at);
+    const time = part({ hour: '2-digit', minute: '2-digit' }, date);
+    // Vietnamese writes a day and month with a hyphen on its own; the app writes 23/12.
+    const day = part({ day: '2-digit', month: '2-digit' }, date).replace(
+      '-',
+      '/',
+    );
+    if (date.toDateString() === new Date().toDateString()) return time;
+    return full ? `${day} ${time}` : day;
+  };
 }
 
 /** A stored value as text: a number or words; anything else says nothing. */
@@ -83,10 +92,14 @@ function useBoxes(road: DocumentRoad): Box[] {
       word:
         round.round > 1
           ? t('docRoad.times', { count: round.round })
-          : when(round.submittedAt),
+          : t('docRoad.sentAt', { time: when(round.submittedAt) }),
       person: round.submitter,
       name: round.submitter?.name ?? '',
-      note: t('docRoad.sentAt', { time: when(round.submittedAt) }),
+      // The corner already says when; a later round says it here, the corner holding the round.
+      note:
+        round.round > 1
+          ? t('docRoad.sentAt', { time: when(round.submittedAt) })
+          : '',
       state: 'done',
     },
     ...round.levels.map((level): Box => {
@@ -109,7 +122,8 @@ function useBoxes(road: DocumentRoad): Box[] {
                   : '',
         person,
         name: person?.name ?? level.title,
-        note: at ? when(at) : '',
+        // "Duyệt 09:52" already says the time.
+        note: at && state !== 'done' ? when(at) : '',
         state,
       };
     }),
@@ -237,7 +251,8 @@ export function RoadTab({
   return (
     <div data-slot='road-tab' className='grid min-w-0 gap-4'>
       {boxes.length ? (
-        <div className='rounded-xl border bg-card p-3'>
+        // A phone draws the cards straight on the page (dv-q12).
+        <div className='rounded-xl border bg-card p-3 max-sm:border-0 max-sm:bg-transparent max-sm:p-0'>
           <RoadDiagram
             type={type}
             graph={road.rounds[0]?.graph}
@@ -297,7 +312,7 @@ export function RoadTab({
               {events.map((event) => (
                 <tr key={event.key} className='border-t'>
                   <td className='border-r px-3 py-2 whitespace-nowrap text-muted-foreground'>
-                    {when(event.at)}
+                    {when(event.at, true)}
                   </td>
                   <td className='border-r px-3 py-2'>
                     <span className='flex items-center gap-2'>

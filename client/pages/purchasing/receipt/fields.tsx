@@ -1,4 +1,5 @@
 import { useApiClient } from '@nocobase/app-client';
+import { useMediaQuery } from '#components/list-detail/layout';
 import { BarcodeTag } from '#components/barcode-tag';
 import { ScanInput } from '#components/scan-input';
 import {
@@ -26,6 +27,7 @@ import {
 } from 'react';
 import { Link } from 'react-router';
 
+import { useBuyingPrices } from '../use-buying-prices.js';
 import { ReceiptAssetCards } from './asset-cards.js';
 import { cn } from 'cn';
 
@@ -184,6 +186,7 @@ export function ReceiptFields({
   const defaults = usePurchaseDefaults();
   const manyCurrencies = useManyCurrencies(defaults.companyCurrency);
   const warehouses = useCatalogRows('warehouse');
+  const phone = useMediaQuery('(max-width: 639px)');
   const uoms = useCatalogRows('uom');
   const roles = useRoleNames().data?.data;
   const title = useTitle();
@@ -271,6 +274,23 @@ export function ReceiptFields({
       ...latest(),
       lines: { ...latest().lines, items: next },
     });
+
+  // The price of a line's item on a receipt made with no order, as the save would put it.
+  useBuyingPrices({
+    active: short && live && prices,
+    type: 'receipt',
+    supplier: values.supplier ?? '',
+    priceList: values.buyingPriceList ?? '',
+    currency: values.currency ?? '',
+    conversionRate: values.conversionRate ?? '',
+    rows: items,
+    patchRow: (key, change) =>
+      setRows(
+        (latest().lines.items ?? []).map((row) =>
+          row.key === key ? { ...row, values: change(row.values) } : row,
+        ),
+      ),
+  });
 
   /** The common warehouse changed: the lines that followed it keep following it. */
   const pickHeadWarehouse = (id: string): void => {
@@ -1511,10 +1531,15 @@ export function ReceiptFields({
         <TimeInput
           id={fieldId(idPrefix, 'postingTime')}
           label={t('purchasingScreens.receipt.time')}
+          placeholder={recordId ? t('receiptShort.timeNow') : undefined}
           // 3.5rem, not the usual 4rem: in a head of three columns at 768 the day beside it is no longer cut. The short
           // form has the room for every digit (the owner saw "16:5").
-          className={short ? 'w-[4.625rem]' : 'w-14'}
-          value={(values.postingTime ?? '').slice(0, 5) || nowTime}
+          className={
+            short ? 'w-[4.625rem] placeholder:text-12' : 'w-14 placeholder:text-12'
+          }
+          value={
+              (values.postingTime ?? '').slice(0, 5) || (recordId ? '' : nowTime)
+            }
           onChange={(next) => {
             setValue('postingTime', next);
             setValue('setPostingTime', 'true');
@@ -1954,7 +1979,33 @@ export function ReceiptFields({
     };
     const framedColumns = order.flatMap((key): DocLineColumn[] => {
       const column = columns.find((one) => one.key === key);
-      return column ? [{ ...column, width: widths[key] ?? column.width }] : [];
+      if (!column) return [];
+      // While every line goes to the receipt's warehouse, its column waits in "Column settings"; a phone keeps it.
+      const followsHead =
+        !phone &&
+        key === 'warehouse' &&
+        // With a machine the column also says where the machine goes: it stays.
+        !showAsset &&
+        !items.some(
+          (row) =>
+            row.values.warehouse &&
+            row.values.warehouse !== values.setWarehouse,
+        );
+      // The reason of a refused quantity has nothing to say until something is refused.
+      const noneRefused =
+        !phone &&
+        key === 'reason' &&
+        !items.some(
+          (row) => row.values.reason || Number(row.values.rejectedQty) > 0,
+        );
+      return [
+        {
+          ...column,
+          width: widths[key] ?? column.width,
+          defaultHidden: followsHead || noneRefused || column.defaultHidden,
+          quietWhenHidden: followsHead || noneRefused,
+        },
+      ];
     });
     const supplierFact = facts?.find((item) => item.key === 'supplier');
     const warehouseFact = facts?.find((item) => item.key === 'warehouse');
@@ -1969,8 +2020,12 @@ export function ReceiptFields({
       (row) => numberOf(row.values.rejectedQty) > 0,
     ).length;
     const missing = linkedLines.length - coveredLines.length;
+    const machineLines = showAsset ? filled.filter(isAssetRow).length : 0;
     const count = [
       t('shortForms.frame.items', { count: filled.length }),
+      machineLines
+        ? t('receiptShort.machineItems', { count: machineLines })
+        : '',
       fromOrder && missing > 0
         ? t('shortForms.receipt.stillShort', { count: missing })
         : !fromOrder && rejected > 0
@@ -2102,7 +2157,13 @@ export function ReceiptFields({
                     <TimeInput
                       id={fieldId(idPrefix, 'postingTime')}
                       label={t('purchasingScreens.receipt.time')}
-                      value={(values.postingTime ?? '').slice(0, 5) || nowTime}
+                      placeholder={
+                        recordId ? t('receiptShort.timeNow') : undefined
+                      }
+                      value={
+                        (values.postingTime ?? '').slice(0, 5) ||
+                        (recordId ? '' : nowTime)
+                      }
                       onChange={(next) => {
                         setValue('postingTime', next);
                         setValue('setPostingTime', 'true');

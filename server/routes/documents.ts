@@ -764,7 +764,7 @@ export const documentRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         const { type, id } = context.req.valid('param');
         const record = await translate(() =>
-          documents().get(callerOf(context), type, id, { names: true }),
+          documents().get(callerOf(context), type, id),
         );
         return context.json({
           data: record,

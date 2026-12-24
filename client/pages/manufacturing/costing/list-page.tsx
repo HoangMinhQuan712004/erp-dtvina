@@ -139,7 +139,6 @@ export function CostingListPage(): ReactElement {
     header: (
       <PageHeader
         title={t('manufacturingScreens.costing.title')}
-        description={t('manufacturingScreens.costing.listHint')}
         icon={Calculator}
         tone='orange'
         primaryAction={
@@ -147,7 +146,9 @@ export function CostingListPage(): ReactElement {
             ? {
                 label: t('manufacturingScreens.costing.new'),
                 icon: Plus,
-                render: <Link to={{ pathname: `${COSTING_PATH}/new`, search }} />,
+                render: (
+                  <Link to={{ pathname: `${COSTING_PATH}/new`, search }} />
+                ),
               }
             : undefined
         }

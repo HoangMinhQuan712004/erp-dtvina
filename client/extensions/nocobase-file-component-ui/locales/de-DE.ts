@@ -18,6 +18,7 @@ const messages = {
   pdfPreviewMarkup: 'Die Datei URL gab HTML oder XML statt einer PDF zurück.',
   previewFailed: 'Die Dateivorschau konnte nicht geladen werden.',
   'files.empty': 'Keine Akten.',
+  'files.openTab': 'In neuem Tab öffnen',
   'files.preview': 'Vorschau',
   'files.download': 'Herunterladen',
   'files.remove': 'Entfernen',

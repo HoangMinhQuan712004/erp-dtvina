@@ -14,6 +14,7 @@ import {
   type PayOpen,
   type PayPreview,
   type PaySource,
+  withoutSettled,
 } from './model.js';
 
 export type Choice = 'overdue' | 'week' | 'all' | '';
@@ -43,6 +44,8 @@ export interface PayData {
   readonly sources: readonly PaySource[];
   readonly preview: PayPreview | undefined;
   readonly failed: unknown;
+  /** Rows of the form that no longer stand and were taken out: their ids. */
+  readonly gone: readonly string[];
   /** The currency of the debts being paid. */
   readonly currency: string;
   /** The currency the money leaves in. */
@@ -95,6 +98,20 @@ export function usePayData(
     latest.current = form;
   });
   const [choice, setChoice] = useState<Choice>('week');
+  // Only against figures just read: a remembered answer may not know a voucher made since.
+  const settled =
+    active && open && !read.loading && !read.error
+      ? withoutSettled(form, open)
+      : null;
+  const [gone, setGone] = useState<readonly string[]>([]);
+  const settledKey = settled?.gone.join(',') ?? '';
+  // Kept while rendering: once the rows are out of the form there is nothing left to say which they were.
+  if (settled && settledKey !== gone.join(',')) setGone(settled.gone);
+  useEffect(() => {
+    if (!settled) return;
+    (onFill ?? onChange)(settled.form);
+    // eslint-disable-next-line react-hooks/exhaustive-deps, @eslint-react/exhaustive-deps -- once per set of rows gone; the callbacks are new on every render
+  }, [settledKey]);
   // The first bank account, else the cash; money paid back starts in the cash. A source chosen stays.
   const fallback =
     form.mode === 'refund'
@@ -160,7 +177,7 @@ export function usePayData(
       .request<{ data: PayPreview }>({
         path: 'sales/collect/preview',
         method: 'POST',
-        json: JSON.parse(body),
+        json: JSON.parse(body) as unknown,
         signal: request.signal,
       })
       .then((answer) => setPreview({ body, data: answer.data }))
@@ -201,6 +218,7 @@ export function usePayData(
     sources,
     preview: body === 'null' ? undefined : preview.data,
     failed: read.error ?? preview.error,
+    gone: form.customer ? gone : [],
     currency,
     sourceCurrency,
     foreign: currency !== companyCurrency,

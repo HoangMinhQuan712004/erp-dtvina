@@ -120,9 +120,17 @@ export const returns = {
     noMatch: 'No document matches.',
     showMore: 'Show more',
   },
-  status: { draft: 'Draft', review: 'In review', cancelled: 'Cancelled' },
+  status: {
+    confirmed: 'Confirmed',
+    returned: 'Sent back',
+    draft: 'Draft',
+    review: 'In review',
+    cancelled: 'Cancelled',
+  },
   tabs: { all: 'All', draft: 'Drafts', owed: 'Refund due' },
   list: {
+    kind: 'Document',
+    export: 'Export to Excel',
     number: 'Number',
     customer: 'Customer',
     status: 'Status',

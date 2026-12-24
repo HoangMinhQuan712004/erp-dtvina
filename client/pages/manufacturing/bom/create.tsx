@@ -1,6 +1,8 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { ListTree } from 'lucide-react';
 import type { ReactElement } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
+import { useApiClient } from '@nocobase/app-client';
 
 import type { DocumentTypeDescription } from '#components/document-list';
 import { useListData } from '#hooks/use-list-data';
@@ -21,6 +23,13 @@ export function BomCreatePage(): ReactElement {
   );
   const description = useVisibleDescription(BOM_KEY, described.data?.data);
   const short = useFeatureOff('fullEntry');
+  // "Tạo định mức" of a new work order: the item is chosen already, and confirming goes back to the order.
+  const [params] = useSearchParams();
+  const itemId = params.get('itemId') ?? '';
+  const asked = params.get('back') ?? '';
+  const back = asked.startsWith('/manufacturing/work-orders/') ? asked : '';
+  const navigate = useNavigate();
+  const api = useApiClient();
   return (
     <PurchaseCreateDrawer
       typeKey={BOM_KEY}
@@ -30,7 +39,21 @@ export function BomCreatePage(): ReactElement {
       eyebrow={t('manufacturingScreens.bom.kind')}
       title={t('manufacturingScreens.bom.newTitle')}
       description={description}
-      initial={{ quantity: 1, isActive: true }}
+      initial={{ quantity: 1, isActive: true, ...(itemId ? { itemId } : {}) }}
+      afterSave={
+        back
+          ? async (id) => {
+              const { data } = await api.request<{
+                data: { status?: string };
+              }>({
+                path: `documents/${BOM_KEY}/records/${encodeURIComponent(id)}`,
+              });
+              // A BOM kept as a draft cannot be used: the person stays on it.
+              if (data.status === 'approved')
+                await navigate(back, { replace: true });
+            }
+          : undefined
+      }
       headAction={
         short
           ? (form) => (

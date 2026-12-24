@@ -1,3 +1,4 @@
+import { cn } from 'cn';
 import { useListLocation } from '#hooks/use-list-location';
 import { RecordLink } from '#components/record-link';
 import { BackButton } from '#components/back-button';
@@ -53,6 +54,7 @@ import {
 import {
   Building2,
   LogOut,
+  Plus,
   ShieldMinus,
   ShieldPlus,
   Trash2,
@@ -63,6 +65,7 @@ import {
 } from 'lucide-react';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
+import { useMediaQuery } from '#components/list-detail';
 import { EmptyState } from '#components/empty-state';
 import { RowActions } from '#components/row-actions';
 import { SettingsError } from './shared.js';
@@ -119,6 +122,7 @@ import { InvitationsPopover } from './user-admin/invitations-popover.js';
 import { StatusBadge } from '#components/status-badge';
 import { useFeatureOff } from '#lib/features';
 import { useUserCells } from './user-admin/cells.js';
+import { QuickFilters, type QuickFilter } from './user-admin/quick-filters.js';
 import { NewPeople } from './user-admin/new-people.js';
 
 /**
@@ -603,6 +607,8 @@ export default function UsersPage(): ReactElement {
               key: 'roleRemove',
               label: t('userAdmin.bulk.roleRemove'),
               icon: ShieldMinus,
+              // The short edition's bar keeps Đổi phòng, Gán vai trò, Cho nghỉ (mockup `mo-chon-nhieu`).
+              menu: short,
               onSelect: (selected: readonly Row<ErpUser>[]) =>
                 open({
                   kind: 'role',
@@ -632,6 +638,8 @@ export default function UsersPage(): ReactElement {
               key: 'delete',
               label: t('userAdmin.bulk.delete'),
               icon: Trash2,
+              // The short edition's bar keeps Đổi phòng, Gán vai trò, Cho nghỉ (mockup `mo-chon-nhieu`).
+              menu: short,
               onSelect: (selected: readonly Row<ErpUser>[]) =>
                 open({ kind: 'delete', people: people(selected) }),
             },
@@ -643,6 +651,8 @@ export default function UsersPage(): ReactElement {
               key: 'revokeSessions',
               label: t('settings.revokeSessions'),
               icon: LogOut,
+              // The short edition's bar keeps Đổi phòng, Gán vai trò, Cho nghỉ (mockup `mo-chon-nhieu`).
+              menu: short,
               onSelect: (selected: readonly Row<ErpUser>[]) =>
                 bulk('revokeSessions', selected),
               destructive: {
@@ -761,6 +771,64 @@ export default function UsersPage(): ReactElement {
   };
 
   const cells = useUserCells(reload);
+  const phone = useMediaQuery('(max-width: 767px)');
+  /** One field of the conditions replaced by one value, or dropped. */
+  const pickCondition = (field: string, value: string) =>
+    setTableConditions([
+      ...tableConditions.filter((item) => item.field !== field),
+      ...(value ? [{ field, op: 'in' as const, value: [value] }] : []),
+    ]);
+  const stateChoice =
+    choicesOf(filter.conditions, 'status')[0] ??
+    choicesOf(filter.conditions, 'signIn')[0] ??
+    '';
+  const quickFilters: readonly QuickFilter[] = [
+    {
+      key: 'unit',
+      label: t('shortForms.userCells.unit'),
+      value: choicesOf(filter.conditions, 'unit')[0] ?? '',
+      options: [
+        ...cells.units.map((unit) => ({ value: unit.id, label: unit.title })),
+        { value: 'none', label: t('shortForms.userCells.noRoomShort') },
+      ],
+      onPick: (value) => pickCondition('unit', value),
+    },
+    {
+      key: 'role',
+      label: t('shortForms.userCells.roles'),
+      value: choicesOf(tableConditions, 'role')[0] ?? '',
+      options: roleChoices.map((choice) => ({
+        value: String(choice.value),
+        label: String(choice.label),
+      })),
+      onPick: (value) => pickCondition('role', value),
+    },
+    {
+      key: 'state',
+      label: t('shortForms.userCells.state'),
+      value: stateChoice,
+      options: [
+        { value: 'enabled', label: t('userAdmin.filters.enabled') },
+        { value: 'disabled', label: t('userAdmin.filters.disabled') },
+        { value: 'never', label: t('userAdmin.filters.neverSignedIn') },
+      ],
+      onPick: (value) =>
+        setTableConditions([
+          ...tableConditions.filter(
+            (item) => item.field !== 'status' && item.field !== 'signIn',
+          ),
+          ...(value
+            ? [
+                {
+                  field: value === 'never' ? 'signIn' : 'status',
+                  op: 'in' as const,
+                  value: [value],
+                },
+              ]
+            : []),
+        ]),
+    },
+  ];
   const baseColumns = useMemo<ColumnDef<ErpUser>[]>(
     () => [
       {
@@ -778,9 +846,10 @@ export default function UsersPage(): ReactElement {
         meta: {
           label: t('userAdmin.columns.person'),
           // The name column: it is the one that takes the room left over on a wide screen (DataTable, "Bề rộng dư").
-          wrap: true,
-          minWidth: 240,
-          fitWidth: 260,
+          // The short edition keeps the address on one line.
+          wrap: !short,
+          minWidth: short ? 270 : 240,
+          fitWidth: short ? 290 : 260,
         },
         enableHiding: false,
         cell: ({ row }) => (
@@ -913,8 +982,18 @@ export default function UsersPage(): ReactElement {
       {
         id: 'lastSignInAt',
         accessorFn: (user) => user.lastSignInAt ?? '',
-        header: t('userAdmin.columns.lastSignIn'),
-        meta: { label: t('userAdmin.columns.lastSignIn') },
+        header: t(
+          short
+            ? 'shortForms.userCells.lastSignIn'
+            : 'userAdmin.columns.lastSignIn',
+        ),
+        meta: {
+          label: t(
+            short
+              ? 'shortForms.userCells.lastSignIn'
+              : 'userAdmin.columns.lastSignIn',
+          ),
+        },
         cell: ({ row }) => <LastActive iso={row.original.lastSignInAt} />,
       },
       {
@@ -973,7 +1052,7 @@ export default function UsersPage(): ReactElement {
   const create = ways.length
     ? {
         label: t('userAdmin.addPerson.title'),
-        icon: UserPlus,
+        icon: short ? Plus : UserPlus,
         onClick: () => (short ? setTyping(true) : setAdding(true)),
       }
     : undefined;
@@ -1054,7 +1133,7 @@ export default function UsersPage(): ReactElement {
                 {t('settings.users')}
                 <span className='ml-2 text-15 font-normal text-muted-foreground'>
                   {t('shortForms.invites.people', {
-                    count: summary.data.data.total,
+                    count: summary.data.data.enabled,
                   })}
                 </span>
               </>
@@ -1063,16 +1142,20 @@ export default function UsersPage(): ReactElement {
             )
           }
           primaryAction={create}
+          inlineActions={short}
           actions={
             short && canInvite ? (
-              <InvitationsPopover
-                rows={openInvitations}
-                allPath={{
-                  pathname: `${listPath}/invitations`,
-                  search: location.search,
-                }}
-                onChanged={invitations.reload}
-              />
+              // On a phone the "+" stands at the corner: the invitations keep clear of it.
+              <span className='max-sm:mr-12'>
+                <InvitationsPopover
+                  rows={openInvitations}
+                  allPath={{
+                    pathname: `${listPath}/invitations`,
+                    search: location.search,
+                  }}
+                  onChanged={invitations.reload}
+                />
+              </span>
             ) : undefined
           }
         />
@@ -1105,21 +1188,21 @@ export default function UsersPage(): ReactElement {
             {t('settings.roleFilterIncomplete')}
           </p>
         ) : null}
-        {typing ? (
-          <NewPeople
-            canInvite={canInvite}
-            canCreate={canCreate}
-            onClose={() => setTyping(false)}
-            onAdded={() => {
-              reload();
-              if (canInvite) invitations.reload();
-            }}
-            onFullForm={() => {
-              setTyping(false);
-              setAdding(true);
-            }}
-          />
-        ) : null}
+        <NewPeople
+          active={typing}
+          canInvite={canInvite}
+          canCreate={canCreate}
+          onClose={() => setTyping(false)}
+          onAdded={() => {
+            reload();
+            if (canInvite) invitations.reload();
+          }}
+          onFullForm={() => {
+            setTyping(false);
+            setAdding(true);
+          }}
+        >
+          {(drafts) => (
         <DataTable<ErpUser>
           // A new id for the redesigned columns (2026-11-21): widths saved for the old name/email columns would squeeze
           // the person column, which now carries two lines.
@@ -1130,13 +1213,27 @@ export default function UsersPage(): ReactElement {
           // The row chosen is washed with the primary colour, not grey (mock `mo-chon-nhieu`).
           className={
             short
-              ? '[&_tr[data-state=selected]]:bg-card! [&_tr[data-state=selected]>td]:bg-[color-mix(in_oklab,var(--primary)_7%,var(--card))]!'
+              ? cn(
+                  '[&_tr[data-state=selected]]:bg-card! [&_tr[data-state=selected]>td]:bg-[color-mix(in_oklab,var(--primary)_7%,var(--card))]!',
+                  // Cards: the search and the three filters take their own width, so "Chọn nhiều" ends the line or
+                  // wraps under it instead of floating beside two lines.
+                  !phone &&
+                    'max-xl:[&_[data-slot=data-table-toolbar-main]>div:first-child]:max-w-none max-xl:[&_[data-slot=data-table-toolbar-main]>div:first-child]:basis-auto',
+                )
               : undefined
           }
           cardsBelow='xl'
           // A card carries a checkbox only after "Chọn nhiều" (as the list of people in no unit does); the table keeps its column.
           selectOnDemand
-          columns={columns}
+          // The short edition's bar stands at the bottom (mockup `mo-chon-nhieu`).
+          bulkDocked={short}
+          // While new people are typed the last sign-in steps aside, so the drafts fit without scrolling sideways.
+          columns={
+            drafts?.length
+              ? columns.filter((column) => column.id !== 'lastSignInAt')
+              : columns
+          }
+          topLines={drafts}
           data={rows}
           getRowId={(row) => row.id}
           manualPagination
@@ -1148,7 +1245,8 @@ export default function UsersPage(): ReactElement {
           loadingIdentity={requestPath}
           listState={listState}
           onRetry={request.reload}
-          onClearFilters={clearFilters}
+          // The short edition's quick filters each have "Tất cả"; a second "Bỏ lọc" would sit over them.
+          onClearFilters={short && !phone ? undefined : clearFilters}
           // Selection only for a viewer who may run at least one bulk action; a reader gets no checkboxes.
           bulkActions={
             canOrg ||
@@ -1161,22 +1259,32 @@ export default function UsersPage(): ReactElement {
               : undefined
           }
           search={
-            <div ref={searchRef} className='w-full sm:w-96'>
-              <DataTableSearch
-                value={query}
-                onSearch={(value) =>
-                  setFilter({ q: value.trim() || undefined })
-                }
-                label={t('settings.userSearch')}
-                placeholder={t('userAdmin.search')}
-              />
+            <div className='flex w-full flex-wrap items-center gap-2 xl:w-auto xl:flex-nowrap'>
+              <div
+                ref={searchRef}
+                className={short ? 'w-full sm:w-64' : 'w-full sm:w-96'}
+              >
+                <DataTableSearch
+                  value={query}
+                  onSearch={(value) =>
+                    setFilter({ q: value.trim() || undefined })
+                  }
+                  label={t('settings.userSearch')}
+                  placeholder={t('userAdmin.search')}
+                />
+              </div>
+              {short && !phone ? <QuickFilters filters={quickFilters} /> : null}
             </div>
           }
-          conditions={{
-            fields: tableFields,
-            value: tableConditions,
-            onChange: setTableConditions,
-          }}
+          conditions={
+            short && !phone
+              ? undefined
+              : {
+                  fields: tableFields,
+                  value: tableConditions,
+                  onChange: setTableConditions,
+                }
+          }
           filtered={filtered}
           emptyState={
             <EmptyState
@@ -1208,15 +1316,16 @@ export default function UsersPage(): ReactElement {
                     id={row.original.id}
                     name={row.original.name}
                     nameSlot={<ProfileName user={row.original} />}
-                  />
-                  <p className='text-12 text-muted-foreground'>
-                    {[
-                      row.original.primaryUnit?.title ?? t('userAdmin.noUnit'),
+                    face
+                    stacked
+                    email={[
+                      row.original.primaryUnit?.title ??
+                        t('shortForms.userCells.noRoomShort'),
                       ...withoutDefaultRole(rolesIn(row.original)).map(
                         roles.title,
                       ),
                     ].join(', ')}
-                  </p>
+                  />
                   {row.original.disabledAt ? (
                     <UserStateBadge user={row.original} size='sm' />
                   ) : null}
@@ -1268,6 +1377,8 @@ export default function UsersPage(): ReactElement {
             )
           }
         />
+          )}
+        </NewPeople>
         {short ? cells.bar : null}
       </PageContainer>
       <BulkUnitDialog

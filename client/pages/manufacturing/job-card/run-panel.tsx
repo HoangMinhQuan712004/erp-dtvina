@@ -1,13 +1,15 @@
-import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
+import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Check, CircleStop, Pause, Play, Timer } from 'lucide-react';
-import { useEffect, useState, type ReactElement } from 'react';
+import { useContext, useEffect, useState, type ReactElement } from 'react';
+import { createPortal } from 'react-dom';
 
 import { DocDialog } from '#components/document-form';
 import type { RecordPageContextValue } from '#components/record-page/context';
+import { ViewSlotsContext } from '#components/short-form/view-slots';
 import { Button } from '#components/ui/button';
 import { announceDataChange } from '#hooks/use-data-changes';
-import { settleSubmission } from '#hooks/use-submissions';
+import { useSubmissions } from '#hooks/use-submissions';
 
 import { NumberCell } from '../../accounting/invoices/number-cell.js';
 import { formatAmount, textOf } from '../../catalogs/form-model.js';
@@ -23,6 +25,7 @@ import {
   openLog,
   takesRuns,
 } from './model.js';
+import { newRun, useMyName } from './use-start-run.js';
 import { useDurationWords } from '../flow/words.js';
 
 /** The clock moment as `hh:mm` in the reader's language. */
@@ -40,40 +43,57 @@ export function useSaveRun(
 ) {
   const { t } = useTranslation();
   const api = useApiClient();
-  const submission = useSubmission();
+  // One key per thing written: the same write tried again after a lost answer reuses its key, another takes a new one.
+  const submissions = useSubmissions();
   const toaster = useToaster();
   const [busy, setBusy] = useState(false);
   const save = async (
     values: Record<string, unknown>,
     logs: ReturnType<typeof logsBody>,
+    /** Takes the failure instead of the toast: the screen says it itself. */
+    onFail?: (refusal: string | undefined) => void,
   ): Promise<boolean> => {
     setBusy(true);
     try {
       const path = `documents/${JOB_CARD_KEY}/records/${encodeURIComponent(textOf(record.id))}`;
       const json = { values, lines: { timeLogs: logs } };
       // One operation key per click, reused by a retry (submission.md): the server refuses a write without it.
-      const sent = await submission.run({ path, json }, (key, signal) =>
-        api
-          .request({ path, method: 'PATCH', json, headers: { 'Idempotency-Key': key }, signal })
-          .then(() => true),
+      const sent = await submissions.run(
+        JSON.stringify(json),
+        textOf(record.id),
+        { path, json },
+        (key, signal) =>
+          api
+            .request({
+              path,
+              method: 'PATCH',
+              json,
+              headers: { 'Idempotency-Key': key },
+              signal,
+            })
+            .then(() => true),
       );
       if (!sent) return false;
       announceDataChange({ scopes: [`documents/${JOB_CARD_KEY}`] });
       reload();
       return true;
     } catch (error) {
-      settleSubmission(submission, error);
       const found = error as {
         reason?: string;
         payload?: { error?: { metadata?: Record<string, unknown> } };
       } | null;
-      toaster.show({
-        type: 'error',
-        title: t(`docs.errors.${found?.reason ?? ''}`, {
+      const words = (defaultValue: string): string =>
+        t(`docs.errors.${found?.reason ?? ''}`, {
           ...found?.payload?.error?.metadata,
-          defaultValue: t('manufacturingScreens.jobCard.run.failed'),
-        }),
-      });
+          defaultValue,
+        });
+      // Without a reason the write did not get an answer at all.
+      if (onFail) onFail(found?.reason ? words('') || undefined : undefined);
+      else
+        toaster.show({
+          type: 'error',
+          title: words(t('manufacturingScreens.jobCard.run.failed')),
+        });
       return false;
     } finally {
       setBusy(false);
@@ -107,6 +127,8 @@ export function JobCardRunPanel({
   const [loss, setLoss] = useState('');
   const [pending, setPending] = useState('');
   const [now, setNow] = useState(() => Date.now());
+  const foot = useContext(ViewSlotsContext)?.buttons;
+  const me = useMyName();
   useEffect(() => {
     if (!open) return;
     const timer = setInterval(() => setNow(Date.now()), wide ? 1000 : 20000);
@@ -126,7 +148,10 @@ export function JobCardRunPanel({
   // neither made nor kept for this card, and each is worked out from the other (ERPNext `complete_job_card` dialog, job_card.js).
   const madeBefore = numberOf(record.totalCompletedQty);
   const rest = (goodText: string): number =>
-    Math.max(0, Math.round((forQty - madeBefore - numberOf(goodText)) * 1e6) / 1e6);
+    Math.max(
+      0,
+      Math.round((forQty - madeBefore - numberOf(goodText)) * 1e6) / 1e6,
+    );
   // ERPNext `complete_job_card` (job_card.js:490-512): changing the quantity made moves what is left of the cycle into "pending" (left for
   // another card or a later cycle); the loss stays what the person typed. Nothing is written off as loss unless it is typed.
   const changeGood = (next: string): void => {
@@ -144,12 +169,7 @@ export function JobCardRunPanel({
   const left = leftOf(record);
   const stamp = (): string => new Date().toISOString();
   const start = (): Promise<boolean> =>
-    save(
-      { isPaused: false },
-      logsBody(record, undefined, [
-        { employeeName: null, fromTime: stamp(), toTime: null, completedQty: 0 },
-      ]),
-    );
+    save({ isPaused: false }, logsBody(record, undefined, [newRun(me)]));
   const pause = (): Promise<boolean> =>
     save(
       { isPaused: true },
@@ -168,8 +188,9 @@ export function JobCardRunPanel({
   };
   const from = open ? textOf(open.fromTime) : '';
   const minutes = from ? minutesBetween(from, new Date(now).toISOString()) : 0;
-  const count = (record.lines as Record<string, readonly unknown[]> | undefined)
-    ?.timeLogs?.length ?? 0;
+  const count =
+    (record.lines as Record<string, readonly unknown[]> | undefined)?.timeLogs
+      ?.length ?? 0;
 
   const allDone = left <= 0 && numberOf(record.totalCompletedQty) > 0;
   const askEnd = (): void => {
@@ -181,80 +202,82 @@ export function JobCardRunPanel({
   };
   const endDialog = (
     <DocDialog
-        open={ending}
-        onClose={() => setEnding(false)}
-        size='sm'
-        title={text('endTitle', { number: count })}
-        note={
-          open
-            ? text('endNote', {
-                from: clock(from, i18n.language),
-                to: clock(new Date(now).toISOString(), i18n.language),
-                time: durationText(minutes, (key, options) =>
+      open={ending}
+      onClose={() => setEnding(false)}
+      size='sm'
+      title={text('endTitle', { number: count })}
+      note={
+        open
+          ? text('endNote', {
+              from: clock(from, i18n.language),
+              to: clock(new Date(now).toISOString(), i18n.language),
+              time: durationText(
+                minutes,
+                (key, options) =>
                   t(`manufacturingScreens.workOrder.duration.${key}`, options),
-                  long,
-                ),
-              })
-            : undefined
-        }
-        busy={busy}
-        primary={{
-          label: text('record'),
-          onSelect: () => void end(),
-          disabled: busy,
-        }}
-      >
-        <div className='grid gap-2'>
-          <label htmlFor='job-card-good' className='text-sm font-medium'>
-            {text('good')}
-          </label>
-          <span className='flex items-center gap-2'>
-            <NumberCell
-              id='job-card-good'
-              value={good}
-              onChange={changeGood}
-              unit='number'
-              label={text('good')}
-              className='w-full min-w-0 text-lg pointer-coarse:h-14'
-            />
-            <span className='shrink-0 text-sm text-muted-foreground'>{unit}</span>
-          </span>
-          <label htmlFor='job-card-loss' className='text-sm font-medium'>
-            {text('loss')}
-          </label>
-          <span className='flex items-center gap-2'>
-            <NumberCell
-              id='job-card-loss'
-              value={loss}
-              onChange={changeLoss}
-              unit='number'
-              label={text('loss')}
-              className='w-full min-w-0 pointer-coarse:h-12'
-            />
-            <span className='shrink-0 text-sm text-muted-foreground'>{unit}</span>
-          </span>
-          <label htmlFor='job-card-pending' className='text-sm font-medium'>
-            {text('pending')}
-          </label>
-          <span className='flex items-center gap-2'>
-            <NumberCell
-              id='job-card-pending'
-              value={pending}
-              onChange={changePending}
-              unit='number'
-              label={text('pending')}
-              className='w-full min-w-0 pointer-coarse:h-12'
-            />
-            <span className='shrink-0 text-sm text-muted-foreground'>{unit}</span>
-          </span>
-          <p className='text-13 text-muted-foreground'>
-            {text('afterRun', {
-              left: formatAmount(plain(numberOf(pending)), i18n.language),
-              qty: formatAmount(plain(forQty), i18n.language),
-              uom: unit,
-            })}
-          </p>
-        </div>
+                long,
+              ),
+            })
+          : undefined
+      }
+      busy={busy}
+      primary={{
+        label: text('record'),
+        onSelect: () => void end(),
+        disabled: busy,
+      }}
+    >
+      <div className='grid gap-2'>
+        <label htmlFor='job-card-good' className='text-sm font-medium'>
+          {text('good')}
+        </label>
+        <span className='flex items-center gap-2'>
+          <NumberCell
+            id='job-card-good'
+            value={good}
+            onChange={changeGood}
+            unit='number'
+            label={text('good')}
+            className='w-full min-w-0 text-lg pointer-coarse:h-14'
+          />
+          <span className='shrink-0 text-sm text-muted-foreground'>{unit}</span>
+        </span>
+        <label htmlFor='job-card-loss' className='text-sm font-medium'>
+          {text('loss')}
+        </label>
+        <span className='flex items-center gap-2'>
+          <NumberCell
+            id='job-card-loss'
+            value={loss}
+            onChange={changeLoss}
+            unit='number'
+            label={text('loss')}
+            className='w-full min-w-0 pointer-coarse:h-12'
+          />
+          <span className='shrink-0 text-sm text-muted-foreground'>{unit}</span>
+        </span>
+        <label htmlFor='job-card-pending' className='text-sm font-medium'>
+          {text('pending')}
+        </label>
+        <span className='flex items-center gap-2'>
+          <NumberCell
+            id='job-card-pending'
+            value={pending}
+            onChange={changePending}
+            unit='number'
+            label={text('pending')}
+            className='w-full min-w-0 pointer-coarse:h-12'
+          />
+          <span className='shrink-0 text-sm text-muted-foreground'>{unit}</span>
+        </span>
+        <p className='text-13 text-muted-foreground'>
+          {text('afterRun', {
+            left: formatAmount(plain(numberOf(pending)), i18n.language),
+            qty: formatAmount(plain(forQty), i18n.language),
+            uom: unit,
+          })}
+        </p>
+      </div>
     </DocDialog>
   );
   if (wide) {
@@ -278,12 +301,37 @@ export function JobCardRunPanel({
     const planned = numberOf(record.timeRequired);
     const worked = seconds / 60;
     const time = (value: number): string =>
-      durationText(value, (key, options) =>
-        t(`manufacturingScreens.workOrder.duration.${key}`, options),
+      durationText(
+        value,
+        (key, options) =>
+          t(`manufacturingScreens.workOrder.duration.${key}`, options),
         long,
       );
     const short = (key: string, options?: Record<string, unknown>): string =>
       t(`manufacturingShort.view.${key}`, options);
+    const runButtons = (
+      <>
+        <Button
+          type='button'
+          variant='outline'
+          className='h-12 px-5 max-sm:flex-1'
+          disabled={busy}
+          onClick={() => void pause()}
+        >
+          <Pause data-icon='inline-start' />
+          {text('pause')}
+        </Button>
+        <Button
+          type='button'
+          className='h-12 bg-(--status-success) px-5 text-white hover:bg-(--status-success)/90 max-sm:flex-1'
+          disabled={busy}
+          onClick={askEnd}
+        >
+          <Check data-icon='inline-start' />
+          {short('finish')}
+        </Button>
+      </>
+    );
     return (
       <section
         data-slot='job-card-run'
@@ -317,9 +365,12 @@ export function JobCardRunPanel({
               </span>
             ) : null}
           </p>
-          <span aria-hidden className='h-2 overflow-hidden rounded-full bg-muted'>
+          <span
+            aria-hidden
+            className='h-2 overflow-hidden rounded-full bg-muted'
+          >
             <span
-              className='block h-full bg-(--status-warning)'
+              className='block h-full bg-amber-500'
               style={{
                 width: `${planned > 0 ? Math.min((worked / planned) * 100, 100) : 0}%`,
               }}
@@ -327,34 +378,35 @@ export function JobCardRunPanel({
           </span>
           {open ? (
             <p className='text-13 text-muted-foreground'>
-              {text('since', { number: count, time: clock(from, i18n.language) })}
+              {text('since', {
+                number: count,
+                time: clock(from, i18n.language),
+              })}
             </p>
           ) : null}
         </div>
         {allDone ? null : (
           <div className='flex gap-3 max-sm:w-full'>
             {open ? (
-              <>
+              // A phone has pause and finish as the screen's two buttons, at the foot.
+              foot ? (
+                createPortal(<>{runButtons}</>, foot)
+              ) : (
+                runButtons
+              )
+            ) : foot ? (
+              // A phone has the start as the screen's main button, at the foot.
+              createPortal(
                 <Button
                   type='button'
-                  variant='outline'
-                  className='h-12 px-5 max-sm:flex-1'
                   disabled={busy}
-                  onClick={() => void pause()}
+                  onClick={() => void start()}
                 >
-                  <Pause data-icon='inline-start' />
-                  {text('pause')}
-                </Button>
-                <Button
-                  type='button'
-                  className='h-12 bg-(--status-success) px-5 text-white hover:bg-(--status-success)/90 max-sm:flex-1'
-                  disabled={busy}
-                  onClick={askEnd}
-                >
-                  <Check data-icon='inline-start' />
-                  {short('finish')}
-                </Button>
-              </>
+                  <Play data-icon='inline-start' />
+                  {paused ? text('resume') : text('start')}
+                </Button>,
+                foot,
+              )
             ) : (
               <Button
                 type='button'
@@ -380,11 +432,16 @@ export function JobCardRunPanel({
     >
       {open ? (
         <div className='flex min-w-0 items-center gap-3 rounded-lg border border-(--status-warning) bg-(--status-warning)/10 px-3 py-2'>
-          <Timer className='size-6 shrink-0 text-(--status-warning)' aria-hidden />
+          <Timer
+            className='size-6 shrink-0 text-(--status-warning)'
+            aria-hidden
+          />
           <div className='min-w-0'>
             <p className='text-xl font-semibold tabular-nums'>
-              {durationText(minutes, (key, options) =>
-                t(`manufacturingScreens.workOrder.duration.${key}`, options),
+              {durationText(
+                minutes,
+                (key, options) =>
+                  t(`manufacturingScreens.workOrder.duration.${key}`, options),
                 long,
               )}
             </p>
@@ -426,7 +483,10 @@ export function JobCardRunPanel({
           </>
         ) : left <= 0 && numberOf(record.totalCompletedQty) > 0 ? (
           // Everything the card is for is made (or counted as loss or left for another card): there is nothing to start.
-          <p className='text-13 text-muted-foreground' data-slot='job-card-run-done'>
+          <p
+            className='text-13 text-muted-foreground'
+            data-slot='job-card-run-done'
+          >
             {text('allDone')}
           </p>
         ) : (

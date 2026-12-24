@@ -41,6 +41,8 @@ import {
   receivableVisibility,
 } from '../sales/receivables-export.js';
 import { returnsWorkbook } from '../purchasing/return-export.js';
+import { salesReturnsWorkbook } from '../sales/return-export.js';
+import { salesReturnAccess } from '../sales/return-list.js';
 import { payableAccess, reportAccess } from '../purchasing/visibility.js';
 import { AccountingReportExporter } from '../accounting/reports/export.js';
 import { CarboneRenderer } from '../print/renderer.js';
@@ -187,8 +189,22 @@ export default class ExcelProvider extends ServiceProvider<Application> {
               caller,
             ),
           ),
+        salesReturns: async (request, caller) =>
+          salesReturnsWorkbook(
+            container.resolve(databaseManagerToken).connection(),
+            container.resolve(documentServiceToken),
+            caller,
+            await salesReturnAccess(
+              container.resolve(documentServiceToken),
+              container.resolve(documentRegistryToken),
+              caller,
+            ),
+            request,
+          ),
         purchaseReport: async (request, caller) => {
-          const connection = container.resolve(databaseManagerToken).connection();
+          const connection = container
+            .resolve(databaseManagerToken)
+            .connection();
           return purchaseReportWorkbook(
             connection,
             request,

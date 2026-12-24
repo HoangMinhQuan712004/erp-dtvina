@@ -106,6 +106,10 @@ export const inboxPage = {
   },
   facts: {
     priceChange: 'Price against last time',
+    stockShort: 'Short in stock',
+    stockEnough: 'All in stock',
+    stockShortOne: '{{item}} short {{quantity}}',
+    stockShortMany: '{{quantity}} items short',
     priceSame: 'Unchanged',
     priceUp: '{{item}} up {{money}}',
     priceDown: '{{item}} down {{money}}',

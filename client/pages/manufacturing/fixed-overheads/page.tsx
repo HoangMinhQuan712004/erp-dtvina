@@ -154,7 +154,8 @@ export default function FixedOverheadsPage(): ReactElement {
   const money = (value: number | null): string =>
     value === null ? '' : formatAmount(String(value), i18n.language);
   const priced = view.priced;
-  const month = (day: string): string => `${day.slice(5, 7)}/${day.slice(0, 4)}`;
+  const month = (day: string): string =>
+    `${day.slice(5, 7)}/${day.slice(0, 4)}`;
   const marked = (all: readonly Option[], set: ReadonlySet<string>): number =>
     all.filter((one) => set.has(one.id)).length;
 
@@ -195,9 +196,7 @@ export default function FixedOverheadsPage(): ReactElement {
                 id={controlId}
                 checked={on}
                 ariaLabel={`${one.number ?? ''} ${one.name}`.trim()}
-                onCheckedChange={(next) =>
-                  toggle(set, put, one.id, next)
-                }
+                onCheckedChange={(next) => toggle(set, put, one.id, next)}
                 label={
                   <span className='min-w-14 text-left text-sm text-muted-foreground'>
                     {on ? text('fixed') : text('variable')}
@@ -205,7 +204,9 @@ export default function FixedOverheadsPage(): ReactElement {
                 }
               />
             ) : (
-              <ReadOnlyValue>{on ? text('fixed') : text('variable')}</ReadOnlyValue>
+              <ReadOnlyValue>
+                {on ? text('fixed') : text('variable')}
+              </ReadOnlyValue>
             )}
           </div>
         }
@@ -214,7 +215,10 @@ export default function FixedOverheadsPage(): ReactElement {
   };
 
   return (
-    <div data-slot='fixed-overheads' className='@container/settings mx-auto flex w-full max-w-[70rem] min-w-0 flex-col gap-4 p-4'>
+    <div
+      data-slot='fixed-overheads'
+      className='@container/settings mx-auto flex w-full max-w-[70rem] min-w-0 flex-col gap-4 p-4'
+    >
       <div className='flex flex-col gap-1.5'>
         <h1 className='text-xl font-semibold'>{text('title')}</h1>
         <p className='max-w-[46rem] text-sm text-muted-foreground'>
@@ -226,7 +230,9 @@ export default function FixedOverheadsPage(): ReactElement {
               ? text('latest', {
                   month: month(view.latest.periodTo),
                   amount: money(view.latest.unabsorbed),
-                  where: view.latest.approved ? text('booked') : text('notBooked'),
+                  where: view.latest.approved
+                    ? text('booked')
+                    : text('notBooked'),
                 })
               : text('never')}
           </p>
@@ -240,13 +246,19 @@ export default function FixedOverheadsPage(): ReactElement {
           id='fixed-accounts'
           tone='blue'
           icon={Calculator}
-          title={view.framework === 'tt99' ? text('accounts.tt99') : text('accounts.tt133')}
+          title={
+            view.framework === 'tt99'
+              ? text('accounts.tt99')
+              : text('accounts.tt133')
+          }
           description={text('marked', {
             count: marked(view.accounts, accounts),
             total: view.accounts.length,
           })}
         >
-          {view.accounts.map((one) => row('account', one, accounts, setAccounts, was.accounts))}
+          {view.accounts.map((one) =>
+            row('account', one, accounts, setAccounts, was.accounts),
+          )}
         </SettingsGroup>
         <SettingsGroup
           id='fixed-centres'
@@ -258,7 +270,9 @@ export default function FixedOverheadsPage(): ReactElement {
             total: view.costCenters.length,
           })}
         >
-          {view.costCenters.map((one) => row('centre', one, centres, setCentres, was.centres))}
+          {view.costCenters.map((one) =>
+            row('centre', one, centres, setCentres, was.centres),
+          )}
         </SettingsGroup>
       </SettingsLayout>
       {changes ? (
@@ -269,7 +283,11 @@ export default function FixedOverheadsPage(): ReactElement {
               <Button variant='ghost' onClick={discard} disabled={saving}>
                 {text('discard')}
               </Button>
-              <PendingButton busy={saving} identity='fixed-overheads-save' onClick={() => void save()}>
+              <PendingButton
+                busy={saving}
+                identity='fixed-overheads-save'
+                onClick={() => void save()}
+              >
                 {text('save')}
               </PendingButton>
             </>

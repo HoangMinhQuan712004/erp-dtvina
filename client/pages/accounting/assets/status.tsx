@@ -3,6 +3,7 @@ import type { CSSProperties, ReactElement } from 'react';
 
 import { StatusBadge } from '#components/status-badge';
 import { Badge } from '#components/ui/badge';
+import { useFeatureOff } from '#lib/features';
 
 import { ASSET_DOCUMENT_TONES, ASSET_OWN_TONES } from './model.js';
 
@@ -19,10 +20,22 @@ export function AssetStatusBadge({
   readonly size?: 'sm';
 }): ReactElement | null {
   const { t } = useTranslation();
+  const short = useFeatureOff('fullEntry');
   if (!status) return null;
-  const words = t(`accounting.asset.options.assetStatus.${status}`, {
-    defaultValue: status,
-  });
+  // The short form says what the card is for the people who keep it: entered into use, "Đang dùng".
+  const words =
+    short && status === 'submitted'
+      ? t('stockUi.item.inUse')
+      : t(`accounting.asset.options.assetStatus.${status}`, {
+          defaultValue: status,
+        });
+  // "Đang dùng" (a card entered into use) is green, as everywhere.
+  if (status === 'submitted')
+    return (
+      <StatusBadge tone='success' size={size} data-asset-status={status}>
+        {words}
+      </StatusBadge>
+    );
   const document = ASSET_DOCUMENT_TONES[status];
   if (document)
     return (

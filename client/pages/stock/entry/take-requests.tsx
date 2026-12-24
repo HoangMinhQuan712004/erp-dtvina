@@ -100,7 +100,7 @@ export function TakeRequests({
       row.purpose === (transfer ? 'transfer' : 'issue') &&
       (row.stage === 'waiting' || row.stage === 'partly'),
   );
-  if (off || !can || !found.length) return null;
+  if (off || !can) return null;
   const words = (key: string, values?: Record<string, unknown>): string =>
     t(`stockShort.take.${key}`, values ?? {});
 
@@ -174,7 +174,9 @@ export function TakeRequests({
             />
           }
         >
-          <FormSection description={words('hint')}>
+          <FormSection
+            description={found.length ? words('hint') : words('none')}
+          >
             <ul className='divide-y'>
               {found.map((request) => (
                 <li key={request.id}>

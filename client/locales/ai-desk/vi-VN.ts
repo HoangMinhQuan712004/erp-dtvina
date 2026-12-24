@@ -3,7 +3,7 @@
  * không dòng phụ dưới ô. Giữ tiếng Anh: agent, runner, Skill, API key, token, prompt, model. Không dùng dấu chấm giữa.
  */
 const aiDesk = {
-  cancel: 'Huỷ',
+  cancel: 'Thôi',
   save: 'Lưu',
   yes: 'Có',
   no: 'Không',

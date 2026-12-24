@@ -192,7 +192,7 @@ export const delivery = {
       status: {
         draft: 'Nháp',
         review: 'Chờ duyệt',
-        returned: 'Trả lại',
+        returned: 'Bị trả lại',
         cancelled: 'Đã huỷ',
         closed: 'Đã đóng',
         return: 'Phiếu trả hàng',
@@ -239,6 +239,7 @@ export const deliveryShort = {
   poNo: 'Số đơn của khách',
   warehouse: 'Kho xuất chung',
   receiver: 'Người nhận',
+  vehicleHint: 'Gõ biển số',
   receiverHint: 'Người bên khách',
   remarksHint: 'Dặn người giao hàng',
   printHint: 'Bật thì bản in không có đơn giá và thành tiền.',

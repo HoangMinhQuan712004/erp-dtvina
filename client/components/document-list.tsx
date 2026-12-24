@@ -48,7 +48,7 @@ import {
 } from '#components/list-toolbar';
 import { Loading } from '#components/loading';
 import { PageContainer } from '#components/page-container';
-import { PageHeader } from '#components/page-header';
+import { PageHeader, type PageHeaderProps } from '#components/page-header';
 import { RecordLink } from '#components/record-link';
 import { rememberSequence } from '#components/record-page/model';
 import { StatusBadge } from '#components/status-badge';
@@ -221,9 +221,23 @@ export interface DocumentListContext {
  * A kind of list that draws the generic one its own way (the catalogs, docs/design/catalogs.md): its heading, cells,
  * filter fields, phone card and empty bodies. The query, URL state, paging, export and row opening stay here.
  */
+export interface DocumentCardParts {
+  readonly title?: (record: DocumentRecord) => ReactNode;
+  readonly body: (
+    record: DocumentRecord,
+    context: {
+      readonly refs: DocumentListContext['refs'];
+      readonly pageIds: readonly string[];
+    },
+  ) => ReactNode;
+}
+
 export interface DocumentListView {
   /** A sentence under the table: how many of how many are shown and what stands first (the delivery list). */
-  readonly footnote?: (counts: { readonly shown: number; readonly total: number | undefined }) => ReactNode;
+  readonly footnote?: (counts: {
+    readonly shown: number;
+    readonly total: number | undefined;
+  }) => ReactNode;
   /** Where column settings are kept; by default `documents.<key>`. */
   readonly tableId: string;
   readonly header: ReactNode;
@@ -287,11 +301,25 @@ export interface DocumentListView {
 /** Where a list looks up the people and the units its filters offer. */
 export type { DocumentListSources } from '#hooks/use-organization-sources';
 
+/** A column a screen adds beside the type's fields, read from somewhere else than the record; never sorted. */
+export interface DocumentExtraColumn {
+  readonly id: string;
+  readonly title: string;
+  readonly cell: (
+    record: DocumentRecord,
+    pageIds: readonly string[],
+  ) => ReactNode;
+}
+
 export interface DocumentListPageProps {
   /** The registered type's key, such as `salesOrder`. */
   readonly type: string;
   /** The heading's translation key, when the screen calls the type by another word than its description. */
   readonly titleKey?: string;
+  /** The tile before the heading, where the screen's design draws one. */
+  readonly headIcon?: Pick<PageHeaderProps, 'icon' | 'tone'>;
+  /** A type's own words on the generic card of a phone: what heads it and the lines under the head. */
+  readonly cardParts?: DocumentCardParts;
   /** The fields shown as columns, in order; by default the number, status, the type's own fields, owner, unit, date. */
   readonly columns?: readonly string[];
   /**
@@ -302,6 +330,8 @@ export interface DocumentListPageProps {
   readonly recordHref?: (record: DocumentRecord) => string;
   /** The people and unit lookups; by default the type's own pickers (see `useDocumentSources`). */
   readonly sources?: { user?: FilterOptionSource; unit?: FilterOptionSource };
+  /** The "new record" button: a square "+" on a phone, beside the name. */
+  readonly primaryAction?: PageHeaderProps['primaryAction'];
   /** Page actions beside the title, such as "New". */
   readonly actions?: ReactNode;
   readonly view?: DocumentListView;
@@ -309,6 +339,10 @@ export interface DocumentListPageProps {
   readonly listToolbar?: ListToolbarOptions;
   /** A cell drawn by the screen instead of the generic one, by field name (an asset card's state in its own colour). */
   readonly cellOf?: DocumentCellRenderers;
+  /** Columns after the first one. */
+  readonly extraColumns?: readonly DocumentExtraColumn[];
+  /** Fields whose column starts hidden; "Cài đặt cột" brings them back. */
+  readonly hiddenColumns?: readonly string[];
 }
 
 /** Cells a screen draws itself, by field name. */
@@ -345,10 +379,15 @@ function isStatus(value: unknown): value is DocumentStatus {
 export function DocumentListPage({
   type,
   titleKey,
+  headIcon,
+  cardParts,
+  extraColumns,
+  hiddenColumns,
   columns: columnNames,
   recordHref,
   sources: givenSources,
   actions,
+  primaryAction,
   view,
   listToolbar,
   cellOf,
@@ -795,21 +834,21 @@ export function DocumentListPage({
           ? { fitWidth: 240, minWidth: 200 }
           : field.name === 'asset'
             ? { fitWidth: 150, minWidth: 140 }
-          : field.name === 'status'
-          ? { fitWidth: 130, minWidth: 120 }
-          : field.type === 'decimal' || field.type === 'integer'
-            ? { fitWidth: 140, minWidth: 124 }
-            : field.type === 'date'
-              ? { fitWidth: 120, minWidth: 108 }
-              : // A date and time ("06/12/2026 14:30") is 112px of text at 12px, with the cell's padding 134px.
-                field.type === 'datetime'
-                ? { fitWidth: 140, minWidth: 134 }
-                : // Text columns (the type, a name, a description) take the spare width first and may wrap; a code or a
-                  // figure is only as wide as its longest value (owner 2026-12-06, "chia bề rộng cột").
-                  field.type === 'choice'
-                  ? { fitWidth: 170, minWidth: 130, wrap: true }
-                  : { fitWidth: 150, minWidth: 110, wrap: true };
-    return shown.map((field, index) => ({
+            : field.name === 'status'
+              ? { fitWidth: 130, minWidth: 120 }
+              : field.type === 'decimal' || field.type === 'integer'
+                ? { fitWidth: 140, minWidth: 124 }
+                : field.type === 'date'
+                  ? { fitWidth: 120, minWidth: 108 }
+                  : // A date and time ("06/12/2026 14:30") is 112px of text at 12px, with the cell's padding 134px.
+                    field.type === 'datetime'
+                    ? { fitWidth: 140, minWidth: 134 }
+                    : // Text columns (the type, a name, a description) take the spare width first and may wrap; a code or a
+                      // figure is only as wide as its longest value (owner 2026-12-06, "chia bề rộng cột").
+                      field.type === 'choice'
+                      ? { fitWidth: 170, minWidth: 130, wrap: true }
+                      : { fitWidth: 150, minWidth: 110, wrap: true };
+    const own: ColumnDef<DocumentRecord>[] = shown.map((field, index) => ({
       id: field.name,
       accessorFn: (record) => record[field.name],
       header: t(field.title),
@@ -824,7 +863,12 @@ export function DocumentListPage({
           const base = fit(field);
           // A heading is one line (rule 30: every head cell starts on one line): the column is at least as wide as its
           // heading, about 7px a character at 12px plus the padding and the sort mark.
-          const heading = Math.ceil(t(field.title).length * 7 + 44);
+          // The last column shares its head with the column settings button.
+          const heading = Math.ceil(
+            t(field.title).length * 7 +
+              44 +
+              (index === shown.length - 1 ? 36 : 0),
+          );
           return {
             ...base,
             minWidth: Math.max(base.minWidth, heading),
@@ -835,6 +879,7 @@ export function DocumentListPage({
         // (the journal entries) does not scroll sideways with its last column cut at the edge. The number, status
         // and the next two stay (owner's review 2026-11-28).
         autoHide: index >= 4 ? index : undefined,
+        defaultHidden: hiddenColumns?.includes(field.name),
       },
       cell: ({ row }) =>
         index === 0 && recordHref ? (
@@ -847,7 +892,25 @@ export function DocumentListPage({
           show(field, row.original)
         ),
     }));
+    const extra: ColumnDef<DocumentRecord>[] = (extraColumns ?? []).map(
+      (column) => ({
+        id: column.id,
+        header: column.title,
+        enableSorting: false,
+        meta: {
+          label: column.title,
+          fitWidth: 260,
+          minWidth: 180,
+          wrap: true,
+        },
+        cell: ({ row }) => column.cell(row.original, pageIds),
+      }),
+    );
+    return [...own.slice(0, 1), ...extra, ...own.slice(1)];
   }, [
+    extraColumns,
+    hiddenColumns,
+    pageIds,
     shown,
     t,
     recordHref,
@@ -875,6 +938,8 @@ export function DocumentListPage({
       const option = field.options?.find((item) => item.value === value);
       if (option) return t(option.title);
     }
+    if (field.type === 'datetime' && !Number.isNaN(Date.parse(asText(value))))
+      return formats.dateTime.format(new Date(asText(value)));
     if (field.type === 'date' && /^\d{4}-\d{2}-\d{2}/u.test(asText(value))) {
       const [y, m, d] = asText(value).slice(0, 10).split('-').map(Number);
       return formats.date.format(new Date(y, m - 1, d));
@@ -1009,6 +1074,11 @@ export function DocumentListPage({
     0,
   );
   const [nameField, statusField, ...rest] = shown;
+  // A phone card says the state at the right of its first line, wherever the field stands among the columns.
+  // An equipment card's state is its own field and says more than the paper's.
+  const stateName = ['assetStatus', 'status'].find((name) =>
+    shown.slice(1).some((field) => field.name === name),
+  );
 
   // Phase 12 (.agents/rules/import-export.md): "Xuất Excel" on the toolbar, and the picked rows through the bulk bar.
   const excel = useExcelExport();
@@ -1070,8 +1140,10 @@ export function DocumentListPage({
           view.header
         ) : (
           <PageHeader
+            {...headIcon}
             title={title}
             actions={actions}
+            primaryAction={primaryAction}
             compact={Boolean(toolbarOptions?.quickTabs)}
           />
         )
@@ -1254,9 +1326,7 @@ export function DocumentListPage({
                 : undefined
             }
             bulkActions={
-              view?.bulkActions?.length ||
-              excelType?.export ||
-              printsRows
+              view?.bulkActions?.length || excelType?.export || printsRows
                 ? () => [
                     ...(view?.bulkActions ?? []),
                     ...(excelType?.export
@@ -1328,7 +1398,11 @@ export function DocumentListPage({
                 <div className='flex flex-col gap-1 rounded-lg border border-border bg-card p-3 text-sm'>
                   <span className='flex items-start justify-between gap-2'>
                     <span className='font-medium'>
-                      {nameField && recordHref ? (
+                      {cardParts?.title ? (
+                        <RecordLink to={recordHref?.(row.original) ?? ''}>
+                          {cardParts.title(row.original)}
+                        </RecordLink>
+                      ) : nameField && recordHref ? (
                         <RecordLink to={recordHref(row.original)}>
                           {asText(row.original[nameField.name])}
                         </RecordLink>
@@ -1336,38 +1410,55 @@ export function DocumentListPage({
                         asText(row.original[nameField.name])
                       ) : null}
                     </span>
-                    {statusField?.name === 'status' &&
-                    isStatus(row.original.status) ? (
-                      <StatusBadge status={row.original.status} size='sm'>
-                        {t(`docs.statuses.${row.original.status}`)}
-                      </StatusBadge>
+                    {stateName ? (
+                      <span className='shrink-0'>
+                        {cellOf?.[stateName]?.(row.original) ??
+                          (isStatus(row.original.status) ? (
+                            <StatusBadge status={row.original.status} size='sm'>
+                              {t(`docs.statuses.${row.original.status}`)}
+                            </StatusBadge>
+                          ) : null)}
+                      </span>
                     ) : null}
                   </span>
-                  {rest
-                    .filter((field) => !field.common)
-                    .slice(0, 2)
-                    .map((field) =>
-                      row.original[field.name] === null ||
-                      row.original[field.name] === undefined ? null : (
-                        <span key={field.name} className='truncate'>
-                          {cellOf?.[field.name]?.(row.original) ??
-                            cardText(field, row.original[field.name])}
+                  {cardParts ? (
+                    cardParts.body(row.original, { refs, pageIds })
+                  ) : (
+                    <>
+                      {[statusField, ...rest]
+                        .filter(
+                          (field) =>
+                            field && field.name !== stateName && !field.common,
+                        )
+                        .slice(0, 2)
+                        .map((field) =>
+                          !field ||
+                          row.original[field.name] === null ||
+                          row.original[field.name] === undefined ? null : (
+                            <span key={field.name} className='truncate'>
+                              {cellOf?.[field.name]?.(row.original) ??
+                                cardText(field, row.original[field.name])}
+                            </span>
+                          ),
+                        )}
+                      {typeof row.original.createdAt === 'string' ? (
+                        <span className='text-xs text-muted-foreground tabular-nums'>
+                          {formats.dateTime.format(
+                            new Date(row.original.createdAt),
+                          )}
                         </span>
-                      ),
-                    )}
-                  {typeof row.original.createdAt === 'string' ? (
-                    <span className='text-xs text-muted-foreground tabular-nums'>
-                      {formats.dateTime.format(
-                        new Date(row.original.createdAt),
-                      )}
-                    </span>
-                  ) : null}
+                      ) : null}
+                    </>
+                  )}
                 </div>
               ))
             }
           />
           {view?.footnote && current ? (
-            <p data-slot='list-footnote' className='text-13 text-muted-foreground'>
+            <p
+              data-slot='list-footnote'
+              className='text-13 text-muted-foreground'
+            >
               {view.footnote({ shown: rows.length, total: shownCount?.total })}
             </p>
           ) : null}

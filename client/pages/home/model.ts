@@ -41,6 +41,7 @@ export const WORK_KEYS = [
   'returned',
   'approvals',
   'assigned',
+  'unclaimed',
   'purchaseDueSoon',
   'unallocatedPayments',
   'draftSales',

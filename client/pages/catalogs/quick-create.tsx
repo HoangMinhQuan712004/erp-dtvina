@@ -288,7 +288,7 @@ export default function QuickCreateDialog({
         open
         onClose={onClose}
         size='lg'
-        className='sm:max-w-[62.5rem]'
+        className='sm:max-w-[min(62.5rem,calc(100vw-3rem))]'
         dirty={changed.length > 0}
         busy={busy}
         header={
@@ -364,11 +364,18 @@ export default function QuickCreateDialog({
       dirty={changed.length > 0 || !!photo.file}
       busy={busy}
       header={
-        <OverlayHeader
-          lead={<TileLead icon={CATALOG_ICONS[target]} tone={tone} />}
-          eyebrow={t(`catalogs.${target}.new`)}
-          title={draft.values.name?.trim() || t(`catalogs.${target}.newTitle`)}
-        />
+        shortEntry && target === 'item' ? (
+          // One head for "Thêm khách, nhà cung cấp, mặt hàng": the same words at the same size.
+          <ShortHead config={config} tone={tone}>
+            {null}
+          </ShortHead>
+        ) : (
+          <OverlayHeader
+            lead={<TileLead icon={CATALOG_ICONS[target]} tone={tone} />}
+            eyebrow={t(`catalogs.${target}.new`)}
+            title={draft.values.name?.trim() || t(`catalogs.${target}.newTitle`)}
+          />
+        )
       }
       footer={
         <OverlayFooter

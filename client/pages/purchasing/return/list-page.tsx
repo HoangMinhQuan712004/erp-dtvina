@@ -32,6 +32,7 @@ import { useToolbarUrlState } from '#components/list-toolbar/use-toolbar-state';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { RecordLink } from '#components/record-link';
+import { DropdownMenuItem } from '#components/ui/dropdown-menu';
 import { Button } from '#components/ui/button';
 import {
   InputGroup,
@@ -335,6 +336,16 @@ export function ReturnListPage(): ReactElement {
       {t('purchasingReturns.list.export')}
     </Button>
   );
+  // In a phone's "⋯" menu the export is a row like the others, not a button inside the menu.
+  const exportItem = !canExport ? null : (
+    <DropdownMenuItem
+      disabled={!found?.total}
+      onClick={() => void send([])}
+    >
+      <FileSpreadsheet aria-hidden />
+      {t('purchasingReturns.list.export')}
+    </DropdownMenuItem>
+  );
 
   return (
     <PageContainer className='grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 space-y-0 sm:space-y-0'>
@@ -347,7 +358,6 @@ export function ReturnListPage(): ReactElement {
             ? {
                 label: t('purchasingReturns.list.make'),
                 icon: Plus,
-                labelOnPhone: true,
                 render: (
                   <Link to={{ pathname: `${RETURNS_PATH}/new`, search }} />
                 ),
@@ -425,7 +435,7 @@ export function ReturnListPage(): ReactElement {
             first();
           }}
           toolbar={() => exportButton}
-          moreMenu={() => exportButton}
+          moreMenu={() => exportItem}
           bulkActions={() => [
             {
               key: 'excel',

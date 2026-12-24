@@ -259,7 +259,7 @@ export function SalesReturnPicker({
       className='grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3'
     >
       <div className='grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]'>
-        <InputGroup>
+        <InputGroup className='h-10'>
           <InputGroupAddon>
             <SearchIcon aria-hidden />
           </InputGroupAddon>

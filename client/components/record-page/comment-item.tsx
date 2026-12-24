@@ -1,7 +1,12 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Ellipsis, FileText, Play, Reply, X } from 'lucide-react';
-import { useRef, useState, type ReactElement } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactElement,
+} from 'react';
 
 import { PersonAvatar } from '#components/person-avatar';
 import { Button } from '#components/ui/button';
@@ -135,6 +140,18 @@ function Editor({
   const toaster = useToaster();
   const textRef = useRef<HTMLTextAreaElement>(null);
   const anchorRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  // After the box has its focus and its height, so the buttons under it are on screen too. A phone has the composer
+  // over its foot, so there the editor goes to the middle.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const phone = window.matchMedia?.('(max-width: 639px)').matches;
+      rootRef.current?.scrollIntoView?.({
+        block: phone ? 'center' : 'nearest',
+      });
+    }, 150);
+    return () => clearTimeout(timer);
+  }, []);
   const [body, setBody] = useState(comment.body);
   const [kept, setKept] = useState(comment.files);
   const [busy, setBusy] = useState(false);
@@ -173,7 +190,11 @@ function Editor({
     }
   }
   return (
-    <div data-slot='comment-editor' className='grid gap-2'>
+    <div
+      ref={rootRef}
+      data-slot='comment-editor'
+      className='grid gap-2'
+    >
       <div ref={anchorRef}>
         <Textarea
           ref={textRef}

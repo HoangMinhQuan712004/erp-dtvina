@@ -27,6 +27,7 @@ export const orgGrid = {
   conflict: '有人先保存了。请查看后再保存。',
   noUnitTitle: '尚无部门',
   trayHint: '拖到部门，或点击姓名',
+    trayMore: '还有 {{count}} 人',
   pickHead: '选择负责人',
   pickSubHead: '选择组长',
   noHead: '尚无负责人',

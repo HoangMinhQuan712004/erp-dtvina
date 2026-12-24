@@ -487,26 +487,27 @@ function WorkOrderFullFields({
   const late = record ? isLate(record) : false;
   const endText = dayText(values.expectedEndDate, language);
   // The day it ends stands in the band while the order is written, so without a start day the group would be a title over nothing.
-  const plan = live && !byName.has('plannedStartDate') ? null : (
-    <PropertyGroup title={text('groups.plan')}>
-      {propertyRow(
-        'plannedStartDate',
-        dayText(values.plannedStartDate, language) || null,
-      )}
-      {live ? null : endText ? (
-        <OneLine label={fieldTitle('expectedEndDate')}>
-          <span className={late ? 'text-destructive' : undefined}>
-            {late
-              ? text('lateBy', {
-                  date: endText,
-                  days: daysLate(record ?? {}),
-                })
-              : endText}
-          </span>
-        </OneLine>
-      ) : null}
-    </PropertyGroup>
-  );
+  const plan =
+    live && !byName.has('plannedStartDate') ? null : (
+      <PropertyGroup title={text('groups.plan')}>
+        {propertyRow(
+          'plannedStartDate',
+          dayText(values.plannedStartDate, language) || null,
+        )}
+        {live ? null : endText ? (
+          <OneLine label={fieldTitle('expectedEndDate')}>
+            <span className={late ? 'text-destructive' : undefined}>
+              {late
+                ? text('lateBy', {
+                    date: endText,
+                    days: daysLate(record ?? {}),
+                  })
+                : endText}
+            </span>
+          </OneLine>
+        ) : null}
+      </PropertyGroup>
+    );
   const warehouses = noStock ? null : (
     <PropertyGroup title={text('groups.warehouse')}>
       {propertyRow(
@@ -523,35 +524,36 @@ function WorkOrderFullFields({
       )}
     </PropertyGroup>
   );
-  const setup = !byName.has('transferMaterialAgainst') &&
+  const setup =
+    !byName.has('transferMaterialAgainst') &&
     !byName.has('skipTransfer') ? null : (
-    <PropertyGroup title={text('groups.setup')}>
-      {propertyRow(
-        'transferMaterialAgainst',
-        values.transferMaterialAgainst
-          ? t(
-              `manufacturing.workOrder.options.transferAgainst.${values.transferMaterialAgainst}`,
-            )
-          : null,
-      )}
-      {live ? (
-        <label
-          data-doc-field='skipTransfer'
-          className='flex min-h-8 items-center justify-between gap-2 text-sm pointer-coarse:min-h-11'
-        >
-          <span className='min-w-0'>{fieldTitle('skipTransfer')}</span>
-          <Switch
-            checked={values.skipTransfer === 'true'}
-            onCheckedChange={(next) => set({ skipTransfer: String(next) })}
-          />
-        </label>
-      ) : (
-        <OneLine label={fieldTitle('skipTransfer')}>
-          {yesNo(values.skipTransfer)}
-        </OneLine>
-      )}
-    </PropertyGroup>
-  );
+      <PropertyGroup title={text('groups.setup')}>
+        {propertyRow(
+          'transferMaterialAgainst',
+          values.transferMaterialAgainst
+            ? t(
+                `manufacturing.workOrder.options.transferAgainst.${values.transferMaterialAgainst}`,
+              )
+            : null,
+        )}
+        {live ? (
+          <label
+            data-doc-field='skipTransfer'
+            className='flex min-h-8 items-center justify-between gap-2 text-sm pointer-coarse:min-h-11'
+          >
+            <span className='min-w-0'>{fieldTitle('skipTransfer')}</span>
+            <Switch
+              checked={values.skipTransfer === 'true'}
+              onCheckedChange={(next) => set({ skipTransfer: String(next) })}
+            />
+          </label>
+        ) : (
+          <OneLine label={fieldTitle('skipTransfer')}>
+            {yesNo(values.skipTransfer)}
+          </OneLine>
+        )}
+      </PropertyGroup>
+    );
   const cost =
     noMoney || !saved ? null : (
       <PropertyGroup title={text('groups.cost')}>
@@ -562,7 +564,9 @@ function WorkOrderFullFields({
           {money(values.actualOperatingCost ?? 0)}
         </OneLine>
         {/* With nothing done yet the total is the planned figure again (rule 17): it is drawn once the actual cost is known. */}
-        {numberOf(values.actualOperatingCost) > 0 && numberOf(values.totalOperatingCost) !== numberOf(values.actualOperatingCost) ? (
+        {numberOf(values.actualOperatingCost) > 0 &&
+        numberOf(values.totalOperatingCost) !==
+          numberOf(values.actualOperatingCost) ? (
           <OneLine label={fieldTitle('totalOperatingCost')}>
             <strong>{money(values.totalOperatingCost ?? 0)}</strong>
           </OneLine>

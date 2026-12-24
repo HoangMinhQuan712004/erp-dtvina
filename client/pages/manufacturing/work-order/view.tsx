@@ -41,7 +41,7 @@ import {
 import { JOB_CARD_KEY, JOB_CARD_PATH } from '../job-card/model.js';
 import { useStartRun } from '../job-card/use-start-run.js';
 import { useNoMoney } from '../price-group.js';
-import { ItemPicture } from '../short/parts.js';
+import { MadeHead } from '../short/parts.js';
 // The left column is drawn outside `.mfg-short`: the sheet is imported by `parts.tsx`.
 import { daysLate, isLate, WORK_ORDER_KEY, worksOnPhone } from './model.js';
 import type { DocumentTypeDescription } from '#components/document-list';
@@ -67,13 +67,19 @@ const flowRows = (rows: readonly Line[]) =>
   rows.map((row) => ({
     key: row.id,
     values: Object.fromEntries(
-      ['sequence', 'previousSteps', 'operationId', 'workstationId', 'timeInMins'].map(
-        (name) => [name, textOf(row[name])],
-      ),
+      [
+        'sequence',
+        'previousSteps',
+        'operationId',
+        'workstationId',
+        'timeInMins',
+      ].map((name) => [name, textOf(row[name])]),
     ),
   }));
 
-const stateOf = (row: Row | undefined): 'completed' | 'inProgress' | 'pending' => {
+const stateOf = (
+  row: Row | undefined,
+): 'completed' | 'inProgress' | 'pending' => {
   const state = textOf(row?.status);
   return state === 'completed' || state === 'inProgress' ? state : 'pending';
 };
@@ -87,9 +93,11 @@ function useWords() {
     text: (key: string, options?: Record<string, unknown>): string =>
       t(`manufacturingShort.view.${key}`, options),
     figure: (value: unknown): string =>
-      formatAmount(String(Math.round(numberOf(value) * 1000) / 1000), i18n.language),
-    time: (minutes: number): string =>
-      durationText(minutes, durationWords),
+      formatAmount(
+        String(Math.round(numberOf(value) * 1000) / 1000),
+        i18n.language,
+      ),
+    time: (minutes: number): string => durationText(minutes, durationWords),
     boxTime: (minutes: number): string =>
       // A step's box holds one line: the hours, without the working days.
       durationText(minutes, { ...durationWords, days: undefined }),
@@ -118,7 +126,10 @@ export function WorkOrderViewLeft({
     operations.map((row) =>
       stateOf(row) === 'completed'
         ? 0
-        : Math.max(numberOf(row.timeInMins) - numberOf(row.actualOperationTime), 0),
+        : Math.max(
+            numberOf(row.timeInMins) - numberOf(row.actualOperationTime),
+            0,
+          ),
     ),
   ).minutes;
   const orderId = textOf(record.salesOrderId);
@@ -127,48 +138,31 @@ export function WorkOrderViewLeft({
     { active: orderId !== '' },
   ).data?.data;
   const bomId = textOf(record.bomId);
+  // A storekeeper reads a work order but not the bill of materials.
+  const seesBom = useDocumentCan('bom', 'view').can;
   const bom = useListData<{ data: { number?: string } }>(
     `documents/bom/records/${encodeURIComponent(bomId)}`,
-    { active: bomId !== '' },
+    { active: seesBom && bomId !== '' },
   ).data?.data;
   const end = textOf(record.expectedEndDate).slice(0, 10);
   const money = (value: unknown): string =>
     formatAmount(String(Math.round(numberOf(value))), language);
-  const phone = useIsMobile();
-  if (phone && worksOnPhone(record, operations.length))
-    return (
-      <>
-        <p className='text-13 text-muted-foreground'>
-          {items.name(itemId) || textOf(record.itemName)}
-        </p>
-        <div data-mfg-order>
-          <b>{text('doneOf', { done, count: operations.length })}</b>
-          <span data-mfg-segments aria-hidden>
-            {operations.map((row) => (
-              <i key={row.id} data-state={stateOf(row)} />
-            ))}
-          </span>
-          {remaining > 0 ? (
-            <span className='text-13 text-muted-foreground'>
-              {text('fastestLeft', { time: time(remaining) })}
-            </span>
-          ) : null}
-        </div>
-      </>
-    );
   return (
     <>
-      <ItemPicture itemId={itemId} />
-      <div data-mfg-made className='grid gap-0.5'>
-        <b className='text-xl'>{items.name(itemId) || textOf(record.itemName)}</b>
-        <span className='text-13 text-muted-foreground'>
-          {text('need', {
-            qty: figure(record.qty),
-            uom: uoms.name(textOf(record.uomId)),
-            done: figure(record.producedQty),
-          })}
-        </span>
-      </div>
+      <MadeHead itemId={itemId}>
+        <div data-mfg-made className='grid gap-0.5'>
+          <b className='text-xl'>
+            {items.name(itemId) || textOf(record.itemName)}
+          </b>
+          <span className='text-13 text-muted-foreground'>
+            {text('need', {
+              qty: figure(record.qty),
+              uom: uoms.name(textOf(record.uomId)),
+              done: figure(record.producedQty),
+            })}
+          </span>
+        </div>
+      </MadeHead>
       {operations.length ? (
         <div data-mfg-order>
           <b>{text('doneOf', { done, count: operations.length })}</b>
@@ -200,7 +194,10 @@ export function WorkOrderViewLeft({
         </ViewFact>
         {orderId ? (
           <ViewFact label={text('salesOrder')}>
-            <Link className='text-primary pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center' to={`/sales/orders/${encodeURIComponent(orderId)}`}>
+            <Link
+              className='text-primary pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'
+              to={`/sales/orders/${encodeURIComponent(orderId)}`}
+            >
               {salesOrder?.number ?? (
                 <Skeleton className='inline-block h-4 w-28 align-middle' />
               )}
@@ -209,7 +206,10 @@ export function WorkOrderViewLeft({
         ) : null}
         {bomId ? (
           <ViewFact label={text('bom')}>
-            <Link className='text-primary pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center' to={`/manufacturing/boms/${encodeURIComponent(bomId)}`}>
+            <Link
+              className='text-primary pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'
+              to={`/manufacturing/boms/${encodeURIComponent(bomId)}`}
+            >
               {bom?.number ?? (
                 <Skeleton className='inline-block h-4 w-28 align-middle' />
               )}
@@ -230,14 +230,22 @@ export function WorkOrderViewLeft({
           </>
         )}
         {numberOf(record.processLossQty) > 0 ? (
-          <ViewFact label={text('loss')}>{figure(record.processLossQty)}</ViewFact>
+          <ViewFact label={text('loss')}>
+            {figure(record.processLossQty)}
+          </ViewFact>
         ) : null}
         {noMoney ? null : (
           <>
-            <ViewFact label={t('manufacturing.workOrder.fields.plannedOperatingCost')} secondary>
+            <ViewFact
+              label={t('manufacturing.workOrder.fields.plannedOperatingCost')}
+              secondary
+            >
               {money(record.plannedOperatingCost)}
             </ViewFact>
-            <ViewFact label={t('manufacturing.workOrder.fields.actualOperatingCost')} secondary>
+            <ViewFact
+              label={t('manufacturing.workOrder.fields.actualOperatingCost')}
+              secondary
+            >
               {money(record.actualOperatingCost)}
             </ViewFact>
           </>
@@ -245,7 +253,7 @@ export function WorkOrderViewLeft({
         <ViewFact label={text('note')} secondary>
           {textOf(record.remarks)}
         </ViewFact>
-        <ShortMore />
+        <ShortMore title={t('manufacturingShort.view.info')} />
       </ShortFacts>
     </>
   );
@@ -262,8 +270,10 @@ export function WorkOrderViewMain({
   const status = textOf(record.status);
   const items = useCatalogRows('item');
   const uoms = useCatalogRows('uom');
-  const operationsRead = useCatalogRows('operation');
-  const stations = useCatalogRows('workstation');
+  const seesSteps = useDocumentCan('operation', 'view').can;
+  const seesStations = useDocumentCan('workstation', 'view').can;
+  const operationsRead = useCatalogRows('operation', seesSteps);
+  const stations = useCatalogRows('workstation', seesStations);
   const noStock = useFeatureOff('stock');
   const canCards = useDocumentCan(JOB_CARD_KEY, 'create').can;
   const starter = useStartRun();
@@ -283,34 +293,33 @@ export function WorkOrderViewMain({
       .reduce((sum, row) => sum + row.qty, 0);
   const operations = linesOf(page, 'operations');
   const materials = linesOf(page, 'items');
-  const filter = JSON.stringify([{ field: 'workOrderId', op: 'eq', value: id }]);
+  const filter = JSON.stringify([
+    { field: 'workOrderId', op: 'eq', value: id },
+  ]);
   const cards = useListData<{ data: { items: readonly Row[] } }>(
     `documents/${JOB_CARD_KEY}/records?limit=100&count=false&filter=${encodeURIComponent(filter)}`,
     { active: operations.length > 0, scopes: [`documents/${JOB_CARD_KEY}`] },
   ).data?.data.items;
-  const overview = useListData<{
-    data: { shortages: readonly { id: string; itemId: string; short: number }[] };
-  }>(`manufacturing/workOrders/${encodeURIComponent(id)}/overview`, {
-    active: !['completed', 'closed', 'cancelled'].includes(status),
-  }).data?.data;
-
   const steps = stepsOfRows(flowRows(operations));
   const byId = new Map(operations.map((row) => [row.id, row]));
   const nameOf = (step: FlowStep): string =>
     operationsRead.name(step.values.operationId);
   const figures = figuresOfSteps(steps);
-  const running = status !== 'closed' && status !== 'cancelled' && status !== 'paused';
+  const running =
+    status !== 'closed' && status !== 'cancelled' && status !== 'paused';
 
   const card = (step: FlowStep): ReactNode => {
     const row = byId.get(step.key);
     const mine = (cards ?? []).filter(
-      (one) => one.workOrderOperationId === step.key && one.status !== 'cancelled',
+      (one) =>
+        one.workOrderOperationId === step.key && one.status !== 'cancelled',
     );
     const open = mine.find((one) => one.status !== 'approved') ?? mine[0];
     // The row says "in progress" only once a run has ended; the card with a run open or paused says it at once.
     const stored = stateOf(row);
     const state =
-      stored === 'pending' && ['inProgress', 'onHold'].includes(textOf(open?.workStatus))
+      stored === 'pending' &&
+      ['inProgress', 'onHold'].includes(textOf(open?.workStatus))
         ? 'inProgress'
         : stored;
     const waiting = step.previous.filter(
@@ -328,7 +337,10 @@ export function WorkOrderViewMain({
     const body = (
       <>
         <div className='px-[11px] pt-2 pb-1.5'>
-          <b className='block truncate text-sm' title={nameOf(step)}>
+          <b
+            className='block truncate text-sm max-md:whitespace-normal'
+            title={nameOf(step)}
+          >
             {nameOf(step)}
           </b>
           <span className='flex items-center gap-1.5 text-13 text-muted-foreground'>
@@ -337,27 +349,38 @@ export function WorkOrderViewMain({
               {stations.name(step.values.workstationId)}
             </span>
             {state === 'completed' ? (
-              <span data-mfg-chip='completed' className='max-md:hidden'>{text('done')}</span>
+              <span data-mfg-chip='completed' className='max-md:hidden'>
+                {text('done')}
+              </span>
             ) : state2 === 'waiting' ? (
-              <span data-mfg-chip='waiting' className='max-md:hidden'>{text('waiting')}</span>
+              <span data-mfg-chip='waiting' className='max-md:hidden'>
+                {text('waiting')}
+              </span>
             ) : null}
           </span>
         </div>
         <div className='mt-auto border-t px-[11px] py-1.5 text-13'>
           {state === 'completed' ? (
             <span className='text-muted-foreground'>
-              {text('spent', { spent: boxTime(spent), planned: boxTime(planned) })}
+              {text('spent', {
+                spent: boxTime(spent),
+                planned: boxTime(planned),
+              })}
             </span>
           ) : state === 'inProgress' ? (
             <span data-mfg-run>
-              <span className='flex justify-between gap-2'>
-                <b>{text('running')}</b>
-                <span className='text-muted-foreground tabular-nums'>
+              <span className='flex flex-wrap justify-between gap-x-2'>
+                <b className='whitespace-nowrap'>{text('running')}</b>
+                <span className='whitespace-nowrap text-muted-foreground tabular-nums'>
                   {`${boxTime(spent)} / ${boxTime(planned)}`}
                 </span>
               </span>
               <i aria-hidden>
-                <i style={{ width: `${planned > 0 ? Math.min((spent / planned) * 100, 100) : 0}%` }} />
+                <i
+                  style={{
+                    width: `${planned > 0 ? Math.min((spent / planned) * 100, 100) : 0}%`,
+                  }}
+                />
               </i>
             </span>
           ) : ready && to ? (
@@ -371,7 +394,9 @@ export function WorkOrderViewMain({
                 ? text('waitMany', { count: waiting.length })
                 : waiting.length === 1
                   ? text('waitOne', {
-                      operation: operationsRead.name(byId.get(waiting[0])?.operationId),
+                      operation: operationsRead.name(
+                        byId.get(waiting[0])?.operationId,
+                      ),
                     })
                   : boxTime(planned)}
             </span>
@@ -391,7 +416,9 @@ export function WorkOrderViewMain({
           className={cn(className, 'w-full text-left')}
           disabled={starter.busy !== ''}
           onClick={() =>
-            void starter.start(textOf(open.id)).then((done) => done && page.reload())
+            void starter
+              .start(textOf(open.id))
+              .then((done) => done && page.reload())
           }
         >
           {body}
@@ -415,21 +442,60 @@ export function WorkOrderViewMain({
     materials.some((row) => numberOf(row[name]) > 0);
   const buyable = materials.filter((row) => buyOf(row.itemId) > 0).length;
   const columns: DocLineColumn[] = [
-    { key: 'item', header: text('material'), role: 'name', width: 'minmax(12rem,1fr)', keepFloor: true },
-    { key: 'need', header: text('needed'), role: 'quantity', width: SHORT_WIDTH.qty },
+    {
+      key: 'item',
+      header: text('material'),
+      role: 'name',
+      width: 'minmax(12rem,1fr)',
+      keepFloor: true,
+    },
+    {
+      key: 'need',
+      header: text('needed'),
+      role: 'quantity',
+      width: SHORT_WIDTH.qty,
+    },
     { key: 'uom', header: text('uom'), role: 'text', width: SHORT_WIDTH.uom },
     ...(noStock
       ? []
-      : [{ key: 'issued', header: text('issued'), role: 'text' as const, width: '13rem' }]),
+      : [
+          {
+            key: 'issued',
+            header: text('issued'),
+            role: 'text' as const,
+            width: '13rem',
+          },
+        ]),
     ...(has('consumedQty')
-      ? [{ key: 'used', header: text('used'), role: 'quantity' as const, width: SHORT_WIDTH.qty }]
+      ? [
+          {
+            key: 'used',
+            header: text('used'),
+            role: 'quantity' as const,
+            width: SHORT_WIDTH.qty,
+          },
+        ]
       : []),
     ...(has('returnedQty')
-      ? [{ key: 'returned', header: text('returned'), role: 'quantity' as const, width: SHORT_WIDTH.qty }]
+      ? [
+          {
+            key: 'returned',
+            header: text('returned'),
+            role: 'quantity' as const,
+            width: SHORT_WIDTH.qty,
+          },
+        ]
       : []),
     ...(noStock
       ? []
-      : [{ key: 'warehouse', header: text('from'), role: 'text' as const, width: SHORT_WIDTH.own }]),
+      : [
+          {
+            key: 'warehouse',
+            header: text('from'),
+            role: 'text' as const,
+            width: SHORT_WIDTH.own,
+          },
+        ]),
     ...(buys && buyable
       ? [{ key: 'buy', header: '', role: 'text' as const, width: '9rem' }]
       : []),
@@ -485,29 +551,28 @@ export function WorkOrderViewMain({
         );
       }
       case 'warehouse':
-        return refName(page, 'warehouse', row.sourceWarehouseId ?? record.sourceWarehouseId);
+        return refName(
+          page,
+          'warehouse',
+          row.sourceWarehouseId ?? record.sourceWarehouseId,
+        );
       default:
         return '';
     }
   };
 
   const whole = (
-    <div data-slot='view-main' className='mfg-short mfg-wo grid min-w-0 content-start gap-6 [&>section]:grid [&>section]:content-start [&>section]:gap-3'>
-      {overview?.shortages.length ? (
-        <div role='status' className='rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm'>
-          {overview.shortages.map((row) => (
-            <p key={row.id}>
-              {text('short', { item: items.name(row.itemId), qty: figure(row.short) })}
-            </p>
-          ))}
-        </div>
-      ) : null}
+    <div
+      data-slot='view-main'
+      className='mfg-short mfg-wo grid min-w-0 content-start gap-6 [&>section]:grid [&>section]:content-start [&>section]:gap-3'
+    >
       {operations.length ? (
         <section className='min-w-0'>
           <ShortToolbar
             title={t('manufacturingShort.flow.title')}
             count={text('doneOfShort', {
-              done: operations.filter((row) => stateOf(row) === 'completed').length,
+              done: operations.filter((row) => stateOf(row) === 'completed')
+                .length,
               count: operations.length,
             })}
           >
@@ -559,7 +624,9 @@ export function WorkOrderViewMain({
             columns={columns}
             renderCell={(row, column) => cell(row, column)}
             rowLabel={(_row, index) => String(index + 1)}
-            rowTitle={(row) => items.name(textOf(row.itemId)) || textOf(row.itemName)}
+            rowTitle={(row) =>
+              items.name(textOf(row.itemId)) || textOf(row.itemName)
+            }
           />
         </ShortTable>
       </section>

@@ -425,7 +425,7 @@
      "discountAmount": 0.0,
      "rate": 48500.0,
      "amount": 339500.0,
-     "netRate": 46190.0,
+     "netRate": 46190.43,
      "netAmount": 323333.0,
      "distributedDiscountAmount": 0.0,
      "itemTaxAmount": 0.0,
@@ -433,7 +433,7 @@
      "baseRateWithMargin": 0.0,
      "baseRate": 48500.0,
      "baseAmount": 339500.0,
-     "baseNetRate": 46190.0,
+     "baseNetRate": 46190.43,
      "baseNetAmount": 323333.0,
      "itemTaxRate": {
       "33311": 5
@@ -451,7 +451,7 @@
      "discountAmount": 0.0,
      "rate": 199999.0,
      "amount": 499998.0,
-     "netRate": 185184.0,
+     "netRate": 185184.4,
      "netAmount": 462961.0,
      "distributedDiscountAmount": 0.0,
      "itemTaxAmount": 0.0,
@@ -459,7 +459,7 @@
      "baseRateWithMargin": 0.0,
      "baseRate": 199999.0,
      "baseAmount": 499998.0,
-     "baseNetRate": 185184.0,
+     "baseNetRate": 185184.4,
      "baseNetAmount": 462961.0,
      "itemTaxRate": {
       "33311": 8
@@ -477,7 +477,7 @@
      "discountAmount": 0.0,
      "rate": 33333.0,
      "amount": 366663.0,
-     "netRate": 30303.0,
+     "netRate": 30302.73,
      "netAmount": 333330.0,
      "distributedDiscountAmount": 0.0,
      "itemTaxAmount": 0.0,
@@ -485,7 +485,7 @@
      "baseRateWithMargin": 0.0,
      "baseRate": 33333.0,
      "baseAmount": 366663.0,
-     "baseNetRate": 30303.0,
+     "baseNetRate": 30302.73,
      "baseNetAmount": 333330.0,
      "itemTaxRate": {
       "33311": 10
@@ -503,7 +503,7 @@
      "discountAmount": 0.0,
      "rate": 77777.0,
      "amount": 311108.0,
-     "netRate": 70706.0,
+     "netRate": 70706.25,
      "netAmount": 282825.0,
      "distributedDiscountAmount": 0.0,
      "itemTaxAmount": 0.0,
@@ -511,7 +511,7 @@
      "baseRateWithMargin": 0.0,
      "baseRate": 77777.0,
      "baseAmount": 311108.0,
-     "baseNetRate": 70706.0,
+     "baseNetRate": 70706.25,
      "baseNetAmount": 282825.0,
      "itemTaxRate": {
       "33311": 10
@@ -739,7 +739,7 @@
      "discountAmount": 0.0,
      "rate": 199999.0,
      "amount": 499998.0,
-     "netRate": 175925.0,
+     "netRate": 175925.2,
      "netAmount": 439813.0,
      "distributedDiscountAmount": 23148.0,
      "itemTaxAmount": 0.0,
@@ -747,7 +747,7 @@
      "baseRateWithMargin": 0.0,
      "baseRate": 199999.0,
      "baseAmount": 499998.0,
-     "baseNetRate": 175925.0,
+     "baseNetRate": 175925.2,
      "baseNetAmount": 439813.0,
      "itemTaxRate": {
       "33311": 8
@@ -765,7 +765,7 @@
      "discountAmount": 0.0,
      "rate": 33333.0,
      "amount": 366663.0,
-     "netRate": 28788.0,
+     "netRate": 28787.64,
      "netAmount": 316664.0,
      "distributedDiscountAmount": 16666.0,
      "itemTaxAmount": 0.0,
@@ -773,7 +773,7 @@
      "baseRateWithMargin": 0.0,
      "baseRate": 33333.0,
      "baseAmount": 366663.0,
-     "baseNetRate": 28788.0,
+     "baseNetRate": 28787.64,
      "baseNetAmount": 316664.0,
      "itemTaxRate": {
       "33311": 10
@@ -2378,18 +2378,18 @@
      "marginRateOrAmount": 0.0,
      "rateWithMargin": 99999.0,
      "discountPercentage": 7.5,
-     "discountAmount": 7500.0,
-     "rate": 92499.0,
+     "discountAmount": 7499.92,
+     "rate": 92499.08,
      "amount": 277497.0,
-     "netRate": 92499.0,
+     "netRate": 92499.08,
      "netAmount": 277497.0,
      "distributedDiscountAmount": 0.0,
      "itemTaxAmount": 0.0,
      "basePriceListRate": 99999.0,
      "baseRateWithMargin": 99999.0,
-     "baseRate": 92499.0,
+     "baseRate": 92499.08,
      "baseAmount": 277497.0,
-     "baseNetRate": 92499.0,
+     "baseNetRate": 92499.08,
      "baseNetAmount": 277497.0,
      "itemTaxRate": {
       "33311": 10
@@ -3186,7 +3186,7 @@
      "discountAmount": 0.0,
      "rate": 199999.0,
      "amount": 499998.0,
-     "netRate": 189999.0,
+     "netRate": 189999.2,
      "netAmount": 474998.0,
      "distributedDiscountAmount": 25000.0,
      "itemTaxAmount": 0.0,
@@ -3194,7 +3194,7 @@
      "baseRateWithMargin": 0.0,
      "baseRate": 199999.0,
      "baseAmount": 499998.0,
-     "baseNetRate": 189999.0,
+     "baseNetRate": 189999.2,
      "baseNetAmount": 474998.0,
      "itemTaxRate": {
       "33311": 8
@@ -3212,7 +3212,7 @@
      "discountAmount": 0.0,
      "rate": 33333.0,
      "amount": 366663.0,
-     "netRate": 31666.0,
+     "netRate": 31666.36,
      "netAmount": 348330.0,
      "distributedDiscountAmount": 18333.0,
      "itemTaxAmount": 0.0,
@@ -3220,7 +3220,7 @@
      "baseRateWithMargin": 0.0,
      "baseRate": 33333.0,
      "baseAmount": 366663.0,
-     "baseNetRate": 31666.0,
+     "baseNetRate": 31666.36,
      "baseNetAmount": 348330.0,
      "itemTaxRate": {
       "33311": 10
@@ -3238,7 +3238,7 @@
      "discountAmount": 0.0,
      "rate": 77777.0,
      "amount": 311108.0,
-     "netRate": 73888.0,
+     "netRate": 73888.25,
      "netAmount": 295553.0,
      "distributedDiscountAmount": 15555.0,
      "itemTaxAmount": 0.0,
@@ -3246,7 +3246,7 @@
      "baseRateWithMargin": 0.0,
      "baseRate": 77777.0,
      "baseAmount": 311108.0,
-     "baseNetRate": 73888.0,
+     "baseNetRate": 73888.25,
      "baseNetAmount": 295553.0,
      "itemTaxRate": {
       "33311": 10.0
@@ -3416,7 +3416,7 @@
      "discountAmount": 0.0,
      "rate": 111111.0,
      "amount": 333333.0,
-     "netRate": 61121.0,
+     "netRate": 61120.67,
      "netAmount": 183362.0,
      "distributedDiscountAmount": 149971.0,
      "itemTaxAmount": 0.0,
@@ -3424,7 +3424,7 @@
      "baseRateWithMargin": 0.0,
      "baseRate": 111111.0,
      "baseAmount": 333333.0,
-     "baseNetRate": 61121.0,
+     "baseNetRate": 61120.67,
      "baseNetAmount": 183362.0,
      "itemTaxRate": {
       "SHIP": 0.0,
@@ -3470,7 +3470,7 @@
      "discountAmount": 0.0,
      "rate": 5555.0,
      "amount": 38885.0,
-     "netRate": 3056.0,
+     "netRate": 3055.71,
      "netAmount": 21390.0,
      "distributedDiscountAmount": 17495.0,
      "itemTaxAmount": 0.0,
@@ -3478,7 +3478,7 @@
      "baseRateWithMargin": 0.0,
      "baseRate": 5555.0,
      "baseAmount": 38885.0,
-     "baseNetRate": 3056.0,
+     "baseNetRate": 3055.71,
      "baseNetAmount": 21390.0,
      "itemTaxRate": {
       "SHIP": 0.0,
@@ -3698,7 +3698,7 @@
      "discountAmount": 0.0,
      "rate": 48500.0,
      "amount": 339500.0,
-     "netRate": 45424.0,
+     "netRate": 45424.29,
      "netAmount": 317970.0,
      "distributedDiscountAmount": 21530.0,
      "itemTaxAmount": 0.0,
@@ -3706,7 +3706,7 @@
      "baseRateWithMargin": 0.0,
      "baseRate": 48500.0,
      "baseAmount": 339500.0,
-     "baseNetRate": 45424.0,
+     "baseNetRate": 45424.29,
      "baseNetAmount": 317970.0,
      "itemTaxRate": {
       "33311": 5
@@ -3750,7 +3750,7 @@
      "discountAmount": 0.0,
      "rate": 33333.0,
      "amount": 366663.0,
-     "netRate": 31219.0,
+     "netRate": 31219.18,
      "netAmount": 343411.0,
      "distributedDiscountAmount": 23252.0,
      "itemTaxAmount": 0.0,
@@ -3758,7 +3758,7 @@
      "baseRateWithMargin": 0.0,
      "baseRate": 33333.0,
      "baseAmount": 366663.0,
-     "baseNetRate": 31219.0,
+     "baseNetRate": 31219.18,
      "baseNetAmount": 343411.0,
      "itemTaxRate": {
       "33311": 10
@@ -3776,7 +3776,7 @@
      "discountAmount": 0.0,
      "rate": 77777.0,
      "amount": 311108.0,
-     "netRate": 72845.0,
+     "netRate": 72844.75,
      "netAmount": 291379.0,
      "distributedDiscountAmount": 19729.0,
      "itemTaxAmount": 0.0,
@@ -3784,7 +3784,7 @@
      "baseRateWithMargin": 0.0,
      "baseRate": 77777.0,
      "baseAmount": 311108.0,
-     "baseNetRate": 72845.0,
+     "baseNetRate": 72844.75,
      "baseNetAmount": 291379.0,
      "itemTaxRate": {
       "33311": 10.0
@@ -3986,7 +3986,7 @@
      "discountAmount": 0.0,
      "rate": 48500.0,
      "amount": 339500.0,
-     "netRate": 42726.0,
+     "netRate": 42726.14,
      "netAmount": 299083.0,
      "distributedDiscountAmount": 24250.0,
      "itemTaxAmount": 0.0,
@@ -3994,7 +3994,7 @@
      "baseRateWithMargin": 0.0,
      "baseRate": 48500.0,
      "baseAmount": 339500.0,
-     "baseNetRate": 42726.0,
+     "baseNetRate": 42726.14,
      "baseNetAmount": 299083.0,
      "itemTaxRate": {
       "33311": 5
@@ -4012,7 +4012,7 @@
      "discountAmount": 0.0,
      "rate": 199999.0,
      "amount": 499998.0,
-     "netRate": 171296.0,
+     "netRate": 171295.6,
      "netAmount": 428239.0,
      "distributedDiscountAmount": 34722.0,
      "itemTaxAmount": 0.0,
@@ -4020,7 +4020,7 @@
      "baseRateWithMargin": 0.0,
      "baseRate": 199999.0,
      "baseAmount": 499998.0,
-     "baseNetRate": 171296.0,
+     "baseNetRate": 171295.6,
      "baseNetAmount": 428239.0,
      "itemTaxRate": {
       "33311": 8
@@ -4064,7 +4064,7 @@
      "discountAmount": 0.0,
      "rate": 77777.0,
      "amount": 311108.0,
-     "netRate": 65403.0,
+     "netRate": 65403.25,
      "netAmount": 261613.0,
      "distributedDiscountAmount": 21212.0,
      "itemTaxAmount": 0.0,
@@ -4072,7 +4072,7 @@
      "baseRateWithMargin": 0.0,
      "baseRate": 77777.0,
      "baseAmount": 311108.0,
-     "baseNetRate": 65403.0,
+     "baseNetRate": 65403.25,
      "baseNetAmount": 261613.0,
      "itemTaxRate": {
       "33311": 10.0
@@ -6047,7 +6047,7 @@
      "discountAmount": 0.0,
      "rate": 110000.0,
      "amount": 550000.0,
-     "netRate": 96503.0,
+     "netRate": 96503.4,
      "netAmount": 482517.0,
      "distributedDiscountAmount": 17483.0,
      "itemTaxAmount": 0.0,
@@ -6055,7 +6055,7 @@
      "baseRateWithMargin": 0.0,
      "baseRate": 110000.0,
      "baseAmount": 550000.0,
-     "baseNetRate": 96503.0,
+     "baseNetRate": 96503.4,
      "baseNetAmount": 482517.0,
      "itemTaxRate": {
       "33311": 10.0

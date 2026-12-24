@@ -1,6 +1,6 @@
 import { useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { ChevronDown, RotateCcw } from 'lucide-react';
+import { ArrowLeftRight, ChevronDown, Ellipsis, RotateCcw } from 'lucide-react';
 import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import { useNavigate } from 'react-router';
 
@@ -28,6 +28,7 @@ import {
 import { routeKey } from '../../../routing/route-navigation.js';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { useListData } from '#hooks/use-list-data';
+import { useIsMobile } from '#hooks/use-mobile';
 import { textOf } from '../doc-screen/text.js';
 import { reasonOf, useAssetWrites } from './depreciation.js';
 import { adjustButtons } from './adjust-model.js';
@@ -117,6 +118,10 @@ export function AssetActions({
   // Kế toán off: only the equipment's own buttons stay (the move, the repair, the maintenance); the value, the depreciation, the
   // scrap, the split and the sale are the books' (docs/design/tai-san-khong-ke-toan.md, 4.2).
   const booksOff = useFeatureOff('accounting');
+  // A project of short forms moves a machine by the head's main button; the rest waits under "…" (mock `xem-tai-san`).
+  const short = useFeatureOff('fullEntry');
+  const phone = useIsMobile();
+  const navigate = useNavigate();
   const canScrap = useDocumentCan(ASSET_KEY, 'scrap').can;
   const canRestore = useDocumentCan(ASSET_KEY, 'restore').can;
   const canUpdate = useDocumentCan(ASSET_KEY, 'update').can;
@@ -166,10 +171,20 @@ export function AssetActions({
   });
   const items = [
     ...(buttons.adjust
-      ? [{ key: 'adjust' as const, label: t('accounting.assetAdjustActions.adjust') }]
+      ? [
+          {
+            key: 'adjust' as const,
+            label: t('accounting.assetAdjustActions.adjust'),
+          },
+        ]
       : []),
     ...(buttons.repair
-      ? [{ key: 'repair' as const, label: t('accounting.assetAdjustActions.repair') }]
+      ? [
+          {
+            key: 'repair' as const,
+            label: t('accounting.assetAdjustActions.repair'),
+          },
+        ]
       : []),
     ...(entry
       ? [
@@ -184,7 +199,12 @@ export function AssetActions({
       : []),
     // asset.js:141 `maintain_asset`: a card that needs maintenance opens a new Asset Maintenance for itself.
     ...(live && canMaintain && record.maintenanceRequired === true
-      ? [{ key: 'maintain' as const, label: t('accounting.assetActions.maintain') }]
+      ? [
+          {
+            key: 'maintain' as const,
+            label: t('accounting.assetActions.maintain'),
+          },
+        ]
       : []),
     // TS0: a card made while Kế toán was off, or without a cost, is given its cost once (ERPNext "existing asset").
     ...(!booksOff &&
@@ -214,11 +234,14 @@ export function AssetActions({
         ]
       : []),
   ];
+  const moveLeads = short && items.some((item) => item.key === 'move');
+  const rest = moveLeads ? items.filter((item) => item.key !== 'move') : items;
   return (
     <>
-      {items.length ? (
+      {rest.length ? (
         <MenuOfActions
-          items={items}
+          compact={moveLeads}
+          items={rest}
           assetId={id}
           paths={{
             adjust: adjustPath,
@@ -230,6 +253,20 @@ export function AssetActions({
           availableForUseDate={textOf(record.availableForUseDate) || null}
           onOpen={(key) => setDialog(key)}
         />
+      ) : null}
+      {moveLeads ? (
+        <Button
+          type='button'
+          className='pointer-coarse:min-h-11'
+          data-action='asset-move'
+          onClick={() => void navigate(newMovementTo(id))}
+        >
+          <ArrowLeftRight data-icon='inline-start' aria-hidden />
+          {/* A phone's foot also holds "In" and the machine's button: the short word. */}
+          {phone || short
+            ? t('accounting.assetScreen.movementsTab')
+            : t('accounting.assetActions.move')}
+        </Button>
       ) : null}
       {assetStatus === 'scrapped' && canRestore ? (
         <Button
@@ -271,16 +308,13 @@ function MenuOfActions({
   paths,
   availableForUseDate,
   onOpen,
+  compact = false,
 }: {
+  /** "…" alone, beside a main button of the head. */
+  readonly compact?: boolean;
   readonly items: readonly {
     readonly key:
-      | Dialog
-      | 'move'
-      | 'adjust'
-      | 'repair'
-      | 'entry'
-      | 'ledger'
-      | 'maintain';
+      Dialog | 'move' | 'adjust' | 'repair' | 'entry' | 'ledger' | 'maintain';
     readonly label: string;
   }[];
   readonly assetId: string;
@@ -310,8 +344,17 @@ function MenuOfActions({
           />
         }
       >
-        {t('accounting.assetActions.menu')}
-        <ChevronDown data-icon='inline-end' aria-hidden />
+        {compact ? (
+          <>
+            <Ellipsis aria-hidden />
+            <span className='sr-only'>{t('accounting.assetActions.menu')}</span>
+          </>
+        ) : (
+          <>
+            {t('accounting.assetActions.menu')}
+            <ChevronDown data-icon='inline-end' aria-hidden />
+          </>
+        )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end' className='w-auto min-w-44'>
         {items.map((item) => (
@@ -340,7 +383,9 @@ function MenuOfActions({
               } else if (item.key === 'adjust' || item.key === 'repair') {
                 const path = paths[item.key];
                 if (path)
-                  void navigate(`${path}?fromAsset=${encodeURIComponent(assetId)}`);
+                  void navigate(
+                    `${path}?fromAsset=${encodeURIComponent(assetId)}`,
+                  );
               } else onOpen(item.key);
             }}
           >
@@ -374,7 +419,8 @@ function DeclareCostDialog({
   const [calculate, setCalculate] = useState(true);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const num = (value: string): number => Number(value.replaceAll(/[\s,.]/gu, ''));
+  const num = (value: string): number =>
+    Number(value.replaceAll(/[\s,.]/gu, ''));
   async function run(): Promise<void> {
     if (!(num(cost) > 0)) {
       setProblem(t('assetsOwn.declare.costRequired'));
@@ -399,7 +445,12 @@ function DeclareCostDialog({
       setBusy(false);
     }
   }
-  const field = (id: string, label: string, value: string, set: (next: string) => void) => (
+  const field = (
+    id: string,
+    label: string,
+    value: string,
+    set: (next: string) => void,
+  ) => (
     <div className='grid gap-1.5'>
       <Label htmlFor={id}>{label}</Label>
       <Input
@@ -425,12 +476,20 @@ function DeclareCostDialog({
         onSelect: () => void run(),
       }}
     >
-      <div className='grid gap-3 p-4 sm:px-(--overlay-pad)' data-slot='asset-declare-dialog'>
+      <div
+        className='grid gap-3 p-4 sm:px-(--overlay-pad)'
+        data-slot='asset-declare-dialog'
+      >
         {/* A long note does not fit the dialog's one-row foot (it squeezed to a column): it is the first line of the body. */}
         <p className='text-sm text-muted-foreground'>
           {t('assetsOwn.declare.note')}
         </p>
-        {field('asset-declare-cost', t('assetsOwn.declare.cost'), cost, setCost)}
+        {field(
+          'asset-declare-cost',
+          t('assetsOwn.declare.cost'),
+          cost,
+          setCost,
+        )}
         <label className='flex items-center gap-2 text-sm'>
           <input
             type='checkbox'
@@ -441,10 +500,22 @@ function DeclareCostDialog({
         </label>
         {calculate ? (
           <>
-            {field('asset-declare-accumulated', t('assetsOwn.declare.accumulated'), accumulated, setAccumulated)}
-            {field('asset-declare-booked', t('assetsOwn.declare.booked'), booked, setBooked)}
+            {field(
+              'asset-declare-accumulated',
+              t('assetsOwn.declare.accumulated'),
+              accumulated,
+              setAccumulated,
+            )}
+            {field(
+              'asset-declare-booked',
+              t('assetsOwn.declare.booked'),
+              booked,
+              setBooked,
+            )}
             <div className='grid gap-1.5'>
-              <Label htmlFor='asset-declare-start'>{t('assetsOwn.declare.start')}</Label>
+              <Label htmlFor='asset-declare-start'>
+                {t('assetsOwn.declare.start')}
+              </Label>
               <DatePicker
                 id='asset-declare-start'
                 label={t('assetsOwn.declare.start')}

@@ -129,11 +129,11 @@ export const k57 = {
     thisUnit: 'đơn vị này',
   },
   camera: {
-    button: 'Camera',
-    title: 'Quét bằng camera',
+    button: 'Máy ảnh',
+    title: 'Quét bằng máy ảnh',
     hint: 'Đưa mã vạch vào khung, máy tự đọc.',
-    unsupported: 'Trình duyệt này chưa đọc được mã vạch bằng camera. Gõ mã hoặc dùng máy quét.',
-    denied: 'Không mở được camera. Cho phép dùng camera cho trang này rồi thử lại.',
+    unsupported: 'Trình duyệt này chưa đọc được mã vạch bằng máy ảnh. Gõ mã hoặc dùng máy quét.',
+    denied: 'Không mở được máy ảnh. Cho phép dùng máy ảnh cho trang này rồi thử lại.',
   },
   variants: {
     parentLabel: 'Biến thể của',

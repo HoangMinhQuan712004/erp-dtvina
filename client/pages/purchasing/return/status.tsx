@@ -8,8 +8,9 @@ import type { ViewStatus } from './model.js';
 const TONE: Partial<Record<ViewStatus, string>> = {
   confirmed:
     'border-tone-green-border bg-tone-green-surface text-tone-green-foreground',
+  // Waiting is amber everywhere.
   awaitingAdjustment:
-    'border-tone-violet-border bg-tone-violet-surface text-tone-violet-foreground',
+    'border-tone-amber-border bg-tone-amber-surface text-tone-amber-foreground',
 };
 
 /** The one chip of a return: draft, confirmed, waiting for the adjustment invoice or cancelled. */

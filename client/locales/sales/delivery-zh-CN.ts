@@ -236,6 +236,7 @@ export const deliveryShort = {
   poNo: '客户订单号',
   warehouse: '发货仓库',
   receiver: '收货人',
+  vehicleHint: '输入车牌号',
   receiverHint: '客户方人员',
   remarksHint: '给送货人的嘱咐',
   printHint: '开启后打印单不含单价和金额。',

@@ -158,6 +158,9 @@ test('three profiles see their own keys and only the records in their scope', as
         ['view', 'erp.personal'],
         ['create', null],
         ['update', 'erp.personal'],
+        // The clerk prices their own invoices: without this the server drops the rate (money rights per side).
+        ['group.price.view', null],
+        ['group.price.edit', null],
       ]),
     ],
     homeKeeper: [
@@ -252,7 +255,7 @@ test('three profiles see their own keys and only the records in their scope', as
   expect(chiefSummary).not.toHaveProperty('draftVouchers');
   expect((await chief.fetch('/accounting/homeFinance')).status).toBe(200);
 
-  // ---- the clerk: own records only, no money ---------------------------------------------------------------------------
+  // ---- the clerk: own records only ---------------------------------------------------------------------------
   const clerkSummary = await timed('homeSummary clerk', () =>
     data<Row>(clerk, '/accounting/homeSummary?detail=true'),
   );

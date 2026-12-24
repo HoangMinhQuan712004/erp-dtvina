@@ -25,6 +25,7 @@ import {
   type Row,
   type Session,
 } from './accounting-fx-world.js';
+import { foreignCurrencyOn } from './foreign-currency-on.js';
 
 /**
  * Imported goods on the purchase invoice (docs/design/nhap-khau.md): the entries of examples A, B and C, the VAT that may not
@@ -62,6 +63,7 @@ function world(
   if (kept) return kept;
   const making = (async (): Promise<World> => {
     const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+    await foreignCurrencyOn(app);
     expect(
       (await call(admin, '/accounting/charts/load', send({ template: chart })))
         .status,

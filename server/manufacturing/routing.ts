@@ -119,7 +119,7 @@ async function stationRates(
  */
 export function routingRules(): DocumentRules {
   return {
-    lines: async ({ tx }, { id, lines, replaceLines }) => {
+    lines: async ({ tx }, { id, values, lines, replaceLines }) => {
       if (!lines?.operations) return;
       const stored =
         id !== undefined
@@ -177,6 +177,7 @@ export function routingRules(): DocumentRules {
         );
       });
       replaceLines('operations', ordered);
+      values.operationCount = ordered.length;
     },
   };
 }

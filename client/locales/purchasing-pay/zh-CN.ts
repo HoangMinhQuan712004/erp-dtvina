@@ -108,6 +108,7 @@ export const purchasingPay = {
   tabInvoices: '支付的发票',
   tabOrders: '预付的订单',
   required: {
+    referenceNo: '还缺少银行交易号。',
     supplier: '请选择供应商。',
     source: '请选择资金来源。',
     amount: '请输入金额。',

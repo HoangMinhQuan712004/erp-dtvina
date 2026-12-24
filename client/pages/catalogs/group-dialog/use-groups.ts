@@ -35,7 +35,7 @@ export function useGroups(type: string, revision: number): Groups {
     void (async () => {
       try {
         const found: TreeItem[] = [...(await read())];
-        for (let at = 0; at < found.length && found.length < CAP; ) {
+        for (let at = 0; at < found.length && found.length < CAP;) {
           const batch = found.slice(at, at + BATCH);
           at += batch.length;
           const under = await Promise.all(

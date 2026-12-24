@@ -25,6 +25,7 @@ import { documentServiceToken } from '../documents/service.js';
 import {
   itemLayers,
   itemPanel,
+  onHandOf,
   unpricedItemPanel,
   unpricedLayers,
   unpricedWarehousePanel,
@@ -57,6 +58,7 @@ const Any = z.record(z.string(), z.unknown());
 const Id = z.string().min(1).max(64);
 const IdParams = z.object({ id: Id }).strict();
 const LayerQuery = z.object({ warehouse: Id }).strict();
+const OnHandQuery = z.object({ ids: z.string().min(1).max(13_000) }).strict();
 const Price = z.number().min(0).max(1e15).nullable().optional();
 const Prices = z.object({ buying: Price, selling: Price }).strict();
 
@@ -158,6 +160,25 @@ export const stockPanelRoutes: AppApiRouteContribution<Application> =
 
     router.use('/stock/items/*', auth.required(), authz.middleware());
     router.use('/stock/warehouses/*', auth.required(), authz.middleware());
+
+    router.use('/stock/on-hand', auth.required(), authz.middleware());
+    router.get(
+      '/stock/on-hand',
+      describeRoute({
+        tags,
+        summary: 'What is on hand of several items',
+        description:
+          'The quantity of each item named in `ids` (comma separated, at most 200), summed over every warehouse, in its stock unit. An item with no stock answers 0. No value and no price.',
+        operationId: 'stockOnHand',
+        responses: { '200': dataResponse(Any), ...errors },
+      }),
+      apiValidator('query', OnHandQuery),
+      async (context) => {
+        await mayView(context, 'item');
+        const ids = context.req.valid('query').ids.split(',').slice(0, 200);
+        return context.json({ data: await onHandOf(database(), ids) });
+      },
+    );
 
     router.get(
       '/stock/items/:id/panel',

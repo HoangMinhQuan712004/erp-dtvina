@@ -4,6 +4,7 @@ import {
   FilePenLineIcon,
   FileTextIcon,
   HandCoinsIcon,
+  HandIcon,
   Link2Icon,
   ReceiptTextIcon,
   StampIcon,
@@ -45,6 +46,7 @@ export const WORK: Readonly<Record<WorkKey, WorkMeta>> = {
   returned: { icon: Undo2Icon, to: '/inbox?tab=todo&kind=returned' },
   approvals: { icon: StampIcon, to: '/inbox?tab=todo&kind=approval' },
   assigned: { icon: ClipboardListIcon, to: '/work?tab=mine' },
+  unclaimed: { icon: HandIcon, to: '/work?tab=queue' },
   purchaseDueSoon: {
     icon: CalendarClockIcon,
     type: 'purchaseInvoice',

@@ -20,11 +20,18 @@ const test = createAppTest({
   },
 });
 
+// Both tests run on one app, and a company is set up once on it.
+let built: ReturnType<typeof buildWorld> | undefined;
+const world = (
+  app: Parameters<typeof buildWorld>[0],
+  testApp: Parameters<typeof buildWorld>[1],
+) => (built ??= buildWorld(app, testApp, 'vn_tt99_2025'));
+
 test('the form reads the price the save puts on the line', async ({
   app,
   testApp,
 }) => {
-  const w = await buildWorld(app, testApp, 'vn_tt99_2025');
+  const w = await world(app, testApp);
   const box = await create(w.admin, 'uom', { name: 'Thùng giá thử' });
   const item = await create(
     w.admin,
@@ -100,7 +107,7 @@ test('a unit price keeps two decimals in the database: 350 less 5% is 332.5', as
   app,
   testApp,
 }) => {
-  const w = await buildWorld(app, testApp, 'vn_tt99_2025');
+  const w = await world(app, testApp);
   const item = await create(w.admin, 'item', {
     name: 'Nắp lẻ đồng',
     uom: w.uom,

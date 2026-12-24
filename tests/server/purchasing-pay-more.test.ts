@@ -206,14 +206,18 @@ test('dollars at another rate, the page of a payment, the export and the scope',
   await authz.permissionSets.create({
     key,
     grants: [
+      // Paying is its own right (owner, 2026-12-23): without `pay` the person has no side and is refused outright.
       ...['paymentEntry', 'purchaseInvoice'].map((type) => ({
         resource: { type: 'composite', id: registry.get(type)!.compositeId },
-        actions: [
-          {
-            action: 'view',
-            policy: { type: 'composite', scopes: { records: 'erp.unit' } },
-          },
-        ],
+        actions: (type === 'paymentEntry' ? ['view', 'pay'] : ['view']).map(
+          (action) => ({
+            action,
+            policy: {
+              type: 'composite',
+              scopes: action === 'view' ? { records: 'erp.unit' } : {},
+            },
+          }),
+        ),
       })),
       {
         resource: { type: 'settings', id: 'purchasing.reports' },

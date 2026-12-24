@@ -13,4 +13,6 @@ export interface CardSub {
 export const ShortCardContext = createContext<{
   readonly open: boolean;
   readonly sub?: CardSub | null;
+  /** In the line's sheet: the row the item cell draws the line's description in. */
+  readonly descriptionSlot?: HTMLElement | null;
 } | null>(null);

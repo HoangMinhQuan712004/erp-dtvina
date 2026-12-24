@@ -71,6 +71,12 @@ export interface WorkNotice {
   readonly kind: WorkNoticeKind;
   readonly userId: string;
   readonly variables: WorkNoticeVariables;
+  /**
+   * What the Inbox row says instead of the template: the act and the other party, then the goods (mockup
+   * `dv-q12`). Only in the app, where the reader may see the document; push and email keep to the template, which
+   * never carries a field value.
+   */
+  readonly inbox?: { readonly title: string; readonly body: string };
   /** `/inbox?workItem=<id>`: opens the item in the Inbox. */
   readonly path: string;
   readonly itemId: string;
@@ -123,6 +129,14 @@ export class WorkNotifier {
     return this.approval.translator(locale);
   }
 
+  /**
+   * The application's words without the rewritten ones: what a transaction may ask for. The rewritten words are read on
+   * a connection of their own, which waits for the transaction that holds SQLite's only one until it times out.
+   */
+  plainTranslator(): Promise<Translate> {
+    return this.approval.plainTranslator();
+  }
+
   typeTitle(titleKey: string, typeKey: string): Promise<string> {
     return this.approval.typeTitle(titleKey, typeKey);
   }
@@ -165,8 +179,8 @@ export class WorkNotifier {
         if (inbox && rule.inbox)
           messages[inbox] = {
             to: notice.userId,
-            title: content.title,
-            body: content.body,
+            title: notice.inbox?.title ?? content.title,
+            body: notice.inbox?.body ?? content.body,
             target: { type: 'route', path: notice.path },
           };
         if (push && rule.push) {

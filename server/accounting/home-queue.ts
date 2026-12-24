@@ -55,6 +55,8 @@ export const WORK_KINDS = {
   returned: { group: 'waiting', urgency: 'high', module: 'accounting' },
   approvals: { group: 'waiting', urgency: 'high', module: 'accounting' },
   assigned: { group: 'waiting', urgency: 'medium', module: 'accounting' },
+  // Work in the queues of the caller's departments that nobody has taken or been given.
+  unclaimed: { group: 'waiting', urgency: 'medium', module: 'accounting' },
   purchaseDueSoon: {
     group: 'waiting',
     urgency: 'medium',
@@ -178,15 +180,22 @@ async function may(deps: QueueDeps, type: string): Promise<boolean> {
   }
 }
 
-/** The total in the company's currency of documents of the three money types; undefined for any other type. */
+/**
+ * The total in the company's currency of documents of the three money types; undefined for any other type, and a type
+ * whose money the person may not see is left out of the sum. `asApprover`: somebody asked to approve a document sees
+ * its amount whatever their price rights.
+ */
 async function totalOf(
   deps: QueueDeps,
   amounts: Map<string, string[]>,
+  asApprover = false,
 ): Promise<number | undefined> {
   let total = 0;
   let any = false;
   for (const [type, ids] of amounts) {
     if (!TOTAL_TYPES.includes(type)) continue;
+    if (!asApprover && !(await deps.documents.seesTotal(deps.caller, type)))
+      continue;
     any = true;
     total += await companyTotal(deps.knex, type as HomeAmountType, ids);
   }
@@ -371,11 +380,13 @@ export async function assignedFigure(
       type: row.reference_type,
       id: row.reference_name,
       due: dayOf(row.due_date),
+      given: false,
     })),
     ...items.map((row) => ({
       type: row.source_type,
       id: row.source_id,
       due: dayOf(row.due_at),
+      given: true,
     })),
   ];
   const allowed = new Map<string, boolean>();
@@ -394,13 +405,17 @@ export async function assignedFigure(
         (await may(deps, row.type));
       allowed.set(row.type, ok);
     }
-    if (!ok) continue;
-    const info = deps.typeOf(row.type)!;
-    const module = moduleOfType(row.type, info.subsystem)!;
+    const info = deps.typeOf(row.type);
+    // A work item is the person's own whether or not they may open the list of what it came from (a storekeeper
+    // receives for a purchase order they cannot read): "Công việc" lists it, so the home page counts it.
+    if (!info || (!ok && !row.given)) continue;
+    const module = moduleOfType(row.type, info.subsystem) ?? 'accounting';
     byModule[module] = (byModule[module] ?? 0) + 1;
     count += 1;
     if (row.due === deps.today) dueToday += 1;
     else if (row.due && row.due < deps.today) overdue += 1;
+    // Money is added up only from what the person may read.
+    if (!ok) continue;
     const list = ids.get(row.type) ?? [];
     list.push(row.id);
     ids.set(row.type, list);
@@ -484,7 +499,7 @@ export async function approvalFigure(
     list.push(row.record_id);
     grouped.set(row.type, list);
   }
-  const amount = await totalOf(deps, grouped);
+  const amount = await totalOf(deps, grouped, true);
   return {
     count,
     capped: false,

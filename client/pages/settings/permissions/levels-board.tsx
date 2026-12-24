@@ -7,7 +7,7 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Ellipsis, Lock, Plus, ShieldCheck } from 'lucide-react';
+import { Ellipsis, Plus } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -26,8 +26,8 @@ import {
 } from '#components/cell-edit/index';
 import { DataTable } from '#components/data-table';
 import { IconTile } from '#components/icon-tile';
-import { toneOf, type Tone } from '#components/tone';
 import { Button } from '#components/ui/button';
+import { Skeleton } from '#components/ui/skeleton';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,6 +39,7 @@ import { useFeatureOff } from '#lib/features';
 import { useRolePermission } from '../hooks.js';
 import { rolePath, useRoles, useTitle } from './data.js';
 import type { RoleSummary } from './model.js';
+import { barsFromLevels, ROLE_COLUMNS, roleLook } from './role-page/look.js';
 import { RoleViewToggle } from './roles-cards.js';
 
 const LEVELS = ['none', 'view', 'work', 'manage'] as const;
@@ -97,11 +98,12 @@ function heldOf(levels: Levels | undefined, column: Column): Held | undefined {
   return { ...money, level, base: level };
 }
 
+// The same three colours as the chips on a role's card (mock `mo-vt-5-so-sanh`).
 const TONE: Readonly<Record<Level | 'custom', string>> = {
   none: 'text-muted-foreground',
-  view: 'bg-success/10 text-success',
-  work: 'bg-primary/10 text-primary',
-  manage: 'bg-accent text-accent-foreground',
+  view: 'bg-tone-teal-surface text-tone-teal-foreground',
+  work: 'bg-tone-blue-surface text-tone-blue-foreground',
+  manage: 'bg-tone-violet-surface text-tone-violet-foreground',
   custom: 'bg-status-warning-background text-foreground',
 };
 
@@ -193,28 +195,34 @@ export default function RoleLevelsBoard(): ReactElement {
   const full = (key: string, more = ''): string =>
     `?role=${encodeURIComponent(key)}${more}`;
 
+  const lookOf = (role: Row) =>
+    roleLook(
+      role,
+      ROLE_COLUMNS.filter((key) => !off[key]),
+      (column) =>
+        role.unrestricted
+          ? 3
+          : barsFromLevels(role.detail?.levels, column),
+    );
+
   const columns: ColumnDef<Row>[] = [
     {
       id: 'role',
       header: word('role'),
-      size: 200,
+      size: 240,
       enableHiding: false,
-      // A role's name is what the row is read by: it is not squeezed with the level columns.
-      meta: { fitWidth: 172, minWidth: 156, wrap: true },
+      // A role's name is what the row is read by: it is not squeezed with the level columns, and never runs into them.
+      meta: { fitWidth: 232, minWidth: 216, wrap: true },
       cell: ({ row: { original: role } }) => (
         <Link to={full(role.key)} className='flex items-center gap-2 py-1'>
           <IconTile
-            icon={role.unrestricted ? Lock : ShieldCheck}
-            tone={
-              role.unrestricted
-                ? 'slate'
-                : ((role.tone as Tone | null) ?? toneOf(role.key))
-            }
+            icon={lookOf(role)[0]}
+            tone={lookOf(role)[1]}
             size={32}
           />
           <span className='grid min-w-0 gap-0.5'>
             <span
-              className='text-14 leading-tight font-semibold'
+              className='text-14 leading-tight font-semibold break-words'
               title={title(role.title, role.key)}
             >
               {title(role.title, role.key)}
@@ -234,6 +242,9 @@ export default function RoleLevelsBoard(): ReactElement {
       size: 92,
       meta: { fitWidth: 90, minWidth: 88 },
       cell: ({ row: { original: role } }) => {
+        // Its levels are still on their way: a dash would say "none".
+        if (!role.detail && !role.unrestricted)
+          return <Skeleton className='mx-auto h-4 w-10' />;
         const held = heldOf(role.detail?.levels, key);
         if (!held)
           return role.unrestricted ? (
@@ -304,7 +315,8 @@ export default function RoleLevelsBoard(): ReactElement {
       size: 130,
       cell: ({ row: { original: role } }) => {
         const levels = role.detail?.levels;
-        if (!levels) return null;
+        if (!levels)
+          return role.detail ? null : <Skeleton className='h-4 w-20' />;
         const saved = commonScope(levels);
         const id = `${role.key}:scope`;
         const value = edits.value<string | null>(id, saved);
@@ -514,7 +526,13 @@ export default function RoleLevelsBoard(): ReactElement {
           <RoleViewToggle />
           {canCreate ? (
             <Button
-              onClick={() => void navigate({ pathname: 'roles/new', search })}
+              // The one dialog for a new role lives with the cards.
+              onClick={() => {
+                const query = new URLSearchParams(search);
+                query.delete('view');
+                query.set('add', '1');
+                void navigate({ search: query.toString() });
+              }}
             >
               <Plus data-icon='inline-start' />
               {word('add')}

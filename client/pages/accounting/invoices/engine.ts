@@ -453,6 +453,9 @@ export function useInvoiceEngine({
   /** What an item brings to its row: name, unit, price, account, cost centre and tax template. */
   const fillItem = useCallback(
     async (rowKey: string, id: string) => {
+      const rateAtPick = rowsOf(draftRef.current, 'items').find(
+        (row) => row.key === rowKey,
+      )?.values.rate;
       const found = await record('item', id);
       if (!found) return;
       const current = rowsOf(draftRef.current, 'items').find(
@@ -490,13 +493,14 @@ export function useInvoiceEngine({
           ? text(defaults?.sellingCostCenter)
           : text(defaults?.buyingCostCenter);
       let listed: string | undefined;
-      // The short purchase invoice asks the server, with the rule of the other buying forms (`use-buying-prices.ts`).
-      const list =
+      const askedOfServer =
         kind.key === 'purchase' &&
         shortEntry &&
-        usesShortInvoice(draftRef.current.values)
-          ? undefined
-          : draftRef.current.values[kind.priceListField];
+        usesShortInvoice(draftRef.current.values);
+      // The short purchase invoice asks the server, with the rule of the other buying forms (`use-buying-prices.ts`).
+      const list = askedOfServer
+        ? undefined
+        : draftRef.current.values[kind.priceListField];
       if (list) {
         const prices = await record('priceList', list);
         const rows = Object.values(
@@ -534,10 +538,15 @@ export function useInvoiceEngine({
         // Bán hàng dot 6: the tax-industry group of the item, which the row may change while the invoice states its tax plainly.
         if (kind.key === 'sales')
           values.taxIndustryGroup = text(found.taxIndustryGroup);
-        values.qty = values.qty || '1';
+        // The short entry leaves the box empty until a quantity is typed, and an empty box counts as nothing: a "1" put
+        // in here would not show in a box that already holds the cursor.
+        values.qty = values.qty || (shortEntry ? '' : '1');
         values.conversionFactor = '1';
-        values.priceListRate = listed ?? '';
-        values.rate = rate;
+        // A price that arrived while the item was still being read (`use-buying-prices.ts`, or typed) stays.
+        if (!askedOfServer || values.rate === rateAtPick) {
+          values.priceListRate = listed ?? '';
+          values.rate = rate;
+        }
         values[kind.itemAccount] = values[kind.itemAccount] || account;
         values.costCenter =
           values.costCenter ||

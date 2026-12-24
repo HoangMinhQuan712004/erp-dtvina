@@ -396,7 +396,8 @@ export function ItemDeclare(props: ItemDeclareProps): ReactElement {
                   shown={(name) => byName.has(name)}
                   locked={!editable || moved}
                   lockReason={
-                    moved
+                    // The reason is said once, under "Quản lý kho" above.
+                    moved && !byName.has('isStockItem')
                       ? t('itemView.moved', { count: ledgerRows })
                       : undefined
                   }

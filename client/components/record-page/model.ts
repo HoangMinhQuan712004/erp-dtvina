@@ -16,6 +16,8 @@ import type { Tone } from '#components/tone';
 export interface PersonRef {
   readonly id: string;
   readonly name: string;
+  /** Department and roles, told only by the "@" suggestions. */
+  readonly detail?: string;
 }
 
 /** A chain neighbour: the caller may view it, or only learns that it exists ("Không có quyền xem"). */
@@ -129,6 +131,7 @@ export interface RecordProcess {
     readonly title: string;
     readonly percent: number;
     readonly creatable?: boolean;
+    readonly mine?: boolean;
   }[];
 }
 

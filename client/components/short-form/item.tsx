@@ -9,6 +9,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 
 import { ItemThumb } from '#components/item-photo';
 import { useCatalogRows } from '../../pages/stock/catalog-rows.js';
@@ -95,9 +96,26 @@ export function ShortItem({
       <div data-short-item-text ref={name}>
         {children}
         {closed ? (
-          line ? (
-            <small data-tone={closed.sub ? closed.sub.tone : subTone}>{line}</small>
-          ) : null
+          <>
+            {line ? (
+              <small data-tone={closed.sub ? closed.sub.tone : subTone}>
+                {line}
+              </small>
+            ) : null}
+            {closed.descriptionSlot && onDescription && itemCode
+              ? createPortal(
+                  <label data-line-sheet-row>
+                    <span>{descriptionLabel}</span>
+                    <input
+                      value={own}
+                      placeholder={t('shortForms.frame.addDescription')}
+                      onChange={(event) => onDescription(event.target.value)}
+                    />
+                  </label>,
+                  closed.descriptionSlot,
+                )
+              : null}
+          </>
         ) : sub !== undefined ? (
           sub ? (
             <small data-tone={subTone}>{sub}</small>

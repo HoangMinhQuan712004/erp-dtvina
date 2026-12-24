@@ -37,6 +37,8 @@ import { todayOf } from '../accounting/invoice-build.js';
 import { receivableEntries } from '../sales/receivables.js';
 import { buildBoard } from '../home-board/board.js';
 import { salesSteps } from '../sales/board.js';
+import { withStoreHas } from '../stock/board.js';
+import { reachFor } from '../stock/reports-reach.js';
 import { partyTaxMatches } from '../documents/tax-matches.js';
 import { inheritedCreditLimit } from '../accounting/credit-limit.js';
 import { printServiceToken } from '../print/service.js';
@@ -374,7 +376,22 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
           'sales_invoices',
         ])
           sold ||= (await knex(table).select('id').limit(1)).length > 0;
-        return context.json({ data: { ...board, start: sold ? null : [] } });
+        // Whether the store has what each order waits for, for whoever may see the stores.
+        const reach = await reachFor(
+          app.container.resolve(documentServiceToken),
+          callerOf(context),
+        );
+        const rows = reach
+          ? await withStoreHas(
+              app.container.resolve(databaseManagerToken).connection(),
+              reach,
+              board.rows,
+              'orders',
+            )
+          : board.rows;
+        return context.json({
+          data: { ...board, rows, start: sold ? null : [] },
+        });
       },
     );
 

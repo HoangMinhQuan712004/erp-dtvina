@@ -291,7 +291,13 @@ export function buildRows(sources: RowSources): InboxRow[] {
       title:
         !handled && task.status === 'pending' && task.party
           ? t('inboxPage.drawer.waitsForYou', {
-              type: t(task.typeTitle, { defaultValue: task.typeTitle }),
+              // The paper's number in the line itself, so two of the same kind read apart.
+              type: [
+                t(task.typeTitle, { defaultValue: task.typeTitle }),
+                task.number,
+              ]
+                .filter(Boolean)
+                .join(' '),
             })
           : documentTitle(task.type, task.typeTitle, task.number, t),
       sentence:
@@ -623,7 +629,9 @@ export function neighbour(
 export function readSelection(params: URLSearchParams): InboxSelection | null {
   const task = params.get('approvalTask');
   if (task) return { kind: 'task', id: task };
-  const work = params.get('workItem');
+  // `workPick` is a row chosen inside the Inbox; `workItem` and `workEntry` are links in, which the page sends on to
+  // "Công việc".
+  const work = params.get('workPick') ?? params.get('workItem');
   if (work) return { kind: 'work', id: work };
   const item = params.get('item');
   if (item) return { kind: 'item', id: item };
@@ -654,13 +662,14 @@ export function selectionParams(
     'item',
     'approvalTask',
     'workItem',
+    'workPick',
     'approvalItem',
     'workEntry',
   ])
     next.delete(name);
   if (!selection) return next;
   if (selection.kind === 'task') next.set('approvalTask', selection.id);
-  else if (selection.kind === 'work') next.set('workItem', selection.id);
+  else if (selection.kind === 'work') next.set('workPick', selection.id);
   else if (selection.kind === 'item') next.set('item', selection.id);
   else
     next.set(

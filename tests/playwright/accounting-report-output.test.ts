@@ -68,7 +68,7 @@ const profiles = [
 const REPORTS = {
   ledger: { path: 'general-ledger', heading: 'Sổ cái chi tiết' },
   balance: { path: 'balance-sheet', heading: 'Bảng cân đối kế toán' },
-  aging: { path: 'aging-receivable?mode=summary', heading: 'Công nợ phải thu' },
+  aging: { path: 'aging-receivable?mode=summary', heading: 'Tuổi nợ phải thu' },
 } as const;
 
 const saveTo = (name: string, bytes: Buffer): string => {

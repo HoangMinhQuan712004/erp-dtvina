@@ -172,6 +172,7 @@ test('a routing: costs from the stations, the sequence ids, a repeated name answ
   const id = await makeRouting(w, p, name);
   const row = await routingOf(w, id);
   expect(String(row.code)).toMatch(/^QT\d{2}/);
+  expect(Number(row.operationCount)).toBe(2);
   const stored = await connectionOf(app)
     .query.selectFrom('routingOperations')
     .selectAll()
@@ -223,9 +224,9 @@ test('the routing asks for a session (401) and the right (403), and the switch c
     const off = await call(w.admin, '/documents/routing/records');
     expect([off.status, off.body.error?.reason]).toEqual([404, 'FEATURE_OFF']);
     await toggle(w, []);
-    expect((await anonymous(testApp, '/documents/routing/records')).status).toBe(
-      401,
-    );
+    expect(
+      (await anonymous(testApp, '/documents/routing/records')).status,
+    ).toBe(401);
     const name = `u${tag()}`;
     const password = 'Member-test-123!';
     expect(
@@ -287,9 +288,8 @@ test('a BOM takes the operations of its routing; changing the routing alone chan
     const taken = await bomOperations(app, id);
     expect(taken.map((r) => Number(r.timeInMins))).toEqual([30, 90]);
     expect(taken.map((r) => String(r.operationId))).toEqual([...p.operations]);
-    const head = (
-      await call(w.admin, `/documents/bom/records/${id}`)
-    ).body.data as unknown as Row;
+    const head = (await call(w.admin, `/documents/bom/records/${id}`)).body
+      .data as unknown as Row;
     expect(Number(head.operatingCost)).toBe(210000);
 
     // Only the routing changes: its operations replace the BOM's.
@@ -299,9 +299,9 @@ test('a BOM takes the operations of its routing; changing the routing alone chan
       send({ values: { routingId: second } }, 'PATCH'),
     );
     expect(swapped.status).toBe(200);
-    expect((await bomOperations(app, id)).map((r) => Number(r.timeInMins))).toEqual([
-      10,
-    ]);
+    expect(
+      (await bomOperations(app, id)).map((r) => Number(r.timeInMins)),
+    ).toEqual([10]);
 
     // The person edits a row after the fill: the edit is kept, and a later change of the routing does not overwrite it.
     const edited = await call(
@@ -325,9 +325,9 @@ test('a BOM takes the operations of its routing; changing the routing alone chan
       ),
     );
     expect(edited.status).toBe(200);
-    expect((await bomOperations(app, id)).map((r) => Number(r.timeInMins))).toEqual([
-      45,
-    ]);
+    expect(
+      (await bomOperations(app, id)).map((r) => Number(r.timeInMins)),
+    ).toEqual([45]);
     const both = await call(
       w.admin,
       `/documents/bom/records/${id}`,
@@ -335,18 +335,16 @@ test('a BOM takes the operations of its routing; changing the routing alone chan
         {
           values: { routingId: first },
           lines: {
-            operations: [
-              { values: { ...rows(p)[0]!.values, timeInMins: 50 } },
-            ],
+            operations: [{ values: { ...rows(p)[0]!.values, timeInMins: 50 } }],
           },
         },
         'PATCH',
       ),
     );
     expect(both.status).toBe(200);
-    expect((await bomOperations(app, id)).map((r) => Number(r.timeInMins))).toEqual([
-      50,
-    ]);
+    expect(
+      (await bomOperations(app, id)).map((r) => Number(r.timeInMins)),
+    ).toEqual([50]);
 
     // Without operations on the BOM nothing is taken.
     const plain = await makeBom(w, { routingId: first, withOperations: false });

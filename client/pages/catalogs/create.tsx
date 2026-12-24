@@ -1,7 +1,7 @@
 import { companyToday } from '#lib/company-day';
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { CircleAlert } from 'lucide-react';
+import { ChevronDown, CircleAlert } from 'lucide-react';
 import {
   useEffect,
   useRef,
@@ -14,11 +14,13 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 
 import type { DocumentTypeDescription } from '#components/document-list';
 import { DocBar } from '#components/document-form';
+import { DocCurrencyProvider } from '../../hooks/doc-currency.js';
 import { useDrawerHeadControls } from '#components/drawer-head';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
 import { HeadTile } from '#components/head-tile';
 import { useMediaQuery } from '#components/list-detail/layout';
 import {
+  FormDialog,
   OverlayHeader,
   TileLead,
   type OverlayFooterProps,
@@ -26,6 +28,15 @@ import {
 import { RouteDialog } from '#components/route-dialog';
 import { RouteDrawer } from '#components/route-drawer';
 import { Alert, AlertTitle } from '#components/ui/alert';
+import { Button } from '#components/ui/button';
+import { DialogTitle } from '#components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '#components/ui/dropdown-menu';
+import { Kbd } from '#components/ui/kbd';
 import { Skeleton } from '#components/ui/skeleton';
 import { TouchSwitch } from '#components/touch-switch';
 import { useFeatureOff } from '#lib/features';
@@ -33,6 +44,7 @@ import { RoutingShortForm } from '../manufacturing/short/routing-form.js';
 import {
   isShopCatalog,
   shopShortConfig,
+  shopShortDescription,
 } from '../manufacturing/short/shop-config.js';
 import { useDraftPhoto, useSendAfterCreate } from '#components/item-photo';
 import { announceDataChange } from '#hooks/use-data-changes';
@@ -112,6 +124,7 @@ function CreateForm({
   const navigate = useNavigate();
   const [params] = useSearchParams();
   // The list's query goes back with the person; read once, as it stood when the form opened.
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [search] = useState(() => {
     const kept = new URLSearchParams(params);
     kept.delete('under');
@@ -140,9 +153,12 @@ function CreateForm({
   const photo = useDraftPhoto();
   const sendPhotoOf = useSendAfterCreate();
   const dialog = config.createAs === 'dialog';
-  const tone = catalogModule(place.module).tone;
+  // A place of equipment belongs to Tài sản in the menu, whatever module owns the catalog.
+  const tone =
+    place.key === 'location' ? 'violet' : catalogModule(place.module).tone;
   // "Thêm con" on a tree's row names the parent in the address: it fills the parent field and the field stays fixed.
   const under = config.tree ? params.get('under') : null;
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [defaults] = useState<Record<string, string>>(() => ({
     ...config.defaults,
     ...Object.fromEntries(
@@ -469,7 +485,11 @@ function CreateForm({
         <CatalogFields
           place={place}
           config={shopShort ? shopShortConfig(config) : config}
-          description={description}
+          description={
+            shopShort
+              ? shopShortDescription(config.key, description)
+              : description
+          }
           draft={draft}
           onChange={edit}
           problems={problems}
@@ -570,7 +590,7 @@ function CreateForm({
           : {})}
         {...(PartyForm
           ? {
-              className: 'sm:max-w-[62.5rem]',
+              className: 'sm:max-w-[min(62.5rem,calc(100vw-3rem))]',
               picker:
                 partyKind && draft ? (
                   <PartyKindPicker
@@ -590,6 +610,32 @@ function CreateForm({
         {body}
       </ItemShortDialog>
     );
+
+  // "Thêm trạm", "Thêm công đoạn" of a short project: a small box over the list (`sx-moi-tram-cong-doan`). The route
+  // opens as a drawer (the long form), so its panel is kept out of sight and the box opens over it.
+  if (shopShort) {
+    const add = t(
+      `manufacturingShort.shop.${config.key === 'workstation' ? 'addStation' : 'addOperation'}`,
+    );
+    return (
+      <RouteDrawer title={add} bare className='pointer-events-none opacity-0'>
+        <ShopDialog
+          title={add}
+          lead={<TileLead icon={config.icon} tone={tone} />}
+          dirty={dirty || Boolean(photo.file)}
+          busy={busy}
+          disabled={!description}
+          onClose={() =>
+            void navigate({ pathname: listPath, search }, { replace: true })
+          }
+          onSubmit={(next) => void submit(next)}
+        >
+          {/* A station's hourly price is written "đ", as the mock writes money. */}
+          <DocCurrencyProvider currency='đ'>{body}</DocCurrencyProvider>
+        </ShopDialog>
+      </RouteDrawer>
+    );
+  }
 
   if (dialog)
     return (
@@ -625,7 +671,8 @@ function CreateForm({
         <DrawerCreateHead
           icon={config.icon}
           tone={tone}
-          eyebrow={t(`catalogs.${config.key}.new`)}
+          // A new routing of a short project is headed like the other forms: its name alone, no note on required marks.
+          eyebrow={shortRouting ? undefined : t(`catalogs.${config.key}.new`)}
           title={title}
         />
         <div className='flex-1 px-4 py-5 sm:px-6'>{body}</div>
@@ -654,13 +701,105 @@ function CreateForm({
               <span className='text-muted-foreground'>
                 {again.length
                   ? t('catalogForm.create.keep', { fields: again.join(', ') })
-                  : t('catalogForm.requiredNote')}
+                  : shortRouting
+                    ? ''
+                    : t('catalogForm.requiredNote')}
               </span>
             }
           />
         </div>
       </div>
     </RouteDrawer>
+  );
+}
+
+/** The small box of a station or an operation: the head with its tile, then "Huỷ" and the two ways to add. */
+function ShopDialog({
+  title,
+  lead,
+  dirty,
+  busy,
+  disabled,
+  onClose,
+  onSubmit,
+  children,
+}: {
+  readonly title: string;
+  readonly lead: ReactNode;
+  readonly dirty: boolean;
+  readonly busy: boolean;
+  readonly disabled: boolean;
+  readonly onClose: () => void;
+  readonly onSubmit: (again: boolean) => void;
+  readonly children: ReactNode;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <FormDialog
+      open
+      onClose={onClose}
+      size='sm'
+      dirty={dirty}
+      busy={busy}
+      header={
+        <header className='flex shrink-0 items-center gap-3 border-b py-4 pr-14 pl-6 max-sm:pl-4'>
+          {lead}
+          <DialogTitle className='min-w-0 text-[19px]! font-bold'>
+            {title}
+          </DialogTitle>
+        </header>
+      }
+      footer={
+        <div className='flex shrink-0 items-center justify-end gap-3 border-t bg-popover px-6 py-4 max-sm:px-4 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))]'>
+          <Button
+            type='button'
+            variant='ghost'
+            className='h-10 pointer-coarse:h-11'
+            onClick={onClose}
+          >
+            {t('settings.cancel')}
+            <Kbd className='max-sm:hidden'>Esc</Kbd>
+          </Button>
+          <div className='flex'>
+            <Button
+              type='button'
+              disabled={busy || disabled}
+              className='h-10 rounded-r-none font-semibold pointer-coarse:h-11'
+              onClick={() => onSubmit(false)}
+            >
+              {title}
+              <Kbd className='bg-primary-foreground/20 text-primary-foreground max-sm:hidden'>
+                Ctrl ↵
+              </Kbd>
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    type='button'
+                    disabled={busy || disabled}
+                    aria-label={t('shortForms.item.saveAndNext')}
+                    className='h-10 rounded-l-none border-l border-l-primary-foreground/30 px-2.5 pointer-coarse:size-11'
+                  />
+                }
+              >
+                <ChevronDown />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align='end' side='top' className='w-64'>
+                <DropdownMenuItem
+                  className='pointer-coarse:min-h-11'
+                  onClick={() => onSubmit(true)}
+                >
+                  {t('shortForms.item.saveAndNext')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </div>
+      }
+    >
+      {children}
+    </FormDialog>
   );
 }
 
@@ -673,7 +812,7 @@ function DrawerCreateHead({
 }: {
   readonly icon: CatalogConfig['icon'];
   readonly tone: ReturnType<typeof catalogModule>['tone'];
-  readonly eyebrow: string;
+  readonly eyebrow?: string;
   readonly title: string;
 }): ReactElement {
   const controls = useDrawerHeadControls();
@@ -682,7 +821,9 @@ function DrawerCreateHead({
       {controls?.start}
       <HeadTile icon={icon} tone={tone} size={40} />
       <div className='min-w-0 flex-1'>
-        <p className='text-xs text-muted-foreground'>{eyebrow}</p>
+        {eyebrow ? (
+          <p className='text-xs text-muted-foreground'>{eyebrow}</p>
+        ) : null}
         <h2 className='font-heading text-20 font-semibold break-words'>
           {title}
         </h2>

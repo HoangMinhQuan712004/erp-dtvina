@@ -59,6 +59,8 @@ export interface WorkSummary {
   readonly done: number | null;
   readonly left: number | null;
   readonly uom: string | null;
+  /** The source's own date for this step, `YYYY-MM-DD`. */
+  readonly due?: string | null;
   readonly drafts: readonly {
     readonly id: string;
     readonly type: string;

@@ -50,8 +50,13 @@ export function Due({ row }: { readonly row: PayLine }): ReactElement {
         <span className='text-12 text-destructive'>
           {t('purchasingPay.overdueDays', { count: late })}
         </span>
-      ) : soon !== undefined && soon !== null && soon <= 7 ? (
-        <span className='text-12 text-tone-amber-foreground'>
+      ) : soon !== undefined && soon !== null ? (
+        <span
+          className={cn(
+            'text-12',
+            soon <= 7 ? 'text-tone-amber-foreground' : 'text-muted-foreground',
+          )}
+        >
           {soon === 0
             ? t('purchasingPay.dueToday')
             : t('purchasingPay.daysLeft', { count: soon })}

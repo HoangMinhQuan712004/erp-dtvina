@@ -205,7 +205,7 @@ export function AssigneePicker({
         'flex min-h-10 w-full min-w-0 items-center gap-2 rounded-lg px-2 text-left font-normal outline-none pointer-coarse:min-h-11 focus-visible:ring-2 focus-visible:ring-ring data-popup-open:ring-2 data-popup-open:ring-primary',
         assignee
           ? 'hover:bg-accent'
-          : 'bg-tone-amber-surface/60 font-semibold text-tone-amber-foreground',
+          : 'border border-tone-amber-border bg-tone-amber-surface/60 font-semibold text-tone-amber-foreground',
         className,
       )}
     >

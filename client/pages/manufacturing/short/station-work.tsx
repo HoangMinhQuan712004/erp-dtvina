@@ -28,7 +28,10 @@ export function useStationCards(
   const filter = JSON.stringify([{ field: by, op: 'eq', value: stationId }]);
   return useListData<{ data: { items: readonly Row[] } }>(
     `documents/${JOB_CARD_KEY}/records?limit=100&count=false&filter=${encodeURIComponent(filter)}`,
-    { active: active && stationId !== '', scopes: [`documents/${JOB_CARD_KEY}`] },
+    {
+      active: active && stationId !== '',
+      scopes: [`documents/${JOB_CARD_KEY}`],
+    },
   ).data?.data.items.filter((row) => row.workStatus !== 'cancelled');
 }
 
@@ -53,12 +56,29 @@ export function StationWork({
   const cards = useStationCards(textOf(page.bundle.record.id), true, by);
   const rank = (row: Row): number => RANK.indexOf(textOf(row.workStatus));
   const rows = [...(cards ?? [])].sort((a, b) => rank(a) - rank(b));
-  const text = (key: string): string => t(`manufacturingShort.stationWork.${key}`);
+  const text = (key: string): string =>
+    t(`manufacturingShort.stationWork.${key}`);
   const columns: DocLineColumn[] = [
     { key: 'card', header: text('card'), role: 'text', width: '9rem' },
-    { key: 'operation', header: text(by === 'workstationId' ? 'operation' : 'station'), role: 'text', width: '8rem' },
-    { key: 'item', header: text('item'), role: 'name', width: 'minmax(10rem,1fr)', keepFloor: true },
-    { key: 'qty', header: text('qty'), role: 'quantity', width: SHORT_WIDTH.qty },
+    {
+      key: 'operation',
+      header: text(by === 'workstationId' ? 'operation' : 'station'),
+      role: 'text',
+      width: '8rem',
+    },
+    {
+      key: 'item',
+      header: text('item'),
+      role: 'name',
+      width: 'minmax(10rem,1fr)',
+      keepFloor: true,
+    },
+    {
+      key: 'qty',
+      header: text('qty'),
+      role: 'quantity',
+      width: SHORT_WIDTH.qty,
+    },
     { key: 'uom', header: text('uom'), role: 'text', width: SHORT_WIDTH.uom },
     { key: 'status', header: text('status'), role: 'text', width: '7.5rem' },
   ];
@@ -88,20 +108,30 @@ export function StationWork({
       case 'uom':
         return uoms.name(textOf(row.uomId));
       case 'status':
-        return <WorkChip status={textOf(row.workStatus)} dot={false} />;
+        return (
+          <span className='flex justify-start'>
+            <WorkChip status={textOf(row.workStatus)} dot={false} />
+          </span>
+        );
       default:
         return '';
     }
   };
   if (cards && !rows.length)
     return (
-      <p role='status' className='py-6 text-center text-13 text-muted-foreground'>
+      <p
+        role='status'
+        className='py-6 text-center text-13 text-muted-foreground'
+      >
         {text(by === 'workstationId' ? 'empty' : 'emptyOperation')}
       </p>
     );
   if (phone)
     return (
-      <ul data-slot='station-work' className='divide-y rounded-2xl border bg-card'>
+      <ul
+        data-slot='station-work'
+        className='divide-y rounded-2xl border bg-card'
+      >
         {rows.map((row) => (
           <li key={row.id}>
             <Link
@@ -128,7 +158,9 @@ export function StationWork({
           mode='view'
           short
           shortCardColumns={['item', 'status']}
-          tableId={by === 'workstationId' ? 'workstation.work' : 'operation.work'}
+          tableId={
+            by === 'workstationId' ? 'workstation.work' : 'operation.work'
+          }
           rows={rows}
           columns={columns}
           renderCell={cell}

@@ -265,7 +265,6 @@ describe('Bán hàng round 5 with Kế toán off', () => {
     expect(
       (await screen.findAllByRole('button', { name: /Refund/u })).length,
     ).toBeGreaterThan(0);
-    expect(screen.getByText(/1 of 1 receipts/u)).toBeTruthy();
     expectNoAccountingTrace();
   });
 

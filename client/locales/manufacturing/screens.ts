@@ -274,24 +274,6 @@ const ROWS: readonly Row[] = [
     '消耗',
   ],
   [
-    'manufacturingScreens.paper.listHint.manufactureTransfer',
-    'Phiếu xuất nguyên liệu từ kho sang kho dở dang của lệnh, và phiếu trả lại.',
-    'Issues of materials to the work-in-progress warehouse of an order, and the returns.',
-    '从仓库发料到在制品仓的单据及退料单。',
-  ],
-  [
-    'manufacturingScreens.paper.listHint.manufactureEntry',
-    'Phiếu nhập thành phẩm làm xong của lệnh vào kho.',
-    'Finished goods of an order received into the warehouse.',
-    '工单完工成品入库单。',
-  ],
-  [
-    'manufacturingScreens.paper.listHint.manufactureConsumption',
-    'Nguyên liệu dùng hết mà không xuất qua kho dở dang.',
-    'Materials used up without passing the work-in-progress warehouse.',
-    '未经在制品仓直接消耗的物料。',
-  ],
-  [
     'manufacturingScreens.paper.draftNote',
     'Phiếu nháp chưa trừ kho. Bấm Xác nhận khi đã đủ.',
     'A draft does not move stock yet. Confirm when it is complete.',
@@ -309,6 +291,18 @@ const ROWS: readonly Row[] = [
     'Chưa đọc được lệnh sản xuất. Mở lại từ lệnh.',
     'The work order could not be read. Open this again from the order.',
     '无法读取生产工单，请从工单重新打开。',
+  ],
+  [
+    'manufacturingScreens.paper.consumptionOff',
+    'Thiết lập Sản xuất đang tắt "Tiêu hao nguyên liệu" nên chưa ghi được phiếu này.',
+    'Material consumption is off in Manufacturing settings, so this paper cannot be written.',
+    '生产设置未开启“物料耗用”，暂时无法填写此单据。',
+  ],
+  [
+    'manufacturingScreens.paper.allIssued',
+    'Lệnh này đã xuất đủ, dùng Xuất thêm.',
+    'This order has all its materials. Use Issue more.',
+    '此工单物料已领齐，请使用追加领料。',
   ],
   [
     'manufacturingScreens.paper.noOrder',
@@ -475,7 +469,7 @@ const ROWS: readonly Row[] = [
   ],
   [
     'manufacturingScreens.paper.status.returned',
-    'Trả lại',
+    'Bị trả lại',
     'Returned',
     '已退回',
   ],
@@ -609,12 +603,7 @@ const ROWS: readonly Row[] = [
     'Actual end',
     '实际结束',
   ],
-  [
-    'manufacturing.jobCard.fields.isPaused',
-    'Đang tạm dừng',
-    'Paused',
-    '已暂停',
-  ],
+  ['manufacturing.jobCard.fields.isPaused', 'Tạm dừng', 'Paused', '已暂停'],
   [
     'manufacturing.jobCard.fields.workStatus',
     'Tình trạng làm việc',
@@ -643,7 +632,12 @@ const ROWS: readonly Row[] = [
     '完成数量',
   ],
   ['manufacturing.jobCard.lines.timeLogs', 'Lượt ghi', 'Runs', '工时记录'],
-  ['manufacturing.jobCard.options.workStatus.open', 'Mở', 'Open', '待开始'],
+  [
+    'manufacturing.jobCard.options.workStatus.open',
+    'Chưa bắt đầu',
+    'Not started',
+    '未开始',
+  ],
   [
     'manufacturing.jobCard.options.workStatus.inProgress',
     'Đang làm',
@@ -680,12 +674,6 @@ const ROWS: readonly Row[] = [
     'Job card',
     '工序卡',
   ],
-  [
-    'manufacturingScreens.jobCard.listHint',
-    'Mỗi công đoạn của lệnh một phiếu: ghi từng lượt làm, số đạt và giờ.',
-    'One card per operation of an order: write each run, the good count and the hours.',
-    '每个工单工序一张卡：记录每次作业、合格数和工时。',
-  ],
   ['manufacturingScreens.jobCard.operation', 'Công đoạn', 'Operation', '工序'],
   ['manufacturingScreens.jobCard.workstation', 'Trạm', 'Workstation', '工作站'],
   [
@@ -707,6 +695,12 @@ const ROWS: readonly Row[] = [
     'Chưa có lượt nào. Bấm Bắt đầu lượt khi vào làm.',
     'No runs yet. Press Start run when work begins.',
     '暂无记录，开始作业时点击“开始”。',
+  ],
+  [
+    'manufacturingScreens.jobCard.logsNone',
+    'Chưa có lượt nào',
+    'No runs',
+    '暂无记录',
   ],
   ['manufacturingScreens.jobCard.running', 'Đang chạy', 'Running', '进行中'],
   ['manufacturingScreens.jobCard.total', 'Cộng', 'Total', '合计'],
@@ -803,7 +797,12 @@ const ROWS: readonly Row[] = [
     'In progress',
     '进行中',
   ],
-  ['manufacturingScreens.jobCard.list.tabOpen', 'Chờ làm', 'Waiting', '待开始'],
+  [
+    'manufacturingScreens.jobCard.list.tabOpen',
+    'Chưa bắt đầu',
+    'Not started',
+    '未开始',
+  ],
   [
     'manufacturingScreens.jobCard.list.tabDone',
     'Hoàn thành',
@@ -1149,12 +1148,6 @@ const ROWS: readonly Row[] = [
     '新建期间成本',
   ],
   [
-    'manufacturingScreens.costing.listHint',
-    'Giá thành của từng lệnh trong một kỳ: chi phí đọc từ sổ, dở dang cuối kỳ, chênh so với giá tạm tính.',
-    'The cost of each order in a period: costs read from the books, work in progress left, the variance from the provisional cost.',
-    '每个工单在一个期间的成本：来自账簿的费用、期末在产品、与暂估成本的差异。',
-  ],
-  [
     'manufacturingScreens.costing.draftNote',
     'Chọn kỳ rồi lưu nháp; bấm Chạy giá thành để tính.',
     'Pick the period and save a draft; press Run costing to work it out.',
@@ -1224,17 +1217,22 @@ const ROWS: readonly Row[] = [
     '生产工单',
   ],
   ['manufacturingScreens.costing.columns.opening', 'Đầu kỳ', 'Opening', '期初'],
-  ['manufacturingScreens.costing.columns.material', 'NVL', 'Materials', '材料'],
+  [
+    'manufacturingScreens.costing.columns.material',
+    'Nguyên vật liệu',
+    'Materials',
+    '材料',
+  ],
   ['manufacturingScreens.costing.columns.labor', 'Nhân công', 'Labour', '人工'],
   [
     'manufacturingScreens.costing.columns.overhead',
-    'SXC',
+    'Sản xuất chung',
     'Overhead',
     '制造费用',
   ],
   [
     'manufacturingScreens.costing.columns.endingQty',
-    'SL dở dang',
+    'Số lượng dở dang',
     'WIP quantity',
     '在产品数量',
   ],
@@ -1297,7 +1295,7 @@ const ROWS: readonly Row[] = [
   ],
   [
     'manufacturingScreens.costing.cards.incurredNote',
-    'Nhân công {{labor}}, SXC {{overhead}}',
+    'Nhân công {{labor}}, sản xuất chung {{overhead}}',
     'Labour {{labor}}, overhead {{overhead}}',
     '人工 {{labor}}，制造费用 {{overhead}}',
   ],
@@ -1315,7 +1313,7 @@ const ROWS: readonly Row[] = [
   ],
   [
     'manufacturingScreens.costing.cards.unabsorbed',
-    'SXC cố định không phân bổ {{value}}',
+    'Chi phí sản xuất chung cố định không phân bổ {{value}}',
     'Unabsorbed fixed overhead {{value}}',
     '未分配固定制造费用 {{value}}',
   ],
@@ -1642,7 +1640,7 @@ const ROWS: readonly Row[] = [
   ],
   [
     'manufacturingScreens.costing.cards.capacityNote',
-    'Trên {{normal}} giờ bình thường. SXC cố định không phân bổ {{value}} vào 632',
+    'Trên {{normal}} giờ bình thường. Chi phí sản xuất chung cố định không phân bổ {{value}} vào 632',
     'Of {{normal}} normal hours. Fixed overhead not absorbed {{value}} goes to 632',
     '正常工时 {{normal}} 小时。未分摊固定制造费用 {{value}} 记入632',
   ],
@@ -1739,13 +1737,13 @@ const ROWS: readonly Row[] = [
   ],
   [
     'manufacturingScreens.costing.books.rows.opening',
-    '1. Chi phí SXKD dở dang đầu kỳ',
+    '1. Chi phí sản xuất, kinh doanh dở dang đầu kỳ',
     '1. Work in progress at the start',
     '1. 期初在产品成本',
   ],
   [
     'manufacturingScreens.costing.books.rows.incurred',
-    '2. Chi phí SXKD phát sinh trong kỳ',
+    '2. Chi phí sản xuất, kinh doanh phát sinh trong kỳ',
     '2. Costs of the period',
     '2. 本期发生成本',
   ],
@@ -1757,7 +1755,7 @@ const ROWS: readonly Row[] = [
   ],
   [
     'manufacturingScreens.costing.books.rows.ending',
-    '4. Chi phí SXKD dở dang cuối kỳ',
+    '4. Chi phí sản xuất, kinh doanh dở dang cuối kỳ',
     '4. Work in progress at the end',
     '4. 期末在产品成本',
   ],

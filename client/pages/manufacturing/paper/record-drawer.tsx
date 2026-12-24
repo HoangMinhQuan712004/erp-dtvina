@@ -470,6 +470,7 @@ function PaperRecord({
               status === 'cancelled'
                 ? undefined
                 : t('manufacturingShort.paperView.print'),
+            printPrimary: true,
           }
         : {})}
       submitGate={gate}

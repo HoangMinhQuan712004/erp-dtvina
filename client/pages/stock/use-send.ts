@@ -2,6 +2,7 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 
+import { approverOf, sendWording } from '#components/approval/send-preview';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { settleSubmission } from '#hooks/use-submissions';
 
@@ -22,6 +23,8 @@ export function useSendAfterSave(type: string): (
       }>({ path: `${record}/process` });
       const path = `${record}/transitions/submit`;
       const json = { expectVersion: data.version };
+      const asked =
+        data.submitLabel === 'submit' ? await approverOf(api, type, id) : null;
       await step.run({ path, body: json }, (key, signal) =>
         api
           .request({
@@ -36,11 +39,7 @@ export function useSendAfterSave(type: string): (
       announceDataChange({ scopes: [`documents/${type}`] });
       toaster.show({
         type: 'success',
-        title: t(
-          data.submitLabel === 'confirm'
-            ? 'approval.submit.confirmed'
-            : 'approval.submit.submitted',
-        ),
+        title: sendWording(t, data.submitLabel, undefined, asked).sent,
       });
       return true;
     } catch (error) {

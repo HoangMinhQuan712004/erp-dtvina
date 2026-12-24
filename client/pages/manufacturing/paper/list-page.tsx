@@ -1,7 +1,8 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
-import { PackageCheck, PackageMinus } from 'lucide-react';
+import { PackageCheck, PackageMinus, Plus } from 'lucide-react';
 import { useCallback, type ReactElement, type ReactNode } from 'react';
+import { Link } from 'react-router';
 
 import {
   DocumentListPage,
@@ -12,9 +13,12 @@ import {
 import { EmptyState } from '#components/empty-state';
 import { PageHeader } from '#components/page-header';
 import { RecordLink } from '#components/record-link';
+import { usePageSearch } from '#hooks/use-page-search';
 import { dayText } from '#lib/day-text';
 
+import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { formatAmount, textOf } from '../../catalogs/form-model.js';
+import { OrderItem, OrderLabels, OrderLink } from './order-labels.js';
 import { PaperChip } from './status.js';
 import {
   CONSUMPTION_KEY,
@@ -26,8 +30,8 @@ import {
 } from './model.js';
 
 /**
- * The list of one kind of paper (mockups/san-xuat/xuat.html, nhap-tp.html): the number opens the paper's drawer. A paper is made
- * from a work order ("Tạo ▾" on its drawer), so this page has no add button of its own.
+ * The list of one kind of paper (mockups/san-xuat/xuat.html, nhap-tp.html): the number opens the paper's drawer. An issue and a
+ * receipt can be started here (the form picks the work order); a consumption is made from its order only.
  */
 export function PaperListPage({
   type,
@@ -40,6 +44,9 @@ export function PaperListPage({
   const isEntry = type === ENTRY_KEY;
   const isIssue = type === TRANSFER_KEY;
   const Icon = isEntry ? PackageCheck : PackageMinus;
+  const search = usePageSearch();
+  const mayCreate = useDocumentCan(type, 'create').can;
+  const createKind = isEntry ? 'entry' : isIssue ? 'transfer' : undefined;
   const recordHref = useCallback(
     (record: DocumentRecord) => `${path}/${encodeURIComponent(record.id)}`,
     [path],
@@ -94,13 +101,24 @@ export function PaperListPage({
               ),
             ]
           : []),
+        {
+          ...column('workOrderId', 'workOrder', 160, 150, (record) => (
+            <OrderLink id={textOf(record.workOrderId)} />
+          )),
+          enableSorting: false,
+        },
+        {
+          ...column('itemName', 'made', 300, 180, (record) => (
+            <span className='break-words whitespace-normal'>
+              {textOf(record.itemName) || (
+                <OrderItem id={textOf(record.workOrderId)} />
+              )}
+            </span>
+          )),
+          ...(isEntry ? {} : { enableSorting: false }),
+        },
         ...(isEntry
           ? [
-              column('itemName', 'item', 300, 180, (record) => (
-                <span className='break-words whitespace-normal'>
-                  {textOf(record.itemName)}
-                </span>
-              )),
               column(
                 'fgQty',
                 'qty',
@@ -149,13 +167,23 @@ export function PaperListPage({
               </span>
               <span className='relative z-10'>{card.actions}</span>
             </div>
+            <div className='flex flex-wrap items-center justify-between gap-x-3 pr-2 text-13'>
+              <span className='relative z-10'>
+                <OrderLink id={textOf(record.workOrderId)} />
+              </span>
+              <span className='break-words'>
+                {textOf(record.itemName) || (
+                  <OrderItem id={textOf(record.workOrderId)} />
+                )}
+              </span>
+            </div>
             <div className='flex justify-between gap-3 pr-2 text-13 text-muted-foreground'>
               <span className='tabular-nums'>
                 {dayText(textOf(record.postingDate))}
               </span>
               <span className='break-words'>
                 {isEntry
-                  ? `${textOf(record.itemName)} ${formatAmount(textOf(record.fgQty), language)}`.trim()
+                  ? formatAmount(textOf(record.fgQty), language)
                   : isIssue
                     ? t(
                         `manufacturingScreens.paper.kind.${kindOfRecord(record)}`,
@@ -174,9 +202,17 @@ export function PaperListPage({
     header: (
       <PageHeader
         title={t(`manufacturingScreens.paper.menu.${type}`)}
-        description={t(`manufacturingScreens.paper.listHint.${type}`)}
         icon={Icon}
         tone='orange'
+        primaryAction={
+          mayCreate && createKind
+            ? {
+                label: t(`manufacturingScreens.paper.new.${createKind}`),
+                icon: Plus,
+                render: <Link to={{ pathname: `${path}/new`, search }} />,
+              }
+            : undefined
+        }
       />
     ),
     searchPlaceholder: label('search'),
@@ -209,7 +245,9 @@ export function PaperListPage({
         icon={Icon}
         tone='orange'
         title={t(`manufacturingScreens.paper.menu.${type}`)}
-        description={label(type === CONSUMPTION_KEY ? 'emptyConsumption' : 'empty')}
+        description={label(
+          type === CONSUMPTION_KEY ? 'emptyConsumption' : 'empty',
+        )}
       />
     ),
     noResultsState: (context) => (
@@ -231,17 +269,20 @@ export function PaperListPage({
   };
 
   return (
-    <DocumentListPage
-      type={type}
-      columns={[
-        'number',
-        'postingDate',
-        ...(isIssue ? ['isReturn', 'isAdditionalTransfer'] : []),
-        ...(isEntry ? ['itemName', 'fgQty'] : []),
-        'status',
-      ]}
-      recordHref={recordHref}
-      view={view}
-    />
+    <OrderLabels>
+      <DocumentListPage
+        type={type}
+        columns={[
+          'number',
+          'postingDate',
+          'workOrderId',
+          ...(isIssue ? ['isReturn', 'isAdditionalTransfer'] : []),
+          ...(isEntry ? ['itemName', 'fgQty'] : []),
+          'status',
+        ]}
+        recordHref={recordHref}
+        view={view}
+      />
+    </OrderLabels>
   );
 }

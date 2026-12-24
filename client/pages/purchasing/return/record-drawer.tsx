@@ -385,7 +385,7 @@ function ReturnRecord({
         tabs={[
           {
             value: 'info',
-            label: viewing
+            label: viewing || shortEntry
               ? t('shortForms.view.goodsBack')
               : t('purchasingScreens.lines'),
             count,

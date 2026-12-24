@@ -343,7 +343,7 @@ test('a generated tree of 401 units: bounded answer, queries that do not grow wi
     { id: root, title: `Công ty ${t}`, headId: people[0].id },
   ]);
   // `GET /org/units?issues=true` before the 400 units: its queries, warm, to compare with after.
-  const unitsQueries = async () => {
+  const unitsReading = async () => {
     const client = await app.container
       .resolve(databaseManagerToken)
       .connection()
@@ -367,6 +367,16 @@ test('a generated tree of 401 units: bounded answer, queries that do not grow wi
     } finally {
       client.off('query', listener);
     }
+  };
+  // The application still writes its start-up data (print templates) while this runs, and the listener hears every
+  // statement of the connection: the fewest of three reads is the request's own. A query per unit would be in all three.
+  const unitsQueries = async () => {
+    const reads = [
+      await unitsReading(),
+      await unitsReading(),
+      await unitsReading(),
+    ];
+    return reads.reduce((least, one) => (one.queries < least.queries ? one : least));
   };
   const fewUnits = await unitsQueries();
   const rows: {

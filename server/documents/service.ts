@@ -25,6 +25,7 @@ import {
 } from '../organization/tree.js';
 import type { NumberingService } from '../numbering/service.js';
 import { namingReader, type DocumentNaming } from './naming.js';
+import { moneyFieldOf } from '../approval/money.js';
 import type { ProcessEngine } from '../process/engine.js';
 import type { UserDirectory } from '../users/directory.js';
 import { DocumentProcess, type PreparedLines } from '../process/documents.js';
@@ -130,6 +131,7 @@ import {
   pricesOfSources,
   unpricedLine,
 } from './source-reach.js';
+import { dateText } from '../accounting/records.js';
 import { asSystemWrite, isSystemWrite } from './system-write.js';
 
 // Moved to `values.ts` to break the import cycle with `server/process/documents.ts`; re-exported so every importer of
@@ -425,7 +427,6 @@ export interface CreateDocumentInput {
   readonly lines?: DocumentLinesInput;
 }
 
-
 type Scope = true | FilterAst;
 
 /** A checked filter field: its column, on the document or on one of its line tables. */
@@ -441,6 +442,12 @@ interface FilterContext {
   readonly snapshot: OrgSnapshot;
   /** A condition on a tree catalog's field with `descendants`, with the ids it reaches (see {@link DocumentService.branches}). */
   readonly branches?: ReadonlyMap<DocumentFilterCondition, readonly string[]>;
+  /** The type's {@link DocumentType.shownStatus}, with the records it names now. */
+  readonly shown?: {
+    readonly from: DocumentStatus;
+    readonly to: DocumentStatus;
+    readonly ids: readonly string[];
+  };
 }
 
 /** What a picker of a tree catalog adds to its query (see {@link DocumentService.treePick}). */
@@ -592,7 +599,11 @@ function isDeadlock(error: unknown): boolean {
  * A record outside the person's scope answers 404, so its existence is not disclosed, and leaves a denied audit row.
  */
 /** The catalogs whose names are read on documents without a right on them ({@link DocumentService.namesOnly}). */
-const NAMED_CATALOGS: ReadonlySet<string> = new Set(['uom', 'warehouse', 'item']);
+const NAMED_CATALOGS: ReadonlySet<string> = new Set([
+  'uom',
+  'warehouse',
+  'item',
+]);
 
 const PAYMENT_ENTRY = 'paymentEntry';
 /** The two rights a payment's side is told by ({@link DocumentService.roleScope}). */
@@ -1034,7 +1045,8 @@ export class DocumentService {
   ): Promise<void> {
     const sides: ('collect' | 'pay')[] = [];
     if (type.key === PAYMENT_ENTRY) {
-      if (record.paymentType === 'internalTransfer') sides.push('collect', 'pay');
+      if (record.paymentType === 'internalTransfer')
+        sides.push('collect', 'pay');
       else if (record.partyType === 'customer') sides.push('collect');
       else if (record.partyType === 'supplier') sides.push('pay');
       else if (record.paymentType === 'receive') sides.push('collect');
@@ -1079,13 +1091,23 @@ export class DocumentService {
     type: DocumentType,
     query: DocumentListQuery,
   ): Promise<DocumentPage> {
+    // A filter or a sort on any other field would tell what the field holds, so only code and name order this list.
+    const refused =
+      query.filter?.[0]?.field ??
+      query.sort?.find((item) => !/^-?(code|name)$/u.test(item));
+    if (refused)
+      throw new DocumentError(
+        'FIELD_NOT_FILTERABLE',
+        `Only the names of ${type.key} are open to you.`,
+      );
     const limit = Math.min(Math.max(query.limit ?? 20, 1), MAX_LIMIT);
+    // `code` is every catalog's own column, not one of the type's fields.
     const columns = [
       'id',
-      ...['code', 'name', 'imageFileId'].filter(
-        (name) => name in type.fields || name === 'imageFileId',
-      ),
-    ].filter((name) => name !== 'imageFileId' || type.key === 'item');
+      'code',
+      'name',
+      ...(type.key === 'item' ? ['imageFileId'] : []),
+    ];
     let select = this.database
       .connection()
       .query.selectFrom(type.collection)
@@ -1142,19 +1164,23 @@ export class DocumentService {
   async viewableTypes(
     caller: DocumentCaller,
   ): Promise<{ key: string; actions: string[] }[]> {
-    const found: { key: string; actions: string[] }[] = [];
-    for (const type of this.registry.list()) {
-      if ((await this.roleScope(caller, type, 'view')) === false) continue;
-      const actions = ['view'];
-      for (const action of type.actionNames)
-        if (
-          action !== 'view' &&
-          (await this.roleScope(caller, type, action)) !== false
-        )
-          actions.push(action);
-      found.push({ key: type.key, actions });
-    }
-    return found;
+    // One authorization answer per type and action: asked together, or every page a plain user opens waits on hundreds
+    // of them one after another.
+    const found = await Promise.all(
+      this.registry.list().map(async (type) => {
+        if ((await this.roleScope(caller, type, 'view')) === false) return [];
+        const others = type.actionNames.filter((action) => action !== 'view');
+        const scopes = await Promise.all(
+          others.map((action) => this.roleScope(caller, type, action)),
+        );
+        const actions = [
+          'view',
+          ...others.filter((_, i) => scopes[i] !== false),
+        ];
+        return [{ key: type.key, actions }];
+      }),
+    );
+    return found.flat();
   }
 
   /** "Ẩn", "Xem" or "Xem và sửa" for each group of the type, from every role the person holds. */
@@ -1195,6 +1221,27 @@ export class DocumentService {
     return false;
   }
 
+  /**
+   * Whether the money of documents of a type may be told to the person, outside the documents themselves (a total on a
+   * home page, a chip in a list): a sales document by the selling price, a buying one by the buying price and cost. A
+   * payment moves both, so it takes both.
+   */
+  async seesTotal(caller: DocumentCaller, typeKey: string): Promise<boolean> {
+    const type = this.registry.get(typeKey);
+    if (!type) return false;
+    if (typeKey === 'paymentEntry')
+      return (
+        (await this.seesMoney(caller, 'price')) &&
+        (await this.seesMoney(caller, 'cost'))
+      );
+    const field = moneyFieldOf(type);
+    const group = field ? type.groupOf.get(field) : undefined;
+    if (group)
+      return (await this.groupLevels(caller, type)).get(group) !== 'hidden';
+    const side = pricedSide(typeKey);
+    return side ? this.seesMoney(caller, side) : true;
+  }
+
   /** Units whose unfinished work the person coordinates: head and deputy by default (assignment.md). */
   private coordinatedUnits(snapshot: OrgSnapshot, userId: string): string[] {
     // Head, deputies and the dispatchers named on the unit's "Nhận việc" tab (phase 10).
@@ -1213,7 +1260,8 @@ export class DocumentService {
         caller.userId,
       ),
       // A role's queue is no unit of the organisation; whoever shares it out reads its sources the same way.
-      ...((await this.engine()?.workGate()?.roleQueuesOf?.(caller.userId)) ?? []),
+      ...((await this.engine()?.workGate()?.roleQueuesOf?.(caller.userId)) ??
+        []),
     ];
     const me = caller.userId;
     return buildFilter((f) =>
@@ -1506,6 +1554,37 @@ export class DocumentService {
     return { ...item, value: resolved[0] };
   }
 
+  /** A condition on the status as the list shows it (see {@link DocumentType.shownStatus}). */
+  private shownCondition(
+    f: FilterBuilder,
+    item: DocumentFilterCondition,
+    shown: NonNullable<FilterContext['shown']>,
+  ): FilterNode | undefined {
+    if (!['eq', 'ne', 'in', 'notIn'].includes(item.op)) return undefined;
+    const given = ([] as unknown[]).concat(item.value);
+    const wanted =
+      item.op === 'eq' || item.op === 'in'
+        ? DOCUMENT_STATUSES.filter((status) => given.includes(status))
+        : DOCUMENT_STATUSES.filter((status) => !given.includes(status));
+    const status = f.string('status');
+    const running = () => shown.ids.map((id) => f.string('id').eq(id));
+    const idle = () => shown.ids.map((id) => f.string('id').ne(id));
+    const parts = wanted.map((value) =>
+      value === shown.from
+        ? f.and([status.eq(value), ...idle()])
+        : value === shown.to
+          ? f.or([
+              status.eq(value),
+              ...(shown.ids.length
+                ? [f.and([status.eq(shown.from), f.or(running())])]
+                : []),
+            ])
+          : status.eq(value),
+    );
+    // Nothing asked for is a state of a document: no row.
+    return parts.length ? f.or(parts) : f.string('id').eq('');
+  }
+
   private condition(
     f: FilterBuilder,
     target: FilterTarget,
@@ -1540,6 +1619,10 @@ export class DocumentService {
     const kind = target.kind;
     const field = target.column;
     const value = item.value;
+    if (context.shown && field === 'status' && item.op !== 'empty') {
+      const node = this.shownCondition(f, item, context.shown);
+      if (node) return node;
+    }
     const fail = (): never => {
       throw new DocumentError(
         'INVALID_VALUE',
@@ -1945,10 +2028,20 @@ export class DocumentService {
       }),
       idDescending ? s.field('id').desc() : s.field('id').asc(),
     ];
+    const connection = options.connection ?? this.database.connection();
     const context: FilterContext = {
       userId: caller.userId,
       snapshot: await this.organization().snapshot(),
       branches: await this.branches(type, conditions, targets),
+      ...(type.shownStatus && conditions.some((item) => item.field === 'status')
+        ? {
+            shown: {
+              from: type.shownStatus.from,
+              to: type.shownStatus.to,
+              ids: await type.shownStatus.records(connection),
+            },
+          }
+        : {}),
     };
     const words = searchWords(query.q);
     const hidesCancelled =
@@ -1994,7 +2087,6 @@ export class DocumentService {
     const needsApprover =
       type.kind === 'document' &&
       type.fieldGroups.some((group) => levels.get(group.key) === 'hidden');
-    const connection = options.connection ?? this.database.connection();
     // The filter's and the search's columns must be readable for the repository to filter on them.
     const searchColumns = [
       ...(words.length ? ['searchText'] : []),
@@ -2077,6 +2169,14 @@ export class DocumentService {
           await page(limit),
         )
       ).map((row) => this.stripInternal(row));
+      // An export writes the state the screen shows.
+      const shown = type.shownStatus;
+      if (shown) {
+        const ids = new Set(await shown.records(connection));
+        for (const [index, row] of items.entries())
+          if (row.status === shown.from && ids.has(String(row.id)))
+            items[index] = { ...row, status: shown.to };
+      }
       return {
         items,
         hasMore: false,
@@ -2131,7 +2231,10 @@ export class DocumentService {
       levels,
       read.slice(0, limit),
     );
-    const stripped = items.map((row) => this.stripInternal(row));
+    const plain = items.map((row) => this.stripInternal(row));
+    const stripped = type.annotate
+      ? ((await type.annotate(connection, plain)) as DocumentRecord[])
+      : plain;
     return {
       items: stripped,
       hasMore,
@@ -2350,6 +2453,7 @@ export class DocumentService {
     search: string,
     ids: readonly string[],
     pick?: TreePick,
+    first: readonly string[] = [],
   ): Promise<DocumentRefOption[]> {
     // An open form's field may point at a switched-off catalog (an item's account): it offers nothing.
     // Accounting documents still pick a party when Bán hàng or Mua hàng is off (an accounting document is refused
@@ -2380,6 +2484,7 @@ export class DocumentService {
     const find = async (
       text: readonly string[],
       limit: number,
+      only: readonly string[] = [],
     ): Promise<DocumentRecord[]> =>
       await repository.findMany({
         filter: buildFilter((f) =>
@@ -2390,6 +2495,9 @@ export class DocumentService {
                   f.boolean('active').isTrue(),
                   ...text.map((part) => f.string('searchText').includes(part)),
                   ...(pick?.nodes(f) ?? []),
+                  ...(only.length
+                    ? [f.or(only.map((id) => f.string('id').eq(id)))]
+                    : []),
                 ],
           ),
         ),
@@ -2397,6 +2505,17 @@ export class DocumentService {
         limit,
       });
     let rows = await find(words, ids.length || OPTIONS_PAGE);
+    if (first.length) {
+      const ahead = await find(
+        words,
+        OPTIONS_PAGE,
+        first.slice(0, MAX_IN_VALUES),
+      );
+      rows = [
+        ...ahead,
+        ...rows.filter((row) => !ahead.some((match) => match.id === row.id)),
+      ].slice(0, OPTIONS_PAGE);
+    }
     const typed = normalizeSearch(search);
     if (typed && !ids.length) {
       // A record whose code is exactly the typed text comes first, even past the first page: `searchText` of a
@@ -2613,6 +2732,9 @@ export class DocumentService {
               ? { letterHeadFor: input.letterHeadFor }
               : undefined,
         ),
+        ids.length || !definition.pickFirst
+          ? []
+          : await definition.pickFirst(this.database.connection()),
       );
     }
     if (ref === 'unit') {
@@ -2987,15 +3109,87 @@ export class DocumentService {
     caller: DocumentCaller,
     typeKey: string,
     id: string,
-    options: { readonly names?: boolean } = {},
   ): Promise<DocumentRecord> {
+    // Never the names-only answer: opening a record of a catalog needs the right on the catalog ({@link namesOnly}).
+    return this.guarded(() => this.getRecord(caller, typeKey, id));
+  }
+
+  /**
+   * {@link get} for several records of one type at once, in the order asked: one read of the records and one per line
+   * table, whatever their number (the rows of an overview). A record outside the person's view is left out.
+   */
+  async getMany(
+    caller: DocumentCaller,
+    typeKey: string,
+    ids: readonly string[],
+  ): Promise<DocumentRecord[]> {
     return this.guarded(async () => {
-      if (options.names && (await this.namesOnly(caller, typeKey))) {
-        const [found] = (await this.nameList(this.type(typeKey), { ids: [id] }))
-          .items;
-        if (found) return found;
-      }
-      return this.getRecord(caller, typeKey, id);
+      if (!ids.length) return [];
+      const type = this.type(typeKey);
+      const scope = await this.viewScope(caller, type);
+      if (scope === false) return [];
+      const levels = await this.groupLevels(caller, type);
+      const visible = this.visibleFields(
+        type,
+        levels,
+        await this.hiddenOf(type),
+      );
+      const connection = this.database.connection();
+      const found = (await connection
+        .repository(type.collection)
+        .withPolicy(
+          this.policy(
+            scope,
+            type.kind === 'document' ? [...visible, 'approverUsers'] : visible,
+          ),
+        )
+        .findMany({
+          filter: buildFilter((f) =>
+            f.or(ids.map((id) => f.string('id').eq(id))),
+          ),
+        })) as DocumentRecord[];
+      const approving = new Set(
+        found
+          .filter((record) =>
+            fromTokens(record.approverUsers).includes(caller.userId),
+          )
+          .map((record) => String(record.id)),
+      );
+      const records = await this.withApproverGroups(
+        connection,
+        caller,
+        type,
+        levels,
+        found,
+      );
+      const lines = type.lines.length
+        ? await this.process.readLines(
+            connection,
+            type,
+            records.map((record) => String(record.id)),
+          )
+        : undefined;
+      const forViewer = await this.hiddenFor(type, levels);
+      const forApprover = approving.size
+        ? await this.hiddenOf(type)
+        : forViewer;
+      const byId = new Map(
+        records.map((record): [string, DocumentRecord] => {
+          const id = String(record.id);
+          if (lines) record.lines = lines.get(id) ?? {};
+          return [
+            id,
+            withoutHidden(
+              approving.has(id) ? forApprover : forViewer,
+              this.stripInternal(record),
+            ),
+          ];
+        }),
+      );
+      return ids.flatMap((id): DocumentRecord[] => {
+        const record = byId.get(id);
+        return record ? [record] : [];
+      });
     });
   }
 
@@ -3737,8 +3931,12 @@ export class DocumentService {
       : (engine
           ?.workGate()
           ?.namedSources?.(type.key, input.values, input.lines) ?? []);
+    // A return is not the work its source asked for (the goods going out): it passes on the role's permission alone,
+    // also when that work is done or was cancelled with the source, and it does not take the work.
+    const returning =
+      input.values.isReturn === true || input.values.isReturn === 'true';
     const work =
-      type.kind === 'document' && workSources.length
+      type.kind === 'document' && workSources.length && !returning
         ? await engine?.workGate()?.prepareCreate({
             userId: caller.userId,
             type: type.key,
@@ -5501,12 +5699,7 @@ export class DocumentService {
             : cost
           : own;
         facts.set(key, {
-          date:
-            day instanceof Date
-              ? day.toISOString().slice(0, 10)
-              : typeof day === 'string'
-                ? day.slice(0, 10)
-                : null,
+          date: dateText(day),
           amount:
             shown && (typeof value === 'string' || typeof value === 'number')
               ? String(value)
@@ -5515,6 +5708,31 @@ export class DocumentService {
       }
     }
     return facts;
+  }
+
+  /** "Xác nhận" when the flow this very document takes has nobody to ask, else "Gửi duyệt". */
+  private async submitLabelOf(
+    engine: ProcessEngine,
+    type: DocumentType,
+    id: string,
+    userId: string,
+  ): Promise<'submit' | 'confirm'> {
+    if ((await engine.approvalGate().submitLabel(type.key)) === 'confirm')
+      return 'confirm';
+    const record = await this.database
+      .connection()
+      .query.selectFrom(type.collection)
+      .selectAll()
+      .where('id', '=', id)
+      .executeTakeFirst<Record<string, unknown>>();
+    if (!record) return 'submit';
+    try {
+      const plan = await engine.prepareSubmit(type, record, userId);
+      return plan.target === 'approved' ? 'confirm' : 'submit';
+    } catch {
+      // A level that finds nobody refuses the send: there is somebody to ask, and the refusal is said then.
+      return 'submit';
+    }
   }
 
   /**
@@ -5581,7 +5799,10 @@ export class DocumentService {
       status: String(view.state),
       version: Number(view.version ?? 0),
       transitions,
-      submitLabel: await engine.approvalGate().submitLabel(type.key),
+      // What "send" will do to this document, not to the type: a branch with no level approves at once.
+      submitLabel: transitions.some((item) => item.name === 'submit')
+        ? await this.submitLabelOf(engine, type, id, caller.userId)
+        : await engine.approvalGate().submitLabel(type.key),
       // Whether the type has an execution part: without one a document never reaches "Đang thực hiện" or "Hoàn thành", so
       // the status road does not list them (U11-B12, step 0.4).
       hasExecution: Boolean(version.execution),
@@ -5616,6 +5837,11 @@ export class DocumentService {
               .workGate()
               ?.creatable(caller.userId, { type: type.key, id }, part.type)) ??
             true,
+          mine:
+            (await engine
+              .workGate()
+              ?.holdsOpen(caller.userId, { type: type.key, id }, part.type)) ??
+            false,
         })),
       ),
       parameters: {
@@ -6164,6 +6390,8 @@ export interface DocumentProcessView {
      * Create permission on the type is still needed.
      */
     readonly creatable: boolean;
+    /** The person holds this type's work on the source, or may claim it: the page leads with it. */
+    readonly mine: boolean;
   }[];
   readonly parameters: {
     readonly versionId: string | null;

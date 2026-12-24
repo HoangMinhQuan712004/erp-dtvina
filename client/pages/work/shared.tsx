@@ -25,7 +25,10 @@ export function TaskCell({
   sub,
   extra,
   onOpen,
+  wrap = false,
 }: {
+  /** A phone's card shows the whole name, over as many lines as it takes. */
+  readonly wrap?: boolean;
   readonly look: Look;
   readonly title: ReactNode;
   readonly sub?: ReactNode;
@@ -41,7 +44,14 @@ export function TaskCell({
         className='size-[34px]'
       />
       <span className='min-w-0 flex-1 leading-[1.1875rem]'>
-        <span className='block truncate font-semibold'>{title}</span>
+        <span
+          className={cn(
+            'block font-semibold',
+            wrap ? 'break-words' : 'truncate',
+          )}
+        >
+          {title}
+        </span>
         {sub ? (
           <span className='block truncate text-[0.8125rem] font-normal text-muted-foreground'>
             {sub}

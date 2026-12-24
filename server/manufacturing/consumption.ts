@@ -230,8 +230,13 @@ export async function fillConsumption(
     : text(order.head.wipWarehouseId);
   for (const [index, row] of rows.entries()) {
     const target = targetOf(row, order);
-    row.sourceWarehouseId ??=
-      text(head.fromWarehouseId) ?? text(target?.sourceWarehouseId) ?? source;
+    // What was issued lies in the workshop: a material's own store counts only for an order that takes straight
+    // from the store (`skipTransfer`). A form sends '' for a store nobody chose.
+    row.sourceWarehouseId =
+      text(row.sourceWarehouseId) ??
+      text(head.fromWarehouseId) ??
+      (order.head.skipTransfer ? text(target?.sourceWarehouseId) : null) ??
+      source;
     row.workOrderItemId ??= text(target?.id);
     await fillUnit(tx, row, `items.${index}`);
   }

@@ -8,7 +8,11 @@ import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import { useListData } from '#hooks/use-list-data';
 
-import { formatAmount, textOf, type CatalogDraft } from '../../catalogs/form-model.js';
+import {
+  formatAmount,
+  textOf,
+  type CatalogDraft,
+} from '../../catalogs/form-model.js';
 import { useSettled } from '../../purchasing/shared-hooks.js';
 
 interface WorkItem {
@@ -136,7 +140,11 @@ export function FromSalesOrderButton({
               </p>
             ) : null}
             {lines.length ? (
-              <div role='radiogroup' aria-label={text('fromOrder')} className='grid gap-1 pl-4'>
+              <div
+                role='radiogroup'
+                aria-label={text('fromOrder')}
+                className='grid gap-1 pl-4'
+              >
                 {lines.map((row) => (
                   <button
                     key={row.lineId}
@@ -153,7 +161,10 @@ export function FromSalesOrderButton({
                     <span className='shrink-0 text-13 text-muted-foreground'>
                       {row.bomNumber
                         ? text('orderLine', {
-                            qty: formatAmount(String(row.pendingQty), i18n.language),
+                            qty: formatAmount(
+                              String(row.pendingQty),
+                              i18n.language,
+                            ),
                           })
                         : text('orderNoBom')}
                     </span>

@@ -67,6 +67,8 @@ export const purchasingReturns = {
     invoiceDebt: 'Nợ của hoá đơn {{number}}',
     owedBackTitle: '{{supplier}} nợ lại công ty',
     receiptNote: 'Tạm tính theo giá trên đơn, chưa gồm thuế.',
+    usedInPayment: 'Đã trừ ở phiếu chi {{list}}.',
+    usedInDocument: 'Đã trừ ở chứng từ {{list}}.',
     taxLater: 'Có hoá đơn điều chỉnh thì bớt tiếp {{amount}} thuế.',
     owedBackNote:
       'Hoá đơn đã trả đủ. Lần trả tiền sau cho người bán này, máy đề nghị trừ khoản này.',
@@ -100,6 +102,8 @@ export const purchasingReturns = {
     money: 'Tiền',
     takenOff: 'Trừ vào nợ',
     total: 'Cộng trả lại',
+    usedInPayment: 'Đã trừ ở phiếu chi {{list}}.',
+    usedInDocument: 'Đã trừ ở chứng từ {{list}}.',
     taxLater: 'Có hoá đơn điều chỉnh thì bớt tiếp {{amount}} thuế.',
     handed: 'Giao lại cho người bán',
     at: 'Lúc',

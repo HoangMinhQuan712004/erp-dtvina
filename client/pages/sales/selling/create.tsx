@@ -126,7 +126,7 @@ export function QuotationCreatePage(): ReactElement {
     described.data?.data,
   );
   const defaults = useSalesDefaults();
-  const [day] = useState(today);
+  const day = useState(today)[0];
   const customer = useSearchParams()[0].get('customer');
   return (
     <PurchaseCreateDrawer
@@ -185,6 +185,7 @@ function OrderForm({
       description={description}
       draft={form.draft}
       onChange={form.onChange}
+      onFill={form.onFill}
       problems={form.problems}
       idPrefix='sales-order-new'
       status='draft'
@@ -204,7 +205,7 @@ export function OrderCreatePage(): ReactElement {
   );
   const description = useVisibleDescription(ORDER_KEY, described.data?.data);
   const defaults = useSalesDefaults();
-  const [day] = useState(today);
+  const day = useState(today)[0];
   // The short order asks for "Ngày giao": nothing is filled in for the person (chủ dự án 2026-12-22).
   const shortEntry = useFeatureOff('fullEntry');
   const promised = shortEntry ? '' : day;
@@ -356,7 +357,7 @@ export function DeliveryCreatePage(): ReactElement {
   );
   const description = useVisibleDescription(DELIVERY_KEY, described.data?.data);
   const defaults = useSalesDefaults();
-  const [day] = useState(today);
+  const day = useState(today)[0];
   const params = useSearchParams()[0];
   const [sourceType, sourceId] = (params.get(FROM_ORDER_PARAM) ?? '').split(
     ':',
@@ -409,6 +410,7 @@ export function DeliveryCreatePage(): ReactElement {
           description={description!}
           draft={form.draft}
           onChange={form.onChange}
+          onFill={form.onFill}
           problems={form.problems}
           idPrefix='delivery-note-new'
           status='draft'

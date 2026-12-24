@@ -32,9 +32,14 @@ const STEPS: Readonly<Record<string, StepView>> = {
     list: ORDER_PATH,
     column: '3',
     due: true,
-    dateTitle: 'deliverBy',
-    columns: ['date', 'party', 'item', 'qty', 'uom', 'received'],
-    titles: { qty: 'toDeliver', received: 'delivered' },
+    dateTitle: 'dueDeliver',
+    columns: ['date', 'party', 'item', 'qty', 'uom', 'have'],
+    titles: {
+      item: 'itemsToDeliver',
+      qty: 'toDeliver',
+      received: 'delivered',
+      have: 'inStore',
+    },
   },
   deliveries: {
     list: DELIVERY_PATH,

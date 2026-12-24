@@ -1,3 +1,4 @@
+import { cn } from 'cn';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
 import {
@@ -19,6 +20,8 @@ import { EmptyState } from '#components/empty-state';
 import { PageHeader } from '#components/page-header';
 import { RecordLink } from '#components/record-link';
 import { StatusBadge } from '#components/status-badge';
+import { useListData } from '#hooks/use-list-data';
+import { useFeatureOff } from '#lib/features';
 import { Button } from '#components/ui/button';
 import { dayText } from '#lib/day-text';
 import { usePageSearch } from '#hooks/use-page-search';
@@ -60,26 +63,38 @@ function Warehouses({
   };
   const from = names(record.fromWarehouse, figures?.fromWarehouses);
   const to = names(record.toWarehouse, figures?.toWarehouses);
+  // One name and how many more: a row of many warehouses must not stand three lines high.
   const join = (list: readonly string[]): string =>
-    list.length > 2 ? `${list[0]} +${list.length - 1}` : list.join(', ');
+    list.length > 1 ? `${list[0]} +${list.length - 1}` : (list[0] ?? '');
   if (from.length && to.length)
     return (
-      <span className='flex flex-wrap items-center gap-x-1.5 gap-y-0.5 whitespace-normal'>
+      <span
+        title={`${from.join(', ')} → ${to.join(', ')}`}
+        className='flex flex-wrap items-center gap-x-1.5 gap-y-0.5 whitespace-normal'
+      >
         <span>{join(from)}</span>
         <ArrowRight className='size-3.5 shrink-0 text-muted-foreground' aria-hidden />
         <span>{join(to)}</span>
       </span>
     );
-  return <span className='whitespace-normal'>{join(from.length ? from : to)}</span>;
+  const one = from.length ? from : to;
+  return (
+    <span title={one.join(', ')} className='whitespace-normal'>
+      {join(one)}
+    </span>
+  );
 }
 
 /** The status cell: the document's chip, the transfer's own chip under it and the hint the data gives ("Đi đường 7 ngày"). */
 function StateCell({
   record,
   ids,
+  end = false,
 }: {
   readonly record: DocumentRecord;
   readonly ids: readonly string[];
+  /** At the right of a phone card's first line. */
+  readonly end?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const short = useEntryListFigures(ids)[record.id]?.shortLines ?? 0;
@@ -87,17 +102,33 @@ function StateCell({
   const transit = textOf(record.transitStatus) as TransitStatus | '';
   const onTheRoad =
     status === 'approved' && (transit === 'inTransit' || transit === 'partlyReceived');
+  // A paper nobody approves was confirmed, not approved: the record says which (every row asks the same read).
+  const shortEdition = useFeatureOff('fullEntry');
+  const process = useListData<{ data: { submitLabel?: string } }>(
+    `documents/stockEntry/records/${encodeURIComponent(ids[0] ?? '')}/process`,
+    { active: shortEdition && status === 'approved' && ids.length > 0 },
+  ).data?.data;
+  const word =
+    status === 'approved' && process?.submitLabel === 'confirm'
+      ? t('stockShort.view.confirmed')
+      : t(`docs.statuses.${status}`, { defaultValue: status });
   return (
-    <span className='flex min-w-0 flex-col items-start gap-1 whitespace-normal'>
+    <span
+      className={cn(
+        'flex min-w-0 flex-col gap-1 whitespace-normal',
+        end ? 'items-end py-1' : 'items-start',
+      )}
+    >
       <StatusBadge
         size='sm'
-        status={
-          status === 'draft' || status === 'approved' || status === 'cancelled'
-            ? status
-            : undefined
-        }
+        // "Đã xác nhận" is green, not the colour of an approval.
+        {...(status === 'approved' && process?.submitLabel === 'confirm'
+          ? { tone: 'success' as const }
+          : status === 'draft' || status === 'approved' || status === 'cancelled'
+            ? { status }
+            : {})}
       >
-        {t(`docs.statuses.${status}`, { defaultValue: status })}
+        {word}
       </StatusBadge>
       {status === 'approved' && transit ? <TransitChip size='sm' status={transit} /> : null}
       {onTheRoad ? (
@@ -190,7 +221,7 @@ export function EntryListPage(): ReactElement {
           id: 'fromWarehouse',
           accessorFn: (record) => record.fromWarehouse,
           header: label('warehouse'),
-          meta: { label: label('warehouse'), fitWidth: 220, minWidth: 150, wrap: true },
+          meta: { label: label('warehouse'), fitWidth: 300, minWidth: 170, wrap: true },
           cell: ({ row }) => <Warehouses record={row.original} name={warehouseName} ids={context.pageIds} />,
         },
         {
@@ -226,9 +257,11 @@ export function EntryListPage(): ReactElement {
               >
                 {textOf(record.number)}
               </RecordLink>
-              <span className='relative z-10 ml-auto'>{card.actions}</span>
+              <span className='ml-auto flex min-w-0 justify-end text-right'>
+                <StateCell record={record} ids={context.pageIds} end />
+              </span>
+              <span className='relative z-10'>{card.actions}</span>
             </div>
-            <StateCell record={record} ids={context.pageIds} />
             {textOf(record.remarks) ? (
               <span className='pr-2 break-words text-muted-foreground'>{textOf(record.remarks)}</span>
             ) : null}

@@ -19,6 +19,11 @@ export const stockScreens = {
     batchNo: 'Batch',
     stockValueDifference: 'Value',
     qtyAfterTransaction: 'Balance after',
+    in: 'In',
+    out: 'Out',
+    uom: 'Unit',
+    cost: 'Cost',
+    expires: 'expires {{day}}',
   },
   entry: {
     today: 'Today',
@@ -209,6 +214,8 @@ export const stockScreens = {
         '{{count}} matching or uncounted rows are left out of this view; the count posts only the differing rows.',
     },
     drafts: {
+      short:
+        '{{count}} unconfirmed drafts touch this warehouse; the book figures do not count them',
       title: '{{warehouse}} has {{count}} other draft entries',
       text: 'The goods in the drafts ({{numbers}}) are not in the books yet, so the book quantity here does not include them.',
       open: 'View {{count}} entries',

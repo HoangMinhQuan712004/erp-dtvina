@@ -16,6 +16,7 @@ const messages = {
   pdfPreviewMarkup: 'The file URL returned HTML or XML instead of a PDF.',
   previewFailed: 'Unable to load the file preview.',
   'files.empty': 'No files.',
+  'files.openTab': 'Open in a new tab',
   'files.preview': 'Preview',
   'files.download': 'Download',
   'files.remove': 'Remove',

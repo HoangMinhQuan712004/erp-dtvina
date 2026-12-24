@@ -43,6 +43,7 @@ import {
 import { fieldId } from '../../catalogs/noun.js';
 import { newLineKey, numberOf } from '../../purchasing/model.js';
 import { useRecordReader } from '../../purchasing/shared-hooks.js';
+import { useIsMobile } from '#hooks/use-mobile';
 import { BatchCell } from '../../stock/batch-cell.js';
 import { useCatalogRows } from '../../stock/catalog-rows.js';
 import { WarehouseRow } from '../../stock/entry/short.js';
@@ -82,7 +83,9 @@ export function PaperShortForm({
   const values = draft.values;
   const rows = draft.lines.items ?? [];
   const orderId = values.workOrderId ?? '';
-  const isReturn = values.isReturn === 'true' || values.isReturn === (true as unknown as string);
+  const isReturn =
+    values.isReturn === 'true' ||
+    values.isReturn === (true as unknown as string);
   const consumption = type !== TRANSFER_KEY;
   const figure = (value: number): string =>
     formatAmount(String(Math.round(value * 1000) / 1000), i18n.language);
@@ -93,12 +96,16 @@ export function PaperShortForm({
   const materials = new Map(
     (overview?.materials ?? []).map((row) => [row.itemId, row]),
   );
-  const batchItems = useBatchTracked(rows.map((row) => row.values.itemId ?? ''));
+  const batchItems = useBatchTracked(
+    rows.map((row) => row.values.itemId ?? ''),
+  );
   const [scan, setScan] = useState('');
   const [unknown, setUnknown] = useState<string>();
   const [nothing, setNothing] = useState(false);
 
-  const byName = new Map(description.fields.map((field) => [field.name, field]));
+  const byName = new Map(
+    description.fields.map((field) => [field.name, field]),
+  );
   const lineFields =
     description.lines.find((line) => line.key === 'items')?.fields ?? [];
   const itemField = lineFields.find((field) => field.name === 'itemId');
@@ -118,6 +125,7 @@ export function PaperShortForm({
   const named = rows.filter((row) => row.values.itemId);
   // A return and a consumption write every line they name (mock `sx-moi-tra-tieu-hao`): only an issue is ticked off.
   const tickless = consumption || isReturn;
+  const phone = useIsMobile();
   const picked = tickless
     ? named
     : named.filter((row) => row.values.picked === '1');
@@ -191,6 +199,14 @@ export function PaperShortForm({
       );
       return;
     }
+    // A material of the order that has no line yet is taken at once; another item is asked about.
+    const ordered = items.rows.find(
+      (item) => materials.has(item.id) && matches(item.id, ''),
+    );
+    if (ordered) {
+      addOutside(ordered.id);
+      return;
+    }
     const outside = items.rows.find((item) => matches(item.id, ''));
     setUnknown(outside ? outside.id : '');
   };
@@ -242,14 +258,23 @@ export function PaperShortForm({
     else run();
   };
 
-  const warehouse = (
-    name: string,
-    label: string,
-    tone: string,
-  ): ReactNode => {
+  // The head names what the lines say when nobody filled it: a saved draft keeps its stores on its lines.
+  const headStore = (name: string, rowField: string) => {
+    const stores = [
+      ...new Set(rows.map((row) => row.values[rowField] ?? '').filter(Boolean)),
+    ];
+    return values[name]
+      ? { value: values[name], many: false }
+      : {
+          value: stores.length === 1 ? stores[0] : '',
+          many: stores.length > 1,
+        };
+  };
+  const warehouse = (name: string, label: string, tone: string): ReactNode => {
     const field = byName.get(name);
     const rowField =
       name === 'fromWarehouseId' ? 'sourceWarehouseId' : 'targetWarehouseId';
+    const shown = headStore(name, rowField);
     return field && !noStock ? (
       <WarehouseRow
         tone={tone}
@@ -263,7 +288,7 @@ export function PaperShortForm({
           field={field}
           id={fieldId(idPrefix, name)}
           label={label}
-          value={values[name] ?? ''}
+          value={shown.value}
           onChange={(next) =>
             onChange?.(
               followHeadWarehouse(draft, 'items', name, rowField, next),
@@ -277,6 +302,7 @@ export function PaperShortForm({
           clamp={2}
           className='w-full min-w-0'
         />
+        {shown.many ? <span data-short-label>{text('manyStores')}</span> : null}
       </WarehouseRow>
     ) : null;
   };
@@ -309,7 +335,11 @@ export function PaperShortForm({
           </b>
         </span>
         <i aria-hidden>
-          <i style={{ width: `${top > 0 ? (Math.min(qty, have) / top) * 100 : 0}%` }} />
+          <i
+            style={{
+              width: `${top > 0 ? (Math.min(qty, have) / top) * 100 : 0}%`,
+            }}
+          />
         </i>
       </span>
     );
@@ -318,7 +348,16 @@ export function PaperShortForm({
   const columns: DocLineColumn[] = [
     ...(tickless
       ? []
-      : [{ key: 'tick', header: '', role: 'text' as const, width: '3rem' }]),
+      : [
+          {
+            key: 'tick',
+            header: '',
+            role: 'text' as const,
+            width: '3rem',
+            // A phone ticks beside the name on the card (mock `sx-moi-dt-cac-form`), not in the line's sheet.
+            cardHidden: true,
+          },
+        ]),
     {
       key: 'item',
       header: text('material'),
@@ -356,7 +395,14 @@ export function PaperShortForm({
     },
     { key: 'uom', header: text('uom'), role: 'text', width: SHORT_WIDTH.uom },
     ...(consumption && !isReturn
-      ? [{ key: 'lot', header: text('lotColumn'), role: 'text' as const, width: '12rem' }]
+      ? [
+          {
+            key: 'lot',
+            header: text('lotColumn'),
+            role: 'text' as const,
+            width: '12rem',
+          },
+        ]
       : []),
     ...(noStock || tickless
       ? []
@@ -394,6 +440,21 @@ export function PaperShortForm({
       </span>
     ) : null;
 
+  const tickBox = (row: LineDraft): ReactNode =>
+    row.values.itemId ? (
+      <label className='flex min-h-11 w-full items-center justify-center'>
+        <Checkbox
+          aria-label={text('tick', {
+            item: items.name(row.values.itemId),
+          })}
+          checked={row.values.picked === '1'}
+          onCheckedChange={(next) =>
+            patch(row.key, { picked: next ? '1' : '' })
+          }
+        />
+      </label>
+    ) : null;
+
   const cell = (
     row: LineDraft,
     column: DocLineColumn,
@@ -403,46 +464,45 @@ export function PaperShortForm({
     const held = materials.get(row.values.itemId ?? '');
     switch (column.key) {
       case 'tick':
-        return row.values.itemId ? (
-          <label className='flex min-h-11 w-full items-center justify-center'>
-            <Checkbox
-              aria-label={text('tick', {
-                item: items.name(row.values.itemId),
-              })}
-              checked={row.values.picked === '1'}
-              onCheckedChange={(next) =>
-                patch(row.key, { picked: next ? '1' : '' })
-              }
-            />
-          </label>
-        ) : null;
+        return tickBox(row);
       case 'item':
         return (
-          <span className='flex min-w-0 flex-col'>
-            <ShortItem
-              itemCode={row.values.itemId ?? ''}
-              title={items.name(row.values.itemId ?? '')}
-            >
-              {itemField ? (
-                <DocControl
-                  docType={type}
-                  field={itemField}
-                  line='items'
-                  id={id}
-                  label={text('material')}
-                  value={row.values.itemId ?? ''}
-                  onChange={(next) => pickItem(row.key, next)}
-                  head={row.values}
-                  refs={refs}
-                  invalid={false}
-                  clearable={false}
-                  bare
-                  placeholder={text('pick')}
-                  className='w-full min-w-0'
-                />
-              ) : null}
-            </ShortItem>
-            {consumption && !isReturn ? null : lotPicker(row, id)}
+          <span className='flex min-w-0 items-start gap-1'>
+            {phone && !tickless ? (
+              // Ticking a line is not opening it.
+              <span
+                className='w-9 shrink-0'
+                onClick={(event) => event.stopPropagation()}
+              >
+                {tickBox(row)}
+              </span>
+            ) : null}
+            <span className='flex min-w-0 flex-1 flex-col'>
+              <ShortItem
+                itemCode={row.values.itemId ?? ''}
+                title={items.name(row.values.itemId ?? '')}
+              >
+                {itemField ? (
+                  <DocControl
+                    docType={type}
+                    field={itemField}
+                    line='items'
+                    id={id}
+                    label={text('material')}
+                    value={row.values.itemId ?? ''}
+                    onChange={(next) => pickItem(row.key, next)}
+                    head={row.values}
+                    refs={refs}
+                    invalid={false}
+                    clearable={false}
+                    bare
+                    placeholder={text('pick')}
+                    className='w-full min-w-0'
+                  />
+                ) : null}
+              </ShortItem>
+              {consumption && !isReturn ? null : lotPicker(row, id)}
+            </span>
           </span>
         );
       case 'lot':
@@ -480,10 +540,7 @@ export function PaperShortForm({
           <span className='tabular-nums'>
             {figure(
               isReturn || consumption
-                ? Math.max(
-                    held.transferred - held.consumed - held.returned,
-                    0,
-                  )
+                ? Math.max(held.transferred - held.consumed - held.returned, 0)
                 : held.pending,
             )}
           </span>
@@ -557,7 +614,10 @@ export function PaperShortForm({
             </section>
           )}
           <ShortFacts>
-            {consumption && !isReturn && !noStock && byName.get('fromWarehouseId') ? (
+            {consumption &&
+            !isReturn &&
+            !noStock &&
+            byName.get('fromWarehouseId') ? (
               <ShortFact
                 name='fromWarehouseId'
                 label={text('useFrom')}
@@ -568,7 +628,9 @@ export function PaperShortForm({
                   field={byName.get('fromWarehouseId')!}
                   id={fieldId(idPrefix, 'fromWarehouseId')}
                   label={text('useFrom')}
-                  value={values.fromWarehouseId ?? ''}
+                  value={
+                    headStore('fromWarehouseId', 'sourceWarehouseId').value
+                  }
                   onChange={(next) =>
                     onChange?.(
                       followHeadWarehouse(
@@ -653,24 +715,24 @@ export function PaperShortForm({
       }
     >
       {isReturn ? null : (
-      <form
-        data-mfg-scan
-        onSubmit={(event) => {
-          event.preventDefault();
-          found(scan);
-        }}
-      >
-        <ScanBarcode aria-hidden />
-        <input
-          value={scan}
-          onChange={(event) => setScan(event.target.value)}
-          aria-label={text('scan')}
-          placeholder={text('scan')}
-          enterKeyHint='search'
-        />
-        {/* On a touch screen the shared camera frame reads the code. */}
-        <ScanCamera onCode={found} />
-      </form>
+        <form
+          data-mfg-scan
+          onSubmit={(event) => {
+            event.preventDefault();
+            found(scan);
+          }}
+        >
+          <ScanBarcode aria-hidden />
+          <input
+            value={scan}
+            onChange={(event) => setScan(event.target.value)}
+            aria-label={text('scan')}
+            placeholder={text('scan')}
+            enterKeyHint='search'
+          />
+          {/* On a touch screen the shared camera frame reads the code. */}
+          <ScanCamera onCode={found} label={t('shortForms.frame.scanButton')} />
+        </form>
       )}
       {unknown !== undefined ? (
         <p className='flex flex-wrap items-center gap-3 text-sm' role='alert'>
@@ -700,37 +762,37 @@ export function PaperShortForm({
           }
         />
       ) : (
-      <ShortToolbar
-        title={text('picked', { done: picked.length, count: named.length })}
-        tabs={
-          <span data-mfg-progress aria-hidden>
-            <i
-              style={{
-                width: `${named.length ? (picked.length / named.length) * 100 : 0}%`,
-              }}
-            />
-          </span>
-        }
-      >
-        <Button
-          type='button'
-          variant='outline'
-          className='px-3 pointer-coarse:h-11'
-          disabled={!named.length}
-          onClick={() => {
-            setNothing(false);
-            setRows(
-              rows.map((row) =>
-                row.values.itemId
-                  ? { ...row, values: { ...row.values, picked: '1' } }
-                  : row,
-              ),
-            );
-          }}
+        <ShortToolbar
+          title={text('picked', { done: picked.length, count: named.length })}
+          tabs={
+            <span data-mfg-progress aria-hidden>
+              <i
+                style={{
+                  width: `${named.length ? (picked.length / named.length) * 100 : 0}%`,
+                }}
+              />
+            </span>
+          }
         >
-          {text('all')}
-        </Button>
-      </ShortToolbar>
+          <Button
+            type='button'
+            variant='outline'
+            className='px-3 pointer-coarse:h-11'
+            disabled={!named.length}
+            onClick={() => {
+              setNothing(false);
+              setRows(
+                rows.map((row) =>
+                  row.values.itemId
+                    ? { ...row, values: { ...row.values, picked: '1' } }
+                    : row,
+                ),
+              );
+            }}
+          >
+            {text('all')}
+          </Button>
+        </ShortToolbar>
       )}
       <ShortTable>
         <DocLines<LineDraft & { readonly id: string }>
@@ -741,10 +803,23 @@ export function PaperShortForm({
           rows={rows.map((row) => ({ ...row, id: row.key }))}
           columns={columns}
           renderCell={cell}
-          cellDeps={[t, i18n.language, refs, items.rows, uoms.rows, overview, batchItems, values.fromWarehouseId, rows]}
+          cellDeps={[
+            phone,
+            t,
+            i18n.language,
+            refs,
+            items.rows,
+            uoms.rows,
+            overview,
+            batchItems,
+            values.fromWarehouseId,
+            rows,
+          ]}
           addLabel={text('add')}
           onAdd={isReturn ? undefined : addRow}
-          onRemove={(row) => setRows(rows.filter((held) => held.key !== row.id))}
+          onRemove={(row) =>
+            setRows(rows.filter((held) => held.key !== row.id))
+          }
           rowLabel={(_row, index) => text('row', { number: index + 1 })}
           rowTitle={(row) => items.name(row.values.itemId ?? '')}
         />

@@ -13,7 +13,10 @@ import {
   focusDocField,
   type DocError,
 } from '#components/document-form';
-import { bundlePath, type RecordPageBundle } from '#components/record-page/model';
+import {
+  bundlePath,
+  type RecordPageBundle,
+} from '#components/record-page/model';
 import {
   Select,
   SelectContent,
@@ -36,6 +39,7 @@ import { orderOfSource } from '../paper/model.js';
 import { OrderPicker } from '../paper/pickers.js';
 import { WORK_ORDER_KEY } from '../work-order/model.js';
 import { JOB_CARD_KEY, JOB_CARD_PATH } from './model.js';
+import '../short/short.css';
 
 type Row = Readonly<Record<string, unknown>>;
 
@@ -86,14 +90,17 @@ function JobCardCreate(): ReactElement {
                 card.workOrderOperationId === row.id &&
                 card.status !== 'cancelled',
             )
-            .reduce((sum, card) => sum + numberOf(textOf(card.forQuantity)), 0)) *
+            .reduce(
+              (sum, card) => sum + numberOf(textOf(card.forQuantity)),
+              0,
+            )) *
           1000,
       ) / 1000,
     );
   const unit = uoms.name(textOf(bundle?.record.uomId));
   const operations =
-    ((bundle?.record.lines as Record<string, readonly Row[]> | undefined)
-      ?.operations) ?? [];
+    (bundle?.record.lines as Record<string, readonly Row[]> | undefined)
+      ?.operations ?? [];
   const nameOf = (row: Row): string => {
     const name = textOf(
       bundle?.refs?.catalogs?.operation?.[textOf(row.operationId)]?.name,
@@ -117,7 +124,9 @@ function JobCardCreate(): ReactElement {
       initial={orderId ? { workOrderId: orderId } : undefined}
       body={(made) => ({
         ...made,
-        ...(orderId ? { sources: [{ type: WORK_ORDER_KEY, id: orderId }] } : {}),
+        ...(orderId
+          ? { sources: [{ type: WORK_ORDER_KEY, id: orderId }] }
+          : {}),
       })}
     >
       {(form) => {
@@ -129,8 +138,15 @@ function JobCardCreate(): ReactElement {
           ([path, message]) => ({ field: path, label: `${path}: ${message}` }),
         );
         const choices = short ? (
-          <div data-slot='job-card-create' className='mx-auto grid w-full max-w-[36rem] content-start gap-4 px-4 py-5'>
-            <DocField name='workOrderId' label={t('manufacturingShort.paper.order')} required>
+          <div
+            data-slot='job-card-create'
+            className='mx-auto grid w-full max-w-[36rem] content-start gap-4 px-4 py-5'
+          >
+            <DocField
+              name='workOrderId'
+              label={t('manufacturingShort.paper.order')}
+              required
+            >
               <OrderPicker
                 orderId={orderId}
                 onPick={(next) =>
@@ -148,7 +164,11 @@ function JobCardCreate(): ReactElement {
                 required
                 error={form.problems.workOrderOperationId}
               >
-                <div role='radiogroup' aria-label={text('operation')} className='grid gap-2'>
+                <div
+                  role='radiogroup'
+                  aria-label={text('operation')}
+                  className='grid gap-2'
+                >
                   {operations.map((row) => {
                     const left = lacking(row);
                     const on = rowId === textOf(row.id);
@@ -167,7 +187,8 @@ function JobCardCreate(): ReactElement {
                         }
                         className={cn(
                           'flex min-h-14 items-center justify-between gap-3 rounded-lg border bg-background px-3.5 py-2 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-                          on && 'border-primary bg-primary/5 ring-1 ring-primary',
+                          on &&
+                            'border-primary bg-primary/5 ring-1 ring-primary',
                           left <= 0 && 'bg-muted/50 text-muted-foreground',
                         )}
                       >
@@ -216,75 +237,82 @@ function JobCardCreate(): ReactElement {
             strip={<DocErrorStrip errors={errors} />}
             top={
               choices ?? (
-              <div data-slot='job-card-create' className={BAND_FRAME}>
-                <div
-                  className={`${BAND_ROW} @max-[48rem]/band:grid @max-[48rem]/band:grid-cols-2 @max-[30rem]/band:grid-cols-1`}
-                >
-                  <DocField name='workOrderId' label={t('manufacturingShort.paper.order')} required>
-                    <OrderPicker
-                      orderId={orderId}
-                      onPick={(next) =>
-                        void navigate(
-                          `${JOB_CARD_PATH}/new?source=workOrder:${encodeURIComponent(next)}`,
-                          { replace: true },
-                        )
-                      }
-                    />
-                  </DocField>
-                  <DocField
-                    name='workOrderOperationId'
-                    label={text('operation')}
-                    required
-                    error={form.problems.workOrderOperationId}
-                    htmlFor={fieldId('job-card-new', 'operation')}
+                <div data-slot='job-card-create' className={BAND_FRAME}>
+                  <div
+                    className={`${BAND_ROW} @max-[48rem]/band:grid @max-[48rem]/band:grid-cols-2 @max-[30rem]/band:grid-cols-1`}
                   >
-                    <Select
-                      items={operations.map((row) => ({
-                        value: textOf(row.id),
-                        label: nameOf(row),
-                      }))}
-                      value={rowId || null}
-                      onValueChange={(next) =>
-                        next && set({ workOrderOperationId: String(next) })
-                      }
+                    <DocField
+                      name='workOrderId'
+                      label={t('manufacturingShort.paper.order')}
+                      required
                     >
-                      <SelectTrigger
-                        id={fieldId('job-card-new', 'operation')}
-                        className='w-full min-w-0 pointer-coarse:h-11'
-                        aria-label={text('operation')}
+                      <OrderPicker
+                        orderId={orderId}
+                        onPick={(next) =>
+                          void navigate(
+                            `${JOB_CARD_PATH}/new?source=workOrder:${encodeURIComponent(next)}`,
+                            { replace: true },
+                          )
+                        }
+                      />
+                    </DocField>
+                    <DocField
+                      name='workOrderOperationId'
+                      label={text('operation')}
+                      required
+                      error={form.problems.workOrderOperationId}
+                      htmlFor={fieldId('job-card-new', 'operation')}
+                    >
+                      <Select
+                        items={operations.map((row) => ({
+                          value: textOf(row.id),
+                          label: nameOf(row),
+                        }))}
+                        value={rowId || null}
+                        onValueChange={(next) =>
+                          next && set({ workOrderOperationId: String(next) })
+                        }
                       >
-                        <SelectValue placeholder={text('pickOperation')} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {operations.map((row) => (
-                          <SelectItem key={textOf(row.id)} value={textOf(row.id)}>
-                            {nameOf(row)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </DocField>
-                  <DocField
-                    name='forQuantity'
-                    label={text('quantity')}
-                    error={form.problems.forQuantity}
-                    htmlFor={fieldId('job-card-new', 'quantity')}
-                  >
-                    <NumberCell
-                      id={fieldId('job-card-new', 'quantity')}
-                      value={textOf(values.forQuantity)}
-                      onChange={(next) => set({ forQuantity: next })}
-                      unit='number'
+                        <SelectTrigger
+                          id={fieldId('job-card-new', 'operation')}
+                          className='w-full min-w-0 pointer-coarse:h-11'
+                          aria-label={text('operation')}
+                        >
+                          <SelectValue placeholder={text('pickOperation')} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {operations.map((row) => (
+                            <SelectItem
+                              key={textOf(row.id)}
+                              value={textOf(row.id)}
+                            >
+                              {nameOf(row)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </DocField>
+                    <DocField
+                      name='forQuantity'
                       label={text('quantity')}
-                      invalid={Boolean(form.problems.forQuantity)}
-                      className='w-full min-w-0 pointer-coarse:h-11'
-                    />
-                    <span className='text-13 text-muted-foreground'>
-                      {text('quantityHint')}
-                    </span>
-                  </DocField>
+                      error={form.problems.forQuantity}
+                      htmlFor={fieldId('job-card-new', 'quantity')}
+                    >
+                      <NumberCell
+                        id={fieldId('job-card-new', 'quantity')}
+                        value={textOf(values.forQuantity)}
+                        onChange={(next) => set({ forQuantity: next })}
+                        unit='number'
+                        label={text('quantity')}
+                        invalid={Boolean(form.problems.forQuantity)}
+                        className='w-full min-w-0 pointer-coarse:h-11'
+                      />
+                      <span className='text-13 text-muted-foreground'>
+                        {text('quantityHint')}
+                      </span>
+                    </DocField>
+                  </div>
                 </div>
-              </div>
               )
             }
             placement='page'

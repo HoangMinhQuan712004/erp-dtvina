@@ -57,7 +57,15 @@ export default function WorkPage(): ReactElement {
             : 'mine',
     );
 
-  const asked = params.get('tab') ?? start;
+  // `?tab=queue` (the home page) is the first department with work nobody has.
+  const wanted = params.get('tab') ?? start;
+  const queued = units?.find((entry) => entry.queued);
+  const asked =
+    wanted === 'queue' && units
+      ? queued
+        ? `unit:${queued.id}`
+        : 'mine'
+      : wanted;
   const unit: WorkTab | undefined = units?.find(
     (entry) => `unit:${entry.id}` === asked,
   );
@@ -99,11 +107,15 @@ export default function WorkPage(): ReactElement {
     ...(units ?? []).map((entry) => ({
       value: `unit:${entry.id}`,
       label: t('workPage.tabs.unit', { name: inSentence(entry.title) }),
-      ...(entry.queued ? { count: entry.queued } : {}),
+      // The same number as "Đang mở" under it.
+      ...(entry.open ? { count: entry.open } : {}),
     })),
   ];
   // The tab asked for is not known until the departments are.
-  const waiting = asked === null || (asked.startsWith('unit:') && !units);
+  const waiting =
+    asked === null ||
+    asked === 'queue' ||
+    (asked.startsWith('unit:') && !units);
 
   return (
     <section

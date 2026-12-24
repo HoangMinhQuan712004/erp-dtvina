@@ -1,5 +1,10 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { PackageCheck, PackageMinus, Undo2, type LucideIcon } from 'lucide-react';
+import {
+  PackageCheck,
+  PackageMinus,
+  Undo2,
+  type LucideIcon,
+} from 'lucide-react';
 import { useMemo, type ReactElement } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
@@ -29,6 +34,8 @@ interface Defaults {
 }
 
 interface Overview {
+  // The workshop setting "Ghi tiêu hao nguyên liệu".
+  readonly materialConsumption?: boolean;
   readonly materials: readonly {
     readonly itemId: string;
     readonly required: number;
@@ -72,15 +79,17 @@ function PaperCreate({
   const navigate = useNavigate();
   const short = useFeatureOff('fullEntry');
   const orderId = orderOfSource(params.get('source'));
-  const kind = kindOf(params.get('kind') ?? (fixedType === 'manufactureEntry' ? 'entry' : null));
+  const kind = kindOf(
+    params.get('kind') ?? (fixedType === 'manufactureEntry' ? 'entry' : null),
+  );
   const type = fixedType ?? typeOfKind(kind);
   const described = useListData<{ data: DocumentTypeDescription }>(
     `documents/${type}`,
   );
   const description = useVisibleDescription(type, described.data?.data);
   const defaults = useListData<{ data: Defaults }>(
-    `manufacturing/workOrders/${encodeURIComponent(orderId)}/paperDefaults?kind=${kind}`,
-    { active: orderId !== '' && type !== 'manufactureConsumption' },
+    `manufacturing/workOrders/${encodeURIComponent(orderId)}/paperDefaults?kind=${type === 'manufactureConsumption' ? 'consumption' : kind}`,
+    { active: orderId !== '' },
   );
   const order = useListData<{ data: { number?: string } }>(
     `documents/${WORK_ORDER_KEY}/records/${encodeURIComponent(orderId)}`,
@@ -88,7 +97,13 @@ function PaperCreate({
   );
   const overview = useListData<{ data: Overview }>(
     `manufacturing/workOrders/${encodeURIComponent(orderId)}/overview`,
-    { active: orderId !== '' && (kind === 'transfer' || kind === 'additional') },
+    {
+      active:
+        orderId !== '' &&
+        (type === 'manufactureConsumption' ||
+          kind === 'transfer' ||
+          kind === 'additional'),
+    },
   );
   const needs = useMemo(
     () =>
@@ -104,17 +119,27 @@ function PaperCreate({
   const found = defaults.data?.data;
   const refused = orderId === '' || defaults.error;
   const day = todayKey();
-  const initial =
-    found || (consumptionOnly && orderId)
-      ? {
-          workOrderId: orderId,
-          ...(found?.values ?? {}),
-          postingDate: day,
-          lines: { items: (found?.rows ?? []).map((row) => ({ ...row })) },
-        }
-      : refused
-        ? { postingDate: day }
-        : undefined;
+  // The setting turned off since the link was made: said here, not at "Xác nhận".
+  const consumptionOff =
+    consumptionOnly && overview.data?.data.materialConsumption === false;
+  // Everything the order needs has gone out: an issue would be an empty table under a lit "Xác nhận".
+  const allIssued =
+    !consumptionOnly &&
+    kind === 'transfer' &&
+    Boolean(overview.data?.data.materials.length) &&
+    overview.data!.data.materials.every(
+      (row) => row.transferred >= row.required,
+    );
+  const initial = found
+    ? {
+        workOrderId: orderId,
+        ...(found?.values ?? {}),
+        postingDate: day,
+        lines: { items: (found?.rows ?? []).map((row) => ({ ...row })) },
+      }
+    : refused
+      ? { postingDate: day }
+      : undefined;
   const title = t(
     `manufacturingScreens.paper.new.${consumptionOnly ? 'consumption' : kind}`,
   );
@@ -124,9 +149,7 @@ function PaperCreate({
       listPath={PAPER_PATH[type]}
       icon={ICON[kind]}
       tone='amber'
-      eyebrow={t(
-        `manufacturingScreens.paper.title.${type}`,
-      )}
+      eyebrow={t(`manufacturingScreens.paper.title.${type}`)}
       title={title}
       description={description}
       initial={initial}
@@ -144,11 +167,15 @@ function PaperCreate({
           : undefined
       }
       notice={
-        orderId === '' && !short
-          ? t('manufacturingScreens.paper.noOrder')
-          : defaults.error
-            ? t('manufacturingScreens.paper.fromOrderFailed')
-            : undefined
+        allIssued
+          ? t('manufacturingScreens.paper.allIssued')
+          : consumptionOff
+            ? t('manufacturingScreens.paper.consumptionOff')
+            : orderId === '' && !short
+              ? t('manufacturingScreens.paper.noOrder')
+              : defaults.error
+                ? t('manufacturingScreens.paper.fromOrderFailed')
+                : undefined
       }
       body={(made, draft) => ({
         // The short form of an issue writes only the lines ticked.
@@ -165,11 +192,13 @@ function PaperCreate({
               },
             })
           : made),
-        ...(orderId ? { sources: [{ type: WORK_ORDER_KEY, id: orderId }] } : {}),
+        ...(orderId
+          ? { sources: [{ type: WORK_ORDER_KEY, id: orderId }] }
+          : {}),
       })}
       confirm={{
         label: t('manufacturingScreens.paper.confirm'),
-        disabled: orderId === '',
+        disabled: orderId === '' || consumptionOff || allIssued,
         inBarOnPhone: true,
         inBar: short,
       }}

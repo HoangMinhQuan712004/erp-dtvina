@@ -56,3 +56,12 @@ export function currencyPrecision(
       : settings.numberFormat;
   return numberFormatDecimals(format);
 }
+
+/**
+ * The decimals of a UNIT price (list price, rate after margin, discount per unit, rate, rate without tax and their `base_*`
+ * columns): the currency's, and at least two, so 350 less 5% stays 332.5 in VND. Amounts, taxes and totals still round to
+ * the currency. ERPNext allows a rate field its own precision (`precision` of the docfield).
+ */
+export function rateDecimals(currencyDecimals: number): number {
+  return Math.max(currencyDecimals, 2);
+}

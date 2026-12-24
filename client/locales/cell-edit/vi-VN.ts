@@ -27,6 +27,7 @@ export const orgGrid = {
   conflict: 'Có người vừa lưu trước bạn. Xem lại rồi bấm Lưu.',
   noUnitTitle: 'Chưa có phòng',
   trayHint: 'Kéo vào phòng, hoặc bấm vào tên',
+    trayMore: 'còn {{count}} người',
   pickHead: 'Chọn trưởng phòng',
   pickSubHead: 'Chọn tổ trưởng',
   noHead: 'Chưa có trưởng phòng',

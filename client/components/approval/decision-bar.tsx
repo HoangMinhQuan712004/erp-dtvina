@@ -6,6 +6,7 @@ import {
   ChevronsRight,
   MessageCircleQuestion,
   MoreHorizontal,
+  Undo2,
   UserPlus,
   Users,
   X,
@@ -59,6 +60,7 @@ export function ApprovalDecisionBar({
   sticky = false,
   variant = 'block',
   className,
+  direct = false,
   deferApprove,
   hasNext = false,
   approved = false,
@@ -78,7 +80,12 @@ export function ApprovalDecisionBar({
   /** After a decision (or after finding someone decided first): read the task and the progress again. */
   readonly onDecided: () => void;
   readonly sticky?: boolean;
-  readonly variant?: 'block' | 'compact';
+  /**
+   * `foot`: the two buttons stand as children of the foot of a record's page on a phone (dv-q4), so they share its row.
+   */
+  readonly variant?: 'block' | 'compact' | 'foot';
+  /** Duyệt is one click: no dialog for a comment (ban-cuoi.md Q1; a comment goes with Trả lại or in Bình luận). */
+  readonly direct?: boolean;
   readonly className?: string;
 }): ReactElement | null {
   const { t } = useTranslation();
@@ -93,7 +100,8 @@ export function ApprovalDecisionBar({
   const [rejecting, setRejecting] = useState(false);
   const [people, setPeople] = useState<PeopleAction | null>(null);
   const [confirming, setConfirming] = useState<CommentAction | null>(null);
-  const compact = variant === 'compact';
+  const foot = variant === 'foot';
+  const compact = variant === 'compact' || foot;
   const { actions } = task;
   // "Trả lại" sends the document back; "Từ chối" is only the step that ends it (`returnTo: end`).
   const ends = task.level?.returnTo === 'end';
@@ -152,15 +160,18 @@ export function ApprovalDecisionBar({
       setComment('');
       return;
     }
-    if (compact) setConfirming(action);
+    if (compact && !(direct && action !== 'disagree'))
+      setConfirming(action);
     else void send(...COMMENT_ACTIONS[action](trimmed));
   }
   return (
     <div
       className={cn(
-        compact
-          ? 'flex flex-wrap items-center gap-2'
-          : 'grid gap-2 border-t bg-background p-3',
+        foot
+          ? 'contents'
+          : compact
+            ? 'flex flex-wrap items-center gap-2'
+            : 'grid gap-2 border-t bg-background p-3',
         !compact &&
           sticky &&
           'sticky bottom-0 z-10 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-1px_0_var(--border)]',
@@ -188,8 +199,10 @@ export function ApprovalDecisionBar({
       ) : null}
       <div
         className={cn(
-          'flex flex-wrap items-center gap-2',
-          compact ? 'justify-start' : 'justify-end',
+          foot
+            ? 'flex w-full min-w-0 items-center gap-2.5 [&>button]:min-h-12 [&>button:not([data-more])]:flex-1'
+            : 'flex flex-wrap items-center gap-2',
+          foot ? null : compact ? 'justify-start' : 'justify-end',
         )}
       >
         {leading ? <span className='me-auto'>{leading}</span> : null}
@@ -199,8 +212,12 @@ export function ApprovalDecisionBar({
               render={
                 <Button
                   variant='outline'
+                  size={foot ? 'icon' : 'default'}
+                  data-more={foot || undefined}
+                  aria-label={foot ? t('approval.decide.more') : undefined}
                   className={cn(
                     'pointer-coarse:min-h-11',
+                    foot && 'w-12',
                     !compact && !leading && 'me-auto',
                   )}
                   disabled={busy}
@@ -208,7 +225,7 @@ export function ApprovalDecisionBar({
               }
             >
               <MoreHorizontal aria-hidden />
-              {t('approval.decide.more')}
+              {foot ? null : t('approval.decide.more')}
             </DropdownMenuTrigger>
             <DropdownMenuContent align='start' className='w-auto min-w-56'>
               {extras.map((name) => (
@@ -252,7 +269,7 @@ export function ApprovalDecisionBar({
             disabled={busy}
             onClick={() => setRejecting(true)}
           >
-            <X aria-hidden />
+            {ends ? <X aria-hidden /> : <Undo2 aria-hidden />}
             {t(ends ? 'approval.decide.reject' : 'approval.decide.sendBack')}
           </Button>
         ) : null}
@@ -450,7 +467,7 @@ function ReturnLines({
   readonly chosen: readonly string[];
   readonly onChange: (ids: readonly string[]) => void;
 }): ReactElement | null {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const record = useListData<{
     data: {
       lines?: { items?: readonly Record<string, unknown>[] };
@@ -465,7 +482,7 @@ function ReturnLines({
       <legend className='mb-1 text-sm font-medium'>
         {t('docRoad.linesToFix')}
       </legend>
-      <ul className='grid max-h-40 gap-1 overflow-y-auto'>
+      <ul className='grid max-h-60 gap-2 overflow-y-auto'>
         {lines.map((line, index) => {
           const id = String(line.id);
           const name =
@@ -474,7 +491,14 @@ function ReturnLines({
             '';
           return (
             <li key={id}>
-              <label className='flex min-h-8 items-center gap-2.5 text-sm pointer-coarse:min-h-11'>
+              {/* A card to tap, rose once chosen (mockup dv-13). */}
+              <label
+                className={cn(
+                  'flex min-h-11 items-center gap-2.5 rounded-lg border px-3 py-2 text-sm',
+                  chosen.includes(id) &&
+                    'border-tone-rose-border bg-tone-rose-surface/50',
+                )}
+              >
                 <Checkbox
                   checked={chosen.includes(id)}
                   onCheckedChange={(value) =>
@@ -488,7 +512,17 @@ function ReturnLines({
                 <span className='tabular-nums text-muted-foreground'>
                   {index + 1}
                 </span>
-                <span className='truncate'>{name}</span>
+                <span className='min-w-0 flex-1'>
+                  <span className='block truncate font-medium'>{name}</span>
+                  {line.qty === null || line.qty === undefined ? null : (
+                    <span className='block text-xs text-muted-foreground tabular-nums'>
+                      {Number(line.qty).toLocaleString(i18n.language)}
+                      {line.rate === null || line.rate === undefined
+                        ? ''
+                        : ` x ${Number(line.rate).toLocaleString(i18n.language)}`}
+                    </span>
+                  )}
+                </span>
               </label>
             </li>
           );
@@ -513,7 +547,7 @@ function RejectDialog({
   readonly onOpenChange: (open: boolean) => void;
   readonly onReject: (json: Record<string, unknown>) => Promise<void>;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const reasonId = useId();
   const targetId = useId();
   const [reason, setReason] = useState(initialReason);
@@ -543,11 +577,15 @@ function RejectDialog({
       header={
         <OverlayHeader
           lead={<DangerLead />}
-          title={t(
+          title={
             task.level?.returnTo === 'end'
-              ? 'approval.decide.rejectTitle'
-              : 'approval.decide.sendBackTitle',
-          )}
+              ? t('approval.decide.rejectTitle')
+              : t('approval.decide.sendBackDocTitle', {
+                  type: t(task.typeTitle, {
+                    defaultValue: task.typeTitle,
+                  }).toLocaleLowerCase(i18n.language),
+                })
+          }
         />
       }
       footer={
@@ -557,11 +595,14 @@ function RejectDialog({
             { defaultValue: t('approval.decide.returnTo.submitter') },
           )}
           primary={{
-            label: t(
+            label:
               task.level?.returnTo === 'end'
-                ? 'approval.decide.reject'
-                : 'approval.decide.sendBack',
-            ),
+                ? t('approval.decide.reject')
+                : target === 'submitter' && task.submitter?.name
+                  ? t('approval.decide.sendBackName', {
+                      name: task.submitter.name,
+                    })
+                  : t('approval.decide.sendBack'),
             form: `${reasonId}-form`,
             destructive: true,
             busy,
@@ -588,6 +629,10 @@ function RejectDialog({
           });
         }}
       >
+        {/* The lines first, then why (mockup dv-13). */}
+        {open && task.level?.returnTo !== 'end' ? (
+          <ReturnLines task={task} chosen={lineIds} onChange={setLineIds} />
+        ) : null}
         <div className='grid gap-2'>
           <Label htmlFor={reasonId}>{t('approval.decide.reason')}</Label>
           <Textarea
@@ -608,9 +653,6 @@ function RejectDialog({
             </p>
           ) : null}
         </div>
-        {open && task.level?.returnTo !== 'end' ? (
-          <ReturnLines task={task} chosen={lineIds} onChange={setLineIds} />
-        ) : null}
         {choose ? (
           <div className='grid gap-2'>
             <Label htmlFor={targetId}>{t('approval.decide.sendBackTo')}</Label>

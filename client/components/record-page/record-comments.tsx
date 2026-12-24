@@ -537,7 +537,7 @@ export function RecordComments({
       {dragging ? (
         <div
           data-slot='comment-drop'
-          className='pointer-events-none absolute inset-0 z-20 grid place-content-center justify-items-center gap-2 rounded-xl border-2 border-dashed border-primary bg-primary/10 px-4 text-center'
+          className='pointer-events-none absolute inset-0 z-20 grid place-content-center justify-items-center gap-2 rounded-xl border-2 border-dashed border-primary bg-card/95 px-4 text-center'
         >
           <UploadCloud className='size-8 text-primary' aria-hidden />
           <p className='font-semibold'>{t('recordPage.comments.drop.title')}</p>

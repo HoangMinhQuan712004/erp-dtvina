@@ -7,6 +7,10 @@ import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import { expect } from 'vitest';
 
 import { documentRegistryToken } from '../../server/documents/registry.js';
+import {
+  documentServiceToken,
+  type DocumentCaller,
+} from '../../server/documents/service.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import {
   anonymous,
@@ -390,4 +394,116 @@ test('the list condition "mine" keeps the cards I made, own, ran or was assigned
     .where('id', '=', second)
     .execute();
   expect(await mine()).toEqual(expect.arrayContaining([first, second]));
+});
+
+test('"Đang làm" of the work order list is what the column shows: an approved order from its first Bắt đầu, on the tab, the filter, the pages and the export; "Bắt đầu" has that run', async ({
+  app,
+  testApp,
+}) => {
+  const w = await worldOf(app, testApp);
+  const idle = await plant(app, w, {}, true);
+  const running = await plant(app, w, {}, true);
+  const paused = await plant(app, w, {}, true);
+  const press = async (
+    order: string,
+    values: Record<string, unknown>,
+    fromTime: string,
+    toTime?: string,
+  ) => {
+    const [card] = await cardsOf(app, order);
+    const saved = await call(
+      w.admin,
+      `/documents/jobCard/records/${String(card!.id)}`,
+      send(
+        {
+          values,
+          lines: {
+            timeLogs: [{ values: { employeeName: 'An', fromTime, toTime } }],
+          },
+        },
+        'PATCH',
+      ),
+    );
+    expect({ status: saved.status, error: saved.body.error }).toEqual({
+      status: 200,
+      error: undefined,
+    });
+  };
+  await press(running.order, {}, at(9));
+  await press(paused.order, { isPaused: true }, at(7), at(8));
+
+  const list = async (filter: unknown, extra = '') => {
+    const listed = await call(
+      w.admin,
+      `/documents/workOrder/records?${extra || '&limit=100'}&filter=${encodeURIComponent(
+        JSON.stringify(filter),
+      )}`,
+    );
+    expect(listed.status).toBe(200);
+    return listed.body.data as unknown as { items: Row[]; total?: number };
+  };
+  const all = (await list([])).items;
+  const ids = (rows: readonly Row[]) =>
+    rows.map((row) => String(row.id)).sort();
+  const shownAs = (status: string) =>
+    ids(all.filter((row) => row.shownStatus === status));
+  expect(shownAs('active')).toEqual(
+    expect.arrayContaining([running.order, paused.order]),
+  );
+  expect(shownAs('active')).not.toContain(idle.order);
+  expect(shownAs('approved')).toContain(idle.order);
+  // The first run of each order is the day "Bắt đầu" shows; an order not started has none.
+  const startedOf = (order: string) =>
+    all.find((row) => row.id === order)!.startedAt;
+  expect(startedOf(running.order)).toBe(at(9));
+  expect(startedOf(paused.order)).toBe(at(7));
+  expect(startedOf(idle.order)).toBeUndefined();
+
+  const status = (op: string, value: unknown) => [
+    { field: 'status', op, value },
+  ];
+  expect(ids((await list(status('eq', 'active'))).items)).toEqual(
+    shownAs('active'),
+  );
+  expect(ids((await list(status('in', ['approved']))).items)).toEqual(
+    shownAs('approved'),
+  );
+  expect(ids((await list(status('ne', 'active'))).items)).toEqual(
+    shownAs('approved'),
+  );
+  expect(ids((await list(status('notIn', ['approved']))).items)).toEqual(
+    shownAs('active'),
+  );
+  // Page by page, with the count.
+  const expected = shownAs('active');
+  const pages: Row[] = [];
+  for (let offset = 0; offset < expected.length; offset += 1) {
+    const page = await list(
+      status('eq', 'active'),
+      `&count=true&limit=1&offset=${offset}`,
+    );
+    expect(page.total).toBe(expected.length);
+    pages.push(...page.items);
+  }
+  expect(ids(pages)).toEqual(expected);
+
+  // The export reads the list page by page the same way, and writes the state the screen shows.
+  const caller: DocumentCaller = {
+    userId: String(all[0]!.createdById),
+    authz: {
+      authorize: () => Promise.resolve({ effect: 'permit' }),
+    } as unknown as DocumentCaller['authz'],
+  };
+  const exported = await app.container
+    .resolve(documentServiceToken)
+    .list(
+      caller,
+      'workOrder',
+      { filter: [{ field: 'status', op: 'eq', value: 'active' }] },
+      { scan: true },
+    );
+  expect(ids(exported.items as Row[])).toEqual(shownAs('active'));
+  expect(exported.items.map((row) => row.status)).toEqual(
+    expected.map(() => 'active'),
+  );
 });

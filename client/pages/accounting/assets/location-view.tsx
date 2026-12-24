@@ -5,9 +5,6 @@ import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 
 import type { DocLineColumn } from '#components/document-form';
-import type { RecordPageContextValue } from '#components/record-page/context';
-import { ShortFacts } from '#components/short-form';
-import { ViewFact } from '#components/short-form/view';
 import { useListData } from '#hooks/use-list-data';
 
 import { branchOf } from '../../catalogs/group-dialog/model.js';
@@ -123,31 +120,5 @@ export function LocationAssets({ id }: { readonly id: string }): ReactElement {
         />
       )}
     </div>
-  );
-}
-
-export function LocationViewLeft({
-  page,
-}: {
-  readonly page: RecordPageContextValue;
-}): ReactElement {
-  const { t } = useTranslation();
-  const record = page.bundle.record;
-  const groups = useGroups('location', 0);
-  const parent = groups.nodes?.find(
-    (node) => node.id === textOf(record.parentLocation),
-  );
-  return (
-    <ShortFacts>
-      <ViewFact label={t('stockShort.view.placeName')}>
-        {textOf(record.name)}
-      </ViewFact>
-      <ViewFact
-        label={t('groupForm.location.parent')}
-        empty={t('stockShort.view.none')}
-      >
-        {parent?.name}
-      </ViewFact>
-    </ShortFacts>
   );
 }

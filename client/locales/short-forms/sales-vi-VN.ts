@@ -2,7 +2,7 @@
 export const messages = {
   poNo: 'Số đơn khách',
   poNoHint: 'Gõ khi có',
-  addressHint: 'Theo địa chỉ của khách',
+  addressHint: 'Theo địa chỉ khách',
   remarksHint: 'Gõ ghi chú',
   printWithoutAmount: 'In không có tiền',
   discountOnly: 'Chỉ giảm giá',

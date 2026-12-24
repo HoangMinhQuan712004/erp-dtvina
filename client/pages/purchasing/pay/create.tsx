@@ -4,6 +4,7 @@ import { Banknote, CircleAlert } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
+import { focusDocField } from '#components/document-form/focus-field';
 import { useDrawerHeadControls } from '#components/drawer-head';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
 import { HeadTile } from '#components/head-tile';
@@ -29,6 +30,7 @@ import {
   bodyOf,
   formOfDetail,
   missingOf,
+  bankRefMissing,
   PAYMENT_ENTRY,
   plainNumber,
   sameForm,
@@ -236,13 +238,20 @@ function CreateDrawer({ preset }: { readonly preset: Preset }): ReactElement {
     if (busy) return;
     setFailure(undefined);
     savedRef.current = false;
-    const missing = missingOf(form, data.currency !== data.sourceCurrency);
+    const missing: string[] = [
+      ...missingOf(form, data.currency !== data.sourceCurrency),
+      ...(!draft && bankRefMissing(form) ? ['referenceNo'] : []),
+    ];
     setProblems(
       Object.fromEntries(
         missing.map((name) => [name, t(`purchasingPay.required.${name}`)]),
       ),
     );
-    if (missing.length) return;
+    if (missing.length) {
+      // The cursor goes to the first field still to fill, which its error frames in red.
+      focusDocField(missing[0] ?? '', () => {});
+      return;
+    }
     const json = bodyOf(form, {
       draft,
       confirmCash: !draft && cashLoses,

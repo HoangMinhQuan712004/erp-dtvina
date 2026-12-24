@@ -1,6 +1,7 @@
 import { useListData } from '#hooks/use-list-data';
 
 import { numberOf } from '../../purchasing/model.js';
+import { useDocumentCan } from '../../../routing/document-view-access.js';
 
 /** The lines of the box of a customer over the limit (`server/sales/credit-detail.ts`). */
 export interface CreditDetail {
@@ -35,9 +36,12 @@ export function useCreditStatus(
 ): CreditStatus | undefined {
   const query = new URLSearchParams({ customer });
   if (exclude) query.set('exclude', exclude);
+  // The server answers this to who may view sales orders and the customer; anybody else is not asked.
+  const orders = useDocumentCan('salesOrder', 'view').can;
+  const may = useDocumentCan('customer', 'view').can && orders;
   const read = useListData<{ data: CreditStatus }>(
     `sales/creditStatus?${query.toString()}`,
-    { active: active && Boolean(customer), keepPreviousData: true },
+    { active: may && active && Boolean(customer), keepPreviousData: true },
   );
   const found = customer ? read.data?.data : undefined;
   // Without the right to the price the answer carries no figure at all.

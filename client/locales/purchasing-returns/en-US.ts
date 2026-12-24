@@ -67,6 +67,8 @@ export const purchasingReturns = {
     invoiceDebt: 'Debt of invoice {{number}}',
     owedBackTitle: '{{supplier}} owes the company',
     receiptNote: 'Estimated at the order price, before tax.',
+    usedInPayment: 'Taken off on payment {{list}}.',
+    usedInDocument: 'Taken off on {{list}}.',
     taxLater:
       'A further {{amount}} of tax comes off with the adjustment invoice.',
     owedBackNote:
@@ -101,6 +103,8 @@ export const purchasingReturns = {
     money: 'Money',
     takenOff: 'Taken off the debt',
     total: 'Total returned',
+    usedInPayment: 'Taken off on payment {{list}}.',
+    usedInDocument: 'Taken off on {{list}}.',
     taxLater:
       'A further {{amount}} of tax comes off with the adjustment invoice.',
     handed: 'Handed back to the supplier',

@@ -35,7 +35,7 @@ import {
 } from '../stock/reports-books.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { buildBoard } from '../home-board/board.js';
-import { stockExtras, stockSteps, storeStart } from '../stock/board.js';
+import { stockExtras, stockSteps, storeStart, withStoreHas } from '../stock/board.js';
 import { stockHome } from '../stock/reports-home.js';
 import { reachFor } from '../stock/reports-reach.js';
 import { withoutCost } from '../stock/voucher-figures.js';
@@ -460,6 +460,9 @@ export const stockReportRoutes: AppApiRouteContribution<Application> =
         return context.json({
           data: {
             ...board,
+            rows: reach
+              ? await withStoreHas(database(), reach, board.rows)
+              : board.rows,
             start:
               board.total === 0 && (await storeStart(database())) ? [] : null,
           },

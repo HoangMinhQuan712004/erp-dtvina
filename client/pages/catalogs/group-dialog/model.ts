@@ -29,8 +29,7 @@ export function rowsOf(nodes: readonly GroupNode[]): readonly GroupRow[] {
   const ids = new Set(nodes.map((node) => node.id));
   const under = new Map<string, GroupNode[]>();
   for (const node of nodes) {
-    const parent =
-      node.parentId && ids.has(node.parentId) ? node.parentId : '';
+    const parent = node.parentId && ids.has(node.parentId) ? node.parentId : '';
     const list = under.get(parent);
     if (list) list.push(node);
     else under.set(parent, [node]);
@@ -54,7 +53,7 @@ export function branchOf(
   id: string,
 ): ReadonlySet<string> {
   const found = new Set([id]);
-  for (let grew = true; grew; ) {
+  for (let grew = true; grew;) {
     grew = false;
     for (const node of nodes) {
       if (found.has(node.id) || !node.parentId || !found.has(node.parentId))

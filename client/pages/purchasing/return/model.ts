@@ -179,6 +179,9 @@ export interface ReturnView {
   };
   readonly stock: readonly unknown[];
   readonly creditUsed: boolean;
+  /** The documents the credit was netted on, and whether all of them are payments. */
+  readonly creditUsedIn: string;
+  readonly creditUsedByPayment: boolean;
   readonly closeOrders: readonly Named[];
   readonly buttons: {
     readonly submit: ReturnButton;

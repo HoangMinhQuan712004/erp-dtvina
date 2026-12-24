@@ -41,14 +41,15 @@ export function FeaturesProvider({
         throw new Error('GET /api/features answered no list.');
       if (turn === latest.current)
         setRead({ answer: result.data, failed: false });
-      // index.html preloads the accounting framework on the next full load only while Kế toán is on (its path answers 404
-      // otherwise); this is the answer it reads, kept from the last time.
+      // index.html preloads the accounting framework on the next full load only when the last answer had Kế toán on ('0'):
+      // with no answer yet (a new browser) it asks nothing, as the path answers 404 where Kế toán is off.
       try {
-        if (result.data.disabled.includes('accounting'))
-          localStorage.setItem('erp2.features.accountingOff', '1');
-        else localStorage.removeItem('erp2.features.accountingOff');
+        localStorage.setItem(
+          'erp2.features.accountingOff',
+          result.data.disabled.includes('accounting') ? '1' : '0',
+        );
       } catch {
-        // storage refused (private mode): the preload only costs one unread 404
+        // storage refused (private mode): nothing is preloaded
       }
     } catch {
       if (turn === latest.current)
@@ -57,6 +58,12 @@ export function FeaturesProvider({
   }, [api]);
   useEffect(() => {
     if (userId === undefined) return;
+    // index.html asks for this person's preferences beside the bundle on the next full load.
+    try {
+      localStorage.setItem('erp2.lastUserId', userId);
+    } catch {
+      // storage refused (private mode): the preferences are asked for as before
+    }
     // The answer arrives in a later task; nothing is set while the effect runs.
     void Promise.resolve().then(reload);
   }, [userId, reload]);

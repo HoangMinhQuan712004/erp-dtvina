@@ -66,15 +66,28 @@ const viVN: AppServerResource = {
     },
   },
   assignment: {
+    acts: {
+      deliveryNote: 'Giao hàng cho',
+      purchaseReceipt: 'Nhận hàng từ',
+      salesInvoice: 'Lập hoá đơn cho',
+      purchaseInvoice: 'Lập hoá đơn mua từ',
+      purchaseOrder: 'Đặt mua theo',
+      workOrder: 'Lập lệnh sản xuất cho',
+      stockEntry: 'Chuyển kho theo',
+      manufactureTransfer: 'Xuất nguyên liệu cho',
+      manufactureEntry: 'Nhập thành phẩm cho',
+      more: '{{name}} và {{count}} mặt hàng nữa',
+      waiting: 'chờ chia ở {{unit}}',
+    },
     notices: {
       due: 'Hạn {{due}}.',
       queued: {
         title: 'Việc cần chia: lập {{target}} từ {{number}}',
-        body: 'Việc lập {{target}} từ {{source}} {{number}} đang chờ trong hàng chờ của {{unit}}.',
+        body: 'Đang chờ ở hàng {{unit}}.',
       },
       assigned: {
         title: 'Việc giao bạn: lập {{target}} từ {{number}}',
-        body: 'Bạn được giao lập {{target}} từ {{source}} {{number}} ({{unit}}).',
+        body: 'Ở hàng {{unit}}, giao cho bạn.',
       },
       returned: {
         title: 'Việc bị trả lại: lập {{target}} từ {{number}}',

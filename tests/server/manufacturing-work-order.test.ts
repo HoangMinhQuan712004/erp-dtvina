@@ -245,6 +245,30 @@ test('the switch closes the work order; the routes ask for a session (401) and t
     expect((await call(member, `/manufacturing/boms/${id}/usage`)).status).toBe(
       403,
     );
+    // The names the lists of the papers show, in one call; and the product picker lists what has a BOM first.
+    const order = await makeOrder(w, { itemId: p.item, qty: 1 });
+    const orderId = order.body.data!.id;
+    const labels = `/manufacturing/workOrders/labels?ids=${orderId},none`;
+    expect((await anonymous(testApp, labels)).status).toBe(401);
+    expect((await call(member, labels)).status).toBe(403);
+    const named = (await call(w.admin, labels)).body.data as unknown as Row[];
+    expect(named).toEqual([
+      expect.objectContaining({ id: orderId, number: expect.any(String) }),
+    ]);
+    expect(named[0]!.itemName).toBeTruthy();
+    const options = (await call(w.admin, '/documents/workOrder/options/itemId'))
+      .body.data as unknown as { id: string }[];
+    const made = new Set(
+      (
+        await connectionOf(app)
+          .query.selectFrom('boms')
+          .select(['itemId'])
+          .where('status', '=', 'approved')
+          .where('isDefault', '=', true)
+          .execute<Row>()
+      ).map((row) => row.itemId),
+    );
+    expect(made.has(options[0]!.id)).toBe(true);
   } finally {
     await toggle(w, []);
   }

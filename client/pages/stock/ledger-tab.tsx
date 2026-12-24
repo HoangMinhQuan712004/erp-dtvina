@@ -7,9 +7,11 @@ import { cn } from 'cn';
 import { DataTable } from '#components/data-table';
 import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
 import { Skeleton } from '#components/ui/skeleton';
+import { useFeatureOff } from '#lib/features';
 
 import { type LedgerKind,
   useStockLedgerRows, type LedgerRow } from './ledger-rows.js';
+import { ShortLedger } from './ledger-short.js';
 import { formatAmount } from '../catalogs/form-model.js';
 
 /**
@@ -32,6 +34,7 @@ export function StockLedgerTab({
   readonly dirty?: boolean;
 }): ReactElement {
   const { t, i18n } = useTranslation();
+  const short = useFeatureOff('fullEntry');
   const draft = status === 'draft';
   const { rows, ready, error, refused } = useStockLedgerRows(
     kind,
@@ -156,7 +159,10 @@ export function StockLedgerTab({
   }, [t, i18n.language, rows]);
 
   return (
-    <div className='flex min-w-0 flex-col gap-3' data-slot='stock-ledger-tab'>
+    <div
+      className={cn('flex min-w-0 flex-col gap-3', short && 'flex-1')}
+      data-slot='stock-ledger-tab'
+    >
       {draft ? (
         <Alert
           data-slot='stock-ledger-preview'
@@ -187,6 +193,11 @@ export function StockLedgerTab({
         </Alert>
       ) : !ready ? (
         <Skeleton className='h-32 w-full' />
+      ) : rows.length && short ? (
+        // The record view stretches this box to the foot of the drawer, as it does its other tables.
+        <div data-slot='view-main'>
+          <ShortLedger rows={rows} />
+        </div>
       ) : rows.length ? (
         <DataTable
           tableId='stock.voucher.ledger'

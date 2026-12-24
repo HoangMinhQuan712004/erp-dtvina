@@ -45,8 +45,8 @@ export function fillAccepted(
               0,
             ),
           ))
-    : // An empty box is filled by what was turned away, never by the note alone.
-      rejectedChanged || numberOf(after.rejectedQty) > 0;
+    : // An empty box follows the note from its first figure (owner: "tự tính Số đạt").
+      true;
   if (!auto) return next;
   return {
     ...next,

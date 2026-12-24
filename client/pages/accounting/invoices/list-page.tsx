@@ -338,23 +338,25 @@ export function InvoiceListPage({
               >
                 {textOf(record.number)}
               </RecordLink>
-              <InvoiceStatusBadge record={record} size='sm' />
-              <span className='relative z-10 ml-auto'>{card.actions}</span>
-            </div>
-            <span className='pr-2 break-words'>{name}</span>
-            <span className='flex flex-wrap items-baseline gap-x-3 gap-y-0.5 pr-2 text-muted-foreground'>
-              <span className='tabular-nums'>
-                {date(textOf(record.postingDate))}
+              <span className='ml-auto'>
+                <InvoiceStatusBadge record={record} size='sm' />
               </span>
+              <span className='relative z-10'>{card.actions}</span>
+            </div>
+            <span className='flex items-start justify-between gap-x-3 pr-2'>
+              <span className='min-w-0 break-words'>{name}</span>
               <span
                 className={cn(
-                  'ml-auto font-medium text-foreground tabular-nums',
+                  'shrink-0 font-medium tabular-nums',
                   Number(textOf(record.grandTotal)) < 0 && 'text-destructive',
                 )}
               >
                 {formatAmount(textOf(record.grandTotal), i18n.language)}
                 {codeOf(record)}
               </span>
+            </span>
+            <span className='pr-2 text-muted-foreground tabular-nums'>
+              {date(textOf(record.postingDate))}
             </span>
             {owed && Number(owed) !== 0 && record.status === 'approved' ? (
               <span className='pr-2 text-[13px] text-muted-foreground'>
@@ -384,7 +386,6 @@ export function InvoiceListPage({
             ? {
                 label: t(`${kind.copy}.new`),
                 icon: Plus,
-                labelOnPhone: purchase,
                 render: <Link to={{ pathname: `${listPath}/new`, search }} />,
               }
             : undefined

@@ -29,6 +29,7 @@ import {
   today,
   type World,
 } from './purchasing-cases.js';
+import { guardSettingsReads } from './settings-read-guard.js';
 
 /**
  * The work each document hands to the next department (assignment.md, "Bước việc của các loại chứng từ"), on the real
@@ -138,6 +139,30 @@ function setup(
       );
       expect({ id, status: saved.status }).toEqual({ id, status: 200 });
     }
+    // Work is made only for a module a role receives; nobody holds this one, so the administrators share it out.
+    for (const docType of [
+      'deliveryNote',
+      'workOrder',
+      'salesInvoice',
+      'purchaseOrder',
+      'stockEntry',
+      'purchaseReceipt',
+      'purchaseInvoice',
+      'manufactureTransfer',
+      'manufactureEntry',
+    ])
+      await connectionOf(app)
+        .query.insertInto('workReceivers')
+        .values({
+          docType,
+          roleKey: 'xuong',
+          mode: 'dispatch',
+          assigneeId: null,
+          version: 1,
+          updatedById: 'test',
+          updatedAt: new Date(),
+        })
+        .execute();
     const item = await create(w.admin, 'item', {
       name: `Hàng ${randomUUID().slice(0, 8)}`,
       uom: w.uom,
@@ -201,6 +226,8 @@ test('buying: receive in two parts, invoice each receipt, cancel reopens', async
     left: 10,
     done: 0,
     uom: expect.stringContaining('Cái'),
+    // The "Hạn" column takes the order's own date, a whole day.
+    due: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/u),
   });
   expect(row.summary.drafts.map((draft) => draft.id)).toEqual([first]);
 
@@ -261,6 +288,7 @@ test('selling: deliver twice, two approved at once finish it once, invoice, canc
   app,
   testApp,
 }) => {
+  const reads = guardSettingsReads(connectionOf(app));
   const { w, item, customer } = await setup(app, testApp);
   const bought = await makeOrder(w, [
     { itemCode: item, qty: 30, rate: 80_000 },
@@ -294,6 +322,9 @@ test('selling: deliver twice, two approved at once finish it once, invoice, canc
   );
   await approve(w, 'salesOrder', order);
   expect(await statusOf(app, order, 'salesOrder.deliver')).toBe('queued');
+  // Handing the work on writes its notice inside the transaction: it must not read the notification settings there.
+  expect(reads.transactions).toBeGreaterThan(0);
+  expect(reads.inside).toEqual([]);
   const line = await lineOf(app, 'salesOrderItems', order);
   const note = async (qty: number) => {
     const made = await call(

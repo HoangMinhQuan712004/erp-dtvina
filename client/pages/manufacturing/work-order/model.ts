@@ -17,6 +17,14 @@ export function todayKey(): string {
   });
 }
 
+/** The day "Bắt đầu" shows: that of the first run once there is one, else the planned day. */
+export function startDay(record: Readonly<Record<string, unknown>>): string {
+  const at = new Date(textOf(record.startedAt) || Number.NaN);
+  return Number.isNaN(at.getTime())
+    ? textOf(record.plannedStartDate)
+    : at.toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
+}
+
 /** An open order whose expected end day is before today ("Trễ hạn"). */
 export function isLate(source: object, today = todayKey()): boolean {
   const record = source as {
@@ -64,5 +72,9 @@ export function dayText(value: unknown, language: string): string {
 }
 
 /** An order still taking work and made in operations: on a phone it opens for who works it (`worker.tsx`). */
-export const worksOnPhone = (record: Readonly<Record<string, unknown>>, operations: number): boolean =>
-  operations > 0 && !['completed', 'closed', 'cancelled'].includes(textOf(record.status));
+export const worksOnPhone = (
+  record: Readonly<Record<string, unknown>>,
+  operations: number,
+): boolean =>
+  operations > 0 &&
+  !['completed', 'closed', 'cancelled'].includes(textOf(record.status));

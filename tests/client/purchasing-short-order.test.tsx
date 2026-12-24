@@ -219,7 +219,11 @@ describe('the short purchase order', () => {
   });
 
   it('has every field of a line as a column and the order tax in the totals', async () => {
-    await show(<Order lines={[{ itemCode: 'i', qty: '5', rate: '20000' }]} />);
+    await show(
+      <Order
+        lines={[{ itemCode: 'i', qty: '5', rate: '20000', warehouse: 'w2' }]}
+      />,
+    );
     const headers = () =>
       screen
         .getAllByRole('columnheader')
@@ -233,7 +237,11 @@ describe('the short purchase order', () => {
   });
 
   it('marks its table for the wide drawer, keeps no room for an arrow and puts the other way of adding last', async () => {
-    await show(<Order lines={[{ itemCode: 'i', qty: '5', rate: '20000' }]} />);
+    await show(
+      <Order
+        lines={[{ itemCode: 'i', qty: '5', rate: '20000', warehouse: 'w2' }]}
+      />,
+    );
     await screen.findAllByText('Own warehouse');
     expect(
       document.querySelector('[data-slot=doc-lines-shell][data-line-columns]'),

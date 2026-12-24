@@ -73,6 +73,8 @@ export interface StepRow {
   readonly received?: { readonly done: number; readonly of: number };
   readonly note?: string;
   readonly warehouse?: string;
+  /** What the store has of the row's item, in the row's unit. */
+  readonly have?: number;
   /** The rows of a step that say which part of it they are in, under a line each. */
   readonly group?: string;
   readonly to: string;
@@ -216,17 +218,14 @@ async function rowsOf(
     sort: [sort],
     limit: ROWS,
   });
-  // Each record as the person reads it: lines, and only the fields they may see.
-  const records = await Promise.all(
-    page.items.map(
-      (item) =>
-        deps.documents.get(caller, def.type, String(item.id)) as Promise<
-          Row & {
-            lines?: Record<string, { items?: Row[] }> | { items?: Row[] };
-          }
-        >,
-    ),
-  );
+  // Each record as the person reads it: lines, and only the fields they may see. Read together, not one by one.
+  const records = (await deps.documents.getMany(
+    caller,
+    def.type,
+    page.items.map((item) => String(item.id)),
+  )) as (Row & {
+    lines?: Record<string, { items?: Row[] }> | { items?: Row[] };
+  })[];
   const found = records.map((record) => {
     const lines =
       ((record.lines as { items?: Row[] } | undefined)?.items as Row[]) ?? [];

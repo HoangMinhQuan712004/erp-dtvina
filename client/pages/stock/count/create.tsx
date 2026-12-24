@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
+import { useDraftWording } from '#hooks/use-draft-wording';
 import { AmendNote } from '#components/amend-note';
 import type { DocumentTypeDescription } from '#components/document-list';
 import { useDrawerHeadControls } from '#components/drawer-head';
@@ -129,8 +130,7 @@ function CreateForm({
           })
       : undefined;
   // A new short opening stock starts with one line to type in; a line left blank is not saved.
-  const opening =
-    (typed ?? initial)?.values.purpose === 'openingStock';
+  const opening = (typed ?? initial)?.values.purpose === 'openingStock';
   if (short && initial && !amend.draft && !initial.lines.items?.length)
     initial = {
       ...initial,
@@ -143,6 +143,7 @@ function CreateForm({
       },
     };
   const draft = typed ?? initial;
+  const wording = useDraftWording(COUNT_KEY, description, draft);
   const written = (held: CatalogDraft): CatalogDraft =>
     short
       ? {
@@ -178,7 +179,12 @@ function CreateForm({
     setFailure(undefined);
     savedRef.current = false;
     const found = problemsText.local(
-      problemsOf(description, written(draft), (field) => t(field.title), HEAD_RULES),
+      problemsOf(
+        description,
+        written(draft),
+        (field) => t(field.title),
+        HEAD_RULES,
+      ),
     );
     setProblems(found);
     if (Object.keys(found).length) {
@@ -263,7 +269,11 @@ function CreateForm({
               onClick={() => {
                 if (on) return;
                 edit({
-                  values: { ...draft.values, purpose: value, scanMode: 'false' },
+                  values: {
+                    ...draft.values,
+                    purpose: value,
+                    scanMode: 'false',
+                  },
                   lines: {
                     ...draft.lines,
                     items:
@@ -275,7 +285,9 @@ function CreateForm({
               }}
               className={cn(
                 'min-h-9 flex-1 rounded-lg px-3 text-14 font-semibold whitespace-nowrap pointer-coarse:min-h-11',
-                on ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground',
+                on
+                  ? 'bg-card text-foreground shadow-xs'
+                  : 'text-muted-foreground',
               )}
             >
               {t(
@@ -351,11 +363,7 @@ function CreateForm({
                 edited: short ? 0 : edited,
                 send: short
                   ? {
-                      label: t(
-                        description.submitLabel === 'submit'
-                          ? 'approval.submit.submit'
-                          : 'approval.submit.confirm',
-                      ),
+                      label: wording.label,
                       onSelect: () => void submit(true),
                     }
                   : undefined,

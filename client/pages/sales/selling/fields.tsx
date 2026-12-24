@@ -2,11 +2,13 @@ import { useTranslation } from '@nocobase/i18n/client';
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactElement,
   type ReactNode,
 } from 'react';
 
+import { useMediaQuery } from '#components/list-detail/layout';
 import { useSendEstimate } from '#components/approval/send-preview';
 import { cn } from 'cn';
 
@@ -89,6 +91,8 @@ import { useAvailability } from './availability.js';
 import { CreditOverBox, CreditUsage } from './credit-box.js';
 import type { CreditStatus } from './credit-status.js';
 import { TakeQuotationLines } from './take-quotation.js';
+import { useSalesDefaults } from './defaults.js';
+import { useDefaultWarehouse } from './use-default-warehouse.js';
 import { useSellingDraft } from './use-draft.js';
 import { boxPrice, withDiscount, withPrice } from './quotation-price.js';
 import { useQuotationTaxes } from './quotation-short.js';
@@ -119,6 +123,8 @@ export interface SellingFieldsProps {
   readonly draft: CatalogDraft;
   /** Left out, the document is read only. */
   readonly onChange?: (draft: CatalogDraft) => void;
+  /** A new document's drawer: values the machine fills in, which are not the person's edits. */
+  readonly onFill?: (values: Readonly<Record<string, string>>) => void;
   readonly problems: Readonly<Record<string, string>>;
   readonly refs?: CatalogRefs;
   readonly idPrefix: string;
@@ -233,6 +239,7 @@ export function SellingFields({
   description,
   draft,
   onChange,
+  onFill,
   problems,
   refs,
   idPrefix,
@@ -258,6 +265,7 @@ export function SellingFields({
   const noStock = useFeatureOff('stock');
   const warehouses = useCatalogRows('warehouse');
   const uoms = useCatalogRows('uom');
+  const { defaultWarehouse: companyWarehouse } = useSalesDefaults();
   const openRow = useOpenRowControl();
   // A sent-back document is corrected on the same lines as a draft (the server takes both).
   const open = status === 'draft' || status === 'returned';
@@ -275,6 +283,11 @@ export function SellingFields({
   } = useSellingDraft(draft, onChange, companyCurrency);
   const values = draft.values;
   const items = useMemo(() => draft.lines.items ?? [], [draft.lines]);
+  // A delivery note whose every line names its own warehouse needs none at the head.
+  const linesPlaced =
+    kind === 'delivery' &&
+    items.some((row) => row.values.itemCode) &&
+    items.every((row) => !row.values.itemCode || row.values.warehouse);
   const accountingOff = useFeatureOff('accounting');
   // A delivery note draft reads what each row's warehouse holds, what the order line still owes and the serial and lot facts.
   const delivering = kind === 'delivery' && live && !noStock;
@@ -375,6 +388,17 @@ export function SellingFields({
   // stand under the lines.
   const asColumns = kind !== 'delivery' && shortEntry && live;
   const shortOrder = kind === 'order' && asColumns;
+  // The mock's table has no column for a line's own day or warehouse: while every line follows the head they wait in
+  // "Column settings", so the table fits at 1440. A phone's line sheet keeps them.
+  const phone = useMediaQuery('(max-width: 639px)');
+  const followsHead = (name: 'deliveryDate' | 'warehouse'): boolean => {
+    const head =
+      values[name === 'warehouse' ? 'setWarehouse' : 'deliveryDate'] ?? '';
+    return (
+      !phone &&
+      !items.some((row) => row.values[name] && row.values[name] !== head)
+    );
+  };
   // The quotation, the order and the note being written are drawn in the shared frame of the short forms
   // (`#components/short-form`, mb-moi-*).
   const framed = asColumns || shortNote;
@@ -1007,8 +1031,10 @@ export function SellingFields({
           header: t('shortForms.order.ownDay'),
           role: 'text',
           // "Theo ngày chung" beside the calendar mark needs more than the frame's `own` width.
-          width: 'var(--col-own-day,168px)',
+          width: 'var(--col-own-day,188px)',
           card: 'pair',
+          defaultHidden: followsHead('deliveryDate'),
+          quietWhenHidden: followsHead('deliveryDate'),
         });
       if (!noStock && lineField('warehouse'))
         columns.push({
@@ -1017,6 +1043,8 @@ export function SellingFields({
           role: 'text',
           width: SHORT_WIDTH.own,
           card: 'pair',
+          defaultHidden: followsHead('warehouse'),
+          quietWhenHidden: followsHead('warehouse'),
         });
     }
   }
@@ -1691,7 +1719,7 @@ export function SellingFields({
             {orderId
               ? null
               : cell('customer', { required: true, onPick: pickCustomer })}
-            {noStock ? null : cell('setWarehouse', { required: true })}
+            {noStock ? null : cell('setWarehouse', { required: !linesPlaced })}
             {dateCell('postingDate', true)}
             {timeCell()}
             {orderId ? null : cell('poNo')}
@@ -1715,6 +1743,39 @@ export function SellingFields({
         patchRow(row.key, (held) => ({ ...held, [line]: '' }));
     setValues({ [name]: next });
   };
+  // A new order, however it starts: the warehouse fills itself and the cursor waits at "Ngày giao", which stays the
+  // person's to choose.
+  const newOrder = kind === 'order' && live && !record;
+  useDefaultWarehouse({
+    active: (newOrder || (kind === 'delivery' && live && !record)) && !noStock,
+    rows: items.map((row) => ({
+      item: row.values.itemCode ?? '',
+      warehouse: row.values.warehouse ?? '',
+    })),
+    value: values.setWarehouse ?? '',
+    company: companyWarehouse,
+    warehouses: warehouses.rows,
+    readItem: (id) => readRecord('item', id),
+    // A value the machine puts in belongs to the document as it opened: closing it untouched asks nothing. It never
+    // empties a line's own warehouse, as the person's choice at the head does.
+    pick: (next) =>
+      onFill
+        ? onFill({ setWarehouse: next })
+        : setValues({ setWarehouse: next }),
+  });
+  // The caret starts in the first box still empty: the customer, then the delivery day.
+  const firstEmpty = useRef(
+    !newOrder ? null : !values.customer ? 'customer' : !values.deliveryDate ? 'deliveryDate' : null,
+  );
+  useEffect(() => {
+    const field = firstEmpty.current;
+    if (!field) return;
+    // A finger gets no keyboard it did not ask for.
+    if (window.matchMedia?.('(pointer: coarse)').matches) return;
+    // After the drawer has taken its own focus.
+    const timer = setTimeout(() => focusDocField(field), 350);
+    return () => clearTimeout(timer);
+  }, []);
   const dayError =
     problems.deliveryDate ??
     (dayMissing && !values.deliveryDate
@@ -1744,7 +1805,7 @@ export function SellingFields({
             ? dateCell('deliveryDate', true)
             : null}
         {kind !== 'quotation' && !noStock
-          ? cell('setWarehouse', { required: true })
+          ? cell('setWarehouse', { required: !linesPlaced })
           : null}
         {kind !== 'quotation' ? cell('poNo') : null}
         {foreign ? cell('currency') : null}
@@ -2504,9 +2565,11 @@ export function SellingFields({
                       ? null
                       : fact('setWarehouse', {
                           label: t('sales.deliveryShort.warehouse'),
-                          required: true,
+                          required: !linesPlaced,
                         })}
-                    {fact('vehicleNo')}
+                    {fact('vehicleNo', {
+                      placeholder: t('sales.deliveryShort.vehicleHint'),
+                    })}
                     {fact('contactPerson', {
                       label: t('sales.deliveryShort.receiver'),
                       placeholder: t('sales.deliveryShort.receiverHint'),
@@ -2704,13 +2767,17 @@ export function SellingFields({
                 delivery
                   ? (row) => {
                       const stock = rowStock.get(row.key);
-                      return stock
-                        ? stockWords(t, language, {
-                            onHand: stock.onHand,
-                            qty: numberOf(row.values.qty),
-                            short: stock.short,
-                          }).text
-                        : null;
+                      if (!stock) return null;
+                      const words = stockWords(t, language, {
+                        onHand: stock.onHand,
+                        qty: numberOf(row.values.qty),
+                        short: stock.short,
+                      });
+                      return words.tone === 'danger' ? (
+                        <span className='text-destructive'>{words.text}</span>
+                      ) : (
+                        words.text
+                      );
                     }
                   : undefined
               }

@@ -16,7 +16,7 @@ import type { OrgUnitRow } from '../../client/pages/settings/organization/model.
 import type { FlaggedUnit } from '../../client/pages/settings/organization/overview/children-model.js';
 import enUS from '../../client/locales/en-US.js';
 
-/** Tab Đơn vị con (organization-ui.md, mục 5): scope, chips, the server's flags, intake, bulk actions, read-only. */
+/** Tab Đơn vị con (organization-ui.md, mục 5): scope, chips, the server's flags, bulk actions, read-only. */
 const namespace = '@nocobase/org-children-test';
 const namespaces = {
   [namespace]: { 'en-US': async () => ({ default: enUS }) },
@@ -263,17 +263,14 @@ describe('UnitChildren', () => {
     ).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it("shows each unit's intake and reads the flags again when the page list changes", async () => {
+  // Work is received by a role, not by a unit: the table has no intake column (lượt D-3, "Ai làm việc đó").
+  it('reads the flags again when the page list changes', async () => {
     const user = userEvent.setup();
     await render();
     const table = screen.getByRole('table');
     expect(
-      within(table).getByRole('columnheader', { name: /Work intake/u }),
-    ).toBeInTheDocument();
-    const north = within(table).getByRole('link', { name: 'Miền Bắc' });
-    expect(north.closest('tr')).toHaveTextContent('Direct');
-    const south = within(table).getByRole('link', { name: 'Miền Nam' });
-    expect(south.closest('tr')).toHaveTextContent('Dispatch');
+      within(table).queryByRole('columnheader', { name: /Work intake/u }),
+    ).toBeNull();
     await waitFor(() => expect(flagReads()).toBe(1));
     await user.click(screen.getByRole('button', { name: 'page reloaded' }));
     await waitFor(() => expect(flagReads()).toBe(2));

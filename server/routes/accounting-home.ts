@@ -17,6 +17,7 @@ import { Hono } from 'hono';
 import type { Knex } from 'knex';
 import { z } from 'zod';
 
+import { assignmentServiceToken } from '../assignment/service.js';
 import { documentServiceToken, TOTAL_CAP } from '../documents/service.js';
 import type { DocumentFilterCondition } from '../documents/service.js';
 import { DocumentError } from '../documents/values.js';
@@ -122,6 +123,8 @@ export const HomeSummarySchema = z.object({
   returned: CountSchema.optional(),
   /** `detail` only: the ToDo and work items given to the caller. */
   assigned: CountSchema.optional(),
+  /** `detail` only: work waiting in the caller's departments for someone to take or give it. */
+  unclaimed: CountSchema.optional(),
   /** `detail` only: the keys above that have work, the most urgent first. */
   order: z.array(z.string()).optional(),
   /** `detail` only: the keys of each group, `focus` left out. */
@@ -421,12 +424,19 @@ export const accountingHomeRoutes: AppApiRouteContribution<Application> =
                 count: Math.min(ids.length, TOTAL_CAP),
                 capped: ids.length > TOTAL_CAP,
                 ...(oldestDue === undefined ? {} : { oldestDue }),
-                amount: await companyAmount(
-                  app.container.resolve(databaseManagerToken).connection(),
-                  extra.amount,
-                  ids,
-                  currency,
-                ),
+                // The sort above is not refused for every type that carries money (a payment): the total has its own say.
+                ...((await documents.seesTotal(caller, type))
+                  ? {
+                      amount: await companyAmount(
+                        app.container
+                          .resolve(databaseManagerToken)
+                          .connection(),
+                        extra.amount,
+                        ids,
+                        currency,
+                      ),
+                    }
+                  : {}),
               };
             }
             const oldest = detail && extra === 'oldest';
@@ -449,6 +459,14 @@ export const accountingHomeRoutes: AppApiRouteContribution<Application> =
                 : {}),
             };
           } catch (error) {
+            // No right to the money of this side (money rights per side): the row is counted without its total.
+            if (
+              error instanceof DocumentError &&
+              error.reason === 'FIELD_NOT_ALLOWED' &&
+              extra &&
+              extra !== 'oldest'
+            )
+              return count(type, filter);
             // No right to view the type: its figure is not in the answer. Anything else is a failure.
             if (
               error instanceof DocumentError &&
@@ -474,6 +492,7 @@ export const accountingHomeRoutes: AppApiRouteContribution<Application> =
           approvals,
           returned,
           assigned,
+          unclaimed,
         ] = await Promise.all([
           count(
             'salesInvoice',
@@ -510,6 +529,12 @@ export const accountingHomeRoutes: AppApiRouteContribution<Application> =
           detail ? approvalFigure(deps()) : undefined,
           detail ? returnedFigure(deps()) : undefined,
           detail ? assignedFigure(deps()) : undefined,
+          detail && app.container.has(assignmentServiceToken)
+            ? app.container
+                .resolve(assignmentServiceToken)
+                .badge(caller.userId)
+                .then((badge) => badge.unclaimed)
+            : 0,
         ]);
         const data: HomeSummary = {
           ...(overdueSales ? { overdueSales } : {}),
@@ -519,6 +544,9 @@ export const accountingHomeRoutes: AppApiRouteContribution<Application> =
           ...(purchaseDueSoon ? { purchaseDueSoon } : {}),
           ...(draftPurchase ? { draftPurchase } : {}),
           ...(overduePurchase ? { overduePurchase } : {}),
+          ...(unclaimed
+            ? { unclaimed: { count: unclaimed, capped: false } }
+            : {}),
           ...(detail ? { currency } : {}),
         };
         if (detail) await arrange(data, { approvals, returned, assigned });

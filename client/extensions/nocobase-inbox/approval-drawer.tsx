@@ -4,14 +4,16 @@ import { AlertCircle, CheckIcon, ClockIcon, RotateCcw } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
+import { ItemThumb } from '#components/item-photo';
 import { ApprovalDecisionBar } from '#components/approval/decision-bar';
 import {
   asksApproval,
   useDocumentRoad,
   type DocumentRoad,
 } from '#components/approval/road-model';
+import { afterWords } from './after-words.js';
 import { RoadStrip } from '#components/approval/road-view';
-import { formatMoney, isMoneyField } from '#components/approval/money';
+import { formatAmount, formatMoney, isMoneyField } from '#components/approval/money';
 import {
   formatValue,
   personName,
@@ -60,6 +62,14 @@ interface TaskFacts {
 }
 
 /** At most this many particulars of the document under the amount: the gist, not the document page. */
+const CURRENCY_FIELDS: ReadonlySet<string> = new Set([
+  'currency',
+  'conversionRate',
+  'priceListCurrency',
+  'plcConversionRate',
+  'partyAccountCurrency',
+]);
+
 const PARTICULARS = 4;
 
 /** The approval round the task belongs to, or the newest. */
@@ -262,10 +272,13 @@ function Loaded({
   const amount = money
     ? Number(task.document?.[money.name])
     : (row.amount ?? null);
+  // A document in the company's own currency says nothing with its currency and rates.
+  const domestic = task.document?.currency === 'VND';
   const particulars = (task.fields ?? [])
     .filter(
       (field) =>
         field !== money &&
+        !(domestic && CURRENCY_FIELDS.has(field.name)) &&
         !field.ref &&
         task.document?.[field.name] != null &&
         task.document[field.name] !== '' &&
@@ -469,7 +482,11 @@ function Loaded({
               />
             ) : null}
             {facts ? (
-              <FactBoxes facts={facts} sales={task.type === 'salesOrder'} />
+              <FactBoxes
+                facts={facts}
+                lines={lines}
+                sales={task.type === 'salesOrder'}
+              />
             ) : null}
 
             {!withRoad && levels.length > 0 ? (
@@ -523,18 +540,7 @@ function Loaded({
               level.status !== 'carried',
           );
           const sentence = (found: DocumentRoad | undefined) =>
-            (found?.pending ?? [])
-              .flatMap((next) =>
-                next.unit
-                  ? [
-                      t('inboxPage.decide.sentOn', {
-                        work: t(next.title).toLocaleLowerCase(i18n.language),
-                        unit: next.unit.title,
-                      }),
-                    ]
-                  : [],
-              )
-              .join(', ') || undefined;
+            afterWords(found, t, i18n.language);
           // Approved before the road arrived: ask for it now, the toast says it when it answers.
           const sent = !last
             ? undefined
@@ -573,6 +579,12 @@ function FactLines({
 }): ReactElement {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
+  // One request for every picture of the screen.
+  const catalog = useCatalogRows('item').byId;
+  const picture = (item: string): string | null => {
+    const file = catalog.get(item)?.imageFileId;
+    return typeof file === 'string' ? file : null;
+  };
   const number = (value: number) =>
     new Intl.NumberFormat(language, { maximumFractionDigits: 3 }).format(value);
   const of = (key: string) => facts?.lines[key];
@@ -589,7 +601,7 @@ function FactLines({
       data-testid='inbox-drawer-lines'
       className='overflow-hidden rounded-[10px] border bg-card text-sm'
     >
-      <div className='flex gap-2 bg-muted px-3.5 py-2 text-xs text-muted-foreground'>
+      <div className='flex gap-2 bg-muted px-3.5 py-2 text-xs text-muted-foreground max-sm:hidden'>
         <span className='min-w-0 flex-1'>{t('inboxPage.drawer.lineName')}</span>
         <span className='w-18 text-right'>{t('inboxPage.drawer.lineQty')}</span>
         {uomName ? (
@@ -614,10 +626,29 @@ function FactLines({
           const fact = of(line.key);
           return (
             <li key={line.key} className='flex items-start gap-2 px-3.5 py-2.5'>
-              <span className='min-w-0 flex-1 break-words'>
-                {line.name}
+              {line.item ? (
+                <ItemThumb
+                  itemId={line.item}
+                  fileId={picture(line.item)}
+                  size={36}
+                />
+              ) : null}
+              <span className='min-w-0 flex-1 self-center break-words'>
+                <span className='font-semibold'>{line.name}</span>
+                {/* A phone has no columns: quantity, unit and price read under the name (mockup dv-13). */}
+                {line.qty === null ? null : (
+                  <span className='block text-xs text-muted-foreground tabular-nums sm:hidden'>
+                    {[
+                      number(Number(line.qty)),
+                      uomName ? uomName(line.uom) : '',
+                      fact?.rate === undefined ? '' : `x ${number(fact.rate)}`,
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                  </span>
+                )}
                 {fact ? (
-                  <span className='block text-xs text-muted-foreground tabular-nums @2xl:hidden'>
+                  <span className='block text-xs text-muted-foreground tabular-nums max-sm:hidden @2xl:hidden'>
                     {fact.rate !== undefined
                       ? `${t('inboxPage.drawer.lineRate')} ${number(fact.rate)}  `
                       : ''}
@@ -627,12 +658,13 @@ function FactLines({
                     {short(fact.short)}
                   </span>
                 ) : null}
+                <span className='sm:hidden'>{short(fact?.short)}</span>
               </span>
-              <span className='w-18 text-right tabular-nums'>
+              <span className='w-18 text-right font-semibold tabular-nums max-sm:hidden'>
                 {line.qty === null ? '' : number(Number(line.qty))}
               </span>
               {uomName ? (
-                <span className='w-12'>{uomName(line.uom)}</span>
+                <span className='w-12 max-sm:hidden'>{uomName(line.uom)}</span>
               ) : null}
               {priced ? (
                 <span className='w-24 text-right tabular-nums @max-2xl:hidden'>
@@ -645,8 +677,10 @@ function FactLines({
                   {short(fact?.short)}
                 </span>
               ) : null}
-              <span className='w-30 text-right tabular-nums'>
-                {line.amount !== null ? formatMoney(line.amount, language) : ''}
+              <span className='w-30 text-right font-semibold tabular-nums'>
+                {line.amount !== null
+                  ? formatAmount(line.amount, language)
+                  : ''}
               </span>
             </li>
           );
@@ -664,9 +698,11 @@ function FactLines({
 /** The boxes under the lines (dv-q8, dv-r6): only those the server answered. */
 function FactBoxes({
   facts,
+  lines,
   sales,
 }: {
   readonly facts: TaskFacts;
+  readonly lines: ReturnType<typeof readLines>;
   readonly sales: boolean;
 }): ReactElement | null {
   const { t, i18n } = useTranslation();
@@ -724,6 +760,27 @@ function FactBoxes({
       ...(facts.over ? { tone: 'text-destructive' } : {}),
     });
   }
+  // What the warehouse cannot give this order.
+  const short = lines.flatMap((line) => {
+    const missing = facts.lines[line.key]?.short;
+    return missing ? [{ name: line.name, missing }] : [];
+  });
+  if (sales && lines.some((line) => facts.lines[line.key]?.stock !== undefined))
+    boxes.push({
+      key: 'stockShort',
+      value:
+        short.length === 0
+          ? t('inboxPage.facts.stockEnough')
+          : short.length === 1
+            ? t('inboxPage.facts.stockShortOne', {
+                item: short[0].name,
+                quantity: new Intl.NumberFormat(i18n.language).format(
+                  short[0].missing,
+                ),
+              })
+            : t('inboxPage.facts.stockShortMany', { quantity: short.length }),
+      ...(short.length ? { tone: 'text-(--status-warning)' } : {}),
+    });
   if (!boxes.length) return null;
   return (
     <dl

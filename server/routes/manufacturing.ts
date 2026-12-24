@@ -100,6 +100,7 @@ const Preview = z
     workOrderId: id.optional(),
   })
   .strict();
+const Labels = z.object({ ids: z.string().min(1).max(13000) }).strict();
 const WorkItems = z
   .object({ for: z.enum(['workOrder', 'rawMaterial']).default('workOrder') })
   .strict();
@@ -125,7 +126,10 @@ const MachineInput = z.object({ assetId: Text.nullable() }).strict();
 const DownInput = z
   .object({
     reason: z.string().trim().min(1).max(500),
-    until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u).optional(),
+    until: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/u)
+      .optional(),
     moves: z
       .array(z.object({ jobCardId: Text, stationId: Text.optional() }).strict())
       .max(200),
@@ -256,7 +260,11 @@ export const manufacturingRoutes: AppApiRouteContribution<Application> =
           // The delivery date of a sales order is told only to who may open that order.
           const seen =
             query.salesOrderId &&
-            (await documents().canView(caller, 'salesOrder', query.salesOrderId));
+            (await documents().canView(
+              caller,
+              'salesOrder',
+              query.salesOrderId,
+            ));
           return previewWorkOrder(database(), {
             ...query,
             salesOrderId: seen ? query.salesOrderId : undefined,
@@ -268,6 +276,45 @@ export const manufacturingRoutes: AppApiRouteContribution<Application> =
                   .closed(database())
               ).has('fullEntry'),
           });
+        });
+        return context.json({ data });
+      },
+    );
+
+    router.get(
+      '/manufacturing/workOrders/labels',
+      describeRoute({
+        tags,
+        summary: 'What work orders are called, by id',
+        description:
+          'The number and the product of each of `ids` (comma-separated, at most 200) the person may open, in one read: the lists of the papers made from an order name it with this.',
+        operationId: 'labelWorkOrders',
+        responses: {
+          '200': dataResponse(z.array(z.record(z.string(), z.unknown()))),
+          ...errors,
+        },
+      }),
+      apiValidator('query', Labels),
+      async (context) => {
+        const caller = callerOf(context);
+        const ids = context.req.valid('query').ids.split(',').slice(0, 200);
+        const data = await translate(async () => {
+          await need(caller, WORK_ORDER, 'view');
+          const type = app.container
+            .resolve(documentRegistryToken)
+            .get(WORK_ORDER)!;
+          const numbers = await documents().viewableNumbers(caller, type, ids);
+          if (!numbers.size) return [];
+          const rows = await database()
+            .query.selectFrom('workOrders')
+            .select(['id', 'itemName'])
+            .where('id', 'in', [...numbers.keys()])
+            .execute<{ id: string; itemName: string | null }>();
+          return rows.map((row) => ({
+            id: String(row.id),
+            number: numbers.get(String(row.id)) ?? '',
+            itemName: row.itemName ?? '',
+          }));
         });
         return context.json({ data });
       },
@@ -446,7 +493,8 @@ export const manufacturingRoutes: AppApiRouteContribution<Application> =
         describeRoute({
           tags,
           summary: `The machine and its waiting work, by ${by}`,
-          operationId: by === 'asset' ? 'getMachineOfAsset' : 'getMachineOfStation',
+          operationId:
+            by === 'asset' ? 'getMachineOfAsset' : 'getMachineOfStation',
           responses: {
             '200': dataResponse(z.record(z.string(), z.unknown())),
             ...errors,
@@ -505,7 +553,8 @@ export const manufacturingRoutes: AppApiRouteContribution<Application> =
       '/manufacturing/machines/:id/down',
       describeRoute({
         tags,
-        summary: 'Stops a machine and moves the unfinished work to other stations',
+        summary:
+          'Stops a machine and moves the unfinished work to other stations',
         operationId: 'stopMachine',
         responses: {
           '200': dataResponse(z.record(z.string(), z.unknown())),

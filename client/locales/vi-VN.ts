@@ -117,6 +117,7 @@ import {
   numberingV2,
   printRedo,
 } from './lam-lai-5-module/vi-VN.js';
+import meNotices from './me-notices/vi-VN.js';
 import notificationSettings from './notification-settings/vi-VN.js';
 import systemStatus from './system-status/vi-VN.js';
 import settingsAttention, { companyPage } from './settings-attention/vi-VN.js';
@@ -353,7 +354,7 @@ const viVN: AppResource = {
     clearSelection: 'Bỏ chọn',
     scrollColumnsBack: 'Xem các cột trước',
     scrollColumnsForward: 'Xem thêm cột',
-    cancel: 'Huỷ',
+    cancel: 'Thôi',
     notSortable: 'Cột này không sắp xếp được',
     columns: {
       title: 'Cấu hình cột',
@@ -944,6 +945,29 @@ const viVN: AppResource = {
   shortForms: shortForms.messages,
   homeBoard: homeBoard.messages,
   stockShort: stockShort.messages,
+  // A group of a short project opens on what it holds (mau xem-nhom).
+  groupView: {
+    name: 'Tên',
+    parent: 'Thuộc nhóm',
+    hasChildren: 'Có nhóm con',
+    owner: 'Phụ trách',
+    item: 'Mặt hàng',
+    customer: 'Khách hàng',
+    supplier: 'Nhà cung cấp',
+    tab: { item: 'Mặt hàng', customer: 'Khách hàng', supplier: 'Nhà cung cấp' },
+    code: 'Mã',
+    stock: 'Tồn',
+    unit: 'ĐVT',
+    phone: 'Điện thoại',
+    state: 'Trạng thái',
+    failed: 'Không tải được danh sách.',
+    empty: {
+      item: 'Nhóm chưa có mặt hàng nào.',
+      customer: 'Nhóm chưa có khách hàng nào.',
+      supplier: 'Nhóm chưa có nhà cung cấp nào.',
+    },
+    more: 'Đang hiện {{shown}} trên {{total}}.',
+  },
   priceBoard: priceBoard.messages,
   groupForm: groupForm.messages,
   salesShort: salesShort.messages,
@@ -1339,7 +1363,7 @@ const viVN: AppResource = {
     priceList: {
       title: 'Bảng giá',
       pricesTab: 'Giá',
-      description: 'Giá bán của từng mặt hàng, tính bằng VND.',
+      description: 'Giá bán của từng mặt hàng, tính bằng đồng.',
       new: 'Thêm bảng giá',
       newTitle: 'Bảng giá mới',
       emptyTitle: 'Chưa có bảng giá nào',
@@ -1505,7 +1529,7 @@ const viVN: AppResource = {
       codeHint: 'Để trống thì hệ thống cấp theo mẫu số của {{noun}}.',
       codeLocked: 'Mã không đổi được sau khi đã cấp.',
       codePlaceholder: 'Để trống để tự cấp',
-      currency: 'VND',
+      currency: 'đ',
       days: 'ngày',
       months: 'tháng',
       choosePlaceholder: 'Chọn',
@@ -1592,7 +1616,7 @@ const viVN: AppResource = {
       moveText: 'Chọn nhóm cha mới cho “{{name}}”. Cả nhánh dưới nó đi theo.',
       moveField: 'Nhóm cha mới',
       moveSave: 'Chuyển',
-      cancel: 'Huỷ',
+      cancel: 'Thôi',
       moved: 'Đã chuyển “{{name}}”.',
       convertedGroup: 'Đã chuyển “{{name}}” thành nhóm.',
       convertedLeaf: 'Đã chuyển “{{name}}” thành chi tiết.',
@@ -1704,7 +1728,7 @@ const viVN: AppResource = {
       duplicate: 'Mặt hàng này đã có ở',
       duplicateLine: 'dòng {{line}}',
       duplicateEnd: '.',
-      priceColumn: 'Giá (VND)',
+      priceColumn: 'Giá (đ)',
       line: 'Dòng {{line}}',
       itemOf: 'Mặt hàng, dòng {{line}}',
       priceOf: 'Giá, dòng {{line}}',
@@ -2957,6 +2981,7 @@ const viVN: AppResource = {
   luotChay,
   orgChart,
   // System settings › Thông báo (docs/design/notification-settings.md).
+  meNotices,
   notificationSettings,
   // Cài đặt hệ thống › Tình trạng hệ thống (docs/design/cai-dat-gon.md, mục 5).
   systemStatus,
@@ -3684,7 +3709,7 @@ const viVN: AppResource = {
       'Công ty, tài khoản mặc định, thiết lập kế toán và sơ đồ tài khoản.',
     saved: 'Đã lưu',
     save: 'Lưu',
-    cancel: 'Huỷ',
+    cancel: 'Thôi',
     discard: 'Huỷ thay đổi',
     module: {
       description: 'Tài khoản mặc định và cách hạch toán chứng từ.',
@@ -5436,6 +5461,8 @@ const viVN: AppResource = {
       rejected: 'Đã từ chối.',
       failed: 'Chưa thực hiện được. Thử lại.',
       sendBack: 'Trả lại',
+      sendBackDocTitle: 'Trả lại {{type}}',
+      sendBackName: 'Trả lại cho {{name}}',
       sendBackTitle: 'Trả lại chứng từ này',
       sentBack: 'Đã trả lại.',
       rejectTitle: 'Từ chối chứng từ này',
@@ -5445,11 +5472,11 @@ const viVN: AppResource = {
         choose: 'Chọn nơi trả về.',
         end: 'Chứng từ bị từ chối và kết thúc tại đây.',
       },
-      reason: 'Lý do',
+      reason: 'Vì sao',
       sendBackTo: 'Trả về',
       toSubmitter: 'Người gửi',
       toLevel: 'Cấp {{index}}: {{title}}',
-      cancel: 'Huỷ',
+      cancel: 'Thôi',
       person: 'Người',
       people: 'Những người',
       pickSomeone: 'Chọn một người.',
@@ -5677,7 +5704,7 @@ const viVN: AppResource = {
   assignment: {
     make: 'Lập {{target}} từ {{source}}',
     retry: 'Thử lại',
-    cancel: 'Huỷ',
+    cancel: 'Thôi',
     failed: 'Chưa làm được. Thử lại.',
     overdue: 'Quá hạn',
     dueIn_one: 'còn {{count}} giờ',
@@ -6188,6 +6215,7 @@ const viVN: AppResource = {
   },
   // UX review 2026-11-21 (build-decisions.md, "Sửa sau rà soát UX trang quản trị"): the template's denied page names
   // the route id; the application's wording does not.
+  'status.routeFailedDescription': 'Không mở được trang này.',
   'status.deniedDescription':
     'Bạn không có quyền mở trang này. Hãy liên hệ quản trị viên.',
   // The shared rule for unit codes and role keys (server/shared/codes.ts): hint and error use the same words.
@@ -6793,6 +6821,7 @@ const viVN: AppResource = {
   // Label of the place a record returns to when it was opened from the bell (`#lib/return-origin`).
   returnOrigin: { previous: 'Trang trước' },
   recordPage: {
+    saveDraft: 'Lưu nháp',
     drawerTitle: 'Bản ghi',
     tabs: 'Các phần của bản ghi',
     side: 'Thông tin bản ghi',
@@ -6806,10 +6835,12 @@ const viVN: AppResource = {
     saveFailed: 'Chưa lưu được bản ghi. Thử lại.',
     saveInvalid:
       'Chưa lưu: có trường cần sửa. Tab có lỗi được đánh dấu chấm đỏ.',
+    waitingYou: 'Chờ bạn duyệt',
+    waitingFor: 'Chờ {{name}} duyệt',
     unsaved: 'Chưa lưu',
     tabHasError: '(có lỗi)',
     readOnlyReview: 'Chứng từ đang chờ duyệt nên chỉ xem được.',
-    cancel: 'Huỷ bỏ',
+    cancel: 'Thôi',
     retry: 'Thử lại',
     someone: 'Một người',
     backToList: 'Về {{list}}',
@@ -6941,7 +6972,7 @@ const viVN: AppResource = {
       filter: 'Lọc bình luận',
       filters: {
         all: 'Tất cả',
-        media: 'Ảnh, video',
+        media: 'Ảnh, phim',
         files: 'Tệp',
       },
       noFiles: 'Chưa có tệp nào.',
@@ -6953,17 +6984,17 @@ const viVN: AppResource = {
       },
       attach: {
         more: 'Thêm ảnh hoặc tệp',
-        media: 'Thêm ảnh hoặc video',
+        media: 'Thêm ảnh hoặc phim',
         file: 'Thêm tệp',
         photo: 'Chụp ảnh',
-        video: 'Quay video',
+        video: 'Quay phim',
         library: 'Chọn từ thư viện',
       },
       upload: {
         sending: 'Đang gửi {{percent}}%',
         retry: 'Gửi lại',
         remove: 'Bỏ {{name}}',
-        tooMany: 'Mỗi bình luận tối đa {{count}} ảnh, video và tệp.',
+        tooMany: 'Mỗi bình luận tối đa {{count}} ảnh, phim và tệp.',
         errors: {
           HEIC_UNREADABLE: 'Không đọc được ảnh HEIC. Đổi sang JPEG.',
           FILE_TOO_LARGE: 'Quá {{size}} MB',
@@ -6977,12 +7008,12 @@ const viVN: AppResource = {
         next: 'Ảnh sau',
         close: 'Đóng',
         download: 'Tải về',
-        cannotPlay: 'Trình duyệt này không phát được video. Tải về để xem.',
+        cannotPlay: 'Trình duyệt này không phát được phim. Tải về để xem.',
         position: '{{author}}, {{time}}, {{index}} trên {{count}}',
       },
       drop: {
         title: 'Thả vào đây để thêm vào bình luận',
-        hint: 'Ảnh, video tới 100 MB, PDF, Word, Excel tới 20 MB',
+        hint: 'Ảnh, phim tới 100 MB, PDF, Word, Excel tới 20 MB',
       },
     },
     log: {
@@ -7235,7 +7266,7 @@ const viVN: AppResource = {
   },
   excel: {
     auditTrail: 'Nhật ký',
-    cancel: 'Huỷ',
+    cancel: 'Thôi',
     close: 'Đóng',
     page: {
       title: 'Nhập và xuất Excel',

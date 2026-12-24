@@ -73,6 +73,12 @@ export interface WorkGate {
     source: { readonly type: string; readonly id: string },
     target: string,
   ): Promise<boolean>;
+  /** Whether the person holds an open item of `target` on the source, or may claim one from a queue of theirs. */
+  holdsOpen(
+    userId: string,
+    source: { readonly type: string; readonly id: string },
+    target: string,
+  ): Promise<boolean>;
   /** The source lines one item covers, for the form "Lập B"; undefined for the whole source. */
   itemLines(
     userId: string,

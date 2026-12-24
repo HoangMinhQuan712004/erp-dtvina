@@ -432,10 +432,9 @@
 
 /* Kho: in on the left, the store in the middle over three rows, out on the right, moves and counts below. */
 .module-board[data-module='stock'] .mb-flow {
-  grid-template-columns: minmax(0, 256px) minmax(24px, 1fr) minmax(
-      0,
-      400px
-    ) minmax(24px, 1fr) minmax(0, 256px);
+  grid-template-columns:
+    minmax(0, 256px) minmax(24px, 1fr) minmax(0, 400px)
+    minmax(24px, 1fr) minmax(0, 256px);
   grid-template-rows: 80px 24px 80px 24px 80px;
 }
 .mb-stock-step {
@@ -502,6 +501,9 @@
   width: 48px;
   padding: 0;
   background: none;
+}
+.mb-sides {
+  display: none;
 }
 .mb-hub {
   display: flex;
@@ -713,40 +715,117 @@
 }
 @container board (max-width: 699px) {
   .module-board[data-module='stock'] .mb-flow {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-rows: none;
+    gap: 10px;
+    overflow: visible;
+    margin: 0 0 16px;
+    padding: 12px 0 0;
   }
-  .mb-wires {
+  .mb-sides {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .mb-sides button {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border-radius: 12px;
+    border: 1px solid transparent;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--muted-foreground);
+  }
+  .mb-sides button[aria-selected='true'] {
+    border-color: var(--mb-border);
+    background: var(--card);
+    color: var(--foreground);
+  }
+  .mb-sides button span {
+    border-radius: 6px;
+    padding: 0 5px;
+    font-size: 12px;
+  }
+  .mb-wires,
+  .mb-card[data-away] {
     display: none;
   }
   .mb-card.mb-stock-step,
   .mb-card.mb-hub {
     width: auto;
-    justify-self: auto;
+    justify-self: stretch;
+    grid-area: auto;
   }
   .mb-card.mb-stock-step {
+    grid-column: span 2;
     flex-direction: column;
     align-items: flex-start;
     justify-content: flex-start;
     gap: 0;
     padding: 8px 10px;
+    text-align: left;
   }
   .mb-card.mb-stock-step .mb-art {
     display: block;
     width: 40px;
     height: 40px;
   }
-  .mb-card.mb-hub {
-    flex-basis: 180px;
+  .mb-card.mb-stock-step .mb-count {
+    white-space: normal;
   }
-  .mb-card.mb-hub .mb-art {
-    width: 100%;
+  /* In the store two cards share the line under it, the drawing beside the words. */
+  .mb-card.mb-stock-step[data-step='transfer'],
+  .mb-card.mb-stock-step[data-step='count'] {
+    grid-column: span 3;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    height: 64px;
+  }
+  .mb-card.mb-hub {
+    grid-column: 1 / -1;
     height: auto;
   }
+  .mb-card.mb-hub .mb-art {
+    flex: none;
+    width: 100%;
+    height: 120px;
+  }
   .mb-card.mb-hub .mb-words {
-    display: block;
-    border-top: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: 0 12px;
+    padding: 8px 12px;
   }
   .mb-card.mb-hub .mb-name {
+    display: block;
+    margin-right: auto;
+  }
+}
+
+/* The two cards under the store are narrow: the words get the room. */
+.mb-stock-step[data-step='transfer'],
+.mb-stock-step[data-step='count'] {
+  gap: 8px;
+  padding-inline: 10px 6px;
+}
+.mb-stock-step[data-step='transfer'] .mb-count,
+.mb-stock-step[data-step='count'] .mb-count {
+  white-space: nowrap;
+}
+
+/* The two cards under the store have no room for a drawing on a middle screen: their words would take three lines. */
+@container board (max-width: 1150px) {
+  .mb-stock-step[data-step='transfer'] .mb-art,
+  .mb-stock-step[data-step='count'] .mb-art {
     display: none;
   }
 }
@@ -758,5 +837,18 @@
   }
   .mb-main-step {
     min-width: max-content;
+  }
+}
+
+/* A tablet standing up: the two cards under the store are at their narrowest, so their words close up to stay whole. */
+@container board (max-width: 800px) and (min-width: 700px) {
+  .mb-stock-step[data-step='transfer'],
+  .mb-stock-step[data-step='count'] {
+    padding-inline: 6px 2px;
+  }
+  .mb-card.mb-stock-step[data-step='transfer'] .mb-count b,
+  .mb-card.mb-stock-step[data-step='count'] .mb-count b {
+    margin-right: 3px;
+    font-size: 17px;
   }
 }

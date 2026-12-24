@@ -65,15 +65,28 @@ const zhCN: AppServerResource = {
     },
   },
   assignment: {
+    acts: {
+      deliveryNote: '发货给',
+      purchaseReceipt: '收货自',
+      salesInvoice: '开票给',
+      purchaseInvoice: '登记采购发票',
+      purchaseOrder: '据此采购',
+      workOrder: '安排生产',
+      stockEntry: '据此调拨',
+      manufactureTransfer: '领料给',
+      manufactureEntry: '成品入库',
+      more: '{{name}} 等另外 {{count}} 项',
+      waiting: '在{{unit}}待分配',
+    },
     notices: {
       due: '截止 {{due}}。',
       queued: {
         title: '待分派：由 {{number}} 创建{{target}}',
-        body: '由{{source}} {{number}} 创建{{target}}的工作在{{unit}}的队列中等待分派。',
+        body: '在 {{unit}} 队列中等待。',
       },
       assigned: {
         title: '分派给你：由 {{number}} 创建{{target}}',
-        body: '你被分派由{{source}} {{number}} 创建{{target}}（{{unit}}）。',
+        body: '{{unit}} 分给你。',
       },
       returned: {
         title: '工作被退回：由 {{number}} 创建{{target}}',

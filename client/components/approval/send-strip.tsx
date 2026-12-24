@@ -3,10 +3,19 @@
  * value changed; the last answer stays while the next is read, so nothing jumps.
  */
 import { useTranslation } from '@nocobase/i18n/client';
+import { GitBranch, Send } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
 import { PersonAvatar } from '#components/person-avatar';
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from '#components/ui/sheet';
+import { useIsMobile } from '#hooks/use-mobile';
 import { Button } from '#components/ui/button';
+import { cn } from '#lib/utils';
 import {
   Dialog,
   DialogContent,
@@ -20,11 +29,19 @@ import type { SendPreview } from './send-preview.js';
 
 export function SendStrip({
   preview,
+  send,
 }: {
   readonly preview: SendPreview;
+  /** The form's own send button, repeated at the foot of the phone's sheet (dv-q12). */
+  readonly send?: {
+    readonly label: string;
+    readonly disabled?: boolean;
+    readonly onSelect: () => void;
+  };
 }): ReactElement | null {
   const { t } = useTranslation();
   const [shown, setShown] = useState(false);
+  const phone = useIsMobile();
   const taken = useTakenBranches(
     preview.type,
     preview.approval?.graph,
@@ -39,8 +56,9 @@ export function SendStrip({
       ),
     ),
   ];
-  // Nothing to approve, nothing to show: where the work goes afterwards is not a road of its own.
-  if (!steps.length) return null;
+  // Nothing to approve and nowhere to go: no road. With no approver the road is still "you confirm, they get it".
+  if (!steps.length && !units.length) return null;
+  const mine = steps.length ? t('docRoad.youSend') : t('docRoad.youConfirm');
   const face = (person: { id: string; name: string | null } | null) =>
     person ? (
       <PersonAvatar id={person.id} name={person.name} size={24} decorative />
@@ -51,7 +69,7 @@ export function SendStrip({
     label: t('docRoad.submitter'),
     lead: face(preview.submitter),
     name: preview.submitter.name ?? '',
-    note: t('docRoad.youSend'),
+    note: mine,
     state: 'later',
   };
   const stepCards = steps.map((step, at): RoadCard => {
@@ -104,16 +122,23 @@ export function SendStrip({
       key: 'me',
       person: preview.submitter,
       name: preview.submitter.name ?? '',
-      under: t('docRoad.youSend'),
+      under: mine,
     },
     ...steps.map((step) => {
       const member = step.groups[0]?.members[0];
+      // Somebody stands in: they are asked, and the line says for whom. Nobody at all: it cannot be sent.
+      const stand = member?.delegate;
       return {
         key: `step:${step.index}`,
         via: step.node ? taken.get(step.node) : undefined,
-        person: member ?? null,
-        name: member?.name ?? t('docRoad.nobody'),
-        under: step.title,
+        person: stand ? null : (member ?? null),
+        name: stand?.name ?? member?.name ?? t('docRoad.noOne'),
+        under: stand
+          ? t('docRoad.standIn', { name: member?.name ?? '' })
+          : member
+            ? step.title
+            : t('docRoad.askAdmin'),
+        tone: stand ? 'stand' : member ? undefined : 'missing',
       };
     }),
     ...(units.length
@@ -130,10 +155,115 @@ export function SendStrip({
         ]
       : []),
   ];
+  const blocked = preview.blocked ? (
+    <p className='mt-2 text-sm text-destructive'>
+      {preview.problems.map((problem) => problem.message).join(' ')}
+    </p>
+  ) : null;
+  // A phone has no room for the faces in a row: one sentence, and the road in a sheet from the bottom (dv-q12).
+  if (phone) {
+    const asked = nodes.slice(1, 1 + steps.length).map((node) => node.name);
+    return (
+      <div
+        data-slot='send-strip'
+        className={cn(
+          'shrink-0 rounded-xl border bg-card px-4 py-2.5',
+          preview.blocked && 'border-destructive/40 bg-destructive/5',
+        )}
+      >
+        <div className='flex items-center justify-between gap-3'>
+          <p className='min-w-0 text-sm font-semibold'>
+            {asked.length > 1
+              ? t('docRoad.sendThen', {
+                  first: asked[0],
+                  rest: asked.slice(1).join(', '),
+                })
+              : asked.length
+                ? t('docRoad.sendOne', { first: asked[0] })
+                : t('docRoad.confirmThen', { unit: units.join(', ') })}
+          </p>
+          <Button
+            type='button'
+            variant='link'
+            className='min-h-11 shrink-0 p-0'
+            onClick={() => setShown(true)}
+          >
+            {t('docRoad.seeRoad')}
+          </Button>
+        </div>
+        <Sheet open={shown} onOpenChange={setShown}>
+          <SheetContent
+            side='bottom'
+            className='max-h-[85dvh] overflow-y-auto rounded-t-2xl'
+          >
+            <SheetHeader>
+              <SheetTitle>{t('docRoad.roadTitle')}</SheetTitle>
+            </SheetHeader>
+            <ol
+              className={cn(
+                'flex flex-col px-4',
+                !send && 'pb-[max(1rem,env(safe-area-inset-bottom))]',
+              )}
+            >
+              {nodes.slice(1).map((node, index) => (
+                <li key={node.key} className='flex flex-col'>
+                  {index > 0 ? (
+                    <span aria-hidden className='ms-4 h-3 w-0.5 bg-border' />
+                  ) : null}
+                  {'via' in node && node.via ? (
+                    <>
+                      <span className='flex items-center gap-3 py-1 text-sm font-semibold text-tone-violet-foreground'>
+                        <span className='flex w-8 shrink-0 justify-center'>
+                          <GitBranch className='size-4' aria-hidden />
+                        </span>
+                        {node.via}
+                      </span>
+                      <span aria-hidden className='ms-4 h-3 w-0.5 bg-border' />
+                    </>
+                  ) : null}
+                  <span className='flex items-center gap-3'>
+                    <span className='flex w-8 shrink-0 justify-center'>
+                      {face(node.person)}
+                    </span>
+                    <span className='grid min-w-0 leading-5'>
+                      <b className='text-sm break-words'>{node.name}</b>
+                      <span className='text-[0.8125rem] text-muted-foreground'>
+                        {node.under}
+                      </span>
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+            {send ? (
+              <div className='px-4 pb-[max(1rem,env(safe-area-inset-bottom))]'>
+                <Button
+                  type='button'
+                  className='min-h-12 w-full'
+                  disabled={send.disabled}
+                  onClick={() => {
+                    setShown(false);
+                    send.onSelect();
+                  }}
+                >
+                  <Send data-icon='inline-start' />
+                  {send.label}
+                </Button>
+              </div>
+            ) : null}
+          </SheetContent>
+        </Sheet>
+        {blocked}
+      </div>
+    );
+  }
   return (
     <div
       data-slot='send-strip'
-      className='flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-card px-4 py-2.5'
+      className={cn(
+        'flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-card px-4 py-2.5',
+        preview.blocked && 'border-destructive/40 bg-destructive/5',
+      )}
     >
       <ol className='flex flex-wrap items-center gap-x-3 gap-y-2'>
         {nodes.map((node, index) => (
@@ -157,9 +287,31 @@ export function SendStrip({
                 decorative
               />
             ) : null}
+            {'tone' in node && node.tone === 'missing' ? (
+              <span
+                aria-hidden
+                className='size-6 shrink-0 rounded-full border-2 border-dashed border-destructive'
+              />
+            ) : null}
             <span className='grid leading-[1.125rem]'>
-              <b className='text-sm'>{node.name}</b>
-              <span className='text-[0.8125rem] text-muted-foreground'>
+              <b
+                className={cn(
+                  'text-sm',
+                  'tone' in node &&
+                    node.tone === 'missing' &&
+                    'text-destructive',
+                )}
+              >
+                {node.name}
+              </b>
+              <span
+                className={cn(
+                  'text-[0.8125rem] text-muted-foreground',
+                  'tone' in node &&
+                    node.tone === 'stand' &&
+                    'text-tone-amber-foreground',
+                )}
+              >
                 {node.under}
               </span>
             </span>
@@ -189,11 +341,7 @@ export function SendStrip({
           />
         </DialogContent>
       </Dialog>
-      {preview.blocked ? (
-        <p className='mt-2 text-sm text-destructive'>
-          {preview.problems.map((problem) => problem.message).join(' ')}
-        </p>
-      ) : null}
+      {blocked}
     </div>
   );
 }

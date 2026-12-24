@@ -4,7 +4,13 @@
  */
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Box, ChevronDown, CircleAlert, Ruler, TriangleAlert } from 'lucide-react';
+import {
+  Box,
+  ChevronDown,
+  CircleAlert,
+  Ruler,
+  TriangleAlert,
+} from 'lucide-react';
 import { useRef, useState, type ReactElement, type ReactNode } from 'react';
 
 import type { CatalogOption } from '#components/catalog-picker';
@@ -103,7 +109,7 @@ export function SmallDialog({
       (row) =>
         row.id !== record?.id &&
         String(row.name).trim().toLocaleLowerCase('vi') ===
-        name.trim().toLocaleLowerCase('vi'),
+          name.trim().toLocaleLowerCase('vi'),
     );
   const title = record
     ? t(`groupForm.editTitle.${config.key}`)

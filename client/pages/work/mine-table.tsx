@@ -35,6 +35,8 @@ import {
 import { WorkFilter } from './filter.js';
 import {
   dueLabel,
+  dueTime,
+  workDue,
   goodsText,
   lookOf,
   MANUAL_LOOK,
@@ -103,10 +105,7 @@ function useTodos(status: 'open' | 'closed') {
 }
 
 const dueOf = (row: MineRow): number => {
-  if (row.item)
-    return row.item.dueAt
-      ? new Date(row.item.dueAt).getTime()
-      : Number.MAX_SAFE_INTEGER;
+  if (row.item) return dueTime(row.item);
   return row.todo.dueDate
     ? new Date(`${row.todo.dueDate.slice(0, 10)}T23:59:59`).getTime()
     : Number.MAX_SAFE_INTEGER;
@@ -186,7 +185,7 @@ export function MineTable({
             .join(' ')
         : `${row.todo.description} ${row.todo.record.number ?? ''}`,
       kind: kindOf(row),
-      late: row.item ? row.item.overdue : dueOf(row) < now,
+      late: dueOf(row) < now,
     }),
   );
 
@@ -291,7 +290,7 @@ export function MineTable({
       <DueText
         due={
           row.item
-            ? dueLabel(row.item.dueAt, t, now)
+            ? workDue(row.item, t, now)
             : dueLabel(row.todo.dueDate, t, now, true)
         }
       />
@@ -474,7 +473,7 @@ export function MineTable({
     const held = row.original;
     return (
       <div
-        className='grid gap-2.5'
+        className='grid gap-2.5 rounded-xl border bg-card p-4'
         onClick={() => (held.item ? onOpen(held.item.id) : undefined)}
       >
         <div className='flex items-start gap-2'>
@@ -541,6 +540,7 @@ export function MineTable({
           pagination={false}
           getColumnLabel={(held) => held.columnDef.meta?.label ?? held.id}
           renderCard={card}
+          noPhoneSort
           onRowClick={(row) => {
             const held = row.original;
             if (held.item) onOpen(held.item.id);

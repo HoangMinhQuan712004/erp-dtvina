@@ -60,6 +60,25 @@ async function hiddenFields(
   );
 }
 
+/** The diagram with what the units its conditions compare with are called. */
+function named(
+  graph: FlowGraph | null,
+  units: ReadonlyMap<string, { readonly title: string }>,
+): (FlowGraph & { readonly names: Record<string, string> }) | null {
+  if (!graph) return null;
+  const names: Record<string, string> = {};
+  for (const node of graph.nodes) {
+    if (node.kind !== 'condition') continue;
+    for (const branch of node.branches)
+      for (const item of branch.when ?? [])
+        for (const value of [item.value].flat()) {
+          const unit = typeof value === 'string' ? units.get(value) : undefined;
+          if (unit) names[value as string] = unit.title;
+        }
+  }
+  return { ...graph, names };
+}
+
 /** A diagram without the figures of the hidden fields: their bounds, compared values and branch names. */
 function redact(
   graph: FlowGraph | null,
@@ -347,7 +366,7 @@ export async function previewPath(
           flow: approval.flow,
           target: plan.target,
           steps,
-          graph: redact(graph, hidden),
+          graph: named(redact(graph, hidden), snapshot.units),
           route: redactRoute(approval.route, hidden),
         }
       : null,
@@ -421,7 +440,7 @@ export async function documentPath(
       return {
         ...round,
         route: redactRoute(round.route as { values?: Values } | null, hidden),
-        graph: redact(graph, hidden),
+        graph: named(redact(graph, hidden), snapshot.units),
         message: note?.message ?? null,
         returned: note?.returned
           ? { ...note.returned, by: person(note.returned.byId) }

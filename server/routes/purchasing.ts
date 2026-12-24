@@ -57,7 +57,10 @@ import {
 } from '../accounting/unreconcile.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
-import { PURCHASE_ORDER } from '../purchasing/documents.js';
+import {
+  PURCHASE_ORDER,
+  PURCHASE_RECEIPT,
+} from '../purchasing/documents.js';
 import { buyingLinePrices } from '../purchasing/list-price.js';
 import { asSystemWrite } from '../documents/system-write.js';
 import { DocumentError } from '../documents/values.js';
@@ -463,7 +466,7 @@ export const purchasingRoutes: AppApiRouteContribution<Application> =
       apiValidator(
         'query',
         z.object({
-          type: z.enum(['order', 'invoice']),
+          type: z.enum(['order', 'invoice', 'receipt']),
           supplier: z.string().min(1).max(64),
           priceList: z.string().min(1).max(64).optional(),
           currency: z.string().max(8).optional(),
@@ -477,7 +480,11 @@ export const purchasingRoutes: AppApiRouteContribution<Application> =
         const data = await translate(async () => {
           const type = app.container
             .resolve(documentRegistryToken)
-            .get(query.type === 'order' ? PURCHASE_ORDER : 'purchaseInvoice');
+            .get(
+              { order: PURCHASE_ORDER, receipt: PURCHASE_RECEIPT, invoice: 'purchaseInvoice' }[
+                query.type
+              ],
+            );
           if (
             !type ||
             ((await documents().roleScope(caller, type, 'view')) === false &&

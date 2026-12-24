@@ -25,11 +25,11 @@ export default {
     returnedBy: 'Sent back by {{name}} {{when}}',
     fix: 'Open to fix',
     assigned: '{{count}} tasks are assigned to you',
+    unclaimed: '{{count}} jobs waiting to be taken',
     none: 'Nothing is waiting for you',
     noneHead: 'You lead {{unit}}.',
     noneUnit: 'You are in {{unit}}, led by {{head}}.',
     noneUnitOnly: 'You are in {{unit}}.',
-    noneText: 'You are not placed in any unit yet.',
     noneMore:
       'Tasks given to you and documents that need your approval will show here.',
   },
@@ -56,6 +56,7 @@ export default {
     items: {
       approvals: 'Documents waiting for your approval',
       returned: 'Your documents sent back',
+      unclaimed: 'Work waiting to be taken',
       assigned: 'Tasks assigned to you',
       overdueSales: 'Overdue sales invoices',
       overduePurchase: 'Overdue purchase invoices',

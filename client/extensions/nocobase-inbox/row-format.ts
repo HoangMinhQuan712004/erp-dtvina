@@ -99,6 +99,8 @@ export interface LineRow {
   /** The id of the line's unit, for a caller that has the catalog at hand. */
   readonly uom: string | null;
   readonly amount: number | null;
+  /** The catalog item the line is for, when it names one: its picture stands beside the name. */
+  readonly item?: string;
 }
 
 const NAME_FIELDS = ['itemName', 'description', 'name', 'title'] as const;
@@ -140,6 +142,7 @@ export function readLines(record: unknown): readonly LineRow[] {
         key: typeof raw.id === 'string' ? raw.id : `line-${index}`,
         uom: String(firstOf(raw, ['uom', 'stockUom']) ?? '') || null,
         name: String(name),
+        ...(typeof raw.itemCode === 'string' ? { item: raw.itemCode } : {}),
         qty: qty === undefined ? null : String(Number(qty)),
         amount: Number.isFinite(amount) ? amount : null,
       });

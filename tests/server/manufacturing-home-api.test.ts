@@ -18,12 +18,13 @@ const test = createAppTest({
 });
 
 const PATH = '/manufacturing/home';
+const world = worldFor('vn_tt99_2025');
 
 test('counts the orders and cards that wait, and answers nothing to who may see no paper', async ({
   app,
   testApp,
 }) => {
-  const w = await worldFor('vn_tt99_2025')(app, testApp);
+  const w = await world(app, testApp);
   const p = await plant(app, w, {}, true);
   const db = connectionOf(app);
   await db.query
@@ -62,4 +63,43 @@ test('counts the orders and cards that wait, and answers nothing to who may see 
   const stranger = await call(await strangerOf(testApp, w), PATH);
   expect([200, 403]).toContain(stranger.status);
   if (stranger.status === 200) expect(stranger.body.data).toEqual({});
+});
+
+type Knex = {
+  on(event: 'query', listener: () => void): void;
+  off(event: 'query', listener: () => void): void;
+};
+
+test('the overview of Sản xuất costs the same statements for one work order or three', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(app, testApp);
+  const knex = await connection.client<Knex>();
+  /** The fewest of three, so a cache that expires once does not count. */
+  const measure = async () => {
+    let best = Number.POSITIVE_INFINITY;
+    let body: unknown;
+    for (let run = 0; run < 3; run += 1) {
+      let count = 0;
+      const listener = () => {
+        count += 1;
+      };
+      knex.on('query', listener);
+      const reply = await call(w.admin, `${PATH}/board`);
+      knex.off('query', listener);
+      expect(reply.status).toBe(200);
+      best = Math.min(best, count);
+      body = reply.body.data;
+    }
+    return { count: best, body: JSON.stringify(body) };
+  };
+  await plant(app, w, {}, true);
+  const one = await measure();
+  await plant(app, w, {}, true);
+  await plant(app, w, {}, true);
+  const three = await measure();
+  expect(three.body.length).toBeGreaterThan(one.body.length);
+  expect(three.count).toBeLessThanOrEqual(one.count);
 });

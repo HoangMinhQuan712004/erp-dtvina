@@ -17,6 +17,7 @@ import { dayText } from '#lib/day-text';
 
 import type { CatalogDraft } from '../../catalogs/form-model.js';
 import {
+  addressSources,
   textOf,
   useSupplierSources,
   withSources,
@@ -59,11 +60,10 @@ function useApply({ draft, commit, change }: Apply) {
   };
 }
 
-/** `?receipt=<id>[,<id>]` or `?order=<id>`: the new invoice starts with what they still have to be invoiced. */
+/** The new invoice starts with what the documents its address names still have to be invoiced. */
 export function SourcesFromAddress(apply: Apply): null {
   const [params] = useSearchParams();
-  const receipts = (params.get('receipt') ?? '').split(',').filter(Boolean);
-  const order = params.get('order') ?? '';
+  const { receipts, order } = addressSources(params);
   const first = receipts[0] ?? order;
   const record = useListData<{ data: Record<string, unknown> }>(
     `documents/${receipts.length ? 'purchaseReceipt' : 'purchaseOrder'}/records/${encodeURIComponent(first)}`,

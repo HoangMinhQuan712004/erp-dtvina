@@ -267,8 +267,8 @@ describe('Số đạt follows the delivery note until a person types it', () => 
     );
   });
 
-  it('does not fill an empty box from the note alone, or without a note', () => {
-    expect(change(line({}), { documentQty: '2000' })).toBeUndefined();
+  it('fills an empty box from the note alone, never without a note', () => {
+    expect(change(line({}), { documentQty: '2000' })).toBe('2000');
     expect(change(line({}), { rejectedQty: '20' })).toBeUndefined();
   });
 
@@ -317,7 +317,14 @@ describe('the short receipt form', () => {
   });
 
   it('shows the columns of the mock and no lot column without a lot item', async () => {
-    await show(<Harness lines={[{ itemCode: 'plain', qty: '1' }]} />);
+    // A line of its own warehouse with a refused quantity: both columns have something to say.
+    await show(
+      <Harness
+        lines={[
+          { itemCode: 'plain', qty: '1', rejectedQty: '1', warehouse: 'w2' },
+        ]}
+      />,
+    );
     await screen.findAllByText('On delivery note');
     await waitFor(() =>
       expect(api.mock.calls.some(([call]) => call.path.includes('plain'))).toBe(

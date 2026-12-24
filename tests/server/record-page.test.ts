@@ -393,6 +393,8 @@ test('the page bundle: permissions by grant and status, a forbidden neighbour, t
       id: null,
       number: null,
       status: null,
+      date: null,
+      amount: null,
       forbidden: true,
     },
   ]);

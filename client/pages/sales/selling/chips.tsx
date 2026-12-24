@@ -22,16 +22,16 @@ const TONED: Partial<
   Record<OrderShown | QuotationShown | DeliveryShown, keyof typeof TONE>
 > = {
   toBill: 'amber',
-  partlyBilled: 'cyan',
+  partlyBilled: 'amber',
   return: 'rose',
   goodsReturned: 'slate',
   open: 'violet',
-  partlyOrdered: 'cyan',
+  partlyOrdered: 'amber',
   ordered: 'green',
   lost: 'rose',
   expired: 'amber',
-  toDeliver: 'violet',
-  toDeliverAndBill: 'cyan',
+  toDeliver: 'amber',
+  toDeliverAndBill: 'amber',
   paused: 'slate',
 };
 

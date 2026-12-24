@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
+import { useDraftWording } from '#hooks/use-draft-wording';
 import type { DocumentTypeDescription } from '#components/document-list';
 import { useDrawerHeadControls } from '#components/drawer-head';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
@@ -160,6 +161,7 @@ function CreateForm({
           : draftOf(description, undefined, config.initial?.() ?? {})
       : undefined;
   const draft = typed ?? initial;
+  const wording = useDraftWording(config.key, description, draft);
 
   function edit(next: CatalogDraft): void {
     setTyped(next);
@@ -347,11 +349,7 @@ function CreateForm({
                 send:
                   short && config.approvable
                     ? {
-                        label: t(
-                          description.submitLabel === 'submit'
-                            ? 'approval.submit.submit'
-                            : 'approval.submit.confirm',
-                        ),
+                        label: wording.label,
                         onSelect: () => {
                           sendNext.current = true;
                           void submit();

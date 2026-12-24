@@ -193,6 +193,11 @@ export interface DocumentFieldDefinition {
    */
   readonly pickWhereAny?: readonly Readonly<Record<string, PickValue>>[];
   /**
+   * Only for `catalog` fields: ids of the records the picker lists before the others (a work order's product lists the items
+   * that have a BOM first). Order only; nothing is hidden. Picker only.
+   */
+  readonly pickFirst?: (db: DatabaseConnection) => Promise<readonly string[]>;
+  /**
    * Only for `catalog` fields: the named catalog is registered after this type, not before it (ERPNext's item defaults name
    * a price list, whose rows name the item, so one of the two must come second). The registry checks the target when it is
    * added and `unresolvedLateLinks()` lists any that never arrived; nothing else differs, since every read and write of a
@@ -401,6 +406,23 @@ export interface DocumentTypeDefinition {
       readonly system: boolean;
     },
   ) => Promise<void>;
+  /**
+   * A state the list shows that the status column does not hold: the records of `from` among `records` read as `to`
+   * (a work order that is approved while a job card of it is being worked). A status condition of the list, and so its
+   * tabs, its count and its export, means what is shown. Documents only.
+   */
+  readonly shownStatus?: {
+    readonly from: DocumentStatus;
+    readonly to: DocumentStatus;
+    readonly records: (
+      connection: DatabaseConnection,
+    ) => Promise<readonly string[]>;
+  };
+  /** What the list's rows carry besides their columns, read for one page of rows at a time. */
+  readonly annotate?: (
+    connection: DatabaseConnection,
+    rows: readonly Readonly<Record<string, unknown>>[],
+  ) => Promise<Record<string, unknown>[]>;
 }
 
 /** The framework's columns on every document table (build-plan.md, phase 6, "Cột chung"). */
@@ -659,7 +681,10 @@ export function defineDocumentType(
   for (const group of groups) {
     if (!KEY.test(group.key))
       fail(`group ${group.key} must match ${KEY.source}`);
-    if (!group.fields.length && !Object.values(group.lines ?? {}).some((list) => list.length))
+    if (
+      !group.fields.length &&
+      !Object.values(group.lines ?? {}).some((list) => list.length)
+    )
       fail(`group ${group.key} has no field`);
     for (const field of group.fields) {
       if (!(field in definition.fields))

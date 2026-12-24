@@ -152,6 +152,18 @@ export function inSomeUnit(snapshot: OrgSnapshot): Condition {
     );
 }
 
+/** A member of this unit (filter `unit=<id>`). */
+export function inUnit(unitId: string): Condition {
+  return (eb) =>
+    eb.exists(
+      eb
+        .selectFrom('orgMemberships')
+        .select('orgMemberships.userId')
+        .whereRef('orgMemberships.userId', '=', 'user.id')
+        .where('orgMemberships.unitId', '=', unitId),
+    );
+}
+
 /** In no effective unit (filter `unit=none`). */
 export function inNoUnit(snapshot: OrgSnapshot): Condition {
   return none([inSomeUnit(snapshot)]);

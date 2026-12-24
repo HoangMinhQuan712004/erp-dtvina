@@ -111,7 +111,7 @@ function Waiting({
       data-slot='comment-upload'
       data-state={item.state}
       className={cn(
-        'relative h-24 overflow-hidden rounded-lg border bg-muted',
+        'relative h-24 shrink-0 overflow-hidden rounded-lg border bg-muted',
         item.kind === 'file' ? 'w-48' : 'w-32',
       )}
       title={item.name}
@@ -395,7 +395,8 @@ export function CommentComposer({
           </div>
         ) : null}
         {uploads.items.length ? (
-          <ul className='flex flex-wrap gap-2 p-2 pb-0'>
+          // A phone keeps them in one row that scrolls sideways, so the list above stays in sight.
+          <ul className='flex min-w-0 flex-wrap gap-2 p-2 pb-0 max-sm:flex-nowrap max-sm:overflow-x-auto'>
             {uploads.items.map((item) => (
               <Waiting
                 key={item.key}

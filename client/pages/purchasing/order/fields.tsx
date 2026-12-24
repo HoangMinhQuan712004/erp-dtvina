@@ -1,7 +1,8 @@
 import { RequestWorkOrders, WorkOrderTag } from './work-order-tag.js';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useMemo, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useMemo, type ReactElement, type ReactNode } from 'react';
 
+import { useMediaQuery } from '#components/list-detail/layout';
 import { useSendEstimate } from '#components/approval/send-preview';
 import { Link } from 'react-router';
 import { cn } from 'cn';
@@ -244,6 +245,7 @@ export function OrderFields({
   });
   const values = draft.values;
   const items = useMemo(() => draft.lines.items ?? [], [draft.lines]);
+  const phone = useMediaQuery('(max-width: 639px)');
   useTrailingBlank(
     shortEntry,
     items.length ? (items[items.length - 1].values.itemCode ?? '') : undefined,
@@ -460,6 +462,20 @@ export function OrderFields({
       shortEntry ? withPrice(held, next) : { ...held, rate: next },
     );
 
+  // The last price found is written into an empty box, so the line has an amount at once; a box cleared by hand stays.
+  useEffect(() => {
+    if (!live || !shortEntry || !prices) return;
+    for (const row of items) {
+      if (!row.values.itemCode || row.values.rateAuto || boxRate(row)) continue;
+      const last = lastPrice(row);
+      if (last === undefined) continue;
+      patchRow(row.key, (held) => ({
+        ...withPrice(held, String(last)),
+        rateAuto: 'true',
+      }));
+    }
+  });
+
   const lastCell = (row: LineDraft): ReactNode => {
     const last = lastPrice(row);
     if (last === undefined) return null;
@@ -573,6 +589,7 @@ export function OrderFields({
             // A price per tonne means nothing per bag: the server and the estimate work it out again.
             rate: '',
             priceListRate: '',
+            rateAuto: '',
           }))
         }
         className='w-full min-w-0 gap-1 px-2 text-left pointer-coarse:h-11'
@@ -1573,9 +1590,35 @@ export function OrderFields({
                 ? t('shortForms.quotation.tax')
                 : t(lineOf.title),
     });
+    const linesDiffer = (key: 'scheduleDate' | 'warehouse'): boolean =>
+      items.some((row) => {
+        const own = row.values[key];
+        const head =
+          key === 'warehouse' ? values.setWarehouse : values.scheduleDate;
+        return Boolean(own) && own !== head;
+      });
+    // A day or a warehouse of the lines' own needs a column: "last price" gives it the room while it says nothing.
+    const noRoomForLast =
+      (linesDiffer('scheduleDate') || linesDiffer('warehouse')) &&
+      !items.some((row) => lastPrice(row));
     const framedColumns = order.flatMap((key): DocLineColumn[] => {
       const column = all.find((one) => one.key === key);
-      return column ? [{ ...column, width: widths[key] ?? column.width }] : [];
+      if (!column) return [];
+      // While every line follows the order's own day and warehouse, their columns wait in "Column settings" (the
+      // mock's table fits at 1440 without them). A phone's line sheet keeps them.
+      const followsHead =
+        !phone &&
+        (((key === 'scheduleDate' || key === 'warehouse') &&
+          !linesDiffer(key)) ||
+          (key === 'last' && noRoomForLast));
+      return [
+        {
+          ...column,
+          width: widths[key] ?? column.width,
+          defaultHidden: followsHead || column.defaultHidden,
+          quietWhenHidden: followsHead,
+        },
+      ];
     });
     const party = values.supplier ? supplier : undefined;
     const fact = (

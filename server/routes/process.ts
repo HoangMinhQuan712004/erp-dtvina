@@ -757,7 +757,23 @@ export const processRoutes: AppApiRouteContribution<Application> =
             domain: 'process',
             message: 'This run does not exist.',
           });
-        return context.json({ data: detail });
+        // The amount is for who may see that money, and for who is being asked to approve this very document.
+        const caller = callerOf(context);
+        const asked =
+          detail.amount &&
+          (await runsContext(context)
+            .connection.query.selectFrom('approvalTasks')
+            .select(['id'])
+            .where('runId', '=', id)
+            .where('assigneeId', '=', caller.userId)
+            .where('status', '=', 'pending')
+            .executeTakeFirst());
+        return context.json({
+          data:
+            asked || (await documents().seesTotal(caller, detail.run.type))
+              ? detail
+              : { ...detail, amount: null },
+        });
       },
     );
 

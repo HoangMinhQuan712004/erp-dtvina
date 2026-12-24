@@ -10,6 +10,10 @@ export interface LedgerRow {
   readonly warehouse: string;
   readonly warehouseName: string;
   readonly batchNo?: string | null;
+  readonly uomName?: string | null;
+  /** The batch's card and the day it expires. */
+  readonly batchId?: string | null;
+  readonly expiryDate?: string | null;
   readonly actualQty: number;
   readonly stockValueDifference: number;
   readonly valuationRate: number;

@@ -640,12 +640,7 @@ function CostingRecord({ id }: { readonly id: string }): ReactElement {
       )}
       singleStatus={() => true}
       sideColumn={false}
-      blocks={[
-        'quickActions',
-        'approval',
-        'assignments',
-        'owner',
-      ]}
+      blocks={['quickActions', 'approval', 'assignments', 'owner']}
       comments
       createItems={() => []}
       tabs={[

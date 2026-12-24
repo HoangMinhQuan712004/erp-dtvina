@@ -158,6 +158,8 @@ export function FocusCard({
       to =
         links.recordPath(returnedBy.type, returnedBy.recordId) ?? target(focus);
     action = t('homeDashboard.focus.fix');
+  } else if (focus === 'unclaimed') {
+    title = t('homeDashboard.focus.unclaimed', { count: figure.count });
   } else if (focus === 'assigned') {
     title = t('homeDashboard.focus.assigned', { count: figure.count });
     meta = figure.dueToday
@@ -214,7 +216,7 @@ function NothingWaiting({
             head: unit.head.name,
           })
         : t('homeDashboard.focus.noneUnitOnly', { unit: unit.title })
-    : t('homeDashboard.focus.noneText');
+    : '';
   return (
     <div className={CARD} data-slot='home-focus' data-focus='none'>
       <Tile icon={CircleCheckIcon} size='lg' accent />

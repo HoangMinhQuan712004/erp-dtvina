@@ -553,9 +553,6 @@ function BundleReport({
   readonly onBundle: (bundle: ItemPageBundle) => void;
 }): null {
   // The screen's own read answers the fields beyond the record page's bundle.
-  useEffect(
-    () => onBundle(bundle as ItemPageBundle),
-    [bundle, onBundle],
-  );
+  useEffect(() => onBundle(bundle as ItemPageBundle), [bundle, onBundle]);
   return null;
 }

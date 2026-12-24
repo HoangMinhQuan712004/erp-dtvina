@@ -1,6 +1,8 @@
 /**
  * Every case in fixtures/invoice-cases.json was calculated by ERPNext (see fixtures/generate_erpnext_fixtures.py) and
- * the package must give the same number in every field the fixture records.
+ * the package must give the same number in every field the fixture records. One decided difference: a unit price keeps at
+ * least two decimals (`rateDecimals`), so the `rate`, `netRate` and `discountAmount` numbers that ERPNext rounds to whole
+ * dong are recorded here with their two decimals.
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -215,6 +217,31 @@ describe('calculateInvoice itself', () => {
     ).toThrow(AccountingCalcError);
   });
 
+  it('keeps the rate of a typed purchase tax and splits it by each line’s own rate', () => {
+    const result = calculateInvoice({
+      kind: 'purchase',
+      items: [
+        { qty: 1, rate: 100_000 },
+        { qty: 1, rate: 100_000, itemTaxTemplate: 'five' },
+      ],
+      itemTaxTemplates: { five: [{ taxType: 'VAT', taxRate: 5 }] },
+      taxes: [
+        {
+          chargeType: 'actual',
+          accountHead: 'VAT',
+          rate: 10,
+          taxAmount: 15_002,
+          keepsRate: true,
+        },
+      ],
+    });
+    expect(result.taxes[0]?.rate).toBe(10);
+    expect(result.itemWiseTaxDetails.map((line) => line.rate)).toEqual([10, 5]);
+    const amounts = result.itemWiseTaxDetails.map((line) => line.amount);
+    expect(amounts.reduce((sum, amount) => sum + amount, 0)).toBe(15_002);
+    expect(amounts).toEqual([10_001, 5_001]);
+  });
+
   it('refuses an actual charge included in the price', () => {
     expect(() =>
       calculateInvoice({
@@ -302,5 +329,31 @@ describe('getItemTaxMap', () => {
         ],
       ),
     ).toEqual({ VAT: 5, ENV: 'N/A' });
+  });
+});
+
+describe('a unit price keeps two decimals, an amount rounds to the currency', () => {
+  const vnd: CalcOptions = { precision: { currency: 0, float: 3 } };
+  it('350 less 5% is 332.5, ten thousand of them 3,325,000', () => {
+    const result = calculateInvoice(
+      {
+        kind: 'sales',
+        items: [{ qty: 10000, priceListRate: 350, discountPercentage: 5 }],
+        taxes: [],
+        currency: 'VND',
+        companyCurrency: 'VND',
+        conversionRate: 1,
+      } as unknown as InvoiceInput,
+      vnd,
+    );
+    expect(result.items[0]).toMatchObject({
+      discountAmount: 17.5,
+      rate: 332.5,
+      netRate: 332.5,
+      baseRate: 332.5,
+      amount: 3325000,
+      netAmount: 3325000,
+    });
+    expect(result.grandTotal).toBe(3325000);
   });
 });

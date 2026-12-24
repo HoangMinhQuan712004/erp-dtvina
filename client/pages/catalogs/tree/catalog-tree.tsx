@@ -399,6 +399,24 @@ export function CatalogTreeView({
     });
   }, [pathname, listPath, rootsReady, state.items, reveal, phone]);
 
+  // A tree opens on its first level: one closed line ("Tất cả kho") says nothing (ban-cuoi S5, V7). Once, when the
+  // roots arrive; a phone, which shows one level, starts inside a single root.
+  const unfoldedRef = useRef(false);
+  const { toggle: toggleBranch } = tree;
+  useEffect(() => {
+    // The chart of accounts stays closed: many roots, and its own "Mở hết".
+    if (!rootsReady || unfoldedRef.current || config.key === 'account') return;
+    unfoldedRef.current = true;
+    const roots = state.branches.get(ROOT)?.ids ?? [];
+    const groups = roots.filter((id) => {
+      const item = state.items.get(id);
+      return Boolean(item?.isGroup && item.hasChildren);
+    });
+    for (const id of groups) if (!state.open.has(id)) toggleBranch(id);
+    if (phone && roots.length === 1 && groups.length === 1)
+      void Promise.resolve().then(() => setTrail(groups));
+  }, [rootsReady, state, phone, toggleBranch, config.key]);
+
   async function choose(hit: Hit): Promise<void> {
     setQ('');
     setActive(-1);

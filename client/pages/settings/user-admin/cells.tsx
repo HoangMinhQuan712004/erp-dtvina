@@ -11,7 +11,6 @@ import { useState, type ReactElement, type ReactNode } from 'react';
 
 import {
   CellSaveBar,
-  CheckList,
   ChoiceList,
   EditCell,
   useCellEdits,
@@ -21,6 +20,7 @@ import { useRolePermission, useSettingsData } from '../hooks.js';
 import type { OrgUnitRow } from '../organization/model.js';
 import { rolePath } from '../permissions/data.js';
 import { useRoleCatalog, useUnitTone } from './hooks.js';
+import { RoleChecks } from './role-checks.js';
 import { UnitTile } from './unit-tile.js';
 import { rolesIn, type ErpUser, type OrgUserUnits } from './model.js';
 
@@ -30,6 +30,8 @@ const DEFAULT_ROLE = 'member';
 export function useUserCells(reload: () => void): {
   readonly columns: (column: ColumnDef<ErpUser>) => ColumnDef<ErpUser>[];
   readonly bar: ReactElement;
+  /** The units in effect, for the Phòng filter. */
+  readonly units: readonly OrgUnitRow[];
   /** Phòng, Vị trí and Vai trò of one person as label and cell, for the profile on a phone. */
   readonly fields: (
     user: ErpUser,
@@ -190,7 +192,7 @@ export function useUserCells(reload: () => void): {
                 </span>
               </span>
             ) : (
-              <span className='font-semibold text-warning'>
+              <span className='font-semibold text-(--status-warning)'>
                 {word('pickUnit')}
               </span>
             )
@@ -284,13 +286,11 @@ export function useUserCells(reload: () => void): {
           }
         >
           {() => (
-            <CheckList
-              groups={[
-                options.map((option) => ({
-                  value: option.value,
-                  title: roles.title(option.value),
-                })),
-              ]}
+            <RoleChecks
+              options={options.map((option) => ({
+                value: option.value,
+                title: roles.title(option.value),
+              }))}
               values={new Set(value)}
               onToggle={(key, on) =>
                 set<string[]>(
@@ -335,6 +335,7 @@ export function useUserCells(reload: () => void): {
     });
 
   return {
+    units: open,
     fields: (user) => [
       {
         label: word('unit'),

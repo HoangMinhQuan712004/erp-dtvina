@@ -3,6 +3,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 
 import { useListData } from '#hooks/use-list-data';
 
+import { fieldLabel } from './field-label.js';
 import type { DocumentFieldInfo } from './model.js';
 import { isMoneyField } from './money.js';
 
@@ -11,6 +12,14 @@ export interface Branch {
   readonly label?: string;
   readonly active: boolean;
   readonly next: string;
+  /** A rules branch: every condition must hold; the last one ("Còn lại") has none. */
+  readonly when?: readonly BranchCondition[];
+}
+
+export interface BranchCondition {
+  readonly field: string;
+  readonly op: string;
+  readonly value?: string | number | boolean | readonly (string | number)[];
 }
 
 export interface Node {
@@ -29,6 +38,8 @@ export interface Node {
 
 export interface RouteGraph {
   readonly nodes: readonly Node[];
+  /** What the ids the conditions compare with are called (units), added by the server. */
+  readonly names?: Readonly<Record<string, string>>;
 }
 
 export interface TakenRoute {
@@ -68,38 +79,113 @@ export function useBranchNames(
   });
   const fields = described.data?.data.fields ?? [];
   const number = new Intl.NumberFormat(i18n.language);
-  const fieldOf = (node: Node) =>
-    fields.find((item) => item.name === node.rule?.field);
-  const bound = (node: Node, value: number | string): string => {
-    const field = fieldOf(node);
+  /** The field a condition looks at: the ranges' own, else the one field every rules branch compares. */
+  const fieldNameOf = (node: Node): string | undefined => {
+    if (node.rule?.field) return node.rule.field;
+    const named = new Set(
+      (node.branches ?? []).flatMap((branch) =>
+        (branch.when ?? []).map((item) => item.field),
+      ),
+    );
+    return named.size === 1 ? [...named][0] : undefined;
+  };
+  const fieldNamed = (name: string | undefined) =>
+    fields.find((item) => item.name === name);
+  const fieldOf = (node: Node) => fieldNamed(fieldNameOf(node));
+  const fieldTitle = (name: string): string => {
+    const field = fieldNamed(name);
+    if (field) return fieldLabel(field, t);
+    return name === 'unitId' ? t('luongDuyet.cond.unit') : '';
+  };
+  const bound = (
+    name: string | undefined,
+    value: number | string | boolean,
+  ): string => {
+    const field = fieldNamed(name);
     const amount = Number(value);
     if (!field || !isMoneyField(field) || !Number.isFinite(amount))
-      return typeof value === 'number' ? number.format(value) : value;
+      return typeof value === 'number'
+        ? number.format(value)
+        : typeof value === 'boolean'
+          ? t(value ? 'approval.task.yes' : 'approval.task.no')
+          : (graph?.names?.[value] ?? value);
     return amount >= 1e6 && amount % 1e5 === 0
       ? t('docRoad.million', { n: number.format(amount / 1e6) })
       : number.format(amount);
   };
+  /** "Từ 50 triệu", "Phòng Kinh doanh", "Số lượng trên 10": one condition in words; empty when it cannot be said. */
+  const conditionWords = (item: BranchCondition): string => {
+    if (item.value === undefined) return '';
+    const list = Array.isArray(item.value)
+      ? (item.value as readonly (string | number)[])
+      : [item.value as string | number | boolean];
+    const said = list.map((value) => bound(item.field, value));
+    // An id nobody gave a name says nothing to a reader.
+    if (said.some((word) => /^[0-9]{12,}$|^[0-9a-f]{8}-[0-9a-f]{4}-/u.test(word)))
+      return '';
+    const value = said.join(', ');
+    const field = fieldNamed(item.field);
+    const money = Boolean(field && isMoneyField(field));
+    const unit = item.field === 'unitId' || Boolean(graph?.names?.[String(list[0])]);
+    const op = item.op === 'in' || item.op === 'within' ? 'eq' : item.op;
+    if (!['eq', 'ne', 'gt', 'gte', 'lt', 'lte'].includes(op)) return '';
+    const words = t(`luongDuyet.cond.${op}`, { value });
+    if (money || unit) return words;
+    const title = fieldTitle(item.field);
+    return title ? `${title} ${words.toLocaleLowerCase(i18n.language)}` : words;
+  };
+  const NEGATED: Readonly<Record<string, string>> = {
+    gte: 'lt',
+    lt: 'gte',
+    gt: 'lte',
+    lte: 'gt',
+    eq: 'ne',
+    ne: 'eq',
+  };
+  /** What "Còn lại" means: the one other test the other way round. */
+  const remainderWords = (node: Node, branch: Branch): string => {
+    const others = (node.branches ?? []).filter((item) => item !== branch);
+    const [only] = others;
+    const when = others.length === 1 ? only?.when : undefined;
+    if (when?.length !== 1) return '';
+    const [test] = when;
+    if (test.field === 'unitId') return t('luongDuyet.cond.otherUnit');
+    const op = NEGATED[test.op];
+    return op ? conditionWords({ ...test, op }) : '';
+  };
   const branchName = (node: Node, branch: Branch): string => {
-    if (branch.label) return branch.label;
     const index = node.branches?.indexOf(branch) ?? 0;
     const bounds = node.rule?.kind === 'ranges' ? node.rule.bounds : undefined;
+    let words = '';
     if (bounds?.length) {
-      if (index === 0)
-        return t('luongDuyet.range.below', { value: bound(node, bounds[0]) });
-      if (index >= bounds.length)
-        return t('docRoad.from', {
-          value: bound(node, bounds[index - 1]),
-        });
-      return t('luongDuyet.range.between', {
-        low: bound(node, bounds[index - 1]),
-        high: bound(node, bounds[index]),
-      });
+      const field = node.rule?.field;
+      words =
+        index === 0
+          ? t('luongDuyet.range.below', { value: bound(field, bounds[0]) })
+          : index >= bounds.length
+            ? t('docRoad.from', { value: bound(field, bounds[index - 1]) })
+            : t('luongDuyet.range.between', {
+                low: bound(field, bounds[index - 1]),
+                high: bound(field, bounds[index]),
+              });
+    } else if (node.rule?.kind === 'rules') {
+      words = branch.when?.length
+        ? branch.when.map(conditionWords).every(Boolean)
+          ? branch.when.map(conditionWords).join(', ')
+          : ''
+        : remainderWords(node, branch);
     }
+    // The administrator's own name stands first, the test still follows.
+    if (branch.label)
+      return words && words !== branch.label
+        ? `${branch.label}: ${words}`
+        : branch.label;
+    if (words) return words;
     return index === (node.branches?.length ?? 0) - 1
       ? t('luongDuyet.branch.otherwise')
       : t('luongDuyet.branch.number', { n: index + 1 });
   };
-  return { fieldOf, branchName };
+  return { fieldOf, fieldNameOf, fieldTitle, branchName };
 }
 
 /**

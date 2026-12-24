@@ -39,6 +39,23 @@ describe('start-up load', () => {
     );
   });
 
+  it('asks beside the bundle for what every signed-in page asks first, once', () => {
+    const page = read('index.html');
+    for (const path of [
+      "'/authorization/permissions'",
+      "'/features'",
+      "'/work/badge'",
+      "'/users/me/preferences?expectedUserId='",
+    ])
+      expect(page.split(path)).toHaveLength(2);
+    // The brand is fetched here and handed to the client, not asked a second time.
+    expect(page).toContain("window.__erp2Brand = fetch(api + '/public/brand'");
+    expect(read('client/lib/brand-theme.ts')).toContain('__erp2Brand');
+    expect(read('client/routing/features-provider.tsx')).toContain(
+      "'erp2.lastUserId'",
+    );
+  });
+
   it('keeps the kinds in their light modules, re-exported by the old ones', () => {
     expect(read('client/pages/accounting/invoices/kinds.ts')).toMatch(
       /export \{[^}]*INVOICE_KINDS[^}]*\} from|export \{ INVOICE_KINDS/u,

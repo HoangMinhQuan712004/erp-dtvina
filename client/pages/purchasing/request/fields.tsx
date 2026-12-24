@@ -1,4 +1,5 @@
 import { useApiClient } from '@nocobase/app-client';
+import { useMediaQuery } from '#components/list-detail/layout';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   useMemo,
@@ -212,6 +213,7 @@ export function RequestFields({
     useRequestDraft(draft, onChange);
   const values = draft.values;
   const purpose = values.purpose || 'purchase';
+  const phone = useMediaQuery('(max-width: 639px)');
   const items = useMemo(() => draft.lines.items ?? [], [draft.lines]);
   useTrailingBlank(
     short,
@@ -925,7 +927,8 @@ export function RequestFields({
       'expenseAccount',
     ];
     const widths: Readonly<Record<string, string>> = {
-      qty: SHORT_WIDTH.qty,
+      // A tablet squeezes a figure column down to its empty box: nothing typed could be seen.
+      qty: 'minmax(5rem,var(--col-qty,96px))',
       uom: SHORT_WIDTH.uom,
       stock: SHORT_WIDTH.stock,
       supplier: SHORT_WIDTH.own,
@@ -943,6 +946,16 @@ export function RequestFields({
         {
           ...column,
           width: widths[key] ?? column.width,
+          // While every line is needed on the day of the request, its own-day column waits in "Column settings".
+          ...(key === 'scheduleDate' &&
+          !phone &&
+          !items.some(
+            (row) =>
+              row.values.scheduleDate &&
+              row.values.scheduleDate !== values.scheduleDate,
+          )
+            ? { defaultHidden: true, quietWhenHidden: true }
+            : {}),
           ...(key === 'scheduleDate'
             ? { header: t('shortForms.request.ownDate') }
             : key === 'stock'
@@ -1136,6 +1149,37 @@ export function RequestFields({
             short
             shortCardColumns={['qty']}
             shortCardUnitPick
+            // A closed line of a phone (mock mb-moi-dt-mua): who it is bought from under the name, the stock beside the box.
+            cardSub={(row) => {
+              const name = buying
+                ? refs?.supplier?.[row.values.supplier ?? '']?.name
+                : undefined;
+              if (name) return { text: String(name) };
+              return buying && row.values.itemCode
+                ? { text: t('shortForms.request.latestSupplier') }
+                : null;
+            }}
+            cardLead={(row) => {
+              const found = factOf(row);
+              if (!found) return null;
+              const factor = numberOf(row.values.conversionFactor) || 1;
+              const words = [
+                t('shortForms.request.held', {
+                  qty: figure(found.stockQty / factor),
+                }),
+                (found.incomingQty ?? 0) > 0
+                  ? t('purchasingScreens.order.incoming', {
+                      qty: figure((found.incomingQty ?? 0) / factor),
+                    })
+                  : '',
+              ]
+                .filter(Boolean)
+                .join(', ');
+              return (
+                words.charAt(0).toLocaleLowerCase(i18n.language) +
+                words.slice(1)
+              );
+            }}
             tableId='purchasing.requestLines'
             rows={items.map((row) => ({ ...row, id: row.key }))}
             columns={framedColumns}

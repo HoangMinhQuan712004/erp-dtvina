@@ -308,7 +308,7 @@ export function bodyOf(
     ...(form.referenceNo.trim()
       ? { referenceNo: form.referenceNo.trim() }
       : {}),
-    ...(form.referenceDate ? { referenceDate: form.referenceDate } : {}),
+    ...(bankRefDate(form) ? { referenceDate: bankRefDate(form) } : {}),
     ...(form.payeeName.trim() ? { payeeName: form.payeeName.trim() } : {}),
     ...(options.confirmCash ? { confirmCash: true } : {}),
     ...(options.draft ? { draft: true } : {}),
@@ -376,6 +376,17 @@ export function formOfDetail(
     mode: detail.invoices.some((one) => one.amount > 0) ? 'invoices' : 'orders',
   };
 }
+
+/**
+ * Money through a bank is not confirmed without the bank's own transaction number (a draft may still be kept without it).
+ * The date of the transaction is filled with the day of the voucher and only typed when it differs.
+ */
+export const bankRefMissing = (form: PayForm): boolean =>
+  Boolean(form.source) && form.source !== 'cash' && !form.referenceNo.trim();
+
+export const bankRefDate = (form: PayForm): string =>
+  form.referenceDate ||
+  (form.source && form.source !== 'cash' ? form.date : '');
 
 /** The fields still to fill, by name; empty when the payment can be sent. */
 export function missingOf(

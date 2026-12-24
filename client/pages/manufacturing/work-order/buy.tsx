@@ -151,8 +151,7 @@ function Breakdown({
   const held = useListData<{ data: Record<string, Held> }>(
     `stock/usable?${search}`,
   ).data?.data[query.item];
-  if (!held)
-    return <p className='py-2 text-13 text-muted-foreground'>…</p>;
+  if (!held) return <p className='py-2 text-13 text-muted-foreground'>…</p>;
   const usable = held.figures.usable;
   const short = Math.max(need - Math.max(usable, 0), 0);
   const line = (
@@ -172,11 +171,17 @@ function Breakdown({
           {dayText(day.slice(0, 10)).slice(0, 5)}
         </span>
       ) : null}
-      <span className='w-20 text-right font-semibold tabular-nums'>{value}</span>
+      <span className='w-20 text-right font-semibold tabular-nums'>
+        {value}
+      </span>
     </div>
   );
   return (
     <div data-slot='usable-parts'>
+      {/* The store's own count is always said, a zero too (mock noi-5). */}
+      {held.parts.some((part) => part.kind === 'onHand')
+        ? null
+        : line('onHand', text('kinds.onHand'), figure(0))}
       {held.parts.map((part, index) => {
         const doc = part.document;
         const path = doc?.id ? PATHS[doc.type] : undefined;
@@ -260,9 +265,7 @@ export function UsableNumber({
         className='max-h-[70vh] w-[min(28rem,calc(100vw-1.5rem))] overflow-y-auto'
       >
         <p className='font-semibold'>{title}</p>
-        {open ? (
-          <Breakdown query={query} need={need} figure={figure} />
-        ) : null}
+        {open ? <Breakdown query={query} need={need} figure={figure} /> : null}
       </PopoverContent>
     </Popover>
   );

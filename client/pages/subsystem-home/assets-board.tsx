@@ -5,9 +5,8 @@
  */
 import { useTranslation } from '@nocobase/i18n/client';
 import {
-  ArrowLeftRight,
   Armchair,
-  ArrowRight,
+  ChevronLeft,
   Box,
   ChevronRight,
   Drill,
@@ -151,22 +150,24 @@ export function AssetsBoard(): ReactElement {
       type='button'
       aria-pressed={open === step}
       onClick={() => pick(step)}
-      className='flex min-w-0 flex-col items-start gap-2 rounded-2xl border bg-card p-4 text-left shadow-sm aria-pressed:border-primary aria-pressed:ring-4 aria-pressed:ring-primary/15'
+      className='flex min-h-16 min-w-0 items-center gap-2 rounded-2xl border bg-card p-2 text-left shadow-sm aria-pressed:border-primary aria-pressed:ring-4 aria-pressed:ring-primary/15 sm:flex-col sm:items-start sm:p-4'
     >
       <Art
         svg={ASSET_ART[step]}
-        className='size-16 @min-[56rem]/board:size-24'
+        className='size-12 shrink-0 sm:size-16 @min-[56rem]/board:size-24'
       />
-      <span className='text-16 font-semibold'>
+      <span className='grid min-w-0 sm:gap-2'>
+      <span className='text-14 font-semibold sm:text-16'>
         {t(`stockShort.board.${step}.name`)}
       </span>
-      <span className='flex items-baseline gap-2 text-sm text-muted-foreground'>
+      <span className='flex items-baseline gap-2 text-13 text-muted-foreground sm:text-sm'>
         <b className='text-2xl text-foreground tabular-nums'>{count}</b>
         {t(
           step === 'drafts' && board?.bought
             ? 'stockShort.board.toUse'
             : 'stockShort.board.unconfirmed',
         )}
+      </span>
       </span>
     </button>
   );
@@ -229,16 +230,19 @@ export function AssetsBoard(): ReactElement {
         </div>
 
         {board ? (
-          <div className='mb-4 grid grid-cols-2 items-center gap-3 @min-[56rem]/board:grid-cols-[minmax(0,13rem)_2rem_minmax(0,1fr)_2rem_minmax(0,13rem)]'>
+          <div className='mb-4 grid grid-cols-2 items-center gap-3 @min-[56rem]/board:grid-cols-[minmax(0,13rem)_5rem_minmax(0,1fr)_5rem_minmax(0,13rem)]'>
             {board.drafts === undefined ? null : (
               <div className='order-2 grid @min-[56rem]/board:order-none @min-[56rem]/board:col-start-1 @min-[56rem]/board:row-start-1'>
                 {side('drafts', board.drafts)}
               </div>
             )}
-            <ArrowRight
+            <span
               aria-hidden
-              className='col-start-2 row-start-1 hidden size-7 text-muted-foreground @min-[56rem]/board:block'
-            />
+              className='col-start-2 row-start-1 hidden @min-[56rem]/board:flex items-center text-(--mb-line)'
+            >
+              <span className='h-0.5 flex-1 bg-current' />
+              <ChevronRight className='-ml-2.5 size-5' />
+            </span>
             {board.inService ? (
               <button
                 type='button'
@@ -265,10 +269,14 @@ export function AssetsBoard(): ReactElement {
                 </span>
               </button>
             ) : null}
-            <ArrowLeftRight
+            <span
               aria-hidden
-              className='col-start-4 row-start-1 hidden size-7 text-muted-foreground @min-[56rem]/board:block'
-            />
+              className='col-start-4 row-start-1 hidden @min-[56rem]/board:flex items-center text-(--mb-line)'
+            >
+              <ChevronLeft className='-mr-2.5 size-5' />
+              <span className='h-0.5 flex-1 bg-current' />
+              <ChevronRight className='-ml-2.5 size-5' />
+            </span>
             {board.movements === undefined ? null : (
               <div className='order-3 grid @min-[56rem]/board:order-none @min-[56rem]/board:col-start-5 @min-[56rem]/board:row-start-1'>
                 {side('movements', board.movements)}
@@ -303,9 +311,14 @@ export function AssetsBoard(): ReactElement {
             ) : null}
           </section>
         ) : board ? (
-          <section className='overflow-hidden rounded-2xl border bg-card shadow-sm'>
-            <header className='flex min-h-13.5 flex-wrap items-center gap-3 border-b py-2 pr-4.5 pl-3.5'>
-              <h2 className='min-w-0 flex-1 text-16 font-semibold'>
+          // A phone does not box the list in one big card (mock tq-cuoi-dien-thoai).
+          <section className='overflow-hidden rounded-2xl border bg-card shadow-sm @max-[700px]/board:overflow-visible @max-[700px]/board:rounded-none @max-[700px]/board:border-0 @max-[700px]/board:bg-transparent @max-[700px]/board:shadow-none'>
+            <header className='flex min-h-13.5 flex-wrap items-center gap-3 border-b py-2 pr-4.5 pl-3.5 @max-[700px]/board:border-0 @max-[700px]/board:p-0'>
+              <Art
+                svg={ASSET_ART.factory}
+                className='size-11 shrink-0 @max-[700px]/board:hidden'
+              />
+              <h2 className='min-w-0 flex-1 text-lg font-bold'>
                 {t(
                   open === 'drafts' && board.bought
                     ? 'stockShort.board.toUseTitle'
@@ -322,7 +335,16 @@ export function AssetsBoard(): ReactElement {
                 }
                 className='inline-flex items-center gap-1 text-sm font-semibold text-primary pointer-coarse:min-h-11'
               >
-                {t('homeBoard.open')}
+                <span className='@max-[700px]/board:hidden'>
+                  {t(
+                    open === 'movements'
+                      ? 'stockShort.board.openMovements'
+                      : 'stockShort.board.openAssets',
+                  )}
+                </span>
+                <span className='@min-[700px]/board:hidden'>
+                  {t('homeBoard.openShort')}
+                </span>
                 <ChevronRight className='size-4' />
               </Link>
             </header>
@@ -332,12 +354,12 @@ export function AssetsBoard(): ReactElement {
               </p>
             ) : open === 'places' ? (
               <>
-                <div className='hidden @min-[48rem]/board:block'>
+                <div className='hidden @min-[700px]/board:block'>
                   <Table>
-                    <TableHeader>
+                    <TableHeader className='[&_th]:h-9 [&_th]:text-xs'>
                       <TableRow>
                         <TableHead>{t('stockShort.move.place')}</TableHead>
-                        <TableHead>{t('stockShort.view.asset')}</TableHead>
+                        <TableHead>{t('stockShort.board.machines')}</TableHead>
                         <TableHead className='text-right'>
                           {t('stockShort.board.count')}
                         </TableHead>
@@ -350,10 +372,9 @@ export function AssetsBoard(): ReactElement {
                         <TableRow key={place.id}>
                           <TableCell>
                             <span className='flex items-center gap-3 font-semibold'>
-                              <MapPin
-                                aria-hidden
-                                className='size-5 text-muted-foreground'
-                              />
+                              <span className='flex size-10 shrink-0 items-center justify-center rounded-lg bg-(--mb-pale) text-(--mb-main)'>
+                                <MapPin aria-hidden className='size-5' />
+                              </span>
                               {place.name ?? t('stockShort.board.noPlace')}
                             </span>
                           </TableCell>
@@ -394,14 +415,12 @@ export function AssetsBoard(): ReactElement {
                           </TableCell>
                           <TableCell className='text-right'>
                             {place.id ? (
-                              <Button
-                                variant='outline'
-                                nativeButton={false}
-                                className='pointer-coarse:h-11'
-                                render={<Link to={placeList(place.id)} />}
+                              <Link
+                                to={placeList(place.id)}
+                                className='inline-flex items-center font-semibold text-primary pointer-coarse:min-h-11'
                               >
                                 {t('stockShort.board.see')}
-                              </Button>
+                              </Link>
                             ) : null}
                           </TableCell>
                         </TableRow>
@@ -409,25 +428,42 @@ export function AssetsBoard(): ReactElement {
                     </TableBody>
                   </Table>
                 </div>
-                <ul className='grid gap-2 p-3 @min-[48rem]/board:hidden'>
+                <ul className='grid gap-2 pt-2 @min-[700px]/board:hidden'>
                   {board.places.map((place) => (
-                    <li key={place.id}>
-                      <Link
-                        to={place.id ? placeList(place.id) : ASSETS}
-                        className='flex min-h-11 items-center justify-between gap-3 rounded-xl border p-3'
-                      >
-                        <span className='min-w-0'>
-                          <b className='block truncate'>
+                    // The whole card opens the place's machines; a picture opens its own card.
+                    <li
+                      key={place.id}
+                      className='relative grid gap-3 rounded-xl border bg-card p-3'
+                    >
+                      <span className='flex items-center gap-3'>
+                        <span className='flex size-11 shrink-0 items-center justify-center rounded-lg bg-(--mb-pale) text-(--mb-main)'>
+                          <MapPin aria-hidden className='size-5' />
+                        </span>
+                        <span className='min-w-0 flex-1'>
+                          <Link
+                            to={place.id ? placeList(place.id) : ASSETS}
+                            className='block truncate font-semibold after:absolute after:inset-0'
+                          >
                             {place.name ?? t('stockShort.board.noPlace')}
-                          </b>
+                          </Link>
                           <span className='block truncate text-13 text-muted-foreground'>
-                            {place.holders
-                              .map((holder) => holder.name)
-                              .join(', ') || t('stockShort.board.nobody')}
+                            {place.holders[0]?.name ??
+                              t('stockShort.board.nobody')}
+                            {place.holders.length + place.moreHolders > 1
+                              ? ` ${t('stockShort.board.morePeople', { count: place.holders.length + place.moreHolders - 1 })}`
+                              : ''}
                           </span>
                         </span>
-                        <b className='text-xl tabular-nums'>{place.count}</b>
-                      </Link>
+                        <span className='flex shrink-0 items-baseline gap-1 text-13 text-muted-foreground'>
+                          <b className='text-xl text-foreground tabular-nums'>
+                            {place.count}
+                          </b>
+                          {t('stockShort.board.unit', { count: place.count })}
+                        </span>
+                      </span>
+                      <span className='relative z-10 w-fit border-t pt-3'>
+                        {thumbs(place)}
+                      </span>
                     </li>
                   ))}
                 </ul>

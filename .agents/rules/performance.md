@@ -87,6 +87,8 @@ Rules and history: [architecture.md](architecture.md) sections 7, 8, 12 and 14,
   (SQLite 554 ms). Guard: `tests/server/purchasing-debts-performance.test.ts` (300 ms on PostgreSQL). A new writer of
   `payment_ledger_entries` must move the open items too, or the voucher is missing from the screens.
 
+An overview or any short list that needs each record with its lines reads them together with `DocumentService.getMany(caller, type, ids)` (one read of the records, one per line table), never `get` in a loop. `tests/server/home-board-queries.test.ts` checks that the statements of an overview do not grow with its rows.
+
 ### Nhớ đệm theo dấu trạng thái
 
 A structure built from several tables and read on nearly every request is kept in the process with a stamp of what it
@@ -320,7 +322,10 @@ the key>` instead (the script does). `vite build` needs `NODE_OPTIONS=--max-old-
   `parseConditions` from `data-table/filter-model`, `RepostFields` and `LedgerMergeFields` behind `lazy`): entry 2459 to
   1974 KB raw, 740 to 589 KB gzip. (2) `index.html` starts the four requests that need no user id (permissions, accounting
   framework, assistant and inbox badges) as fetch preloads beside the bundle for a device that has signed in before
-  (`erp2.login.identifier`): they start at 250 ms instead of 1.1 s and are used once, not twice. (3) `rebrand` copies only what
+  (`erp2.login.identifier`): they start at 250 ms instead of 1.1 s and are used once, not twice. Since 24/12 the same list holds
+  `features`, `work/badge` and the preferences of the person signed in last (`erp2.lastUserId`, kept by the features provider;
+  the address matches only for that person), and `public/brand` is fetched by `index.html` itself and handed to
+  `refreshBrand` (`window.__erp2Brand`): a preload cannot say `cache: no-cache` without cookies. (3) `rebrand` copies only what
   changes (was two arrays per node). (4) `prefetchRouteModules` uses the memoized `matchRouteTree`. (5) `company-day.ts` builds
   its `Intl.DateTimeFormat` on first use. (6) `vite.config.ts` memoizes react-router's `compilePath` (pure; it ran for every
   route on every address change). Guard: `tests/project/startup-load.test.ts`.

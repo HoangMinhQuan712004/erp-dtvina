@@ -1053,7 +1053,7 @@ export function InvoiceShortSale(props: InvoiceShortSaleProps): ReactElement {
         Boolean(foreignCode && props.baseTotal) && {
           key: 'baseTotal',
           label: t('accounting.invoiceFx.baseTotal'),
-          value: `${money(props.baseTotal)} VND`,
+          value: `${money(props.baseTotal)} ${t('purchasingScreens.currency')}`,
         },
         split && {
           key: 'total',

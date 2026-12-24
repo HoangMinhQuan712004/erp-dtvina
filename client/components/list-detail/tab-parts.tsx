@@ -101,7 +101,10 @@ export function SaveBar({
   status,
   start,
   end,
+  row = false,
 }: {
+  /** From `md` the status stands beside the title, one row (mock `mo-vt-3-rieng-luu`). */
+  readonly row?: boolean;
   readonly title: ReactNode;
   /** Such as "3 module đã đổi", a button that opens the review. */
   readonly status?: ReactNode;
@@ -119,7 +122,12 @@ export function SaveBar({
       aria-label={typeof title === 'string' ? title : undefined}
       className='z-10 mx-3 mb-3 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border bg-popover py-2 pr-2 pl-3 text-popover-foreground shadow-md max-md:sticky max-md:bottom-[max(0.75rem,env(safe-area-inset-bottom))] md:mx-5'
     >
-      <div className='flex min-w-0 flex-col items-start'>
+      <div
+        className={cn(
+          'flex min-w-0 flex-col items-start',
+          row && 'md:flex-1 md:flex-row md:items-center md:gap-3',
+        )}
+      >
         <span className='truncate text-sm font-medium'>{title}</span>
         {status ? (
           <span className='text-xs text-muted-foreground tabular-nums'>

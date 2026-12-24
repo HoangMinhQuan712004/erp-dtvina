@@ -17,9 +17,7 @@ export const CONSUMPTION_PATH = '/manufacturing/consumptions';
 export type PaperKind = 'transfer' | 'additional' | 'return' | 'entry';
 
 export type PaperType =
-  | typeof TRANSFER_KEY
-  | typeof ENTRY_KEY
-  | typeof CONSUMPTION_KEY;
+  typeof TRANSFER_KEY | typeof ENTRY_KEY | typeof CONSUMPTION_KEY;
 
 export const PAPER_PATH: Record<PaperType, string> = {
   [TRANSFER_KEY]: TRANSFER_PATH,

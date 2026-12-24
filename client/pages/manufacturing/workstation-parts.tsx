@@ -41,7 +41,11 @@ export function useOperationHead(
   bundle: RecordPageBundle | undefined,
 ): CatalogHead {
   const short = useFeatureOff('fullEntry');
-  const cards = useStationCards(textOf(bundle?.record.id), short, 'operationId');
+  const cards = useStationCards(
+    textOf(bundle?.record.id),
+    short,
+    'operationId',
+  );
   return short
     ? { counts: cards ? { work: cards.length } : undefined }
     : { hiddenTabs: ['work'] };

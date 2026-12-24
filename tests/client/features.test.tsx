@@ -82,6 +82,18 @@ describe('routes of parts switched off', () => {
     });
   });
 
+  it('leave with a switched-off part its own report too: no comparison of quotations nobody enters', () => {
+    const names = (list: readonly AppClientRegisteredRoute[]): string[] =>
+      list.flatMap((route) => [
+        route.name ?? '',
+        ...names(route.children ?? []),
+      ]);
+    expect(names(openRoutes(tree, []))).toContain('purchasingReportComparison');
+    expect(names(openRoutes(tree, ['quotations']))).not.toContain(
+      'purchasingReportComparison',
+    );
+  });
+
   it('offer no page of a subsystem off in Ctrl+K, its redirecting home included', () => {
     const pages = palettePages(
       openRoutes(tree, ['accounting']),

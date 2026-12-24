@@ -2,13 +2,14 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import { Check, ShieldCheck } from 'lucide-react';
+import { Check, type LucideIcon } from 'lucide-react';
 import { cn } from 'cn';
 
 import { IconTile } from '#components/icon-tile';
 import { FormDialog, OverlayFooter } from '#components/overlay';
 import { OverlayHeader } from '#components/overlay/overlay-header';
-import { toneOf, type Tone } from '#components/tone';
+import type { Tone } from '#components/tone';
+import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 
 import { ROLES_PATH, useTitle } from '../data.js';
@@ -18,9 +19,11 @@ import { useWord } from './look.js';
 export default function AddRoleDialog({
   roles,
   bars,
+  look,
   onClose,
 }: {
   readonly roles: readonly RoleSummary[];
+  readonly look: (role: RoleSummary) => readonly [LucideIcon, Tone];
   readonly bars: (role: RoleSummary) => ReactNode;
   readonly onClose: () => void;
 }): ReactElement {
@@ -34,7 +37,8 @@ export default function AddRoleDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
-  const create = async () => {
+  /** `from` is the role to copy; null starts from nothing. */
+  const create = async (from: string | null) => {
     if (!name.trim()) {
       setError(word('add.nameMissing'));
       return;
@@ -50,7 +54,7 @@ export default function AddRoleDialog({
         json: {
           key,
           title: name.trim(),
-          ...(like ? { copyFrom: like } : {}),
+          ...(from ? { copyFrom: from } : {}),
         },
       });
       toaster.show({ type: 'success', title: word('add.done') });
@@ -66,6 +70,7 @@ export default function AddRoleDialog({
       open
       onClose={onClose}
       busy={busy}
+      size='xl'
       header={<OverlayHeader title={word('add.title')} />}
       footer={
         <OverlayFooter
@@ -73,9 +78,19 @@ export default function AddRoleDialog({
           cleanText=''
           primary={{
             label: word('add.create'),
-            onClick: () => void create(),
+            onClick: () => void create(like),
             busy,
           }}
+          extra={
+            <Button
+              variant='link'
+              className='h-auto justify-start p-0'
+              disabled={busy}
+              onClick={() => void create(null)}
+            >
+              {word('add.blank')}
+            </Button>
+          }
         />
       }
     >
@@ -93,7 +108,10 @@ export default function AddRoleDialog({
           <span className='text-13 font-semibold text-muted-foreground'>
             {word('add.like')}
           </span>
-          <div role='radiogroup' className='grid gap-2 sm:grid-cols-2'>
+          <div
+            role='radiogroup'
+            className='grid gap-2 sm:grid-cols-2 lg:grid-cols-3'
+          >
             {roles.map((role) => (
               <button
                 key={role.key}
@@ -108,8 +126,8 @@ export default function AddRoleDialog({
               >
                 <span className='flex items-center gap-2'>
                   <IconTile
-                    icon={ShieldCheck}
-                    tone={(role.tone as Tone | null) ?? toneOf(role.key)}
+                    icon={look(role)[0]}
+                    tone={look(role)[1]}
                     size={32}
                   />
                   <span className='flex-1 text-14 font-semibold'>
@@ -123,7 +141,6 @@ export default function AddRoleDialog({
               </button>
             ))}
           </div>
-          <p className='text-13 text-muted-foreground'>{word('add.blank')}</p>
         </div>
         {error ? (
           <p role='alert' className='text-13 text-destructive'>

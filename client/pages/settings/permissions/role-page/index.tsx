@@ -10,17 +10,14 @@ import {
   ChevronLeft,
   Copy,
   Ellipsis,
-  Lock,
   Pencil,
   Plus,
-  ShieldCheck,
   Trash2,
 } from 'lucide-react';
 
 import { CellSaveBar } from '#components/cell-edit/index';
 import { IconTile } from '#components/icon-tile';
 import { DetailTabs } from '#components/list-detail';
-import { toneOf, type Tone } from '#components/tone';
 import { Button } from '#components/ui/button';
 import {
   DropdownMenu,
@@ -43,6 +40,8 @@ import {
   bodyOf,
   changeCount,
   COLUMNS,
+  LEVELS,
+  subsystemOf,
   commonScope,
   EMPTY,
   levelOf,
@@ -54,7 +53,7 @@ import {
   type Draft,
   type Levels,
 } from './model.js';
-import { useWord } from './look.js';
+import { roleLook, useWord } from './look.js';
 import {
   ApprovalCard,
   AssistantCard,
@@ -296,6 +295,14 @@ export default function RolePage({
     }
   };
 
+  const look = roleLook(role, columns, (column) => {
+    const side = column === 'collect' || column === 'pay';
+    const state = saved.subsystems[subsystemOf(column)];
+    if (!state || (side && !state.sides?.includes(column))) return 0;
+    const level = state.level === 'custom' ? state.base : state.level;
+    return Math.max(0, LEVELS.indexOf(level));
+  });
+
   return (
     <div className='flex h-full min-h-0 flex-col overflow-y-auto'>
       <div className='grid gap-3 px-3 pt-4 md:px-5'>
@@ -309,12 +316,8 @@ export default function RolePage({
             <ChevronLeft aria-hidden />
           </Button>
           <IconTile
-            icon={role.unrestricted ? Lock : ShieldCheck}
-            tone={
-              role.unrestricted
-                ? 'slate'
-                : ((role.tone as Tone | null) ?? toneOf(role.key))
-            }
+            icon={look[0]}
+            tone={look[1]}
             size={48}
           />
           <h1 className='min-w-0 truncate text-20 font-semibold'>{name}</h1>
@@ -323,6 +326,7 @@ export default function RolePage({
               variant='ghost'
               size='icon'
               aria-label={word('rename')}
+              className='max-sm:hidden'
               onClick={() => setEditing(true)}
             >
               <Pencil aria-hidden />
@@ -332,6 +336,7 @@ export default function RolePage({
             {canAssign && !role.unrestricted && role.key !== 'member' ? (
               <Button
                 variant='outline'
+                className='max-sm:hidden'
                 onClick={() => go({ tab: 'people', add: '1' })}
               >
                 <Plus aria-hidden />
@@ -353,6 +358,15 @@ export default function RolePage({
                   <Ellipsis aria-hidden />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align='end'>
+                  {!locked ? (
+                    <DropdownMenuItem
+                      className='sm:hidden'
+                      onClick={() => setEditing(true)}
+                    >
+                      <Pencil aria-hidden />
+                      {word('rename')}
+                    </DropdownMenuItem>
+                  ) : null}
                   {canCreate && !role.unrestricted ? (
                     <DropdownMenuItem
                       onClick={() =>
@@ -537,6 +551,7 @@ export default function RolePage({
             }
           />
           <CellSaveBar
+            row
             count={changeCount(draft)}
             detail={
               <ChangeSummary

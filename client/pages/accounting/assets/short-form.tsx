@@ -15,6 +15,7 @@ import {
 } from 'react';
 
 import { DatePicker } from '#components/date-picker';
+import { cn } from 'cn';
 import { useFeatureOff } from '#lib/features';
 import { useSubmitStep } from '#components/approval/submit-actions';
 import { DocBar, DocField } from '#components/document-form';
@@ -45,7 +46,10 @@ export function ShortAssetForm({
   refs,
   people,
   units,
+  pictureFirst = false,
 }: {
+  /** A saved draft stands as the card's view does: the picture at the left, over the fields on a phone. */
+  readonly pictureFirst?: boolean;
   readonly description: DocumentTypeDescription;
   readonly values: Readonly<Record<string, string>>;
   readonly set: (name: string, value: string) => void;
@@ -96,7 +100,12 @@ export function ShortAssetForm({
     <div
       onKeyDown={onKeyDown}
       data-slot='asset-short-form'
-      className='grid gap-5 sm:grid-cols-[minmax(0,1fr)_18rem]'
+      className={cn(
+        'grid content-start gap-5',
+        pictureFirst
+          ? 'sm:grid-cols-[18rem_minmax(0,1fr)]'
+          : 'sm:grid-cols-[minmax(0,1fr)_18rem]',
+      )}
     >
       <div className='grid min-w-0 content-start gap-4'>
         {failure ? (
@@ -183,7 +192,10 @@ export function ShortAssetForm({
       {field('image') ? (
         <div
           data-doc-field='image'
-          className='flex min-w-0 flex-col gap-2 rounded-xl border p-3'
+          className={cn(
+            'flex min-w-0 flex-col gap-2 rounded-xl border p-3',
+            pictureFirst && 'order-first',
+          )}
           onDragOver={(event: DragEvent) => event.preventDefault()}
           onDrop={(event: DragEvent) => {
             event.preventDefault();
@@ -298,6 +310,7 @@ export function ShortAssetDraft({
         set={set}
         problems={problems}
         idPrefix={idPrefix}
+        pictureFirst
         refs={refs}
         people={people}
         units={units}

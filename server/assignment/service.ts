@@ -462,6 +462,17 @@ export class AssignmentService implements WorkGate {
     ]);
   }
 
+  /**
+   * Whether work already with this person stays theirs: they may be given it, or they share the queue out and took it
+   * themselves ("Tự làm" by a head or an administrator who does not hold the role).
+   */
+  private keeps(snapshot: OrgSnapshot, unitId: string, userId: string) {
+    return (
+      this.assignable(snapshot, unitId).has(userId) ||
+      dispatchersOf(snapshot, unitId).includes(userId)
+    );
+  }
+
   declaredSteps(sourceType?: string): DeclaredStep[] {
     const { registry } = this.deps;
     const result = new Map<string, DeclaredStep>();
@@ -1157,8 +1168,13 @@ export class AssignmentService implements WorkGate {
       due: item.dueAt ? formatTime(item.dueAt, notifier.locale) : '',
       actor: extra.actorName ?? '',
     };
+    const inbox =
+      kind === 'queued' || kind === 'assigned'
+        ? await this.inboxWords(change, item, kind, variables)
+        : undefined;
     for (const userId of people)
       change.notices.push({
+        ...(inbox ? { inbox } : {}),
         // "The goods are here" is said once in the life of an item, whoever it has passed to meanwhile.
         key: `work:${item.id}:${kind === 'supplied' ? 0 : item.seq}:${kind}:${userId}`,
         kind,
@@ -1167,6 +1183,65 @@ export class AssignmentService implements WorkGate {
         path: `/inbox?workItem=${encodeURIComponent(item.id)}`,
         itemId: item.id,
       });
+  }
+
+  /**
+   * "Nhận hàng từ Nhựa Đại Phát" and "Hạt nhựa PP và 1 mặt hàng nữa, DMH-…": the act and the other party, then the
+   * goods. Nothing when the source names no party and no goods: the template's words stay.
+   */
+  private async inboxWords(
+    change: Change,
+    item: WorkItem,
+    kind: 'queued' | 'assigned',
+    variables: { readonly number: string; readonly unit: string },
+  ): Promise<{ title: string; body: string } | undefined> {
+    const source = this.deps.registry.get(item.sourceType);
+    const columns = ['customerName', 'supplierName'].filter(
+      (field) => source && field in source.fields,
+    );
+    const row =
+      source && columns.length
+        ? await change.tx.query
+            .selectFrom(source.collection)
+            .select(columns)
+            .where('id', '=', item.sourceId)
+            .executeTakeFirst<Record<string, unknown>>()
+        : undefined;
+    const party = columns
+      .map((field) => row?.[field])
+      .find((value) => typeof value === 'string' && value) as
+      string | undefined;
+    const step = this.declaredSteps().find((entry) => entry.id === item.stepId);
+    const whole = step
+      ? (await step.measure(change.tx, [item.sourceId], this.measures)).get(
+          item.sourceId,
+        )
+      : undefined;
+    const lines = whole
+      ? this.restrict(whole, item.lineIds).lines.filter((line) => line.left > 0)
+      : [];
+    if (!party && !lines.length) return undefined;
+    const t = await this.deps.notifier.plainTranslator();
+    const act = t(`assignment.acts.${item.targetType}`, {
+      defaultValue: '',
+    });
+    if (!act) return undefined;
+    const goods = !lines.length
+      ? ''
+      : lines.length === 1
+        ? lines[0].name
+        : t('assignment.acts.more', {
+            name: lines[0].name,
+            count: String(lines.length - 1),
+          });
+    const where =
+      kind === 'queued' && variables.unit
+        ? t('assignment.acts.waiting', { unit: variables.unit })
+        : variables.number;
+    return {
+      title: `${act} ${party ?? variables.number}`,
+      body: [goods, where].filter(Boolean).join(', '),
+    };
   }
 
   /** The person's name for a notice, from the users service; the id when unknown. */
@@ -1283,18 +1358,23 @@ export class AssignmentService implements WorkGate {
    * rảnh thì nhận queue it, Luôn giao một người gives it to that person (or their delegate). A queue that cannot give it
    * to anyone leaves it to its dispatchers. A role's queue takes the way declared for the module.
    */
-  private async route(
-    change: Change,
-    item: WorkItem,
-    unitId: string,
-  ): Promise<{ how: string; to: string | null }> {
-    const intake = isRoleQueue(unitId)
+  /** How the queue the work sits in receives it: the module's receiver for a role's queue, else the unit's intake. */
+  private async intakeFor(change: Change, item: WorkItem, unitId: string) {
+    return isRoleQueue(unitId)
       ? (await readReceivers(change.tx)).find(
           (receiver) =>
             receiver.docType === item.targetType &&
             roleQueue(receiver.roleKey) === unitId,
         )
       : intakeOf(change.snapshot, unitId);
+  }
+
+  private async route(
+    change: Change,
+    item: WorkItem,
+    unitId: string,
+  ): Promise<{ how: string; to: string | null }> {
+    const intake = await this.intakeFor(change, item, unitId);
     if (intake?.mode === 'pool') {
       await this.enqueue(change, item, unitId, 'pool');
       return { how: 'pool', to: null };
@@ -1598,12 +1678,7 @@ export class AssignmentService implements WorkGate {
     const person = item.assigneeId ?? item.doneById;
     item.doneAt = null;
     item.doneById = null;
-    if (
-      person &&
-      unit &&
-      (unit === held ||
-        this.assignable(change.snapshot, unit).has(person))
-    )
+    if (person && unit && this.keeps(change.snapshot, unit, person))
       await this.give(change, item, unit, person);
     else if (unit) {
       item.assigneeId = null;
@@ -1967,6 +2042,19 @@ export class AssignmentService implements WorkGate {
       (item) =>
         item.status !== 'cancelled' && this.takes(snapshot, userId, item),
     );
+  }
+
+  async holdsOpen(
+    userId: string,
+    source: { readonly type: string; readonly id: string },
+    target: string,
+  ): Promise<boolean> {
+    const items = (
+      await this.itemsOf(this.database.connection(), source, target)
+    ).filter((item) => OPEN.includes(item.status));
+    if (!items.length) return false;
+    const snapshot = await this.snapshot();
+    return items.some((item) => this.takes(snapshot, userId, item));
   }
 
   async itemLines(
@@ -3403,7 +3491,7 @@ export class AssignmentService implements WorkGate {
       const unit = pair.holderUnitId;
       if (!unit) return false;
       if (disabled.has(String(pair.assigneeId))) return true;
-      return !this.assignable(snapshot, unit).has(String(pair.assigneeId));
+      return !this.keeps(snapshot, unit, String(pair.assigneeId));
     });
     let moved = 0;
     for (const pair of gone) {
@@ -3425,7 +3513,15 @@ export class AssignmentService implements WorkGate {
               item.assigneeId !== pair.assigneeId
             )
               return 0;
-            await this.enqueue(change, item, item.holderUnitId!, 'dispatch');
+            // A shared queue stays shared: whoever else holds the role takes it without waiting for a head.
+            const unit = item.holderUnitId!;
+            const intake = await this.intakeFor(change, item, unit);
+            await this.enqueue(
+              change,
+              item,
+              unit,
+              intake?.mode === 'pool' ? 'pool' : 'dispatch',
+            );
             await this.save(change, item);
             await this.record(change, item, 'work.requeue', {
               from: { userId: pair.assigneeId },

@@ -4,7 +4,7 @@
  * other, and what follows. Across on a wide box, downwards on a narrow one. A flow without a diagram reads as a line.
  */
 import { useTranslation } from '@nocobase/i18n/client';
-import { ArrowDown, ArrowRight, GitBranch } from 'lucide-react';
+import { ArrowRight, GitBranch } from 'lucide-react';
 import { Fragment, type ReactElement, type ReactNode } from 'react';
 import { cn } from 'cn';
 
@@ -15,7 +15,6 @@ import {
   type RouteGraph,
   type TakenRoute,
 } from './road-branches.js';
-import { fieldLabel } from './field-label.js';
 import { formatValue } from './model.js';
 import { formatMoney, isMoneyField } from './money.js';
 import { STEP_CARD, STEP_WORD, type StepState } from './step-state.js';
@@ -70,7 +69,10 @@ export function RoadDiagram({
   readonly end: RoadCard | null;
 }): ReactElement {
   const { t, i18n } = useTranslation();
-  const { fieldOf, branchName } = useBranchNames(type, graph);
+  const { fieldOf, fieldNameOf, fieldTitle, branchName } = useBranchNames(
+    type,
+    graph,
+  );
   const nodes = new Map((graph?.nodes ?? []).map((node) => [node.id, node]));
   /** The step titles from a node up to a join, every branch of what forks inside. */
   const titles = (from: string | undefined, stop: string | undefined) => {
@@ -164,12 +166,17 @@ export function RoadDiagram({
   if (end) push({ kind: 'card', cards: [end] });
   else if (via) push({ kind: 'card', cards: [] });
 
+  const passedBy = (column: Drawn) =>
+    column.kind === 'fork' ||
+    column.cards.every((card) => card.state === 'done');
+
   const value = (node: Node): string => {
     const field = fieldOf(node);
-    const held = node.rule?.field
-      ? route?.values?.[node.rule.field]
-      : undefined;
+    const name = fieldNameOf(node);
+    const held = name ? route?.values?.[name] : undefined;
     if (held === undefined || held === null || held === '') return '';
+    if (typeof held === 'string' && graph?.names?.[held])
+      return graph.names[held];
     return field && isMoneyField(field) && Number.isFinite(Number(held))
       ? formatMoney(Number(held), i18n.language)
       : formatValue(held, field?.type ?? '', i18n.language, t);
@@ -186,16 +193,25 @@ export function RoadDiagram({
               <li
                 aria-hidden={column.via ? undefined : true}
                 className={cn(
-                  'flex shrink-0 items-center justify-center gap-1 text-muted-foreground @2xl:h-24 @2xl:flex-col @2xl:px-0.5',
+                  // Downwards a line joins the cards (dv-q12), across an arrow does.
+                  'flex shrink-0 items-center gap-2 ps-7 text-muted-foreground @2xl:h-24 @2xl:flex-col @2xl:justify-center @2xl:gap-1 @2xl:px-0.5',
                   column.via ? '@2xl:px-1.5' : '@2xl:min-w-6',
                 )}
               >
+                <span
+                  aria-hidden
+                  data-slot='road-line'
+                  className={cn(
+                    'w-0.5 @2xl:hidden',
+                    column.via ? 'h-7' : 'h-3',
+                    passedBy(columns[at - 1]) ? 'bg-tone-green' : 'bg-border',
+                  )}
+                />
                 {column.via ? (
-                  <span className='text-center text-xs font-semibold whitespace-nowrap text-foreground'>
+                  <span className='text-xs font-semibold text-foreground @2xl:text-center @2xl:whitespace-nowrap'>
                     {column.via}
                   </span>
                 ) : null}
-                <ArrowDown className='size-4 @2xl:hidden' />
                 <ArrowRight className='hidden size-4 @2xl:block' />
               </li>
             ) : null}
@@ -207,9 +223,11 @@ export function RoadDiagram({
                 >
                   <span className='flex items-center gap-2 text-[0.8125rem] font-semibold text-tone-violet-foreground'>
                     <GitBranch className='size-4 shrink-0' />
-                    {fieldOf(column.fork.node)
+                    {fieldTitle(fieldNameOf(column.fork.node) ?? '')
                       ? t('luongDuyet.fork.by', {
-                          field: fieldLabel(fieldOf(column.fork.node)!, t),
+                          field: fieldTitle(
+                            fieldNameOf(column.fork.node)!,
+                          ).toLocaleLowerCase(i18n.language),
                         })
                       : t('luongDuyet.fork.condition')}
                   </span>
@@ -247,11 +265,11 @@ function Box({ card }: { readonly card: RoadCard }): ReactElement {
       data-slot='road-card'
       data-state={card.state}
       className={cn(
-        'grid min-h-24 content-start gap-1 rounded-xl border p-3',
+        'grid min-h-24 grid-cols-[auto_minmax(0,1fr)] content-center items-center gap-y-1 rounded-xl border p-3 @2xl:content-start',
         STEP_CARD[card.state],
       )}
     >
-      <span className='flex flex-wrap items-baseline justify-between gap-x-2 text-[0.8125rem]'>
+      <span className='col-start-2 flex flex-wrap items-baseline justify-between gap-x-2 text-[0.8125rem] @2xl:col-span-2 @2xl:col-start-1'>
         <span className='text-muted-foreground'>{card.label}</span>
         {card.word ? (
           <span className={cn('font-semibold', STEP_WORD[card.state])}>
@@ -259,12 +277,22 @@ function Box({ card }: { readonly card: RoadCard }): ReactElement {
           </span>
         ) : null}
       </span>
-      <span className='flex min-w-0 items-center gap-2 text-sm font-semibold'>
-        {card.lead}
-        <span className='min-w-0 break-words'>{card.name}</span>
+      {card.lead ? (
+        // Downwards the face stands beside the whole card, across beside the name.
+        <span className='col-start-1 row-span-3 row-start-1 me-2.5 self-center @2xl:row-span-1 @2xl:row-start-2 @2xl:me-2'>
+          {card.lead}
+        </span>
+      ) : null}
+      <span
+        className={cn(
+          'col-start-2 min-w-0 text-sm font-semibold break-words',
+          !card.lead && '@2xl:col-span-2 @2xl:col-start-1',
+        )}
+      >
+        {card.name}
       </span>
       {card.note ? (
-        <span className='text-[0.8125rem] leading-4 text-muted-foreground'>
+        <span className='col-start-2 text-[0.8125rem] leading-4 text-muted-foreground @2xl:col-span-2 @2xl:col-start-1'>
           {card.note}
         </span>
       ) : null}

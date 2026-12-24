@@ -1,3 +1,4 @@
+import { APP_NAMESPACE } from './audit.js';
 import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication/server';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import {
@@ -226,7 +227,12 @@ export default class NotificationSettingsProvider extends ServiceProvider<Applic
     const spec: ScenarioSpec = {
       id: INVITATION,
       group: 'account',
-      category: view.category,
+      // The plugin's own category is the bare English word "Account".
+      category: {
+        ns: APP_NAMESPACE,
+        key: 'notificationSettings.invitationCategory',
+        defaultValue: 'Account',
+      },
       name: view.name,
       trigger: view.trigger,
       recipients: view.recipients,

@@ -432,14 +432,10 @@ export const FEATURES: readonly FeatureDefinition[] = [
         fields: ['totalAmount'],
         lines: { items: ['rate', 'amount'] },
       },
+      // The machines' hours and the material already consumed stay, for the price group: the strip under the lines of an
+      // entry adds its own material, that consumption, the hours and the extra costs up to the value the stock came in at.
       manufactureEntry: {
-        fields: [
-          'rate',
-          'totalOutgoingValue',
-          'totalAdditionalCosts',
-          'operatingCost',
-          'consumptionValue',
-        ],
+        fields: ['rate', 'totalOutgoingValue', 'totalAdditionalCosts'],
         lines: { costs: ['expenseAccountId'] },
       },
       jobCard: { fields: ['hourRate'] },
@@ -568,7 +564,10 @@ export const FEATURES: readonly FeatureDefinition[] = [
       'purchasing/rfqs',
       'purchasing/quotations',
       'purchasing/requests/*/createRfq',
+      'purchasing/reports/quotationComparison',
     ],
+    // The report compares nothing while there are no quotations: its page and its row go with them.
+    routes: ['purchasingReportComparison'],
     permissions: [],
     settingsGroups: [],
     jobs: [],
@@ -1577,9 +1576,6 @@ export const FEATURES: readonly FeatureDefinition[] = [
           'city',
         ],
       },
-      location: {
-        fields: ['parentLocation', 'isGroup'],
-      },
       uom: { fields: ['symbol', 'description'] },
       workOrder: {
         fields: [
@@ -1656,7 +1652,6 @@ export const FEATURES: readonly FeatureDefinition[] = [
         // With the short forms a BOM always has its diagram of operations.
         'enableOperationsAndJobCards',
         'backflushRawMaterialsBasedOn',
-        'materialConsumption',
         'validateComponentsQuantitiesPerBom',
       ],
     },

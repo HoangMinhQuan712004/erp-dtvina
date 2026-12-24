@@ -151,7 +151,7 @@ export function MachineCards({
       case 'machine':
         return (
           <>
-            <span className='flex items-center gap-3'>
+            <span className='flex min-w-44 items-center gap-3'>
               <span className='grid size-10 shrink-0 place-content-center rounded-lg bg-muted text-primary'>
                 <Cog aria-hidden className='size-5' />
               </span>
@@ -248,8 +248,8 @@ export function MachineCards({
             <span
               className={
                 draft
-                  ? 'rounded-md bg-tone-amber-surface px-2 py-1 text-13 text-tone-amber-foreground'
-                  : 'rounded-md bg-muted px-2 py-1 text-13'
+                  ? 'whitespace-nowrap rounded-md bg-tone-amber-surface px-2 py-1 text-13 text-tone-amber-foreground'
+                  : 'whitespace-nowrap rounded-md bg-muted px-2 py-1 text-13'
               }
             >
               {t(
@@ -276,7 +276,8 @@ export function MachineCards({
                 {columns.map((column) => (
                   <th
                     key={column}
-                    className='border-r border-(--table-column-line) px-3 text-left font-semibold last:border-r-0'
+                    // The machine's name and its place stay on one line while the table has room.
+                    className={`border-r border-(--table-column-line) px-3 text-left font-semibold last:border-r-0 ${column === 'machine' ? 'w-60' : column === 'location' ? 'w-52' : ''}`}
                   >
                     {t(`receiptShort.cards.${column}`)}
                   </th>

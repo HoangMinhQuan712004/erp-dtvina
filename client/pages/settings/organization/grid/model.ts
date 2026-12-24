@@ -9,8 +9,7 @@ import {
 } from 'lucide-react';
 import { createContext, useContext } from 'react';
 
-import type { IdentityTone } from '#components/tone';
-import { unitToneOf } from '#components/unit-tone';
+import { IDENTITY_TONES, type Tone } from '#components/tone';
 
 import {
   companyTop,
@@ -32,20 +31,40 @@ export function unitIcon(title: string): LucideIcon {
   return Building2Icon;
 }
 
+/** The module a department works in, by the word in its name; `null` for one that names none. */
+function moduleTone(title: string): Tone | null {
+  const name = fold(title);
+  if (/giam doc|director|board/u.test(name)) return 'violet';
+  if (/kinh doanh|ban hang|sales/u.test(name)) return 'orange';
+  if (/mua|purchas/u.test(name)) return 'blue';
+  if (/kho|warehouse/u.test(name)) return 'teal';
+  if (/san xuat|xuong|production/u.test(name)) return 'amber';
+  return null;
+}
+
+/** A team takes its department's colour; a department takes its own, else its module's, else the neutral one. */
 export function toneOfUnit(
   units: readonly GridUnit[],
   unitId: string,
-): IdentityTone {
+): Tone {
   const byId = new Map(units.map((unit) => [unit.id, unit]));
   // The departments of a company keep colours of their own; only teams take their department's.
   const top = companyTop(units)?.id;
-  return unitToneOf(
-    unitId,
-    (id) => {
-      const parent = byId.get(id)?.parentId;
-      return parent === top ? null : parent;
-    },
-    (id) => byId.get(id)?.tone,
+  const seen = new Set<string>([unitId]);
+  let root = unitId;
+  for (
+    let parent = byId.get(root)?.parentId;
+    parent && parent !== top && !seen.has(parent);
+    parent = byId.get(root)?.parentId
+  ) {
+    root = parent;
+    seen.add(parent);
+  }
+  const unit = byId.get(root);
+  return (
+    (IDENTITY_TONES.find((tone) => tone === unit?.tone) as Tone | undefined) ??
+    moduleTone(unit?.title ?? '') ??
+    'slate'
   );
 }
 

@@ -583,7 +583,7 @@ function OrderRecord({ id }: { readonly id: string }): ReactElement {
         tabs={[
           {
             value: 'info',
-            label: viewing
+            label: viewing || shortEntry
               ? t('shortForms.purchaseView.goods')
               : t('purchasingScreens.lines'),
             count:

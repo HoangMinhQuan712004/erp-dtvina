@@ -2,8 +2,16 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { ShoppingCart } from 'lucide-react';
 import { useEffect, type ReactElement, type ReactNode } from 'react';
+import { useNavigate } from 'react-router';
 
-import { DocBar, DocErrorStrip, DocLines, focusDocField, type DocError, type DocLineColumn } from '#components/document-form';
+import {
+  DocBar,
+  DocErrorStrip,
+  DocLines,
+  focusDocField,
+  type DocError,
+  type DocLineColumn,
+} from '#components/document-form';
 import {
   ShortFact,
   ShortFacts,
@@ -28,16 +36,18 @@ import { useIsMobile } from '#hooks/use-mobile';
 import { dayText } from '#lib/day-text';
 import { useFeatureOff } from '#lib/features';
 
+import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { DocControl } from '../../accounting/payments/doc-control.js';
 import { formatAmount, textOf } from '../../catalogs/form-model.js';
 import { fieldId } from '../../catalogs/noun.js';
 import { numberOf } from '../../purchasing/model.js';
 import { useCatalogRows } from '../../stock/catalog-rows.js';
 import { OperationEditor } from '../flow/editor.js';
-import { ItemPicture, Made } from '../short/parts.js';
+import { MadeHead, Made } from '../short/parts.js';
 import { useMayBuy, UsableNumber } from './buy.js';
 import type { WorkOrderFieldsProps } from './fields.js';
-import { WORK_ORDER_KEY } from './model.js';
+import { BOM_KEY, BOM_PATH } from '../bom/model.js';
+import { WORK_ORDER_KEY, WORK_ORDER_PATH } from './model.js';
 
 interface Material {
   readonly itemId: string;
@@ -77,9 +87,7 @@ export function canMake(
   const most = Math.min(
     ...materials
       .filter((row) => row.requiredStockQty > 0)
-      .map(
-        (row) => Math.max(0, row.usable) / (row.requiredStockQty / qty),
-      ),
+      .map((row) => Math.max(0, row.usable) / (row.requiredStockQty / qty)),
   );
   const scale = Number.isInteger(qty) ? 1 : 1000;
   return Math.floor(most * scale + 1e-6) / scale;
@@ -108,7 +116,9 @@ export function WorkOrderShortForm({
   const items = useCatalogRows('item');
   const warehouses = useCatalogRows('warehouse');
   const values = draft.values;
-  const byName = new Map(description.fields.map((field) => [field.name, field]));
+  const byName = new Map(
+    description.fields.map((field) => [field.name, field]),
+  );
   const figure = (value: number): string =>
     formatAmount(String(Math.round(value * 1000) / 1000), i18n.language);
   const set = (patch: Record<string, string>): void =>
@@ -126,10 +136,27 @@ export function WorkOrderShortForm({
       ? { expectedEndDate: values.expectedEndDate }
       : {}),
   });
-  const preview = useListData<{ data: Preview }>(
+  // The BOMs the item can be made by: approved and in use.
+  const bomFilter = JSON.stringify([
+    { field: 'itemId', op: 'eq', value: values.itemId ?? '' },
+    { field: 'status', op: 'eq', value: 'approved' },
+    { field: 'isActive', op: 'eq', value: true },
+  ]);
+  const boms = useListData<{
+    data: { items: readonly { id: string; number?: string }[] };
+  }>(`documents/bom/records?filter=${encodeURIComponent(bomFilter)}&limit=30`, {
+    active: Boolean(values.itemId),
+  }).data?.data.items;
+  // An item with no BOM is not asked about (the server refuses it): the screen says so and offers to write one.
+  const noBom = Boolean(values.itemId) && !values.bomId && boms?.length === 0;
+  const asked = useListData<{ data: Preview }>(
     `manufacturing/workOrders/preview?${query}`,
-    { active: Boolean(values.itemId), keepPreviousData: true },
+    {
+      active: Boolean(values.itemId) && Boolean(values.bomId || boms?.length),
+      keepPreviousData: true,
+    },
   ).data?.data;
+  const preview = noBom ? undefined : asked;
   const materials = values.itemId ? (preview?.materials ?? []) : [];
   // What is left to buy for a saved order: what was already asked for it is the server's to know.
   const toBuy = useListData<{
@@ -153,18 +180,23 @@ export function WorkOrderShortForm({
   const most = canMake(materials, qty);
   const unit = uoms.name(values.uomId || preview?.uomId || '');
 
-  // The BOMs the item can be made by: approved and in use.
-  const bomFilter = JSON.stringify([
-    { field: 'itemId', op: 'eq', value: values.itemId ?? '' },
-    { field: 'status', op: 'eq', value: 'approved' },
-    { field: 'isActive', op: 'eq', value: true },
-  ]);
-  const boms = useListData<{
-    data: { items: readonly { id: string; number?: string }[] };
-  }>(`documents/bom/records?filter=${encodeURIComponent(bomFilter)}&limit=30`, {
-    active: Boolean(values.itemId),
-  }).data?.data.items;
   const bomId = values.bomId || preview?.bomId || '';
+
+  const navigate = useNavigate();
+  const mayWriteBom = useDocumentCan(BOM_KEY, 'create').can;
+  /** What was typed is carried in the address: the BOM's page comes back to it once the BOM is confirmed. */
+  const writeBom = (): void => {
+    const back = orderId
+      ? `${WORK_ORDER_PATH}/${encodeURIComponent(orderId)}`
+      : `${WORK_ORDER_PATH}/new?${new URLSearchParams({
+          itemId: values.itemId ?? '',
+          ...(qty > 0 ? { qty: String(qty) } : {}),
+        })}`;
+    const to = `${BOM_PATH}/new?${new URLSearchParams({ itemId: values.itemId ?? '', back })}`;
+    // Nothing is left to lose, so no "leave?" question stands in the way.
+    bar?.onDiscard?.();
+    setTimeout(() => void navigate(to));
+  };
 
   // The person starts in "Làm ra".
   useEffect(() => {
@@ -176,15 +208,13 @@ export function WorkOrderShortForm({
     return () => clearTimeout(timer);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const errors: DocError[] = Object.entries(problems).map(
-    ([path, message]) => {
-      const field = byName.get(path);
-      return {
-        field: path,
-        label: field ? `${t(field.title)}: ${message}` : message,
-      };
-    },
-  );
+  const errors: DocError[] = Object.entries(problems).map(([path, message]) => {
+    const field = byName.get(path);
+    return {
+      field: path,
+      label: field ? `${t(field.title)}: ${message}` : message,
+    };
+  });
 
   const control = (name: string, label: string): ReactNode => {
     const field = byName.get(name);
@@ -234,7 +264,12 @@ export function WorkOrderShortForm({
       // A phone cell names its own three figures.
       cardBare: phone,
     },
-    { key: 'uom', header: full('columns.uom'), role: 'text', width: SHORT_WIDTH.uom },
+    {
+      key: 'uom',
+      header: full('columns.uom'),
+      role: 'text',
+      width: SHORT_WIDTH.uom,
+    },
     ...(noStock
       ? []
       : [
@@ -246,19 +281,16 @@ export function WorkOrderShortForm({
           },
           {
             key: 'warehouse',
-            header: text('from'),
+            header: t('manufacturingShort.bom.takeFrom'),
             role: 'text' as const,
             width: SHORT_WIDTH.own,
           },
         ]),
-          ...(mayBuy
-            ? [{ key: 'buy', header: '', role: 'text' as const, width: '8.5rem' }]
-            : []),
+    ...(mayBuy
+      ? [{ key: 'buy', header: '', role: 'text' as const, width: '8.5rem' }]
+      : []),
   ];
-  const cell = (
-    row: Material,
-    column: DocLineColumn,
-  ): ReactNode => {
+  const cell = (row: Material, column: DocLineColumn): ReactNode => {
     switch (column.key) {
       case 'item':
         return (
@@ -272,13 +304,20 @@ export function WorkOrderShortForm({
         if (phone) {
           // A phone card names each figure and says its unit, the three in one row.
           const unit = uoms.name(row.uomId);
-          const named = (label: string, value: ReactNode, tone = ''): ReactNode => (
+          const named = (
+            label: string,
+            value: ReactNode,
+            tone = '',
+          ): ReactNode => (
             <span className='grid min-w-0 content-start gap-0.5'>
               <span className='text-13 text-muted-foreground'>{label}</span>
               <span
                 className={`text-sm font-semibold whitespace-nowrap tabular-nums ${tone}`}
               >
-                {value} <span className='font-normal text-muted-foreground'>{unit}</span>
+                {value}{' '}
+                <span className='font-normal text-muted-foreground'>
+                  {unit}
+                </span>
               </span>
             </span>
           );
@@ -290,10 +329,16 @@ export function WorkOrderShortForm({
                 <UsableNumber
                   plain
                   label={figure(Math.max(0, row.usable))}
-                  title={!row.sourceWarehouseId ? row.itemName : text('usableAt', {
-                    item: row.itemName,
-                    warehouse: warehouses.name(row.sourceWarehouseId ?? ''),
-                  })}
+                  title={
+                    !row.sourceWarehouseId
+                      ? row.itemName
+                      : text('usableAt', {
+                          item: row.itemName,
+                          warehouse: warehouses.name(
+                            row.sourceWarehouseId ?? '',
+                          ),
+                        })
+                  }
                   query={{
                     item: row.itemId,
                     warehouse: row.sourceWarehouseId ?? '',
@@ -328,13 +373,21 @@ export function WorkOrderShortForm({
         return (
           <span data-mfg-after data-short={lacking || undefined}>
             <span className='flex items-baseline justify-between gap-2'>
-              <span className='text-muted-foreground'>
+              <span className='flex items-baseline gap-1 text-muted-foreground'>
+                {/* Said with its word: a bare "0" beside a shortage reads as nothing at all. */}
+                <span>{text('onHand')}</span>
                 <UsableNumber
                   label={figure(Math.max(0, row.usable))}
-                  title={!row.sourceWarehouseId ? row.itemName : text('usableAt', {
-                    item: row.itemName,
-                    warehouse: warehouses.name(row.sourceWarehouseId ?? ''),
-                  })}
+                  title={
+                    !row.sourceWarehouseId
+                      ? row.itemName
+                      : text('usableAt', {
+                          item: row.itemName,
+                          warehouse: warehouses.name(
+                            row.sourceWarehouseId ?? '',
+                          ),
+                        })
+                  }
                   query={{
                     item: row.itemId,
                     warehouse: row.sourceWarehouseId ?? '',
@@ -406,41 +459,42 @@ export function WorkOrderShortForm({
       strip={<DocErrorStrip errors={errors} />}
       left={
         <>
-          <ItemPicture itemId={values.itemId ?? ''} />
-          <Made
-            label={text('made')}
-            required
-            field='itemId'
-            error={problems.itemId}
-          >
-            {byName.get('itemId') ? (
-              <DocControl
-                docType={WORK_ORDER_KEY}
-                field={byName.get('itemId')!}
-                id={fieldId(idPrefix, 'itemId')}
-                label={text('made')}
-                value={values.itemId ?? ''}
-                // Another item has other BOMs: the BOM is chosen again.
-                onChange={(next) => {
-                  set({ itemId: next, bomId: '', uomId: '' });
-                  if (next)
-                    setTimeout(
-                      () =>
-                        document
-                          .getElementById(fieldId(idPrefix, 'qty'))
-                          ?.focus(),
-                      50,
-                    );
-                }}
-                head={values}
-                refs={refs}
-                invalid={Boolean(problems.itemId)}
-                clearable={false}
-                placeholder={full('head.item')}
-                className='w-full min-w-0'
-              />
-            ) : null}
-          </Made>
+          <MadeHead itemId={values.itemId ?? ''}>
+            <Made
+              label={text('made')}
+              required
+              field='itemId'
+              error={problems.itemId}
+            >
+              {byName.get('itemId') ? (
+                <DocControl
+                  docType={WORK_ORDER_KEY}
+                  field={byName.get('itemId')!}
+                  id={fieldId(idPrefix, 'itemId')}
+                  label={text('made')}
+                  value={values.itemId ?? ''}
+                  // Another item has other BOMs: the BOM is chosen again.
+                  onChange={(next) => {
+                    set({ itemId: next, bomId: '', uomId: '' });
+                    if (next)
+                      setTimeout(
+                        () =>
+                          document
+                            .getElementById(fieldId(idPrefix, 'qty'))
+                            ?.focus(),
+                        50,
+                      );
+                  }}
+                  head={values}
+                  refs={refs}
+                  invalid={Boolean(problems.itemId)}
+                  clearable={false}
+                  placeholder={full('head.item')}
+                  className='w-full min-w-0'
+                />
+              ) : null}
+            </Made>
+          </MadeHead>
           <ShortAmount
             field='qty'
             label={text('qty')}
@@ -460,9 +514,31 @@ export function WorkOrderShortForm({
               }}
             />
           </ShortAmount>
+          {noBom ? (
+            <p data-mfg-enough>
+              <b>{text('noBom', { item: items.name(values.itemId ?? '') })}</b>
+              {mayWriteBom ? (
+                <Button
+                  type='button'
+                  variant='outline'
+                  size='sm'
+                  className='px-3 pointer-coarse:h-11'
+                  onClick={writeBom}
+                >
+                  {text('makeBom')}
+                </Button>
+              ) : null}
+            </p>
+          ) : null}
           {most !== null && !noStock ? (
             <p data-mfg-enough>
-              <b>{text('enough', { qty: figure(most), uom: unit })}</b>
+              <b>
+                {most > 0
+                  ? text('enough', { qty: figure(most), uom: unit })
+                  : text('enoughNone', {
+                      uom: unit.toLocaleLowerCase(i18n.language),
+                    })}
+              </b>
               {most > 0 ? (
                 <Button
                   type='button'
@@ -544,7 +620,9 @@ export function WorkOrderShortForm({
             }}
             onDiscard={bar.onDiscard}
             discardOnPhone
-            send={bar.send}
+            send={
+              noBom && bar.send ? { ...bar.send, disabled: true } : bar.send
+            }
             sendInline
             busy={bar.busy}
             primary={{
@@ -584,12 +662,20 @@ export function WorkOrderShortForm({
           shortCardColumns={phone ? ['need', 'buy'] : ['need', 'after', 'buy']}
           tableId={`documents.${WORK_ORDER_KEY}.items`}
           rows={rows}
-          columns={columns}
+          // A phone card names the unit beside each figure: with its own column there would be nothing else to open.
+          columns={
+            phone ? columns.filter((column) => column.key !== 'uom') : columns
+          }
           renderCell={cell}
           cellDeps={[t, i18n.language, uoms.rows, items.rows, warehouses.rows]}
           rowLabel={(_row, index) => full('rowLabel', { number: index + 1 })}
           rowTitle={(row) => row.itemName}
         />
+        {rows.length || values.itemId ? null : (
+          <p className='px-4 py-6 text-center text-13 text-muted-foreground'>
+            {text('chooseProduct')}
+          </p>
+        )}
       </ShortTable>
       {operationRows.length && operationField ? (
         <OperationEditor

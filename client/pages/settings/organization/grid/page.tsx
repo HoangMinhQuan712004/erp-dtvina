@@ -78,6 +78,9 @@ import { useUnitOptions } from './unit-options.js';
 function Tray(): ReactElement | null {
   const { t } = useTranslation();
   const { grid, draft, users } = useOrgScreen();
+  // A phone shows four and folds the rest, so the departments stay near the top.
+  const phone = useMediaQuery('(max-width: 767px)');
+  const [all, setAll] = useState(false);
   const inUnits = new Set(
     [...draft.units.values()].flatMap((unit) => [...unit.members]),
   );
@@ -85,6 +88,7 @@ function Tray(): ReactElement | null {
     .filter((user) => !user.disabled && !inUnits.has(user.id))
     .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
   if (!free.length) return null;
+  const shown = phone && !all ? free.slice(0, 4) : free;
   return (
     <section
       aria-label={t('orgGrid.noUnitTitle')}
@@ -93,7 +97,7 @@ function Tray(): ReactElement | null {
       <b className='text-sm text-(--status-warning)'>
         {t('orgGrid.noUnitTitle')}
       </b>
-      {free.map((user) => (
+      {shown.map((user) => (
         <PersonTrigger
           key={user.id}
           userId={user.id}
@@ -115,6 +119,11 @@ function Tray(): ReactElement | null {
           />
         </PersonTrigger>
       ))}
+      {shown.length < free.length ? (
+        <Button variant='link' onClick={() => setAll(true)}>
+          {t('orgGrid.trayMore', { count: free.length - shown.length })}
+        </Button>
+      ) : null}
       <span className='ml-auto text-sm text-(--status-warning) max-lg:hidden'>
         {t('orgGrid.trayHint')}
       </span>
@@ -441,7 +450,7 @@ export default function OrganizationGridPage(): ReactElement {
                   aria-label={t('orgGrid.search')}
                 />
               </label>
-              <span className='flex rounded-lg bg-muted p-1 max-md:hidden'>
+              <span className='flex rounded-lg bg-border/60 p-1 max-md:hidden'>
                 <button
                   type='button'
                   aria-pressed={!diagram}

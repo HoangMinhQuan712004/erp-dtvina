@@ -668,7 +668,7 @@ export function CatalogFields({
       );
     else if (config.money?.includes(name))
       input = (
-        <DocCurrencyProvider currency={ownCurrency}>
+        <DocCurrencyProvider currency={unit}>
           <MoneyInput {...shared} readOnly={lockedByRule} />
         </DocCurrencyProvider>
       );

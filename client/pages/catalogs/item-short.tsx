@@ -1585,9 +1585,12 @@ function SelectBox({
   value,
   options,
   onChange,
+  placeholder,
 }: {
   readonly id: string;
   readonly label: string;
+  /** What the box asks for while nothing is chosen: the column headings are not there on a narrow card. */
+  readonly placeholder?: string;
   readonly value: string;
   readonly options: readonly {
     readonly value: string;
@@ -1606,7 +1609,7 @@ function SelectBox({
         aria-label={label}
         className='w-full min-w-0 pointer-coarse:h-11!'
       >
-        <SelectValue />
+        <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
         {options.map((option) => (
@@ -1943,6 +1946,7 @@ function Barcodes({
                   <SelectBox
                     id={id('barcodeType')}
                     label={titleOf('barcodeType')}
+                    placeholder={t('shortForms.item.barcodeTypeHint')}
                     value={row.values.barcodeType ?? ''}
                     options={types.map((option) => ({
                       value: option.value,
@@ -1972,6 +1976,7 @@ function Barcodes({
                   <SelectBox
                     id={id('uom')}
                     label={titleOf('uom')}
+                    placeholder={t('shortForms.item.barcodeUomHint')}
                     value={row.values.uom || stockUom}
                     options={units.map((unit) => ({
                       value: unit,
