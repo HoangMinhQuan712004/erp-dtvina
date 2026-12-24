@@ -50,8 +50,7 @@
   }
 }
 @container doc (min-width: 900px) and (max-width: 1179px) {
-  [data-short-form='view']
-    [data-short-left]:not(:has(> [data-short-amount])) {
+  [data-short-form='view'] [data-short-left]:not(:has(> [data-short-amount])) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
@@ -643,7 +642,9 @@
 }
 /* What a customer or a supplier owes is said under their name on a phone; the block under the card is for a desk. */
 @media (max-width: 639px) {
-  [data-short-form='view'] [data-short-party]:has([data-view-debt]) [data-short-party-extra] {
+  [data-short-form='view']
+    [data-short-party]:has([data-view-debt])
+    [data-short-party-extra] {
     display: none;
   }
 }
@@ -665,10 +666,25 @@
   font-weight: inherit;
 }
 /* A read table's text sits level with its figures, and its last line has a rule under it. */
-[data-short-form='view'] [data-short-table] [data-doc-row] > * > span:only-child:not([data-view-done]) {
+[data-short-form='view']
+  [data-short-table]
+  [data-doc-row]
+  > *
+  > span:only-child:not([data-view-done]) {
   padding-block: 0;
 }
-[data-short-form='view'] [data-short-table] [data-doc-row]:not([data-view-card]):not(:has(~ [data-doc-row])) > * {
+[data-short-form='view']
+  [data-short-table]
+  [data-doc-row][data-last-row]:not([data-view-card])
+  > [data-doc-cell],
+[data-short-form='view']
+  [data-short-table]
+  [data-doc-row][data-last-row]:not([data-view-card])
+  > [data-row-index],
+[data-short-form='view']
+  [data-short-table]
+  [data-doc-row][data-last-row]:not([data-view-card])
+  > [data-short-actions-cell] {
   border-bottom: 1px solid var(--border);
 }
 @media (min-width: 640px) {
@@ -681,7 +697,10 @@
   [data-short-form='view']
     [data-slot='record-header-actions']
     > :is(button, a, span > button, span > a),
-  [data-short-form='view'] [data-slot='record-header-actions'] > span > :is(button, a) {
+  [data-short-form='view']
+    [data-slot='record-header-actions']
+    > span
+    > :is(button, a) {
     min-height: 36px;
     min-width: 36px;
   }
@@ -694,7 +713,10 @@
 }
 /* A record whose amount has a card of its own on a phone (money in, money out) does not print it again at the foot. */
 @media (max-width: 639px) {
-  [data-slot='record-page'][data-short-form='view']:has([data-short-left] > :is([data-short-amount], [data-short-paid], [data-slot='party-debt']))
+  [data-slot='record-page'][data-short-form='view']:has(
+      [data-short-left]
+        > :is([data-short-amount], [data-short-paid], [data-slot='party-debt'])
+    )
     [data-view-foot-total] {
     display: none;
   }
@@ -714,7 +736,10 @@
     }
     [data-slot='record-page'][data-short-form='view']
       [data-short-left]
-      > :is([data-short-facts]:not([data-short-paid]), :has(> [data-short-facts])) {
+      > :is(
+        [data-short-facts]:not([data-short-paid]),
+        :has(> [data-short-facts])
+      ) {
       flex-basis: 100%;
     }
     /* A table is as tall as its lines; the totals stand on the floor of the drawer, solid. */
@@ -754,12 +779,16 @@
 }
 
 /* A read row: a one-line name keeps no 24px floor, or its words sit 3px above the figures beside it. */
-[data-short-form='view'] [data-short-item]:not([data-described]) [data-short-item-name] {
+[data-short-form='view']
+  [data-short-item]:not([data-described])
+  [data-short-item-name] {
   min-height: 0;
 }
 
 /* A profile's overview stacks several short tables: each frame holds its own rows, no floor of an empty sheet. */
-[data-short-form='view'] :is([data-slot='supplier-overview'], [data-slot='customer-overview']) :is([data-short-table], [data-slot='doc-lines-shell']) {
+[data-short-form='view']
+  :is([data-slot='supplier-overview'], [data-slot='customer-overview'])
+  :is([data-short-table], [data-slot='doc-lines-shell']) {
   flex: none;
   min-height: 0;
 }

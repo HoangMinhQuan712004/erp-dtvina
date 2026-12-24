@@ -131,6 +131,7 @@ export function DatePicker({
     return (
       <div
         data-slot='date-picker'
+        data-date-picker
         className={cn('relative min-w-32', className)}
       >
         <Popover open={open} onOpenChange={setOpen}>
@@ -189,6 +190,7 @@ export function DatePicker({
     return (
       <div
         data-slot='date-picker'
+        data-date-picker
         data-locked
         className={cn(
           'relative flex h-8 w-full items-center gap-2 rounded-lg border border-dashed border-input bg-background pr-9 pl-2.5 text-sm pointer-coarse:h-11',
@@ -198,8 +200,8 @@ export function DatePicker({
         {/* No calendar icon: the day is text here, and the room goes to the whole date in a one-part cell. */}
         <span id={id} className='truncate tabular-nums' aria-label={label}>
           {selected
-              ? format.format(selected)
-              : (placeholder ?? emptyText ?? pattern)}
+            ? format.format(selected)
+            : (placeholder ?? emptyText ?? pattern)}
         </span>
         <Button
           type='button'
@@ -216,7 +218,11 @@ export function DatePicker({
     );
   }
   return (
-    <div data-slot='date-picker' className={cn('relative min-w-36', className)}>
+    <div
+      data-slot='date-picker'
+      data-date-picker
+      className={cn('relative min-w-36', className)}
+    >
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger
           render={

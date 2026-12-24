@@ -278,9 +278,7 @@ export function CatalogPicker({
   }, [api, missing, value, source, extraKey]);
 
   const fresh =
-    found !== undefined &&
-    found.query === search &&
-    found.attempt === attempt;
+    found !== undefined && found.query === search && found.attempt === attempt;
   const failed = fresh && !found.items;
   // Until the answer comes, the box shows rows it already has: the kept first list, or the rows of the last text typed,
   // faded and not to be taken.
@@ -455,6 +453,7 @@ export function CatalogPicker({
     'aria-invalid': invalid || undefined,
     'aria-describedby': describedBy,
     'data-slot': 'catalog-picker',
+    'data-picker-button': true,
     disabled,
     onPointerEnter: prefetch,
     onPointerDown: prefetch,

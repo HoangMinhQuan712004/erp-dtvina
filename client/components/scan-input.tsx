@@ -191,6 +191,21 @@ export function ScanInput({
     node.scrollIntoView({ block: 'nearest' });
     return () => node.removeAttribute('data-scan-hit');
   }, [short, last, flash]);
+  // In a short form's toolbar the box says it is there, so the rules for the buttons beside it need no search.
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const actions = rootRef.current?.closest('[data-short-actions]');
+    if (off || !short || !actions) return;
+    let box: Element = rootRef.current!;
+    while (box.parentElement && box.parentElement !== actions)
+      box = box.parentElement;
+    actions.setAttribute('data-with-scan', '');
+    box.setAttribute('data-scan-box', '');
+    return () => {
+      actions.removeAttribute('data-with-scan');
+      box.removeAttribute('data-scan-box');
+    };
+  }, [off, short]);
   if (off) return null;
 
   const refocus = (): void => {
@@ -365,6 +380,7 @@ export function ScanInput({
     );
   return (
     <div
+      ref={rootRef}
       data-slot='scan-input'
       data-short-scan={short || undefined}
       className='relative flex flex-col gap-1.5'

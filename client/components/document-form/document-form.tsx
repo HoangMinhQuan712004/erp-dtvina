@@ -320,7 +320,7 @@ export function DocField({
         className,
       )}
     >
-      <div className='flex min-h-5 items-center gap-1 text-[13px] leading-5 font-medium text-secondary-foreground'>
+      <div className='doc-field-head flex min-h-5 items-center gap-1 text-[13px] leading-5 font-medium text-secondary-foreground'>
         <label htmlFor={id} className='min-w-0'>
           {typeof label === 'string' ? (
             <CutText text={label} lines={1} />

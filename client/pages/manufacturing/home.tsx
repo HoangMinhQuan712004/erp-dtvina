@@ -313,6 +313,7 @@ export function ManufacturingHome(): ReactElement {
     <section
       aria-label={t('catalogs.home.recent')}
       data-slot='catalog-home-recent'
+      data-home-recent
       className={cn(CARD, 'gap-1')}
     >
       <h2 className='px-2 text-sm font-semibold'>

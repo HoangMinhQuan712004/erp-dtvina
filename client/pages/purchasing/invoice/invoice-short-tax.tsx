@@ -134,8 +134,14 @@ export function ShortTax({
     </label>
   ) : null;
   const takeMachine = one ? (
-    <span className='ml-auto flex items-center gap-1.5 text-13 text-muted-foreground tabular-nums'>
-      {t('invoiceShort.machine', { amount: money(machine) })}
+    <span
+      data-slot='tax-machine'
+      title={t('invoiceShort.machine', { amount: money(machine) })}
+      className='ml-auto flex items-center gap-1.5 text-13 text-muted-foreground tabular-nums'
+    >
+      <span data-slot='tax-machine-amount'>
+        {t('invoiceShort.machine', { amount: money(machine) })}
+      </span>
       <Button
         type='button'
         variant='link'

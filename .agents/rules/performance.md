@@ -434,3 +434,12 @@ POSTGRES_PORT=<port> POSTGRES_USER=nocobase POSTGRES_PASSWORD=nocobase POSTGRES_
     in `DataTable`). `will-change: transform` on the body halved the paint count but not the time. The software compositor of headless
     Chromium cannot show GPU raster or DPR cost; to check a scroll complaint there, measure paint time per hover, not frame time. Measure with
     the same sweep before and after: `Paint` count and ms from the trace, `HitTest`, `UpdateLayoutTree`, layer count (`LayerTree`).
+
+## Forms and pop-ups (2026-12-24)
+
+- A `:has()` rule costs by its subject: `> *`, a tag (`div`, `button`, `svg`, `input`) or `[data-slot=…]` (its attribute
+  name is on hundreds of nodes) after the `:has` part makes the browser restyle the whole page on every insertion (one
+  such rule: ~100 ms a pop-up). End the selector on a class or an attribute name only those nodes carry, or mark the state
+  from code (`data-more-open`, `data-with-scan`, `data-last-row`).
+- A list with a child route `new` has its code and first reads asked when idle (`client/routing/create-warmup.ts`); put
+  a new create drawer under its list so it gets this.
