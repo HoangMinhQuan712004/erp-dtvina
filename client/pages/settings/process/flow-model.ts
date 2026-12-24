@@ -4,6 +4,7 @@
  * stable while they move; `toDefinition` drops those keys before saving.
  */
 
+import { fieldLabel } from '#components/approval/field-label';
 import { amountWords } from '#lib/grouped-number';
 
 export { amountWords };
@@ -311,9 +312,7 @@ export function conditionSentence(
   locale: string,
 ): string {
   const field = fields.find((item) => item.name === condition.field);
-  const name = field
-    ? t(field.title, { defaultValue: field.name })
-    : condition.field;
+  const name = field ? fieldLabel(field, t) : condition.field;
   return t(`process.admin.flow.condition.sentence.${condition.op}`, {
     field: name,
     value: valueWords(condition, field, t, names, locale),
@@ -345,9 +344,7 @@ export function conditionsSentence(
       const field = fields.find((entry) => entry.name === item.field);
       parts.push(
         t('process.admin.flow.condition.sentence.between', {
-          field: field
-            ? t(field.title, { defaultValue: field.name })
-            : item.field,
+          field: field ? fieldLabel(field, t) : item.field,
           value: valueWords(item, field, t, names, locale),
           to: valueWords(next, field, t, names, locale),
         }),
@@ -384,9 +381,7 @@ export function sourceSentence(
     case 'field': {
       const field = fields.find((item) => item.name === source.field);
       words = t('process.admin.flow.source.sentence.field', {
-        field: field
-          ? t(field.title, { defaultValue: field.name })
-          : source.field || '…',
+        field: field ? fieldLabel(field, t) : source.field || '…',
       });
       break;
     }

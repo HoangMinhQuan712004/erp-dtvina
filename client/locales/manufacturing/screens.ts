@@ -174,6 +174,36 @@ const ROWS: readonly Row[] = [
     'Material',
     '物料',
   ],
+  [
+    'manufacturing.bom.fields.approvedById',
+    'Người duyệt',
+    'Approved by',
+    '审批人',
+  ],
+  [
+    'manufacturing.bom.fields.approvedAt',
+    'Ngày duyệt',
+    'Approved at',
+    '审批时间',
+  ],
+  [
+    'manufacturing.bom.fields.costUpdatedAt',
+    'Ngày cập nhật giá',
+    'Cost updated at',
+    '成本更新时间',
+  ],
+  [
+    'manufacturing.manufactureEntry.fields.manufacturingDate',
+    'Ngày sản xuất',
+    'Manufacturing date',
+    '生产日期',
+  ],
+  [
+    'manufacturing.manufactureEntry.fields.expiryDate',
+    'Hạn dùng',
+    'Expiry date',
+    '有效期至',
+  ],
   ['manufacturing.manufactureEntry.fields.itemId', 'Mặt hàng', 'Item', '物料'],
 
   // The three paper screens ----------------------------------------------------------------------------------------------

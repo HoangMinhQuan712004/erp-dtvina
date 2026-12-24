@@ -8,6 +8,7 @@ import {
   User,
   UserRoundCog,
 } from 'lucide-react';
+import { fieldLabel } from '#components/approval/field-label';
 import { useCallback, useMemo, useState, type ComponentType } from 'react';
 
 import type { Tone } from '#components/tone';
@@ -165,7 +166,7 @@ export function approverShort(
           : undefined;
       return t('quyTrinh5.approver.short.field', {
         field: field
-          ? t(field.title, { defaultValue: field.name })
+          ? fieldLabel(field, t)
           : source.kind === 'field' && source.field
             ? source.field
             : '…',

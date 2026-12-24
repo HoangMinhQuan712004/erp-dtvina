@@ -232,18 +232,30 @@ export const errors = {
     'The difference account must be an existing ledger account.',
   ACCOUNTING_ASSET_ADJUST_SPLIT_AFTER:
     'The asset was split after this adjustment, so it cannot be cancelled. Adjust the value of each asset instead.',
-  ACCOUNTING_ASSET_STOCK_ITEM: 'Material must be an item kept in stock that is not itself a fixed asset and is in use.',
-  ACCOUNTING_ASSET_STOCK_WAREHOUSE: 'Choose the warehouse the material is taken from.',
-  ACCOUNTING_ASSET_STOCK_QTY: 'The quantity must be above zero, and a row with serial numbers needs as many as its quantity.',
-  ACCOUNTING_ASSET_STOCK_ACCOUNT: 'Choose the account the value of the material goes to (an account that takes entries).',
-  ACCOUNTING_ASSET_STOCK_PERIODIC_CAPITALIZE: 'A company that counts stock at the end of the period makes no entry when material is used, so its value cannot be added to the cost of an asset.',
-  ACCOUNTING_ASSET_CAPITALIZATION_NO_SOURCE: 'Name consumed assets, services or material.',
-  ACCOUNTING_ASSET_RECEIPT_LOCATION: 'An asset item that makes its own cards needs a location on the line.',
-  ACCOUNTING_ASSET_RECEIPT_QTY: 'An asset item makes one card for each unit, so the quantity must be a whole number.',
-  ACCOUNTING_ASSET_RECEIPT_NAMING_SERIES: 'The item makes its cards by itself but has no naming series.',
-  ACCOUNTING_ASSET_RECEIPT_RETURN_LINKED: 'The receipt has approved assets linked to it. Cancel the assets before returning it.',
-  ACCOUNTING_ASSET_RECEIPT_CANCEL_LINKED: 'This receipt is linked to an approved asset. Cancel the asset first.',
-  ACCOUNTING_ASSET_RECEIPT_PRICE_DEPRECIATING: 'The asset made from the receipt already depreciates, so the price of the invoice cannot change its cost here.',
+  ACCOUNTING_ASSET_STOCK_ITEM:
+    'Material must be an item kept in stock that is not itself a fixed asset and is in use.',
+  ACCOUNTING_ASSET_STOCK_WAREHOUSE:
+    'Choose the warehouse the material is taken from.',
+  ACCOUNTING_ASSET_STOCK_QTY:
+    'The quantity must be above zero, and a row with serial numbers needs as many as its quantity.',
+  ACCOUNTING_ASSET_STOCK_ACCOUNT:
+    'Choose the account the value of the material goes to (an account that takes entries).',
+  ACCOUNTING_ASSET_STOCK_PERIODIC_CAPITALIZE:
+    'A company that counts stock at the end of the period makes no entry when material is used, so its value cannot be added to the cost of an asset.',
+  ACCOUNTING_ASSET_CAPITALIZATION_NO_SOURCE:
+    'Name consumed assets, services or material.',
+  ACCOUNTING_ASSET_RECEIPT_LOCATION:
+    'An asset item that makes its own cards needs a location on the line.',
+  ACCOUNTING_ASSET_RECEIPT_QTY:
+    'An asset item makes one card for each unit, so the quantity must be a whole number.',
+  ACCOUNTING_ASSET_RECEIPT_NAMING_SERIES:
+    'The item makes its cards by itself but has no naming series.',
+  ACCOUNTING_ASSET_RECEIPT_RETURN_LINKED:
+    'The receipt has approved assets linked to it. Cancel the assets before returning it.',
+  ACCOUNTING_ASSET_RECEIPT_CANCEL_LINKED:
+    'This receipt is linked to an approved asset. Cancel the asset first.',
+  ACCOUNTING_ASSET_RECEIPT_PRICE_DEPRECIATING:
+    'The asset made from the receipt already depreciates, so the price of the invoice cannot change its cost here.',
   ACCOUNTING_ASSET_REPAIR_STATUS:
     'The asset is sold, scrapped or capitalized, so it cannot be repaired.',
   ACCOUNTING_ASSET_REPAIR_COMPLETION_REQUIRED:
@@ -370,6 +382,8 @@ export const asset = {
     purchaseDate: 'Purchase date',
     purchaseInvoice: 'Purchase invoice',
     purchaseInvoiceItem: 'Purchase invoice row',
+    purchaseReceipt: 'Purchase receipt',
+    purchaseReceiptItem: 'Purchase receipt line',
     availableForUseDate: 'Available-for-use date',
     disposalDate: 'Disposal date',
     journalEntryForScrap: 'Scrap journal entry',

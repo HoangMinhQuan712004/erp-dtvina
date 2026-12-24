@@ -3615,6 +3615,7 @@ const zhCN: AppResource = {
         cashConfirmed: '已确认现金付款',
         isPaid: '立即付款',
         isReturn: '退货',
+        isPos: 'POS 发票',
         returnKind: '退回方式',
         isImport: '进口货物',
         ...accountingImport.fields,

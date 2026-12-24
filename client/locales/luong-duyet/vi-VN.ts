@@ -183,7 +183,11 @@ const luongDuyet = {
     resume: 'Duyệt tiếp từ chỗ dừng',
   },
   card: {
-    more: ' và {{n}} nguồn khác',
+    unit: {
+      head: 'Trưởng {{unit}}',
+      deputies: 'Phó {{unit}}',
+      both: 'Trưởng, phó {{unit}}',
+    },
     nobody: 'Chưa chọn người duyệt',
     reject: 'Từ chối → {{target}}{{resume}}',
     resume: ', gửi lại: tiếp từ bước này',

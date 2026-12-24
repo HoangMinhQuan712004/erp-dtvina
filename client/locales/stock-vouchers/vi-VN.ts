@@ -41,6 +41,7 @@ export const stockVouchers = {
     title: 'Kiểm kê kho',
     lines: { items: 'Mặt hàng kiểm kê' },
     fields: {
+      scanMode: 'Chế độ quét',
       purpose: 'Mục đích',
       postingDate: 'Ngày ghi sổ',
       postingTime: 'Giờ ghi sổ',

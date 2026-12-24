@@ -3928,6 +3928,7 @@ const enUS = {
         cashConfirmed: 'Cash payment confirmed',
         isPaid: 'Paid now',
         isReturn: 'Return',
+        isPos: 'POS invoice',
         returnKind: 'Kind of return',
         isImport: 'Imported goods',
         ...accountingImport.fields,

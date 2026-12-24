@@ -419,12 +419,20 @@ export class AssignmentService implements WorkGate {
       knex(table)
         .select(knex.raw(`${how}(??)`, [column]))
         .as(`${how}_${table}_${column}`);
+    // A role's revision is a random text, new on every save: only all of them together say whether one changed.
+    const revisions = knex('authorization_permission_sets')
+      .select(
+        connection.dialect === 'postgres'
+          ? knex.raw(`string_agg(??, ',' order by ??)`, ['revision', 'key'])
+          : knex.raw(`group_concat(??)`, ['revision']),
+      )
+      .as('revisions');
     const row = await knex.select(
       one('work_receivers', 'doc_type', 'count'),
       one('work_receivers', 'version', 'sum'),
       one('work_receivers', 'updated_at', 'max'),
       one('authorization_permission_sets', 'key', 'count'),
-      one('authorization_permission_sets', 'revision', 'sum'),
+      revisions,
       one('authorization_permission_sets', 'updated_at', 'max'),
       one('authorization_permission_set_assignments', 'id', 'count'),
       one('authorization_permission_set_assignments', 'updated_at', 'max'),

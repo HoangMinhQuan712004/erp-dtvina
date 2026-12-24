@@ -3853,6 +3853,7 @@ const viVN: AppResource = {
         cashConfirmed: 'Đã xác nhận trả tiền mặt',
         isPaid: 'Trả ngay',
         isReturn: 'Trả hàng',
+        isPos: 'Hoá đơn bán lẻ',
         returnKind: 'Cách trả',
         isImport: 'Hàng nhập khẩu',
         ...accountingImport.fields,

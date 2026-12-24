@@ -11,7 +11,7 @@ import { useCallback, useMemo } from 'react';
 import type { Describe } from './canvas.js';
 import { stepNumbers } from './model.js';
 import { approverShort } from '../approver-model.js';
-import type { FlowField } from '../flow-model.js';
+import { sourceSentence, type FlowField } from '../flow-model.js';
 import type { FlowNames, FlowSource } from '../flow-model.js';
 import type { RoleHolders } from './data.js';
 import { fieldLabel } from '#components/approval/field-label';
@@ -90,26 +90,60 @@ export function useDescribe(
     },
     [names, holders, t, fieldTitle],
   );
+  /** Every source named: "Trưởng, phó Phòng Kinh doanh, Trần Quốc Hưng". The head and deputies of one unit read as one. */
+  const whoOf = useCallback(
+    (sources: readonly FlowSource[]): string => {
+      const parts: string[] = [];
+      const done = new Set<string>();
+      for (const source of sources) {
+        if (source.kind !== 'unitHead' && source.kind !== 'unitDeputies') {
+          parts.push(scopeOf(source));
+          continue;
+        }
+        const unit = names.unit(source.unitId);
+        if (!unit || source.alsoRole) {
+          parts.push(
+            unit ? sourceSentence(source, fields, t, names) : scopeOf(source),
+          );
+          continue;
+        }
+        if (done.has(source.unitId)) continue;
+        done.add(source.unitId);
+        const has = (kind: string) =>
+          sources.some(
+            (item) =>
+              item.kind === kind &&
+              'unitId' in item &&
+              item.unitId === source.unitId &&
+              !item.alsoRole,
+          );
+        const key =
+          has('unitHead') && has('unitDeputies')
+            ? 'both'
+            : has('unitHead')
+              ? 'head'
+              : 'deputies';
+        parts.push(t(`luongDuyet.card.unit.${key}`, { unit }));
+      }
+      return parts.join(', ');
+    },
+    [scopeOf, names, fields, t],
+  );
   const describe = useMemo<Describe>(
     () => ({
       step: (node, position) => {
         const first = node.who[0];
-        const who = first
-          ? approverShort(first, fields, t, names) +
-            (node.who.length > 1
-              ? t('luongDuyet.card.more', { n: node.who.length - 1 })
-              : '')
-          : t('luongDuyet.card.nobody');
+        const title =
+          node.title ||
+          (position ? t('luongDuyet.step.untitled', { n: position }) : '');
+        const who = first ? whoOf(node.who) : t('luongDuyet.card.nobody');
         return {
           title:
-            node.title ||
-            (position ? t('luongDuyet.step.untitled', { n: position }) : who),
-          who: first
-            ? scopeOf(first) +
-              (node.who.length > 1
-                ? t('luongDuyet.card.more', { n: node.who.length - 1 })
-                : '')
-            : who,
+            title ||
+            (first
+              ? approverShort(first, fields, t, names)
+              : t('luongDuyet.card.nobody')),
+          who,
           reject: rejectLine(node),
         };
       },
@@ -153,7 +187,7 @@ export function useDescribe(
         noStep: t('luongDuyet.branch.noStep'),
       },
     }),
-    [fields, t, names, rejectLine, fieldTitle, number, scopeOf],
+    [fields, t, names, rejectLine, fieldTitle, number, whoOf],
   );
   const issueText = useCallback(
     (issue: FlowIssue): string =>

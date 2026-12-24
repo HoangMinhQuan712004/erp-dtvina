@@ -41,6 +41,7 @@ export const stockVouchers = {
     title: '库存盘点单',
     lines: { items: '盘点物料' },
     fields: {
+      scanMode: '扫描模式',
       purpose: '用途',
       postingDate: '过账日期',
       postingTime: '过账时间',

@@ -179,7 +179,11 @@ const luongDuyet = {
     resume: '从中断处继续',
   },
   card: {
-    more: ' 等另外 {{n}} 个',
+    unit: {
+      head: '{{unit}}负责人',
+      deputies: '{{unit}}副职',
+      both: '{{unit}}正副职负责人',
+    },
     nobody: '尚未选择审批人',
     reject: '拒绝 → {{target}}{{resume}}',
     resume: '，重提：从此步继续',
