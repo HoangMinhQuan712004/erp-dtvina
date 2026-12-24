@@ -412,7 +412,7 @@ export function ApprovalsTab({
     fitWidth: number,
     value: (row: Row) => string | number,
     cell: (row: Row) => ReactElement | string | null,
-    extra: { minWidth?: number; align?: 'end' } = {},
+    extra: { minWidth?: number; align?: 'end'; wrap?: boolean } = {},
   ): ColumnDef<Row> => ({
     id,
     accessorFn: value,
@@ -430,7 +430,8 @@ export function ApprovalsTab({
       330,
       titleOf,
       documentCell,
-      { minWidth: 220 },
+      // The name column: it takes the width nothing else needs, so no empty column stands before the menu.
+      { minWidth: 220, wrap: true },
     ),
     ...(showAmount && view !== 'sent'
       ? [

@@ -209,7 +209,7 @@ export function StockBookPage(): ReactElement {
           (column) =>
             !['rate', 'inValue', 'outValue', 'value'].includes(column.id ?? ''),
         );
-  }, [t, language, noAccounting, costed, pathOf]);
+  }, [t, language, noAccounting, costed]);
 
   const renderCard = useCallback(
     (tableRow: TableRow<Line>) => {

@@ -323,6 +323,25 @@ const ROWS: readonly Row[] = [
     '无法读取生产工单，请从工单重新打开。',
   ],
   [
+    'manufacturingScreens.paper.heldBy',
+    'Việc này đang giao cho {{name}}.',
+    'This work is assigned to {{name}}.',
+    '此工作已分配给{{name}}。',
+  ],
+  ['manufacturingScreens.paper.reassign', 'Đổi người làm', 'Reassign', '更换负责人'],
+  [
+    'manufacturingScreens.paper.notHandedOut',
+    'Việc này chưa được giao cho ai, chờ trưởng bộ phận giao.',
+    'Nobody has this work yet: the head of the unit hands it out.',
+    '此工作尚未分配，请等待部门负责人分配。',
+  ],
+  [
+    'manufacturingScreens.bom.sameAsProduct',
+    'Trùng với thành phẩm. Chỉ dùng khi làm lại hàng cũ.',
+    'Same as the product. Only for working old goods again.',
+    '与成品相同。仅用于返工旧货。',
+  ],
+  [
     'manufacturingScreens.paper.consumptionOff',
     'Thiết lập Sản xuất đang tắt "Tiêu hao nguyên liệu" nên chưa ghi được phiếu này.',
     'Material consumption is off in Manufacturing settings, so this paper cannot be written.',

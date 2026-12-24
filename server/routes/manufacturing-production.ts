@@ -40,6 +40,7 @@ import {
   paperDefaults,
 } from '../manufacturing/work-order-papers.js';
 import { WORK_ORDER } from '../manufacturing/work-order-types.js';
+import { workGateToken } from '../process/work.js';
 import { callerOf, translate } from './documents.js';
 
 const tags = ['Manufacturing'];
@@ -103,6 +104,16 @@ export const manufacturingProductionRoutes: AppApiRouteContribution<Application>
           throw new DocumentError('ACTION_DENIED', 'You may not do this.');
       };
 
+    /** Who has the work of one paper of an order, when that is not the reader. */
+    const heldWork = async (userId: string, orderId: string, target: string) =>
+      app.container.has(workGateToken)
+        ? (
+            await app.container
+              .resolve(workGateToken)
+              .holders?.(userId, WORK_ORDER, [orderId], target)
+          )?.get(orderId)
+        : undefined;
+
     router.use('/manufacturing/*', auth.required(), authz.middleware());
 
     router.get(
@@ -165,7 +176,16 @@ export const manufacturingProductionRoutes: AppApiRouteContribution<Application>
           await documents().get(caller, WORK_ORDER, orderId);
           return database().transaction((tx) => overviewOf(tx, orderId));
         });
-        return context.json({ data });
+        // The order's page offers each paper only to who may write it, and names who has it otherwise.
+        const work = {
+          transfer: await heldWork(
+            caller.userId,
+            orderId,
+            'manufactureTransfer',
+          ),
+          entry: await heldWork(caller.userId, orderId, 'manufactureEntry'),
+        };
+        return context.json({ data: { ...data, work } });
       },
     );
 
@@ -194,7 +214,21 @@ export const manufacturingProductionRoutes: AppApiRouteContribution<Application>
             paperDefaults(tx, orderId, query.kind, query.qty),
           );
         });
-        return context.json({ data });
+        // Said when the form opens: who has this work, and whether the reader may write the paper at all. A return of
+        // material is not the work the order asked for, so it is held by nobody.
+        const work =
+          query.kind === 'return'
+            ? undefined
+            : await heldWork(
+                caller.userId,
+                orderId,
+                query.kind === 'entry'
+                  ? 'manufactureEntry'
+                  : query.kind === 'consumption'
+                    ? 'manufactureConsumption'
+                    : 'manufactureTransfer',
+              );
+        return context.json({ data: work ? { ...data, work } : data });
       },
     );
 

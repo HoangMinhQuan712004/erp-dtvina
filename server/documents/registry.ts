@@ -320,6 +320,11 @@ export interface DocumentTypeDefinition {
   /** Catalogs only: the catalog is a tree (see {@link DocumentTreeDefinition}). */
   readonly tree?: DocumentTreeDefinition;
   /**
+   * Fields naming a catalog record whose name a list search also finds: field → the catalog's table, which has
+   * `searchText`. Read at search time, so renaming the record needs nothing rewritten.
+   */
+  readonly searchRefs?: Readonly<Record<string, string>>;
+  /**
    * The default numbering pattern (numbering.md), created the first time the type issues a number; administrators add
    * others above it. Defaults: a document `<KEY>-{YYYY}-{#####}` reset each year, a catalog `<KEY>{#####}` never reset.
    * `dateField` (a date or datetime field) is the document's date the period is read from; the creation time otherwise.

@@ -44,8 +44,9 @@ import { useStartRun } from '../job-card/use-start-run.js';
 import { useNoMoney } from '../price-group.js';
 import { MadeHead } from '../short/parts.js';
 // The left column is drawn outside `.mfg-short`: the sheet is imported by `parts.tsx`.
-import { daysLate, isLate, WORK_ORDER_KEY, operationsDone,
+import { daysLate, isLate, OPEN_STATUSES, WORK_ORDER_KEY, operationsDone,
   worksOnPhone } from './model.js';
+import type { WorkOrderOverview } from './overview.js';
 import type { DocumentTypeDescription } from '#components/document-list';
 import { useDurationWords } from '../flow/words.js';
 import { useBuyForOrder, useMayBuy } from './buy.js';
@@ -109,9 +110,11 @@ function useWords() {
 export function WorkOrderViewLeft({
   page,
   description,
+  work,
 }: {
   readonly page: RecordPageContextValue;
   readonly description: DocumentTypeDescription | undefined;
+  readonly work?: WorkOrderOverview['work'];
 }): ReactElement {
   const { t, language, text, figure, time } = useWords();
   const record = page.bundle.record;
@@ -180,6 +183,30 @@ export function WorkOrderViewLeft({
           ) : null}
         </div>
       ) : null}
+      {/* Outside the folding facts: on a phone it says why a button is missing from the foot. */}
+      {(OPEN_STATUSES as readonly string[]).includes(textOf(record.status))
+        ? (
+            [
+              ['issue', work?.transfer],
+              ['entry', work?.entry],
+            ] as const
+          ).map(([key, held]) =>
+            held?.holder ? (
+              <div
+                key={key}
+                data-slot='work-holder'
+                className='flex flex-wrap justify-between gap-x-3 rounded-xl border bg-card px-3 py-2.5 text-sm'
+              >
+                <span className='text-muted-foreground'>
+                  {t(`manufacturingScreens.workOrder.create.${key}`)}
+                </span>
+                <b className='text-tone-amber-foreground'>
+                  {t('homeBoard.assignedTo', { name: held.holder })}
+                </b>
+              </div>
+            ) : null,
+          )
+        : null}
       <ShortFacts>
         <ViewFact
           label={text('end')}

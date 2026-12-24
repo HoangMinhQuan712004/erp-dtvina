@@ -68,6 +68,7 @@ export const stockReports = {
     warehouse: '仓库',
     inQty: '入',
     outQty: '出',
+    uom: '单位',
     qtyAfter: '结存',
     rate: '单位成本',
     valueChange: '价值变动',

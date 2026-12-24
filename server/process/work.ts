@@ -79,12 +79,31 @@ export interface WorkGate {
     source: { readonly type: string; readonly id: string },
     target: string,
   ): Promise<boolean>;
+  /**
+   * For the cards and forms that name who has the work: of the sources whose work of `target` is someone else's or not
+   * yet handed out, who has it, and whether the person may still create it (a dispatcher, an administrator).
+   */
+  holders?(
+    userId: string,
+    sourceType: string,
+    sourceIds: readonly string[],
+    target: string,
+  ): Promise<ReadonlyMap<string, WorkHolder>>;
   /** The source lines one item covers, for the form "Lập B"; undefined for the whole source. */
   itemLines(
     userId: string,
     workItemId: string,
     source: { readonly type: string; readonly id: string },
   ): Promise<readonly string[] | undefined>;
+}
+
+/** Who has a piece of work that is not the reader's own. */
+export interface WorkHolder {
+  readonly holder?: string;
+  /** Whether the reader may still write the paper (an administrator). */
+  readonly may: boolean;
+  /** The item and its unit, for the reader who may give it to someone else. */
+  readonly reassign?: { readonly itemId: string; readonly unitId: string };
 }
 
 /** What `prepareCreate` found: the items the new document does. */

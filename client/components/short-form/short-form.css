@@ -1281,8 +1281,9 @@
     border-radius: 0;
     background: color-mix(in oklab, var(--primary) 5%, var(--card));
   }
-  /* The phone shows the last figure; a box that must be filled ("10% cả đơn") stays. */
-  [data-short-total]:not([data-short-grand], :has(input, button)) {
+  /* The phone shows the last figure; a box that must be filled ("10% cả đơn") stays, and so do the goods and the total
+     when money paid ahead comes off them. */
+  [data-short-total]:not([data-short-grand], [data-phone], :has(input, button)) {
     display: none;
   }
   [data-short-total] {

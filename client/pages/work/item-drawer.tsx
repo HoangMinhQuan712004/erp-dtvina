@@ -151,7 +151,11 @@ function Body({
   const [chosen, setChosen] = useState<PickerChoice | null>(null);
   const [returning, setReturning] = useState(false);
   const canDispatch = Boolean(item?.actions.dispatch);
-  const people = useUnitPeople(item?.unit?.id ?? null, canDispatch);
+  const canReassign = Boolean(item?.actions.reassign);
+  const people = useUnitPeople(
+    item?.unit?.id ?? null,
+    canDispatch || canReassign,
+  );
 
   if (detail.isError)
     return (
@@ -348,7 +352,7 @@ function Body({
           ? t('workPage.drawer.done')
           : t('workPage.drawer.doing'),
       children:
-        canDispatch && item.unit && item.status === 'assigned' ? (
+        canReassign && item.unit ? (
           <div className='pt-2 pb-1'>
             <AssigneePicker
               unitId={item.unit.id}

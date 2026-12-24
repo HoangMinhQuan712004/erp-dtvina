@@ -19,7 +19,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
 import { Columns3, GripVerticalIcon } from 'lucide-react';
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { useId, useState, type ReactElement, type ReactNode } from 'react';
 
 import {
   FormDialog,
@@ -62,6 +62,7 @@ function ColumnRow({
   readonly onChange: (next: Draft) => void;
 }): ReactElement {
   const { t } = useTranslation();
+  const showId = useId();
   const {
     attributes,
     listeners,
@@ -106,6 +107,7 @@ function ColumnRow({
         <GripVerticalIcon className='size-4' />
       </button>
       <Checkbox
+        id={showId}
         checked={!draft.hidden.has(id)}
         disabled={!canHide}
         aria-label={t('dataTable.columns.show', {
@@ -115,7 +117,16 @@ function ColumnRow({
           onChange({ ...draft, hidden: toggle(draft.hidden, !checked) })
         }
       />
-      <span className='truncate text-sm'>{label}</span>
+      {/* The name ticks the box too: a 16px square is a small thing to hit. */}
+      <label
+        htmlFor={showId}
+        className={cn(
+          'truncate py-1.5 text-sm select-none pointer-coarse:py-3',
+          canHide && 'cursor-pointer',
+        )}
+      >
+        {label}
+      </label>
       <Input
         inputMode='numeric'
         value={width}

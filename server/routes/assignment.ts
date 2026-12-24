@@ -653,7 +653,7 @@ export const assignmentRoutes: AppApiRouteContribution<Application> =
         tags: ['Work'],
         summary: 'One work item',
         description:
-          'The item, what I may do with it now (`actions`: create, giveBack, dispatch, selfAssign, split, claim, takeBack), the source lines it covers and the source status (`sourceStatus`; paused means it cannot be created now). Someone else’s item is 404.',
+          'The item, what I may do with it now (`actions`: create, giveBack, dispatch, reassign, selfAssign, split, claim, takeBack), the source lines it covers and the source status (`sourceStatus`; paused means it cannot be created now). Someone else’s item is 404.',
         operationId: 'getWork',
         responses: { '200': dataResponse(Anything), ...errors },
       }),

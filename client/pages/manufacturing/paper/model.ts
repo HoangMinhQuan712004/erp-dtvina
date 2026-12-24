@@ -13,6 +13,19 @@ export const TRANSFER_PATH = '/manufacturing/transfers';
 export const ENTRY_PATH = '/manufacturing/entries';
 export const CONSUMPTION_PATH = '/manufacturing/consumptions';
 
+/** Who has the work of a paper, when that is not the reader (`may`: they may still write it). */
+export interface PaperWork {
+  readonly holder?: string;
+  readonly may: boolean;
+  readonly reassign?: { readonly itemId: string; readonly unitId: string };
+}
+
+/** Where the person who hands work out changes who does it. */
+export const workItemPath = (
+  reassign: NonNullable<PaperWork['reassign']>,
+): string =>
+  `/work?${new URLSearchParams({ tab: `unit:${reassign.unitId}`, workItem: reassign.itemId })}`;
+
 /** What `paperDefaults` is asked for. */
 export type PaperKind = 'transfer' | 'additional' | 'return' | 'entry';
 

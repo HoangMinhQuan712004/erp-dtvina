@@ -1024,6 +1024,7 @@ export function InvoiceShortSale(props: InvoiceShortSaleProps): ReactElement {
         {
           key: 'goods',
           label: t('saleInvoiceShort.goods'),
+          phone: Boolean(split),
           value: inCurrency(money(amountOf(values.total))),
         },
         Boolean(kit.field('discountAmount')) && {
@@ -1092,10 +1093,12 @@ export function InvoiceShortSale(props: InvoiceShortSaleProps): ReactElement {
           key: 'total',
           label: t('saleInvoiceShort.total'),
           value: inCurrency(money(totals.total)),
+          phone: true,
         },
         // Gone while the customer has nothing paid ahead (short-form.css).
         {
           key: 'advance',
+          phone: true,
           label: (
             <>
               {t('saleInvoiceShort.advance')}

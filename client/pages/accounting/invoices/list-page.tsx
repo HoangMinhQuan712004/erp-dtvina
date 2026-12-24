@@ -170,13 +170,9 @@ export function InvoiceListPage({
                 ) : null}
               </span>
             ),
-          {
-            fitWidth: kind.key === 'purchase' ? 220 : 190,
-            // The longest badge of a purchase, "Chờ hoá đơn điều chỉnh", needs this much: a column that may squeeze
-            // keeps its floor, where a measured one took the width of the rows seen first.
-            minWidth: kind.key === 'purchase' ? 196 : 150,
-            wrap: kind.key === 'purchase',
-          },
+          // A badge does not wrap and takes none of the spare room: that goes to the party's name. It is as wide as the
+          // widest badge on the page.
+          { fitWidth: 150, minWidth: 150, tight: true },
         ),
         head(
           'postingDate',

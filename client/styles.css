@@ -1239,10 +1239,6 @@ input[data-slot='input-group-control'] {
   height: 30px;
   background: var(--muted);
 }
-/* The gear's own cell (record-layout audit 2026-12-06: the gear, kept at the table's right edge by a transform, covered the last
-   heading, "Còn nợ", while the columns scrolled sideways). The filler cell that ends every row of a table with no actions column is
-   sticky at the right edge and, once the table scrolls, 40px wide (`col[data-filler]`), so columns pass under an opaque cell that holds
-   only the gear. */
 /* The row rule is each cell's own, not the row's: a pinned cell is sticky and opaque and paints over a collapsed
    rule, so only a rule drawn by the cell runs the same 1px along the whole row. */
 [data-slot='data-table'] [data-slot='table'] {
@@ -1255,12 +1251,26 @@ input[data-slot='input-group-control'] {
   > :is(td, th) {
   border-bottom: 1px solid var(--border);
 }
-[data-slot='data-table'] [data-slot='table-body'] [data-line='total'] > td {
+[data-slot='data-table'] [data-slot='table-body'] [data-line='total'] > td,
+[data-slot='data-table'] tfoot [data-line] > td {
   border-top: 1px solid var(--border);
+}
+/* The total line at the foot has one ground from end to end, the pinned and the gear's cells too (they are opaque). */
+[data-slot='data-table'] tfoot [data-line] > td,
+[data-slot='data-table'] tfoot [data-line] > td[data-pinned][data-slot],
+[data-slot='data-table']
+  [data-slot='table-body']
+  :is([data-line='group'], [data-line='grand'])
+  > td[data-pinned] {
+  background: color-mix(in srgb, var(--muted) 50%, var(--table-surface));
 }
 [data-slot='data-table'] [data-slot='table-body'] [data-line='grand'] > td {
   border-top: 2px solid var(--border);
 }
+/* The gear's own cell (record-layout audit 2026-12-06: the gear, kept at the table's right edge by a transform, covered the last
+   heading, "Còn nợ", while the columns scrolled sideways). The filler cell that ends every row of a table with no actions column is
+   sticky at the right edge and, once the table scrolls, 40px wide (`col[data-filler]`), so columns pass under an opaque cell that holds
+   only the gear. */
 [data-slot='data-table'] [data-slot='data-table-filler'] {
   position: sticky;
   right: 0;

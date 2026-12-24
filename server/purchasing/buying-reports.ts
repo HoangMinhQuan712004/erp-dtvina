@@ -1052,7 +1052,21 @@ async function analysis(knex: Knex, input: ReportInput): Promise<ReportResult> {
   const month = `substr(cast(${source.date} as text), 1, 7)`;
   const query = knex(`${source.items} as i`)
     .join(`${source.head} as h`, 'h.id', 'i.document_id')
-    .whereIn('h.status', source.statuses)
+    .whereIn('h.status', source.statuses);
+  if (by === 'supplierGroup')
+    void query.leftJoin('suppliers as s', 's.id', 'h.supplier');
+  if (docType === 'purchaseInvoice') void query.where('h.is_opening', false);
+  scoped(query, 'h.id', access.visible[docType]);
+  dateRange(query, source.date, filters);
+  if (filters.supplier) void query.where('h.supplier', filters.supplier);
+  if (filters.item) void query.where('i.item_code', filters.item);
+  if (filters.itemGroup) void query.where('i.item_group', filters.itemGroup);
+  // A paper with several items stands on several rows: the total line counts each paper once, not the sum of the rows.
+  const count = query
+    .clone()
+    .select(knex.raw('COUNT(DISTINCT h.id) as documents'));
+  const counted = (await count) as Row[];
+  void query
     .select(
       knex.raw(`${dimension} as dim`),
       knex.raw(`${month} as month`),
@@ -1065,14 +1079,6 @@ async function analysis(knex: Knex, input: ReportInput): Promise<ReportResult> {
       knex.raw('COUNT(DISTINCT h.id) as documents'),
     )
     .groupByRaw(`${dimension}, ${month}`);
-  if (by === 'supplierGroup')
-    void query.leftJoin('suppliers as s', 's.id', 'h.supplier');
-  if (docType === 'purchaseInvoice') void query.where('h.is_opening', false);
-  scoped(query, 'h.id', access.visible[docType]);
-  dateRange(query, source.date, filters);
-  if (filters.supplier) void query.where('h.supplier', filters.supplier);
-  if (filters.item) void query.where('i.item_code', filters.item);
-  if (filters.itemGroup) void query.where('i.item_group', filters.itemGroup);
   const grouped = (await query) as Row[];
   const map = new Map<
     string,
@@ -1114,7 +1120,7 @@ async function analysis(knex: Knex, input: ReportInput): Promise<ReportResult> {
   // The total line adds each period as well as the whole, under the period's own key.
   const result = paged(rows, input, {
     total: hidden ? null : sumOf(rows, 'total'),
-    documents: sumOf(rows, 'documents'),
+    documents: num(counted[0]?.documents),
     ...(hidden
       ? {}
       : Object.fromEntries(

@@ -70,6 +70,7 @@ export const stockReports = {
     warehouse: 'Warehouse',
     inQty: 'In',
     outQty: 'Out',
+    uom: 'UoM',
     qtyAfter: 'Balance',
     rate: 'Unit cost',
     valueChange: 'Value change',

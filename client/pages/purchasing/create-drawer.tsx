@@ -156,6 +156,7 @@ export function PurchaseCreateDrawer({
   notice,
   tone,
   confirm,
+  locked,
   onScreen,
   initialDraft,
   shortTitle,
@@ -184,7 +185,9 @@ export function PurchaseCreateDrawer({
     readonly onChange: (draft: CatalogDraft) => void;
   }) => ReactNode;
   /** A message over the form (the source could not be read). */
-  readonly notice?: string;
+  readonly notice?: ReactNode;
+  /** The paper is not the reader's to write (`notice` says why): the form is read, nothing of it is typed or saved. */
+  readonly locked?: boolean;
   readonly tone?: 'blue' | 'amber';
   /** "Xác nhận" in the head of the new document: it saves, then sends the draft on. */
   readonly confirm?: {
@@ -234,6 +237,7 @@ export function PurchaseCreateDrawer({
   const navigate = useNavigate();
   const location = useLocation();
   const [params] = useSearchParams();
+  // eslint-disable-next-line react/hook-use-state -- read once when the page opens, never set
   const [search] = useState(() => {
     const kept = new URLSearchParams(params);
     kept.delete('order');
@@ -481,7 +485,7 @@ export function PurchaseCreateDrawer({
         <AmendNote draft={amend.draft} />
         <fieldset
           ref={rootRef}
-          disabled={busy}
+          disabled={busy || locked}
           onKeyDown={(event) => {
             if (
               event.key === 'Enter' &&

@@ -23,6 +23,7 @@ import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
 import { documentRegistryToken } from '../documents/registry.js';
+import { workGateToken } from '../process/work.js';
 import {
   documentServiceToken,
   type DocumentCaller,
@@ -190,6 +191,9 @@ export const manufacturingRoutes: AppApiRouteContribution<Application> =
         documents: documents(),
         registry: app.container.resolve(documentRegistryToken),
         connection: database(),
+        ...(app.container.has(workGateToken)
+          ? { work: app.container.resolve(workGateToken) }
+          : {}),
       };
       const caller = callerOf(context);
       return translate(async () => {

@@ -240,6 +240,8 @@ export interface ShortTotal {
   /** A box before the figure ("10% cả đơn"). */
   readonly control?: ReactNode;
   readonly muted?: boolean;
+  /** Stays on a phone too: a step between the goods and the last figure. */
+  readonly phone?: boolean;
 }
 
 /** The 84px strip of figures, the last one big at the right. A document with no money has none. */
@@ -269,7 +271,12 @@ export function ShortTotals({
   ): ReactNode =>
     list?.map((cell) =>
       cell ? (
-        <div key={cell.key} data-short-total data-row={cell.key}>
+        <div
+          key={cell.key}
+          data-short-total
+          data-row={cell.key}
+          data-phone={cell.phone || undefined}
+        >
           <span data-short-total-label>{cell.label}</span>
           <span data-short-total-value data-muted={cell.muted || undefined}>
             {cell.control}

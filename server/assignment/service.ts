@@ -44,7 +44,11 @@ import {
 import type { ProcessPartDefinition } from '../process/declaration.js';
 import type { ProcessEngine } from '../process/engine.js';
 import { belowOf } from '../process/progress.js';
-import type { WorkCreatePlan, WorkGate } from '../process/work.js';
+import type {
+  WorkCreatePlan,
+  WorkGate,
+  WorkHolder,
+} from '../process/work.js';
 import type { WorkNotice, WorkNoticeKind, WorkNotifier } from './notify.js';
 import {
   measureOf,
@@ -2070,6 +2074,52 @@ export class AssignmentService implements WorkGate {
     );
   }
 
+  async holders(
+    userId: string,
+    sourceType: string,
+    sourceIds: readonly string[],
+    target: string,
+  ) {
+    const found = new Map<string, WorkHolder>();
+    if (!sourceIds.length) return found;
+    const connection = this.database.connection();
+    const items = (
+      await connection.query
+        .selectFrom(WORK_TABLES.items)
+        .selectAll()
+        .where('sourceType', '=', sourceType)
+        .where('sourceId', 'in', [...sourceIds])
+        .where('targetType', '=', target)
+        .execute<Record<string, unknown>>()
+    )
+      .map(itemOf)
+      .filter((item) => item.status !== 'cancelled');
+    if (!items.length) return found;
+    const snapshot = await this.snapshot();
+    const admin = await this.administers(snapshot, userId);
+    for (const id of sourceIds) {
+      const own = items.filter((item) => item.sourceId === id);
+      if (!own.length) continue;
+      const mine = own.filter((item) => this.takes(snapshot, userId, item));
+      // Work of the person's own: nothing to say.
+      if (mine.some((item) => item.assigneeId === userId)) continue;
+      const held = await this.heldBy(connection, own);
+      const may = admin || mine.some((item) => OPEN.includes(item.status));
+      const open = own.find(
+        (item) =>
+          OPEN.includes(item.status) &&
+          item.holderUnitId !== null &&
+          dispatchersOf(snapshot, item.holderUnitId).includes(userId),
+      );
+      const reassign = open
+        ? { reassign: { itemId: open.id, unitId: open.holderUnitId! } }
+        : {};
+      if (held?.holder) found.set(id, { holder: held.holder, may, ...reassign });
+      else if (!may) found.set(id, { may, ...reassign });
+    }
+    return found;
+  }
+
   async holdsOpen(
     userId: string,
     source: { readonly type: string; readonly id: string },
@@ -2905,6 +2955,8 @@ export class AssignmentService implements WorkGate {
             : dispatcher),
         giveBack: item.status === 'assigned' && item.assigneeId === userId,
         dispatch: item.status === 'queued' && dispatcher,
+        // "Người làm" may still be changed on work already given.
+        reassign: item.status === 'assigned' && dispatcher,
         selfAssign: item.status === 'queued' && dispatcher,
         split:
           item.status === 'queued' &&

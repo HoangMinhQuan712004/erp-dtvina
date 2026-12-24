@@ -6,7 +6,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useMemo, type ReactElement } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 
 import type { DocumentTypeDescription } from '#components/document-list';
 import { useFeatureOff } from '#lib/features';
@@ -24,13 +24,17 @@ import {
   orderOfSource,
   PAPER_PATH,
   typeOfKind,
+  workItemPath,
   type PaperKind,
+  type PaperWork,
   type PaperType,
 } from './model.js';
 
 interface Defaults {
   readonly values: Readonly<Record<string, unknown>>;
   readonly rows: readonly Record<string, unknown>[];
+  /** The work is someone else's (or not yet handed out). */
+  readonly work?: PaperWork;
 }
 
 interface Overview {
@@ -118,6 +122,8 @@ function PaperCreate({
   const consumptionOnly = type === 'manufactureConsumption';
   const found = defaults.data?.data;
   const refused = orderId === '' || defaults.error;
+  const work = found?.work;
+  const notMine = work?.may === false;
   const day = todayKey();
   // The setting turned off since the link was made: said here, not at "Xác nhận".
   const consumptionOff =
@@ -167,7 +173,24 @@ function PaperCreate({
           : undefined
       }
       notice={
-        allIssued
+        work ? (
+          <>
+            {t(
+              work.holder
+                ? 'manufacturingScreens.paper.heldBy'
+                : 'manufacturingScreens.paper.notHandedOut',
+              { name: work.holder },
+            )}
+            {work.reassign ? (
+              <Link
+                className='ml-2 inline-flex font-semibold underline underline-offset-4 pointer-coarse:min-h-11 pointer-coarse:items-center'
+                to={workItemPath(work.reassign)}
+              >
+                {t('manufacturingScreens.paper.reassign')}
+              </Link>
+            ) : null}
+          </>
+        ) : allIssued
           ? t('manufacturingScreens.paper.allIssued')
           : consumptionOff
             ? t('manufacturingScreens.paper.consumptionOff')
@@ -177,6 +200,7 @@ function PaperCreate({
                 ? t('manufacturingScreens.paper.fromOrderFailed')
                 : undefined
       }
+      locked={notMine}
       body={(made, draft) => ({
         // The short form of an issue writes only the lines ticked.
         ...(short && type !== 'manufactureEntry'
@@ -198,7 +222,7 @@ function PaperCreate({
       })}
       confirm={{
         label: t('manufacturingScreens.paper.confirm'),
-        disabled: orderId === '' || consumptionOff || allIssued,
+        disabled: orderId === '' || consumptionOff || allIssued || notMine,
         inBarOnPhone: true,
         inBar: short,
       }}

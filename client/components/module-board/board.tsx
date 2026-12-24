@@ -48,6 +48,8 @@ interface Row {
   readonly warehouse?: string;
   readonly have?: number;
   readonly group?: string;
+  /** Who the row's work is assigned to, when it is not the reader. */
+  readonly holder?: string;
   readonly to: string;
   readonly action: { readonly key: string; readonly to: string } | null;
 }
@@ -212,6 +214,11 @@ function ItemCell({
             .filter(Boolean)
             .join(', ')}
         </span>
+        {row.holder ? (
+          <span className='block truncate text-[13px] font-semibold text-tone-amber-foreground'>
+            {t('homeBoard.assignedTo', { name: row.holder })}
+          </span>
+        ) : null}
         {party ? (
           <span className='block text-[13px] text-muted-foreground @min-[800px]/board:hidden'>
             {party}
@@ -855,6 +862,13 @@ export function ModuleBoard({
                               <span className='block truncate text-[13px] text-muted-foreground'>
                                 {row.number}
                               </span>
+                              {row.holder ? (
+                                <span className='block truncate text-[13px] font-semibold text-tone-amber-foreground'>
+                                  {t('homeBoard.assignedTo', {
+                                    name: row.holder,
+                                  })}
+                                </span>
+                              ) : null}
                             </span>
                           </span>
                           <span className='flex items-center gap-3 border-t pt-2.5'>

@@ -87,6 +87,8 @@ export interface WorkSummary {
 export interface WorkActions {
   readonly create: boolean;
   readonly giveBack: boolean;
+  /** Change who does work already given. */
+  readonly reassign?: boolean;
   readonly dispatch: boolean;
   readonly selfAssign: boolean;
   readonly split: boolean;

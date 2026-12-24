@@ -229,6 +229,13 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
     { active: id !== '' },
   );
   const consumes = usage.data?.data.materialConsumption === true;
+  // A paper whose work is someone else's is not offered; its holder is named instead.
+  const work = usage.data?.data.work;
+  const writes = (type: string): boolean =>
+    allowed.has(type) &&
+    (type === TRANSFER_KEY
+      ? work?.transfer?.may !== false
+      : type !== ENTRY_KEY || work?.entry?.may !== false);
   const [edits, setEdits] = useState<Edits>();
   const [bundle, setBundle] = useState<RecordPageBundle>();
   const short = useFeatureOff('fullEntry');
@@ -381,7 +388,7 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
     )
       .filter(
         ([kind, , type]) =>
-          allowed.has(type) && !(viewing && kind !== 'additional'),
+          writes(type) && !(viewing && kind !== 'additional'),
       )
       .map(([kind, key]) => ({
         key,
@@ -423,7 +430,11 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
             shortView: true,
             sideColumn: false,
             leftColumn: (current: RecordPageContextValue) => (
-              <WorkOrderViewLeft page={current} description={description} />
+              <WorkOrderViewLeft
+                page={current}
+                description={description}
+                work={work}
+              />
             ),
             // "In" stands in the head when the order has a print template (mock `xem-lenh`).
             headerPrintLabel: t('print.button'),
@@ -437,7 +448,7 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
               )
                 return [];
               const steps = [
-                ...(allowed.has(TRANSFER_KEY)
+                ...(writes(TRANSFER_KEY)
                   ? [
                       {
                         key: 'issue',
@@ -450,7 +461,7 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
                       },
                     ]
                   : []),
-                ...(allowed.has(ENTRY_KEY)
+                ...(writes(ENTRY_KEY)
                   ? [
                       {
                         key: 'entry',
@@ -497,7 +508,7 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
         ? {}
         : {
             secondaryActions: (page: RecordPageContextValue) => (
-              <IssueButton page={page} />
+              <IssueButton page={page} work={work?.transfer} />
             ),
           })}
       createItems={createItems}

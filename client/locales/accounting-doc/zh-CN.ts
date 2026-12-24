@@ -111,6 +111,7 @@ export const messages: DocMessages = {
   errors: {
     title_one: '未能保存，有 {{count}} 处需要修改',
     title_other: '未能保存，有 {{count}} 处需要修改',
+    row: '第 {{row}} 行：{{message}}',
     refused: {
       submit: '草稿已保存，未能提交',
       confirm: '草稿已保存，未能确认',

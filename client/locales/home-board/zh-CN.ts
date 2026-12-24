@@ -33,6 +33,7 @@ export const messages = {
     counted: '未盘点',
   },
   notChosen: '未选择',
+  assignedTo: '已分配给{{name}}',
   purchasing: {
     requests: {
       openList: '打开物料申请列表',

@@ -12,7 +12,11 @@ import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { formatAmount, textOf } from '../../catalogs/form-model.js';
 import { numberOf } from '../../purchasing/model.js';
 import { useCatalogRows } from '../../stock/catalog-rows.js';
-import { newPaperPath, TRANSFER_KEY } from '../paper/model.js';
+import {
+  newPaperPath,
+  TRANSFER_KEY,
+  type PaperWork,
+} from '../paper/model.js';
 import { OPEN_STATUSES } from './model.js';
 import { ProgressBar } from './parts.js';
 import { WorkOrderRecentChanges } from './recent-changes.js';
@@ -25,6 +29,11 @@ export interface WorkOrderOverview {
   readonly processLossQty: number;
   readonly left: number;
   readonly materialConsumption?: boolean;
+  /** Who has the issue and the receipt, when that is not the reader. */
+  readonly work?: {
+    readonly transfer?: PaperWork;
+    readonly entry?: PaperWork;
+  };
   readonly materials: readonly {
     readonly id: string;
     readonly itemId: string;
@@ -49,14 +58,23 @@ type Row = Record<string, unknown>;
  */
 export function IssueButton({
   page,
+  work,
 }: {
   readonly page: RecordPageContextValue;
+  /** Someone else's work: they are named where the button would stand. */
+  readonly work?: PaperWork;
 }): ReactElement | null {
   const { t } = useTranslation();
   const can = useDocumentCan(TRANSFER_KEY, 'create').can;
   const status = textOf(page.bundle.record.status);
   if (!can || !(OPEN_STATUSES as readonly string[]).includes(status))
     return null;
+  if (work?.may === false)
+    return work.holder ? (
+      <span className='text-13 font-semibold text-tone-amber-foreground'>
+        {t('homeBoard.assignedTo', { name: work.holder })}
+      </span>
+    ) : null;
   return (
     <Link
       to={newPaperPath('transfer', textOf(page.bundle.record.id))}
