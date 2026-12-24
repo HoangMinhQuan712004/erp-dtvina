@@ -130,6 +130,7 @@ export function CreditOverBox({
     <div
       data-slot='credit-box'
       data-over='true'
+      data-wide={wide || undefined}
       role='alert'
       className='@container/credit mb-3 grid max-w-full gap-2 rounded-lg border border-destructive/30 bg-destructive/8 px-3 py-3 text-13'
     >
@@ -154,7 +155,7 @@ export function CreditOverBox({
             '@min-[52rem]/credit:grid-cols-[minmax(0,32rem)_minmax(0,1fr)] @min-[52rem]/credit:items-end @min-[52rem]/credit:gap-8',
         )}
       >
-        <div className='grid max-w-2xl gap-0.5'>
+        <div data-credit-rows className='grid max-w-2xl gap-0.5'>
           {row(
             'ledger',
             t('sales.screens.credit.rows.ledger'),
@@ -205,9 +206,9 @@ export function CreditOverBox({
             true,
           )}
         </div>
-        <div className='grid min-w-0 gap-2'>
+        <div data-credit-actions className='grid min-w-0 gap-2'>
           {late && late.count > 0 ? (
-            <p>
+            <p data-credit-overdue>
               {t(
                 late.amount >= over
                   ? 'sales.screens.credit.overdueBack'
@@ -236,7 +237,14 @@ export function CreditOverBox({
               }
             >
               <Banknote data-icon='inline-start' />
-              {t('sales.screens.credit.collect', { customer })}
+              <span data-credit-full>
+                {t('sales.screens.credit.collect', { customer })}
+              </span>
+              {wide ? (
+                <span data-credit-short>
+                  {t('sales.screens.credit.collectShort')}
+                </span>
+              ) : null}
             </Button>
           </div>
         </div>

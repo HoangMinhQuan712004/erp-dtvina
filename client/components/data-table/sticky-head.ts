@@ -1,3 +1,4 @@
+import { cssZoom } from '#lib/css-zoom';
 import { useEffect, type RefObject } from 'react';
 
 // A long list keeps its toolbar and its column heads in view while the page scrolls (docs/design/table.md, "Thanh công
@@ -62,7 +63,10 @@ export function useStickyHead(
       const edge = scroller?.getBoundingClientRect().top ?? 0;
       const tableTop = container.getBoundingClientRect().top;
       const room = container.offsetHeight - head.offsetHeight;
-      const shift = Math.min(Math.max(edge + top - tableTop, 0), room);
+      const shift = Math.min(
+        Math.max((edge - tableTop) / cssZoom(container) + top, 0),
+        room,
+      );
       head.style.setProperty('--data-table-head-shift', `${shift}px`);
     };
     const schedule = () => {

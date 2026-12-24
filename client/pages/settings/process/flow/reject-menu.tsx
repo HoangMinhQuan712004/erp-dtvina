@@ -1,3 +1,4 @@
+import { cssZoom } from '#lib/css-zoom';
 import {
   returnSteps,
   setReject,
@@ -65,9 +66,11 @@ export function RejectMenu({
     const below = rect.bottom + 4;
     const top =
       below + height > window.innerHeight - 8 ? rect.top - height - 4 : below;
+    const zoom = cssZoom(box.current);
     setStyle({
-      left: Math.min(Math.max(8, rect.left), window.innerWidth - width - 8),
-      top: Math.max(8, top),
+      left:
+        Math.min(Math.max(8, rect.left), window.innerWidth - width - 8) / zoom,
+      top: Math.max(8, top) / zoom,
     });
     box.current?.querySelector<HTMLElement>('button')?.focus();
   }, [anchor, view]);

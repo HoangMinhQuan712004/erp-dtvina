@@ -352,6 +352,7 @@ export const selling = {
       controllerNamed:
         'Those who hold the Credit limit controller role can still confirm: {{names}}.',
       collect: 'Collect from {{customer}}',
+      collectShort: 'Collect',
       limit: 'Limit',
       owed: 'Owes now',
       adds: 'This order adds',

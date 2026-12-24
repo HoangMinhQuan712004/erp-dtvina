@@ -2054,6 +2054,47 @@ html[data-phone-picker] [data-doc-detail-sheet] {
   }
 }
 
+/* Laptop (chủ dự án, 24/12: the lists outside are small enough, the forms and records that open are too big): in a window
+   from 1024px wide and at most 860px high, with a mouse, a drawer's content is drawn at 87.5%. A taller screen, a tablet
+   and a phone are untouched. The panel keeps its size (.agents/rules/components.md, "Ngăn trên màn laptop"). */
+[data-slot='drawer-zoom'] {
+  display: contents;
+}
+@media screen and (min-width: 1024px) and (max-height: 860px) and (hover: hover) and (pointer: fine) {
+  :root {
+    --drawer-zoom: 0.875;
+  }
+  [data-slot='drawer-zoom'] {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    zoom: var(--drawer-zoom);
+  }
+  [data-slot='drawer-zoom'] [data-slot='drawer-zoom'] {
+    zoom: 1;
+  }
+  /* A form that opens as a dialog (Thêm mặt hàng, khách hàng…): the whole box, so its rim follows its content. */
+  [data-slot='route-overlay-content'][data-presentation='dialog'] {
+    zoom: var(--drawer-zoom);
+  }
+  /* Whole pages that read too big beside the lists (Công việc, Trang chủ): the content under the header only. */
+  .laptop-zoom {
+    zoom: var(--drawer-zoom);
+  }
+  /* 10.5px on the screen is the floor: text of 10 and 11px is written at 12px before the zoom. */
+  [data-slot='drawer-zoom']
+    :is(
+      .text-\[10px\],
+      .text-\[11px\],
+      .text-\[0\.625rem\],
+      .text-\[0\.6875rem\]
+    ) {
+    font-size: 12px;
+  }
+}
+
 /* The zoom and fullscreen stack of a diagram (React Flow draws its buttons 26px; .agents/rules/components.md, "Control shape
    and touch size": 44px under a finger). 32px with a mouse, 44px with a finger; the stack and its corners stay as they are. */
 .react-flow .react-flow__controls-button {

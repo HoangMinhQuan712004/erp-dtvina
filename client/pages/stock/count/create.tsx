@@ -115,6 +115,8 @@ function CreateForm({
   const submitRef = useRef<() => Promise<void>>(async () => undefined);
 
   const amend = useAmendDraft(COUNT_KEY);
+  // The time the form was opened: the clock is not read while drawing.
+  const [openedAt] = useState(() => new Date().toTimeString().slice(0, 5));
   let initial =
     description && !amend.pending
       ? amend.draft
@@ -126,7 +128,7 @@ function CreateForm({
                 ? 'openingStock'
                 : 'stockReconciliation',
             setPostingTime: 'true',
-            postingTime: new Date().toTimeString().slice(0, 5),
+            postingTime: openedAt,
           })
       : undefined;
   // A new short opening stock starts with one line to type in; a line left blank is not saved.

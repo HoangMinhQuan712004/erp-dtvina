@@ -590,7 +590,9 @@ export const Canvas = memo(function Canvas(props: CanvasProps): ReactElement {
                 type='button'
                 data-node-id={id}
                 data-branch=''
-                {...(props.marks?.has(id) ? { 'data-mark': props.marks.get(id) } : {})}
+                {...(props.marks?.has(id)
+                  ? { 'data-mark': props.marks.get(id) }
+                  : {})}
                 onClick={() => props.onSelect(id)}
                 onKeyDown={(event) => move(event, id)}
                 className={cx(

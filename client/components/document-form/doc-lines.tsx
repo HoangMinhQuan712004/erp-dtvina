@@ -1,3 +1,4 @@
+import { cssZoom } from '#lib/css-zoom';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   ChevronDown,
@@ -896,7 +897,7 @@ export function DocLines<Row extends DocLineRow>({
       if (!tracks || tracks === 'none') return;
       if (headGrid.style.gridTemplateColumns !== tracks)
         headGrid.style.gridTemplateColumns = tracks;
-      const width = `${grid.getBoundingClientRect().width}px`;
+      const width = `${grid.getBoundingClientRect().width / cssZoom(grid)}px`;
       if (headGrid.style.width !== width) headGrid.style.width = width;
     };
     copy();
@@ -1556,7 +1557,8 @@ export function DocLines<Row extends DocLineRow>({
    */
   const shortViewCard = (row: Row, index: number): ReactNode => {
     // A list that names the figures of its card keeps them, labelled; the lines of a document read as below.
-    if (shortCardColumns || shortCardLabels) return labelledViewCard(row, index);
+    if (shortCardColumns || shortCardLabels)
+      return labelledViewCard(row, index);
     const name = columns.find((column) => column.role === 'name');
     const isOpen = expanded.has(row.id);
     const of = (key: string) => columns.find((column) => column.key === key);
@@ -1573,7 +1575,9 @@ export function DocLines<Row extends DocLineRow>({
           {count} {unit}
         </>
       );
-    const money = content(columns.findLast((column) => column.role === 'amount'));
+    const money = content(
+      columns.findLast((column) => column.role === 'amount'),
+    );
     const rate = content(of('rate'));
     const discount = content(of('discount'));
     const lot = content(of('lot'));
@@ -1608,7 +1612,9 @@ export function DocLines<Row extends DocLineRow>({
     const price =
       rate === null ? null : (
         <>
-          {progress === null && !quantityLeads ? t('shortForms.view.card.atPrice') : null}
+          {progress === null && !quantityLeads
+            ? t('shortForms.view.card.atPrice')
+            : null}
           {rate}
           {discount === null ? null : (
             <>
@@ -2572,11 +2578,12 @@ export function ColumnResizer({
     event.stopPropagation();
     const from = event.clientX;
     const width = measure(header);
+    const zoom = cssZoom(header);
     let latest = width;
     let dragged = false;
     const move = (moved: PointerEvent) => {
       dragged = true;
-      latest = clamp(width + moved.clientX - from);
+      latest = clamp(width + (moved.clientX - from) / zoom);
       onLive(latest);
     };
     const up = () => {

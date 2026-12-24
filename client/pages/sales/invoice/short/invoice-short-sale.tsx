@@ -1199,12 +1199,24 @@ export function InvoiceShortSale(props: InvoiceShortSaleProps): ReactElement {
                   `saleInvoiceShort.${status?.controller ? 'overController' : 'overTitle'}`,
                   { amount: money(owes + adds - limit) },
                 ),
-                text: t('saleInvoiceShort.overBody', {
-                  owes: money(owes),
-                  adds: money(adds),
-                  sum: money(owes + adds),
-                  limit: money(limit),
-                }),
+                // A desktop says who can lift it, in one line: the sums are on the customer's card.
+                text: (
+                  <>
+                    <span data-credit-full>
+                      {t('saleInvoiceShort.overBody', {
+                        owes: money(owes),
+                        adds: money(adds),
+                        sum: money(owes + adds),
+                        limit: money(limit),
+                      })}
+                    </span>
+                    {status?.controller ? null : (
+                      <span data-credit-short>
+                        {t('saleInvoiceShort.askController')}
+                      </span>
+                    )}
+                  </>
+                ),
                 actions: (
                   <Button
                     variant='outline'
@@ -1218,7 +1230,12 @@ export function InvoiceShortSale(props: InvoiceShortSaleProps): ReactElement {
                     }
                   >
                     <Banknote data-icon='inline-start' />
-                    {t('saleInvoiceShort.collect')}
+                    <span data-credit-full>
+                      {t('saleInvoiceShort.collect')}
+                    </span>
+                    <span data-credit-short>
+                      {t('saleInvoiceShort.collectShort')}
+                    </span>
                   </Button>
                 ),
               }

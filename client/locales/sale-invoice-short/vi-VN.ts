@@ -30,6 +30,8 @@ export const messages = {
   overBody:
     'Khách đang nợ {{owes}}, cộng hoá đơn này {{adds}} là {{sum}}, trên hạn mức {{limit}}.',
   collect: 'Thu tiền khách này',
+  collectShort: 'Thu tiền',
+  askController: 'Nhờ người kiểm soát hạn mức nợ xác nhận.',
   scanOutside: 'Mã này không có trong chứng từ đang lập hoá đơn.',
   scanFull: 'Dòng {{line}} đã đủ số còn lại ({{qty}}).',
 };

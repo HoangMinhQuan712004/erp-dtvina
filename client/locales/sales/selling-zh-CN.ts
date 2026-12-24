@@ -331,6 +331,7 @@ export const selling = {
         '{{customer}} 有 {{count}} 张逾期发票，合计 {{amount}}。收回这笔款，订单即在额度内。',
       controllerNamed: '担任信用额度控制角色的人仍可确认：{{names}}。',
       collect: '向 {{customer}} 收款',
+      collectShort: '收款',
       limit: '额度',
       owed: '当前欠款',
       adds: '本订单新增',

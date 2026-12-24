@@ -120,7 +120,7 @@ export default function WorkPage(): ReactElement {
   return (
     <section
       data-slot='work-page'
-      className='flex min-h-full w-full flex-col bg-background'
+      className='laptop-zoom flex min-h-full w-full flex-col bg-background'
     >
       {/* The mockup's strip: white across the whole width, the line under it, the chosen tab in the primary colour. */}
       <div className='border-b px-4 pt-1.5 sm:px-6 [&_.border-b]:border-b-0 [&_[data-slot=tabs-trigger]]:after:!bg-primary [&_[data-slot=tabs-trigger][data-active]>span]:!bg-primary/10 [&_[data-slot=tabs-trigger][data-active]>span]:!text-primary [&_[data-slot=tabs-list]]:!border-b-0 [&_[data-slot=tabs-list]]:h-10 [&_[data-slot=tabs-list]]:gap-3 [&_[data-slot=tabs-trigger]]:text-[0.9375rem] [&_[data-slot=tabs-trigger]]:font-semibold'>

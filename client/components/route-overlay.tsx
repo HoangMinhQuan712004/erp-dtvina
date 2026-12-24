@@ -56,6 +56,21 @@ import { useGoOrigin, useReturnOrigin } from '#lib/return-origin';
 // The template's own forms that ask their own question render it inside the overlay; see `discard-guard.tsx`.
 export { OwnDiscardQuestion } from '#components/discard-guard';
 
+/**
+ * Application change (chủ dự án, 24/12): on a laptop the content of a drawer, its head, body and foot, is drawn at 87.5%
+ * (styles.css, `drawer-zoom`). The panel itself and its resize handle stay outside, so its size does not change; elsewhere
+ * the box is `display: contents` and draws nothing.
+ */
+function DrawerFrame({
+  drawer,
+  children,
+}: {
+  readonly drawer: boolean;
+  readonly children: ReactNode;
+}): ReactNode {
+  return drawer ? <div data-slot='drawer-zoom'>{children}</div> : children;
+}
+
 export interface RouteOverlayProps {
   readonly title: ReactNode;
   readonly description?: ReactNode;
@@ -577,7 +592,7 @@ function RouteOverlayFrame({
                     )}
                   </>
                 ) : (
-                  <>
+                  <DrawerFrame drawer={drawer}>
                     <header
                       data-slot='route-overlay-header'
                       // A bare drawer has no visible head: its body's record head holds the title and the two buttons.
@@ -646,7 +661,7 @@ function RouteOverlayFrame({
                         </DialogFooter>
                       </footer>
                     )}
-                  </>
+                  </DrawerFrame>
                 )}
                 {/* Only the identity dialog keeps its corner buttons; every other head carries them inline. */}
                 {(identity || bare) && !headControls ? (

@@ -30,6 +30,8 @@ export const messages = {
   overBody:
     'The customer owes {{owes}}; with this invoice, {{adds}}, it is {{sum}}, over the limit of {{limit}}.',
   collect: 'Receive from this customer',
+  collectShort: 'Receive',
+  askController: 'Ask a credit limit controller to confirm it.',
   scanOutside: 'This code is not in the documents being invoiced.',
   scanFull: 'Line {{line}} already holds all that is left ({{qty}}).',
 };
