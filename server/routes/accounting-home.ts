@@ -361,7 +361,20 @@ export const accountingHomeRoutes: AppApiRouteContribution<Application> =
             });
             figure.submitterCount = spread.approvals.submitterCount;
           }
-          if (spread.returned) place('returned', spread.returned, 'high');
+          // The newest returned paper, named whether or not it is the card "làm trước": the factory home lists it too.
+          let returnedBy;
+          if (spread.returned) {
+            const { ids: _ids, ...figure } = spread.returned;
+            place('returned', figure, 'high');
+            const latest = await latestReturn(deps(), spread.returned);
+            if (latest) {
+              const by = latest.by
+                ? (await peopleOf([latest.by])).get(latest.by)
+                : undefined;
+              returnedBy = { ...latest, by: by ?? null };
+              (out.returned as Record<string, unknown>).latest = returnedBy;
+            }
+          }
           if (spread.assigned) {
             const late = spread.assigned.dueToday + spread.assigned.overdue > 0;
             place('assigned', spread.assigned, late ? 'high' : 'medium');
@@ -384,17 +397,10 @@ export const accountingHomeRoutes: AppApiRouteContribution<Application> =
             into.focus = null;
             return;
           }
-          let returnedBy;
-          if (first === 'returned' && spread.returned) {
-            const latest = await latestReturn(deps(), spread.returned);
-            if (latest) {
-              const by = latest.by
-                ? (await peopleOf([latest.by])).get(latest.by)
-                : undefined;
-              returnedBy = { ...latest, by: by ?? null };
-            }
-          }
-          into.focus = { key: first, ...(returnedBy ? { returnedBy } : {}) };
+          into.focus = {
+            key: first,
+            ...(first === 'returned' && returnedBy ? { returnedBy } : {}),
+          };
         };
         /** What a row says under its name, in the home page's answer. */
         type Extra = { amount: HomeAmountType; field: string } | 'oldest';

@@ -18,6 +18,7 @@ export default {
     since: 'oldest from {{when}}',
     submittersMore: '{{name}} and {{count}} more are waiting',
     submittersOne: '{{name}} is waiting',
+    returnedShort: '{{type}} {{number}} was returned',
     returnedOne:
       '{{type}} {{number}} was sent back and waits for you to fix it',
     returned: '{{count}} of your documents were sent back and wait for you',
@@ -33,6 +34,7 @@ export default {
     noneMore:
       'Tasks given to you and documents that need your approval will show here.',
   },
+  featuresFailed: 'The home page could not be opened',
   quick: { title: 'Quick create' },
   todo: {
     title: 'To handle',

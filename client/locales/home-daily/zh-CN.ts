@@ -18,6 +18,7 @@ export default {
     since: '最早自 {{when}}',
     submittersMore: '{{name}}等 {{count}} 人还在等待',
     submittersOne: '{{name}}在等待',
+    returnedShort: '{{type}} {{number}} 已被退回',
     returnedOne: '{{type}} {{number}} 被退回，等您修改',
     returned: '您有 {{count}} 份单据被退回，等您修改',
     reason: '原因：{{reason}}',
@@ -31,6 +32,7 @@ export default {
     noneUnitOnly: '您属于{{unit}}。',
     noneMore: '分派给您的任务和需要您审批的单据会显示在这里。',
   },
+  featuresFailed: '无法打开首页',
   quick: { title: '快速新建' },
   todo: {
     title: '待处理',

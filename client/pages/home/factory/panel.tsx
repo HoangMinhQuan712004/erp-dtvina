@@ -20,6 +20,8 @@ export interface OpenKind {
   readonly key: string;
   readonly icon: LucideIcon;
   readonly label: string;
+  /** A second line under the name: why a document came back. */
+  readonly sub?: string;
   readonly count: number;
   readonly to: string | undefined;
 }
@@ -357,8 +359,21 @@ function OpenTab({
             >
               <Icon className='size-4 max-lg:size-5' />
             </span>
-            <span className='min-w-0 flex-1 truncate text-13 font-semibold max-lg:text-15'>
-              {row.label}
+            <span className='flex min-w-0 flex-1 flex-col'>
+              <span
+                title={row.label}
+                className='truncate text-13 font-semibold max-lg:text-15'
+              >
+                {row.label}
+              </span>
+              {row.sub ? (
+                <span
+                  title={row.sub}
+                  className='truncate text-12 leading-4 text-muted-foreground max-lg:text-14 max-lg:leading-5'
+                >
+                  {row.sub}
+                </span>
+              ) : null}
             </span>
             <b className='shrink-0 text-13 tabular-nums max-lg:text-15'>
               {row.count}

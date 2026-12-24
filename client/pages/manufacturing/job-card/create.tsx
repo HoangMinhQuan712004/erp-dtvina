@@ -120,7 +120,8 @@ function JobCardCreate(): ReactElement {
       eyebrow={t('manufacturingScreens.jobCard.title')}
       title={text('title')}
       description={description}
-      initial={orderId ? { workOrderId: orderId } : undefined}
+      // Without a source the form still opens, on the order picker: `undefined` would mean "still being read".
+      initial={orderId ? { workOrderId: orderId } : {}}
       body={(made) => ({
         ...made,
         ...(orderId

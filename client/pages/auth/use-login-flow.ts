@@ -1,6 +1,8 @@
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useAuthenticationErrorResolver } from '@nocobase/app-plugin-authentication/client/actions';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+
+import { dropEarlyReads } from '../../lib/early-reads.js';
 
 import { rememberIdentifier } from './remembered-user.js';
 
@@ -60,6 +62,9 @@ export function useLoginFlow(): {
   const [userName, setUserName] = useState<string | undefined>();
 
   const reset = useCallback(() => setFailure(undefined), []);
+
+  // Nobody is signed in while this page shows: what index.html asked for early was refused.
+  useEffect(() => dropEarlyReads(), []);
 
   const submit = useCallback(
     async ({

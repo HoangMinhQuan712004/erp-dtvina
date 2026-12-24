@@ -12,7 +12,9 @@ import { useRouteAccess, useRouteTree } from '../../routing/route-context.js';
 import { buildRouteNavigation } from '../../routing/route-navigation.js';
 import { HomeDashboard } from './dashboard.js';
 import { FactoryHome } from './factory/index.js';
-import { useFeatureOff } from '#lib/features';
+import { useFeatureOff, useFeatures } from '#lib/features';
+import { BlockError } from './block.js';
+import { useFailedAt } from './hooks.js';
 import { CompanySetup } from '../company-type/setup/index.js';
 import { SetupGuide, SetupStrip } from './setup-guide.js';
 import { needsSetup, useSetup } from './use-setup.js';
@@ -98,10 +100,24 @@ function ShellHome({
 }): ReactElement {
   const { t } = useTranslation();
   const noAccounting = useFeatureOff('accounting');
+  const features = useFeatures();
   const setup = useSetup();
   const { status } = setup;
+  const failedAt = useFailedAt(features.status === 'failed');
   if (status && needsSetup(status))
     return <CompanySetup status={status} onDone={setup.take} />;
+  // Which home this is depends on what is switched off: with no answer neither is drawn.
+  if (features.status === 'pending') return <Loading />;
+  if (features.status === 'failed')
+    return (
+      <HomeFrame>
+        <BlockError
+          title={t('homeDashboard.featuresFailed')}
+          at={failedAt}
+          onRetry={() => void features.reload()}
+        />
+      </HomeFrame>
+    );
   const guide = status?.guide;
   const steps = guide && guide.state !== 'finished' ? guide.steps : null;
   const open = Boolean(steps) && guide?.state === 'open';
