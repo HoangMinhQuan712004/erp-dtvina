@@ -82,6 +82,20 @@ function tagsIn(block: string, found: string[]): void {
 }
 
 /**
+ * Whether a template writes any of its words with `{t(...)}`, so the language of a print changes it. A file with none (the
+ * forms of the circulars) is in Vietnamese in every language. A tag may be split across runs, so the text is read without its markup.
+ */
+export async function templateHasWords(bytes: Uint8Array): Promise<boolean> {
+  const zip = await JSZip.loadAsync(bytes);
+  for (const entry of Object.values(zip.files)) {
+    if (entry.dir || !/^(word|xl)\/.*\.xml$/u.test(entry.name)) continue;
+    const text = (await entry.async('string')).replace(/<[^>]*>/gu, '');
+    if (text.includes('{t(')) return true;
+  }
+  return false;
+}
+
+/**
  * Checks the bytes of an upload. `known` is the set of paths the target offers (`tagPaths`); when given, a tag outside it
  * is refused by name. Throws a {@link PrintError} naming the first thing wrong.
  */
@@ -104,22 +118,34 @@ export async function checkTemplate(
       'This is an old binary Office file (.doc or .xls); save it as .docx or .xlsx.',
     );
   if (!startsWith(bytes, ZIP_MAGIC))
-    throw new PrintError('FILE_NOT_OFFICE', 'The file is not a Word or Excel file.');
+    throw new PrintError(
+      'FILE_NOT_OFFICE',
+      'The file is not a Word or Excel file.',
+    );
   let zip: JSZip;
   try {
     zip = await JSZip.loadAsync(bytes, { checkCRC32: true });
   } catch {
-    throw new PrintError('FILE_CORRUPT', 'The file cannot be opened; it may be damaged.');
+    throw new PrintError(
+      'FILE_CORRUPT',
+      'The file cannot be opened; it may be damaged.',
+    );
   }
   const names = Object.keys(zip.files);
   if (names.length > MAX_ENTRIES)
     throw new PrintError('FILE_UNSAFE', 'The file holds too many parts.');
   for (const name of names)
     if (name.startsWith('/') || name.includes('..') || name.includes('\\'))
-      throw new PrintError('FILE_UNSAFE', `The part ${name} has an unsafe path.`, {
-        part: name,
-      });
-  if (names.some((name) => /vbaProject\.bin$|activeX|\/embeddings\//iu.test(name)))
+      throw new PrintError(
+        'FILE_UNSAFE',
+        `The part ${name} has an unsafe path.`,
+        {
+          part: name,
+        },
+      );
+  if (
+    names.some((name) => /vbaProject\.bin$|activeX|\/embeddings\//iu.test(name))
+  )
     throw new PrintError(
       'FILE_UNSAFE',
       'A template cannot hold macros, ActiveX or embedded objects.',
@@ -130,7 +156,10 @@ export async function checkTemplate(
       ? 'xlsx'
       : undefined;
   if (!zip.file('[Content_Types].xml') || !detected)
-    throw new PrintError('FILE_NOT_OFFICE', 'The file is not a Word or Excel file.');
+    throw new PrintError(
+      'FILE_NOT_OFFICE',
+      'The file is not a Word or Excel file.',
+    );
   if (detected !== expected)
     throw new PrintError(
       'FORMAT_MISMATCH',
@@ -141,7 +170,9 @@ export async function checkTemplate(
   let unpacked = 0;
   const parts =
     detected === 'docx'
-      ? names.filter((name) => /^word\/(document|header\d*|footer\d*)\.xml$/u.test(name))
+      ? names.filter((name) =>
+          /^word\/(document|header\d*|footer\d*)\.xml$/u.test(name),
+        )
       : names.filter(
           (name) =>
             name === 'xl/sharedStrings.xml' ||
@@ -151,11 +182,14 @@ export async function checkTemplate(
   for (const name of names) {
     const entry = zip.files[name];
     if (entry.dir) continue;
-    const size = (entry as unknown as { _data?: { uncompressedSize?: number } })._data
-      ?.uncompressedSize;
+    const size = (entry as unknown as { _data?: { uncompressedSize?: number } })
+      ._data?.uncompressedSize;
     if (typeof size === 'number') unpacked += size;
     if (unpacked > MAX_UNPACKED_BYTES)
-      throw new PrintError('FILE_UNSAFE', 'The file is too large once unpacked.');
+      throw new PrintError(
+        'FILE_UNSAFE',
+        'The file is too large once unpacked.',
+      );
   }
   for (const name of parts) {
     const xml = await zip.file(name)!.async('string');

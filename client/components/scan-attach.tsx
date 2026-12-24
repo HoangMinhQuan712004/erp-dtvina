@@ -15,6 +15,13 @@ import { Input } from '#components/ui/input';
 import { useListData } from '#hooks/use-list-data';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { settleSubmission } from '#hooks/use-submissions';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '#components/ui/select';
 
 import { useFormProblems } from '../pages/catalogs/errors.js';
 import { changesOf, draftOf } from '../pages/catalogs/form-model.js';
@@ -178,18 +185,32 @@ export function AttachCode({
             </ul>
           ) : null}
           {units.length > 1 ? (
-            <select
-              className='h-11 rounded-md border bg-background px-3 text-base'
-              aria-label={t('catalogs.fields.uom')}
+            <Select
+              items={units.map((one) => ({
+                value: one,
+                label: uoms.name(one),
+              }))}
               value={uom || units[0]}
-              onChange={(event) => setUom(event.target.value)}
+              onValueChange={(value) => setUom(String(value))}
             >
-              {units.map((one) => (
-                <option key={one} value={one}>
-                  {uoms.name(one)}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger
+                aria-label={t('catalogs.fields.uom')}
+                className='w-full text-base data-[size=default]:h-11'
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className='w-max min-w-(--anchor-width)'>
+                {units.map((one) => (
+                  <SelectItem
+                    key={one}
+                    value={one}
+                    className='pointer-coarse:min-h-11'
+                  >
+                    {uoms.name(one)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           ) : null}
           {failure ? (
             <p role='alert' className='text-destructive'>

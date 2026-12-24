@@ -27,6 +27,13 @@ import { Button } from '#components/ui/button';
 import { Switch } from '#components/ui/switch';
 import { buildListPath, useListData } from '#hooks/use-list-data';
 import { usePageSearchParams } from '#hooks/use-page-search';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '#components/ui/select';
 
 import {
   backendPath,
@@ -65,6 +72,9 @@ import {
   type TaskRow,
 } from './task-rows.js';
 import type { VerdictLevel } from './verdict.js';
+
+/** The filters' "every one" item. */
+const ALL = 'all';
 
 const SCHEDULES = { type: 'settings', id: 'scheduler.schedules' } as const;
 const RECENT_PATH = '/schedulerRecentRuns';
@@ -953,33 +963,71 @@ function RunsTable({ list }: { readonly list: ScheduleList }): ReactElement {
       <div className='flex flex-wrap items-end gap-3'>
         <label className='flex flex-col gap-1 text-sm'>
           {t('technical.schedules.task')}
-          <select
-            className='h-9 rounded-md border bg-background px-2 pointer-coarse:h-11'
-            value={task}
-            onChange={(event) => setTask(event.target.value)}
+          <Select
+            items={[
+              { value: ALL, label: t('technical.schedules.allTasks') },
+              ...list.data.map((s) => ({
+                value: s.id,
+                label: scheduleName(s),
+              })),
+            ]}
+            value={task || ALL}
+            onValueChange={(value) =>
+              setTask(value === ALL ? '' : String(value))
+            }
           >
-            <option value=''>{t('technical.schedules.allTasks')}</option>
-            {list.data.map((s) => (
-              <option key={s.id} value={s.id}>
-                {scheduleName(s)}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger className='min-w-44 data-[size=default]:h-9 pointer-coarse:data-[size=default]:h-11'>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className='w-max min-w-(--anchor-width)'>
+              <SelectItem value={ALL} className='pointer-coarse:min-h-11'>
+                {t('technical.schedules.allTasks')}
+              </SelectItem>
+              {list.data.map((s) => (
+                <SelectItem
+                  key={s.id}
+                  value={s.id}
+                  className='pointer-coarse:min-h-11'
+                >
+                  {scheduleName(s)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </label>
         <label className='flex flex-col gap-1 text-sm'>
           {t('technical.schedules.result')}
-          <select
-            className='h-9 rounded-md border bg-background px-2 pointer-coarse:h-11'
-            value={result}
-            onChange={(event) => setResult(event.target.value)}
+          <Select
+            items={[
+              { value: ALL, label: t('technical.schedules.allResults') },
+              ...RESULTS.map((r) => ({
+                value: r,
+                label: t(`technical.schedules.results.${r}`),
+              })),
+            ]}
+            value={result || ALL}
+            onValueChange={(value) =>
+              setResult(value === ALL ? '' : String(value))
+            }
           >
-            <option value=''>{t('technical.schedules.allResults')}</option>
-            {RESULTS.map((r) => (
-              <option key={r} value={r}>
-                {t(`technical.schedules.results.${r}`)}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger className='min-w-44 data-[size=default]:h-9 pointer-coarse:data-[size=default]:h-11'>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className='w-max min-w-(--anchor-width)'>
+              <SelectItem value={ALL} className='pointer-coarse:min-h-11'>
+                {t('technical.schedules.allResults')}
+              </SelectItem>
+              {RESULTS.map((r) => (
+                <SelectItem
+                  key={r}
+                  value={r}
+                  className='pointer-coarse:min-h-11'
+                >
+                  {t(`technical.schedules.results.${r}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </label>
         <label className='flex flex-col gap-1 text-sm'>
           {t('technical.schedules.from')}

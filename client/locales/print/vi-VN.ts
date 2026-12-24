@@ -90,7 +90,7 @@ export const print = {
     description: 'Chọn mẫu, xem bản in rồi in hoặc tải về.',
     template: 'Mẫu in',
     language: 'Ngôn ngữ in',
-    auto: 'Mẫu mặc định',
+    auto: 'Tự chọn theo từng phiếu',
     letterhead: 'In tiêu đề công ty',
     frameTitle: 'Bản in',
     preparing: 'Đang tạo bản in',
@@ -201,7 +201,8 @@ export const print = {
     RUN_NOT_FOUND: 'Không tìm thấy lượt in này.',
     RUN_NOT_READY: 'Bản in chưa xong.',
     REPORT_TOO_LARGE: 'Báo cáo quá lớn để in ngay, đang chuyển sang chạy nền.',
-    PRICE_GROUP_REQUIRED: 'Bạn không xem được giá nên chỉ in được mẫu không thể hiện tiền.',
+    PRICE_GROUP_REQUIRED:
+      'Bạn không xem được giá nên chỉ in được mẫu không thể hiện tiền.',
   },
   permissions: {
     section: 'Mẫu in',

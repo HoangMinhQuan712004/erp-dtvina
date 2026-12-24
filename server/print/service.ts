@@ -105,7 +105,7 @@ import {
   COMMON_TAGS,
   RFQ_SUPPLIER_TAGS,
 } from './tags.js';
-import { checkTemplate } from './template-check.js';
+import { checkTemplate, templateHasWords } from './template-check.js';
 
 /**
  * Printing by template (`.agents/rules/print.md`): the store of templates and revisions, the print settings, one record
@@ -256,6 +256,8 @@ export interface TemplateView {
   readonly edited: boolean;
   /** The language a print starts in when the document names none; empty means the person's own. */
   readonly defaultPrintLanguage: PrintLanguage | null;
+  /** Whether the language of a print changes it: an unchanged issued file without `{t(...)}` is Vietnamese in every language. */
+  readonly followsLanguage: boolean;
   readonly revision: number;
   readonly revisionId: string | null;
   readonly fileName: string | null;
@@ -748,7 +750,7 @@ export class PrintService {
   private view(
     row: TemplateRow,
     revision: TemplateRow | undefined,
-  ): TemplateView {
+  ): Omit<TemplateView, 'followsLanguage'> {
     return {
       id: text(row.id),
       targetKind: text(row.targetKind) as TemplateView['targetKind'],
@@ -811,9 +813,34 @@ export class PrintService {
           .execute<TemplateRow>()
       : [];
     const byId = new Map(revisions.map((row) => [text(row.id), row]));
-    return open.map((row) =>
-      this.view(row, byId.get(text(row.currentRevisionId))),
+    return Promise.all(
+      open.map(async (row) => {
+        const view = this.view(row, byId.get(text(row.currentRevisionId)));
+        return { ...view, followsLanguage: await this.followsLanguage(view) };
+      }),
     );
+  }
+
+  /** A revision never changes its file, so it is read once. A template someone uploaded or changed is taken to follow. */
+  private readonly wordsByRevision = new Map<string, Promise<boolean>>();
+
+  private followsLanguage(
+    view: Omit<TemplateView, 'followsLanguage'>,
+  ): Promise<boolean> {
+    const { builtin, edited, revisionId } = view;
+    if (!builtin || edited || !revisionId) return Promise.resolve(true);
+    let known = this.wordsByRevision.get(revisionId);
+    if (!known) {
+      known = this.templateBytes(view)
+        .then(templateHasWords)
+        .catch(() => {
+          // A file that cannot be read now is read again next time.
+          this.wordsByRevision.delete(revisionId);
+          return true;
+        });
+      this.wordsByRevision.set(revisionId, known);
+    }
+    return known;
   }
 
   /** The templates a person sees: all to a manager, the turned-on ones to someone who may only print. */
@@ -1636,7 +1663,7 @@ export class PrintService {
     );
   }
 
-  private async templateBytes(template: TemplateView) {
+  private async templateBytes(template: Pick<TemplateView, 'revisionId'>) {
     if (!template.revisionId)
       throw new PrintError('TEMPLATE_NOT_FOUND', 'The template has no file.');
     const row = await this.connection()
@@ -1881,14 +1908,13 @@ export class PrintService {
   ): Promise<{
     language: PrintLanguage | null;
     from: 'document' | 'template' | null;
+    templateId: string | null;
   }> {
     await this.require(actor, preview ? 'manage' : 'print');
     const type = this.deps.registry.get(typeKey);
     if (!type || type.kind !== 'document')
       throw new PrintError('TARGET_UNKNOWN', `No document type ${typeKey}.`);
     const data = await this.loadDocument(actor, typeKey, id, {}, false);
-    const named = documentLanguage(data);
-    if (named) return { language: named, from: 'document' };
     const templates = await this.rows({
       kind: 'document',
       key: typeKey,
@@ -1897,9 +1923,16 @@ export class PrintService {
     const chosen = templateId
       ? templates.find((template) => template.id === templateId)
       : this.pick(templates, data, await this.documentFramework());
+    const template = { templateId: chosen?.id ?? null };
+    const named = documentLanguage(data);
+    if (named) return { language: named, from: 'document', ...template };
     return chosen?.defaultPrintLanguage
-      ? { language: chosen.defaultPrintLanguage, from: 'template' }
-      : { language: null, from: null };
+      ? {
+          language: chosen.defaultPrintLanguage,
+          from: 'template',
+          ...template,
+        }
+      : { language: null, from: null, ...template };
   }
 
   /** Prints records now (one) or queues a run (several). `preview` is a manager trying a template on a real record. */
@@ -2002,22 +2035,23 @@ export class PrintService {
         'TEMPLATE_NOT_FOUND',
         'This type has no print template.',
       );
-    if (!language) {
-      // Frappe's order (print.js `set_default_print_language`): the document's language, then the template's.
-      language = resolvePrintLanguage(
-        documentLanguage(data),
-        chosen.defaultPrintLanguage,
+    // What `data` was read in; a template without words of its own is printed in Vietnamese whatever was asked.
+    const read = language ?? 'vi-VN';
+    if (!chosen.followsLanguage) language = 'vi-VN';
+    // Frappe's order (print.js `set_default_print_language`): the document's language, then the template's.
+    language ??= resolvePrintLanguage(
+      documentLanguage(data),
+      chosen.defaultPrintLanguage,
+    );
+    if (language !== read)
+      data = await this.loadDocument(
+        actor,
+        request.typeKey,
+        ids[0],
+        request.options.labels,
+        request.options.letterhead,
+        language,
       );
-      if (language !== 'vi-VN')
-        data = await this.loadDocument(
-          actor,
-          request.typeKey,
-          ids[0],
-          request.options.labels,
-          request.options.letterhead,
-          language,
-        );
-    }
     const rendered = await this.render(
       chosen,
       {
@@ -2427,10 +2461,12 @@ export class PrintService {
         'TEMPLATE_NOT_FOUND',
         'This report has no print template.',
       );
-    const language = resolvePrintLanguage(
-      request.options.language,
-      chosen.defaultPrintLanguage,
-    );
+    const language = chosen.followsLanguage
+      ? resolvePrintLanguage(
+          request.options.language,
+          chosen.defaultPrintLanguage,
+        )
+      : 'vi-VN';
     // The template was picked from the figures; when its own default language differs, the words of the figures follow it.
     if (language !== first)
       data = (

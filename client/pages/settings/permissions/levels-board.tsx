@@ -239,8 +239,8 @@ export default function RoleLevelsBoard(): ReactElement {
     ...COLUMNS.filter((key) => !off[key]).map((key): ColumnDef<Row> => ({
       id: key,
       header: word(`subsystem.${key}`),
-      size: 92,
-      meta: { fitWidth: 90, minWidth: 88 },
+      size: 104,
+      meta: { fitWidth: 100, minWidth: 100 },
       cell: ({ row: { original: role } }) => {
         // Its levels are still on their way: a dash would say "none".
         if (!role.detail && !role.unrestricted)
@@ -516,7 +516,7 @@ export default function RoleLevelsBoard(): ReactElement {
   }
 
   return (
-    <div className='flex min-h-full min-w-0 flex-col gap-4 px-3 py-4 md:px-5'>
+    <div className='laptop-zoom flex min-h-full min-w-0 flex-col gap-4 px-3 py-4 md:px-5'>
       <header className='flex flex-wrap items-center gap-3'>
         <h1 className='text-20 font-semibold'>{word('title')}</h1>
         <span className='text-14 text-muted-foreground'>

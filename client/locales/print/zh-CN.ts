@@ -90,7 +90,7 @@ export const print = {
     description: '选择模板，预览后打印或下载。',
     template: '打印模板',
     language: '打印语言',
-    auto: '默认模板',
+    auto: '按单据自动选择',
     letterhead: '打印公司抬头',
     frameTitle: '打印预览',
     preparing: '正在生成打印件',
