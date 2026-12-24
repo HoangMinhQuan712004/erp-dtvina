@@ -520,6 +520,14 @@ test('consumption: needs the setting; the order counts what was used and the ent
       transferRows(s, [4, 6]),
     ),
   );
+  const taken = async (qty: number) =>
+    (
+      await connectionOf(app).transaction((tx) =>
+        defaultEntryRows(tx, s.order, qty),
+      )
+    ).map((row) => Number(row.qty));
+  // The setting on and no paper yet: the entry takes what it takes with the setting off.
+  expect(await taken(20)).toEqual([4, 6]);
   const used = await paper(
     app,
     'consumption',
@@ -527,6 +535,10 @@ test('consumption: needs the setting; the order counts what was used and the ent
     [{ itemId: first, qty: 1, stockQty: 1, sourceWarehouseId: s.wip }],
   );
   await approvePaper(app, 'consumption', used);
+  // 1 of the first material is on the paper: the whole order now takes 3 of it, half of the order its share of the
+  // 3 left, and the material on no paper is untouched.
+  expect(await taken(20)).toEqual([3, 6]);
+  expect(await taken(10)).toEqual([1.5, 3]);
   expect(await binQty(app, first, s.wip)).toBe(3);
   expect(Number((await orderRows(app, s.order))[0]!.consumedQty)).toBe(1);
   // More than the workshop holds of it is refused (4 in, 1 used: 3 left).
@@ -541,7 +553,7 @@ test('consumption: needs the setting; the order counts what was used and the ent
       connectionOf(app).transaction((tx) => consumptionVoucher(tx, toomuch)),
     ),
   ).toBe('ACCOUNTING_MFG_PAPER_TRANSFER_EXCESS');
-  // The entry of 10: 2 and 3 of the materials by the bill (value 5,000) and the 1,000 the consumption paper holds.
+  // The entry of 10: 1.5 and 3 of the materials (value 4,500; the paper took 1 of the first) and the 1,000 the paper holds.
   const rows = await connectionOf(app).transaction((tx) =>
     defaultEntryRows(tx, s.order, 10),
   );
@@ -565,7 +577,7 @@ test('consumption: needs the setting; the order counts what was used and the ent
     .where('id', '=', entry)
     .executeTakeFirst<Row>();
   expect(Number(head!.consumptionValue)).toBe(1000);
-  expect(Number(head!.rate)).toBe(600);
+  expect(Number(head!.rate)).toBe(550);
 });
 
 test('status: the engine puts the order to "Đang làm" at the first paper below it and back to "Chưa bắt đầu" when that paper is cancelled; "Hoàn thành" only when the entries cover the quantity (and again "Đang làm" when one is cancelled)', async ({

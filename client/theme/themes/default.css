@@ -113,8 +113,8 @@
      none shared with a document status above. */
   --status-pay-unpaid: #3b82f6;
   --status-pay-unpaid-foreground: #1e40af;
-  --status-pay-partly: #06b6d4;
-  --status-pay-partly-foreground: #155e75;
+  --status-pay-partly: #2563eb;
+  --status-pay-partly-foreground: #1e3a8a;
   --status-pay-paid: #84cc16;
   --status-pay-paid-foreground: #3f6212;
   --status-pay-return: #d946ef;
@@ -353,8 +353,8 @@
   --status-cancelled-foreground: #fca5a5;
   --status-pay-unpaid: #3b82f6;
   --status-pay-unpaid-foreground: #93c5fd;
-  --status-pay-partly: #06b6d4;
-  --status-pay-partly-foreground: #67e8f9;
+  --status-pay-partly: #2563eb;
+  --status-pay-partly-foreground: #93c5fd;
   --status-pay-paid: #84cc16;
   --status-pay-paid-foreground: #bef264;
   --status-pay-return: #d946ef;

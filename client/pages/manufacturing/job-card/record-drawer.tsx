@@ -1,6 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { ClipboardList } from 'lucide-react';
-import { type ReactElement } from 'react';
+import { useContext, useEffect, useState, type ReactElement } from 'react';
 import { useParams } from 'react-router';
 
 import { DocLines, type DocLineColumn } from '#components/document-form';
@@ -9,6 +9,7 @@ import type { RecordPageContextValue } from '#components/record-page/context';
 import { withoutRecordTab } from '#components/record-page/model';
 import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
 import { RecordRefLink } from '#components/record-ref-link';
+import { ViewSlotsContext } from '#components/short-form/view-slots';
 import { usePageSearch } from '#hooks/use-page-search';
 import { dayText } from '#lib/day-text';
 import { useFeatureOff } from '#lib/features';
@@ -21,11 +22,17 @@ import { WORK_ORDER_PATH } from '../work-order/model.js';
 import {
   JOB_CARD_KEY,
   JOB_CARD_PATH,
+  allMade,
   durationText,
+  inRun,
   leftOf,
   logsOf,
   minutesBetween,
+  openLog,
+  takesRuns,
+  workState,
 } from './model.js';
+import { JobCardPhoneRun } from './phone-run.js';
 import { JobCardRunPanel } from './run-panel.js';
 import { WorkChip } from './status.js';
 import { JobCardViewLeft } from './view.js';
@@ -55,6 +62,8 @@ function LogsTab({
   const long = useDurationWords();
   const uoms = useCatalogRows('uom');
   const record = page.bundle.record;
+  // A phone with a run open or paused has the clock and the two buttons above the tabs.
+  const phone = Boolean(useContext(ViewSlotsContext)?.buttons);
   // The name comes from the record's own references first: the catalog read by `useCatalogRows` holds only its first 200 units.
   const unit =
     textOf(page.bundle.refs?.catalogs?.uom?.[textOf(record.uomId)]?.name) ||
@@ -72,7 +81,8 @@ function LogsTab({
     (textOf(log.toTime)
       ? minutesBetween(textOf(log.fromTime), textOf(log.toTime))
       : 0);
-  const hasPeople = logs.some((log) => textOf(log.employeeName) !== '');
+  // The screen of short forms always says who worked; the long one only when a name was written.
+  const hasPeople = wide || logs.some((log) => textOf(log.employeeName) !== '');
   const columns: DocLineColumn[] = [
     ...(hasPeople
       ? [
@@ -88,21 +98,21 @@ function LogsTab({
       key: 'from',
       header: text('columns.from'),
       role: 'text',
-      width: 'minmax(8.5rem,12rem)',
+      width: 'minmax(10rem,1fr)',
       card: 'pair',
     },
     {
       key: 'to',
       header: text('columns.to'),
       role: 'text',
-      width: 'minmax(8.5rem,12rem)',
+      width: 'minmax(10rem,1fr)',
       card: 'pair',
     },
     {
       key: 'time',
       header: text('columns.time'),
       role: 'text',
-      width: 'minmax(5rem,10rem)',
+      width: 'minmax(5rem,1fr)',
       card: 'pair',
     },
     {
@@ -121,48 +131,70 @@ function LogsTab({
     },
   ];
   const duration = (minutes: number): string =>
-    durationText(minutes, (key, options) =>
-      t(`manufacturingScreens.workOrder.duration.${key}`, options),
+    durationText(
+      minutes,
+      (key, options) =>
+        t(`manufacturingScreens.workOrder.duration.${key}`, options),
       long,
     );
-  const total = logs.reduce((sum, log) => sum + minutesOf(log), 0);
+  // A run shorter than a minute is said in seconds, never "0 phút".
+  const spanText = (minutes: number): string =>
+    minutes > 0 && minutes < 1
+      ? t('manufacturingShort.worker.seconds', {
+          count: Math.max(1, Math.round(minutes * 60)),
+        })
+      : duration(minutes);
+  const exactMinutes = (log: Row): number => {
+    if (!textOf(log.toTime)) return 0;
+    const span =
+      (Date.parse(textOf(log.toTime)) - Date.parse(textOf(log.fromTime))) /
+      60000;
+    return span > 0 && span < 1 ? span : minutesOf(log);
+  };
+  const total = logs.reduce((sum, log) => sum + exactMinutes(log), 0);
   const made = logs.reduce((sum, log) => sum + numberOf(log.completedQty), 0);
   return (
     <div
       data-slot='job-card-logs'
-      className={wide ? 'mfg-short mfg-wo grid min-w-0 gap-4' : 'grid min-w-0 gap-4 py-4'}
+      className={
+        wide ? 'mfg-short mfg-wo grid min-w-0 gap-4' : 'grid min-w-0 gap-4 py-4'
+      }
     >
       {wide ? null : (
-      <div
-        data-slot='job-card-figures'
-        className='grid min-w-0 grid-cols-3 gap-3 rounded-lg border bg-card p-3'
-      >
-        {[
-          ['need', numberOf(record.forQuantity)],
-          ['done', numberOf(record.totalCompletedQty)],
-          ['left', leftOf(record)],
-        ].map(([key, value]) => (
-          <div key={String(key)} className='min-w-0'>
-            <p className='text-12 text-muted-foreground'>
-              {text(`figures.${String(key)}`)}
-            </p>
-            <p className='text-xl font-semibold tabular-nums'>
-              {figure(Number(value))}
-              {key === 'need' ? (
-                <span className='ml-1 text-sm font-normal text-muted-foreground'>
-                  {unit}
-                </span>
-              ) : null}
-            </p>
-          </div>
-        ))}
-      </div>
+        <div
+          data-slot='job-card-figures'
+          className='grid min-w-0 grid-cols-3 gap-3 rounded-lg border bg-card p-3'
+        >
+          {[
+            ['need', numberOf(record.forQuantity)],
+            ['done', numberOf(record.totalCompletedQty)],
+            ['left', leftOf(record)],
+          ].map(([key, value]) => (
+            <div key={String(key)} className='min-w-0'>
+              <p className='text-12 text-muted-foreground'>
+                {text(`figures.${String(key)}`)}
+              </p>
+              <p className='text-xl font-semibold tabular-nums'>
+                {figure(Number(value))}
+                {key === 'need' ? (
+                  <span className='ml-1 text-sm font-normal text-muted-foreground'>
+                    {unit}
+                  </span>
+                ) : null}
+              </p>
+            </div>
+          ))}
+        </div>
       )}
-      <JobCardRunPanel page={page} wide={wide} />
+      {wide && phone && inRun(record) ? null : (
+        <JobCardRunPanel page={page} wide={wide} />
+      )}
       <section className='grid gap-2'>
         <h3 className='text-sm font-semibold'>
           {text('logsTitle')}{' '}
-          <span className='font-normal text-muted-foreground'>{logs.length}</span>
+          <span className='font-normal text-muted-foreground'>
+            {logs.length}
+          </span>
         </h3>
         {logs.length > 0 ? (
           <DocLines<Row & { readonly id: string }>
@@ -191,7 +223,11 @@ function LogsTab({
                     </span>
                   );
                 case 'time':
-                  return <span className='tabular-nums'>{duration(minutesOf(row))}</span>;
+                  return (
+                    <span className='tabular-nums'>
+                      {spanText(exactMinutes(row))}
+                    </span>
+                  );
                 case 'good':
                   return (
                     <span className='tabular-nums'>
@@ -206,7 +242,7 @@ function LogsTab({
             }}
             footer={(column) =>
               column.key === 'time' ? (
-                <span className='tabular-nums'>{duration(total)}</span>
+                <span className='tabular-nums'>{spanText(total)}</span>
               ) : column.key === 'good' ? (
                 <span className='tabular-nums'>{figure(made)}</span>
               ) : column.key === (hasPeople ? 'employee' : 'from') ? (
@@ -218,12 +254,40 @@ function LogsTab({
             rowTitle={(row) => at(row.fromTime, i18n.language)}
           />
         ) : (
-          <p className='text-13 text-muted-foreground'>{text('logsEmpty')}</p>
+          <p className='text-13 text-muted-foreground'>
+            {/* A card that takes no run any more has no button to press. */}
+            {text(takesRuns(record) ? 'logsEmpty' : 'logsNone')}
+          </p>
         )}
       </section>
     </div>
   );
 }
+
+/** Tells the drawer what its head and tabs say about the card, which it cannot read itself. */
+function CardReport({
+  record,
+  onReport,
+}: {
+  readonly record: Row;
+  readonly onReport: (report: {
+    readonly quiet: boolean;
+    readonly runs: number;
+  }) => void;
+}): null {
+  const quiet = textOf(record.status) === 'draft' && !allMade(record);
+  const runs = logsOf(record).length;
+  useEffect(() => onReport({ quiet, runs }), [quiet, runs, onReport]);
+  return null;
+}
+
+/** A card not yet confirmed says how its work stands, never "Nháp": the words and colours of the list. */
+const STATE_OF = {
+  notStarted: 'open',
+  running: 'inProgress',
+  paused: 'onHold',
+  done: 'completed',
+} as const;
 
 function JobCardRecord({ id }: { readonly id: string }): ReactElement {
   const { t } = useTranslation();
@@ -231,8 +295,11 @@ function JobCardRecord({ id }: { readonly id: string }): ReactElement {
   const listTo = `${JOB_CARD_PATH}${withoutRecordTab(search)}`;
   // A project of short forms opens a card on the screen that reads and runs it (`xem-phieu-cong-doan`).
   const short = useFeatureOff('fullEntry');
+  // "Xác nhận" is the main button only once all the card is for has been written.
+  const [report, setReport] = useState({ quiet: false, runs: 0 });
   return (
     <DocumentRecordDrawer
+      {...(short && report.quiet ? { submitGate: { quiet: true } } : {})}
       type={JOB_CARD_KEY}
       recordId={id}
       width={DRAWER_WIDTH.invoice}
@@ -243,8 +310,23 @@ function JobCardRecord({ id }: { readonly id: string }): ReactElement {
             propertyColumn: false,
             frame: 'record' as const,
             submitInBarOnPhone: true,
+            // A phone's foot holds the run's own buttons while the card takes runs; "In" is then in "…".
+            ownsFoot: (current: RecordPageContextValue) => {
+              const card = current.bundle.record;
+              return (
+                takesRuns(card) &&
+                !(
+                  !openLog(card) &&
+                  leftOf(card) <= 0 &&
+                  numberOf(card.totalCompletedQty) > 0
+                )
+              );
+            },
             leftColumn: (current: RecordPageContextValue) => (
-              <JobCardViewLeft page={current} />
+              <JobCardPhoneRun
+                page={current}
+                otherwise={<JobCardViewLeft page={current} />}
+              />
             ),
           }
         : {})}
@@ -257,11 +339,14 @@ function JobCardRecord({ id }: { readonly id: string }): ReactElement {
       title={(current) => textOf(current.record.number)}
       badges={(current) => (
         <>
+          <CardReport record={current.record} onReport={setReport} />
           {/* One state only: a confirmed card says how its work stands. */}
           {['approved', 'active', 'completed'].includes(
             textOf(current.record.status),
           ) ? (
             <WorkChip status={textOf(current.record.workStatus)} />
+          ) : short && ['draft', ''].includes(textOf(current.record.status)) ? (
+            <WorkChip status={STATE_OF[workState(current.record)]} />
           ) : (
             <PaperChip status={textOf(current.record.status) || 'draft'} />
           )}
@@ -308,7 +393,7 @@ function JobCardRecord({ id }: { readonly id: string }): ReactElement {
           label: short
             ? t('manufacturingShort.view.runs')
             : t('manufacturingScreens.jobCard.logsTab'),
-          count: undefined,
+          count: short ? report.runs : undefined,
           content: (page) => <LogsTab page={page} wide={short} />,
         },
       ]}

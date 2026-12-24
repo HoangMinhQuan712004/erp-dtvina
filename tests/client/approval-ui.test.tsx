@@ -49,7 +49,7 @@ const task = (overrides: Partial<TaskDetail> = {}): TaskDetail => ({
   taskId: 't1',
   runId: 'r1',
   type: 'purchaseOrder',
-  typeTitle: 'Purchase order',
+  typeTitle: 'recordKind.role',
   round: 1,
   submitter: { id: 'u1', name: 'Lan' },
   submittedAt: '2026-11-21T03:00:00.000Z',
@@ -154,7 +154,7 @@ describe('approval decision bar', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send back' }));
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(
-      within(dialog).getByRole('button', { name: 'Send back' }),
+      within(dialog).getByRole('button', { name: 'Send back to Lan' }),
     );
     expect(await within(dialog).findByText('Give a reason.')).toBeTruthy();
     expect(calls.some((call) => call.path.endsWith('/reject'))).toBe(false);
@@ -163,7 +163,7 @@ describe('approval decision bar', () => {
       'Price too high',
     );
     await userEvent.click(
-      within(dialog).getByRole('button', { name: 'Send back' }),
+      within(dialog).getByRole('button', { name: 'Send back to Lan' }),
     );
     await waitFor(() =>
       expect(calls).toContainEqual(

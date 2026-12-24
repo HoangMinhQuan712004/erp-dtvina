@@ -241,6 +241,7 @@ export const deliveryShort = {
   poNo: "Customer's order number",
   warehouse: 'Issue warehouse',
   receiver: 'Receiver',
+  vehicleHint: 'Type the plate',
   receiverHint: 'Person at the customer',
   remarksHint: 'A word for the driver',
   printHint: 'When on, the printed note has no prices and amounts.',

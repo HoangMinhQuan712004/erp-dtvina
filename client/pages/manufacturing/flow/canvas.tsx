@@ -320,7 +320,9 @@ export function FlowCanvas({
                     d={entry.path}
                     fill='none'
                     stroke='currentColor'
-                    strokeWidth={picked === entry.key ? 3.5 : entry.blue ? 2 : 1.5}
+                    strokeWidth={
+                      picked === entry.key ? 3.5 : entry.blue ? 2 : 1.5
+                    }
                   />
                   <path
                     d={`M${boxes[entry.to].x - 1} ${boxes[entry.to].y + sizes.height / 2} l-7 -4.5 v9 z`}
@@ -388,7 +390,9 @@ export function FlowCanvas({
                   }}
                 >
                   {renderCard(step, { linking: linking !== null, blocked })}
-                  {actions && step.key !== 'pending' && step.values.operationId ? (
+                  {actions &&
+                  step.key !== 'pending' &&
+                  step.values.operationId ? (
                     <DropdownMenu modal={false}>
                       <DropdownMenuTrigger
                         aria-label={text('add', { operation: nameOf(step) })}
@@ -399,8 +403,16 @@ export function FlowCanvas({
                       <DropdownMenuContent align='start' className='w-72'>
                         {(
                           [
-                            [ArrowRight, 'next', () => actions.onAfter(step.key)],
-                            [GitFork, 'beside', () => actions.onBeside(step.key)],
+                            [
+                              ArrowRight,
+                              'next',
+                              () => actions.onAfter(step.key),
+                            ],
+                            [
+                              GitFork,
+                              'beside',
+                              () => actions.onBeside(step.key),
+                            ],
                             [Link2, 'link', () => setLinking(step.key)],
                           ] as const
                         ).map(([Icon, key, run]) => (
@@ -434,7 +446,10 @@ export function FlowCanvas({
                 className='absolute z-10 flex h-8 -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 rounded-md border bg-background px-2.5 text-13 font-medium text-destructive shadow-sm pointer-coarse:h-11'
                 style={{ left: chosen.at.x, top: chosen.at.y }}
                 onClick={() => {
-                  actions.onUnjoin(steps[chosen.from].key, steps[chosen.to].key);
+                  actions.onUnjoin(
+                    steps[chosen.from].key,
+                    steps[chosen.to].key,
+                  );
                   setPicked(null);
                 }}
               >

@@ -4,6 +4,7 @@ import { Banknote } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import { useParams } from 'react-router';
 
+import { focusDocField } from '#components/document-form/focus-field';
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
 import {
   useSubmitStep,
@@ -32,6 +33,7 @@ import {
   bodyOf,
   formOfDetail,
   missingOf,
+  bankRefMissing,
   PAYMENT_ENTRY,
   sameForm,
   type PayForm,
@@ -82,7 +84,11 @@ function DraftTab({
   });
   const stored = formOfDetail(detail, companyCurrency);
   const form = kept ?? stored;
-  const data = usePayData(form, onEdit, { companyCurrency, active: true });
+  const data = usePayData(form, onEdit, {
+    companyCurrency,
+    active: true,
+    keepSource: true,
+  });
   const cashLoses =
     form.source === 'cash' && Boolean(data.preview?.cashWarning);
   const needRate = Boolean(data.open) && data.currency !== data.sourceCurrency;
@@ -245,6 +251,11 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
     before: (go) => {
       void (async () => {
         const current = form ?? stored;
+        if (current && bankRefMissing(current)) {
+          setProblems({ referenceNo: t('purchasingPay.required.referenceNo') });
+          focusDocField('referenceNo', () => {});
+          return;
+        }
         if (current && (dirty || (warned && !detail?.confirmedCash))) {
           try {
             await write(current, warned);

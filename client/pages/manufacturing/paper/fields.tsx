@@ -1,6 +1,12 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useEffect, useMemo, useRef, type ReactElement, type ReactNode } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 
 import { cn } from 'cn';
 import { DatePicker } from '#components/date-picker';
@@ -74,7 +80,10 @@ export interface PaperFieldsProps {
   /** The new paper's own choice of order; given only while one is being made, which is when the short form is drawn. */
   readonly orderPicker?: ReactNode;
   /** What the order still needs of each item (the hint under a material), by item id; only on an issue being written. */
-  readonly needs?: ReadonlyMap<string, { readonly need: number; readonly done: number }>;
+  readonly needs?: ReadonlyMap<
+    string,
+    { readonly need: number; readonly done: number }
+  >;
   readonly bar?: {
     readonly onSave: () => void;
     readonly busy?: boolean;
@@ -108,10 +117,7 @@ function usePaperDraft(
   const rows = (): readonly LineDraft[] => nowRef.current.lines[table] ?? [];
   const setRows = (next: readonly LineDraft[]): void =>
     commit((held) => ({ ...held, lines: { ...held.lines, [table]: next } }));
-  const patchRow = (
-    key: string,
-    patch: Record<string, string>,
-  ): void =>
+  const patchRow = (key: string, patch: Record<string, string>): void =>
     setRows(
       rows().map((row) =>
         row.key === key ? { ...row, values: { ...row.values, ...patch } } : row,
@@ -162,8 +168,7 @@ const HEAD_WAREHOUSE_ROW: Readonly<Record<string, string>> = {
 export function PaperFields(props: PaperFieldsProps): ReactElement {
   const short = useFeatureOff('fullEntry');
   // A new paper and a draft opened again are the same short form; only the full edition and a paper nobody may write keep the other.
-  if (!short || !props.onChange)
-    return <PaperFullFields {...props} />;
+  if (!short || !props.onChange) return <PaperFullFields {...props} />;
   return props.type === ENTRY_KEY ? (
     <EntryShortForm {...props} />
   ) : (
@@ -193,11 +198,8 @@ function PaperFullFields({
   const live = Boolean(onChange);
   const text = (key: string, options?: Record<string, unknown>): string =>
     t(`manufacturingScreens.paper.${key}`, options);
-  const { setValues, setHeadWarehouse, patchRow, pickItem, addRow, removeRow } = usePaperDraft(
-    draft,
-    onChange,
-    'items',
-  );
+  const { setValues, setHeadWarehouse, patchRow, pickItem, addRow, removeRow } =
+    usePaperDraft(draft, onChange, 'items');
   const costRows = usePaperDraft(draft, onChange, 'costs');
   const values = draft.values;
   const items = useMemo(() => draft.lines.items ?? [], [draft.lines]);
@@ -208,7 +210,9 @@ function PaperFullFields({
     [reported, type, items.length],
   );
   // The lots: a row of an item kept by batch picks one of the lots that exist; the finished good of an entry names the lot it makes.
-  const batchItems = useBatchTracked(items.map((row) => row.values.itemId ?? ''));
+  const batchItems = useBatchTracked(
+    items.map((row) => row.values.itemId ?? ''),
+  );
   const showBatch =
     batchItems.size > 0 || items.some((row) => Boolean(row.values.batchNo));
   const fgTracked = useBatchTracked([isEntry ? (values.itemId ?? '') : '']);
@@ -236,8 +240,11 @@ function PaperFullFields({
     const field = byName.get(name);
     return field ? t(field.title) : name;
   };
-  const errorOf = (index: number, name: string, table = 'items'): string | undefined =>
-    problems[`lines.${table}.${index}.${name}`];
+  const errorOf = (
+    index: number,
+    name: string,
+    table = 'items',
+  ): string | undefined => problems[`lines.${table}.${index}.${name}`];
   const itemName = (row: LineDraft): string =>
     String(
       refs?.item?.[row.values.itemId ?? '']?.name ?? row.values.itemName ?? '',
@@ -363,11 +370,7 @@ function PaperFullFields({
           ? [
               number('fgCompletedQty', text('head.made')),
               number('processLossQty', text('head.loss')),
-              <DocField
-                key='fgQty'
-                name='fgQty'
-                label={text('head.received')}
-              >
+              <DocField key='fgQty' name='fgQty' label={text('head.received')}>
                 <span className='flex min-h-9 items-center text-sm font-medium tabular-nums pointer-coarse:min-h-11'>
                   {figure(
                     Math.max(
@@ -702,7 +705,9 @@ function PaperFullFields({
           <BatchCell
             id={id}
             itemCode={code}
-            warehouse={row.values.sourceWarehouseId || values.fromWarehouseId || ''}
+            warehouse={
+              row.values.sourceWarehouseId || values.fromWarehouseId || ''
+            }
             value={row.values.batchNo ?? ''}
             onChange={(next) => patchRow(row.key, { batchNo: next })}
             canCreate={false}
@@ -774,7 +779,18 @@ function PaperFullFields({
             </div>
           )
         }
-        cellDeps={[t, i18n.language, refs, live, problems, uoms.rows, needs, noMoney, batchItems, values.fromWarehouseId]}
+        cellDeps={[
+          t,
+          i18n.language,
+          refs,
+          live,
+          problems,
+          uoms.rows,
+          needs,
+          noMoney,
+          batchItems,
+          values.fromWarehouseId,
+        ]}
         addLabel={live ? text('addRow') : undefined}
         onAdd={live ? addRow : undefined}
         onRemove={live ? (row) => removeRow(row.id) : undefined}
@@ -828,14 +844,18 @@ function PaperFullFields({
               <NumberCell
                 id={id}
                 value={row.values.amount ?? ''}
-                onChange={(next) => costRows.patchRow(row.key, { amount: next })}
+                onChange={(next) =>
+                  costRows.patchRow(row.key, { amount: next })
+                }
                 unit='number'
                 label={text('columns.costAmount')}
                 invalid={Boolean(errorOf(index, 'amount', 'costs'))}
                 className='w-full min-w-0 pointer-coarse:h-11'
               />
             ) : (
-              <span className='tabular-nums'>{money(row.values.amount ?? 0)}</span>
+              <span className='tabular-nums'>
+                {money(row.values.amount ?? 0)}
+              </span>
             );
           }}
           cellDeps={[t, i18n.language, live, problems, noMoney]}
@@ -851,10 +871,9 @@ function PaperFullFields({
 
   return (
     <DocumentFrame
-      summary={[
-        dayText(values.postingDate ?? ''),
-        orderNumber ?? '',
-      ].filter(Boolean)}
+      summary={[dayText(values.postingDate ?? ''), orderNumber ?? ''].filter(
+        Boolean,
+      )}
       strip={live ? <DocErrorStrip errors={errors} /> : null}
       top={top}
       lines={lines}

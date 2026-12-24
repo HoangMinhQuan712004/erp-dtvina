@@ -5261,6 +5261,7 @@ export class ApprovalService implements ApprovalGate {
       readonly limit?: number;
       readonly cursor?: string;
     },
+    seesTotal: (type: string) => Promise<boolean> = async () => false,
   ): Promise<{
     items: Record<string, unknown>[];
     nextCursor: string | null;
@@ -5368,6 +5369,10 @@ export class ApprovalService implements ApprovalGate {
       ]),
     ]);
     const amounts = await this.amounts(page);
+    // What waits for me carries its amount; of what I already dealt with, only the types whose money I may see.
+    if (input.view === 'handled')
+      for (const task of page)
+        if (!(await seesTotal(task.type))) amounts.delete(task.recordId);
     return {
       items: page.map((task) => {
         const run = runs.get(task.runId);
@@ -5446,8 +5451,7 @@ export class ApprovalService implements ApprovalGate {
         .where('id', 'in', [...new Set(ids)])
         .execute<Record<string, unknown>>();
       for (const row of rows) {
-        const party = (row.customerName || row.supplierName) as
-          string | null;
+        const party = (row.customerName || row.supplierName) as string | null;
         const unitId = row.unitId as string | null;
         parties.set(row.id as string, {
           ...(party ? { party } : {}),

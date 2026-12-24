@@ -30,11 +30,12 @@ export const salesCollect = {
   nothingOwedAhead:
     'Khách không còn hoá đơn nợ. Số tiền thu ghi thành tiền thu trước của khách. Muốn gắn vào đơn thì chọn "Thu trước theo đơn".',
   prepayByOrder: 'Thu trước theo đơn',
-  listFoot: '{{shown}} trên {{total}} phiếu, phiếu nháp đứng trước',
   freesOrders:
     'Thu xong thì đơn {{numbers}} đang chờ vì vượt hạn mức sẽ xác nhận được.',
   nothingOwed: 'Khách không còn nợ và không có đơn nào để thu trước.',
   nothingToRefund: 'Khách không có hoá đơn trả nào cần hoàn tiền.',
+  changedSince:
+    '{{numbers}} đã đổi từ lúc lưu nháp: phiếu đã cập nhật theo số còn nợ. Kiểm lại số tiền.',
   loadFailed: 'Không đọc được số liệu. Thử lại.',
   payWhich: 'Thu các khoản',
   overdue: 'Quá hạn',
@@ -128,6 +129,7 @@ export const salesCollect = {
   tabOrders: 'Đơn được thu trước',
   tabReturns: 'Hoá đơn trả được hoàn',
   required: {
+    referenceNo: 'Còn thiếu số giao dịch ngân hàng.',
     customer: 'Chọn khách hàng.',
     source: 'Chọn nơi nhận tiền.',
     amount: 'Nhập số tiền.',
@@ -139,7 +141,7 @@ export const salesCollect = {
     draft: 'Nháp',
     paid: 'Đã thu',
     review: 'Chờ duyệt',
-    returned: 'Trả lại',
+    returned: 'Bị trả lại',
     cancelled: 'Đã huỷ',
   },
   tabs: {

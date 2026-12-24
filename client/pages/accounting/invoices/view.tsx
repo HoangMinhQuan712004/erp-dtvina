@@ -298,7 +298,7 @@ export function InvoiceView({
   const returnSummary = useListData<{
     data: { notes?: readonly { id: string; number: string | null }[] };
   }>(
-    `sales/returns/summary?type=salesInvoice&id=${encodeURIComponent(String(record.id ?? ''))}`,
+    `sales/returns/summary?type=salesInvoice&id=${encodeURIComponent(typeof record.id === 'string' ? record.id : '')}`,
     {
       active:
         kind.key === 'sales' && record.isReturn === true && Boolean(record.id),

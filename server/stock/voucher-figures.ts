@@ -505,27 +505,73 @@ export interface VoucherLedgerRow {
   readonly stockUom: string | null;
   readonly isCancelled: boolean;
   readonly postingDate: string | null;
+  /** The unit's name, the batch's card and the day it expires: what the tab shows beside the figures. */
+  readonly uomName: string | null;
+  readonly batchId: string | null;
+  readonly expiryDate: string | null;
 }
 
-/** The names of the items and warehouses of some rows, in two reads however many rows there are. */
+/** The names of the items, warehouses, units and batches of some rows, in four reads however many rows there are. */
 async function namesOf(
   connection: DatabaseConnection,
-  rows: readonly { readonly itemCode: string; readonly warehouse: string }[],
-): Promise<{ item: Map<string, string>; warehouse: Map<string, string> }> {
+  rows: readonly {
+    readonly itemCode: string;
+    readonly warehouse: string;
+    readonly batchNo?: string | null;
+  }[],
+): Promise<{
+  item: Map<string, string>;
+  warehouse: Map<string, string>;
+  uom: Map<string, string>;
+  batch: Map<string, { id: string; expiryDate: string | null }>;
+}> {
   const knex = await connection.client<Knex>();
   const itemIds = [...new Set(rows.map((row) => row.itemCode))];
   const warehouseIds = [...new Set(rows.map((row) => row.warehouse))];
+  const batchNames = [...new Set(rows.flatMap((row) => (row.batchNo ? [row.batchNo] : [])))];
   const items = itemIds.length
-    ? ((await knex('items').whereIn('id', itemIds).select('id', 'name')))
+    ? ((await knex('items').whereIn('id', itemIds).select('id', 'name', 'uom')))
     : [];
   const warehouses = warehouseIds.length
     ? ((await knex('warehouses').whereIn('id', warehouseIds).select('id', 'name')))
     : [];
+  const uomIds = [...new Set(items.flatMap((row) => (row.uom ? [String(row.uom)] : [])))];
+  const uoms = uomIds.length
+    ? ((await knex('uoms').whereIn('id', uomIds).select('id', 'name')))
+    : [];
+  const batches = batchNames.length
+    ? ((await knex('batches')
+        .whereIn('item_code', itemIds)
+        .whereIn('name', batchNames)
+        .select('id', 'item_code', 'name', 'expiry_date')))
+    : [];
+  const uomName = new Map(uoms.map((row) => [String(row.id), String(text(row.name) ?? row.id)]));
   return {
     item: new Map(items.map((row) => [String(row.id), String(text(row.name) ?? row.id)])),
     warehouse: new Map(warehouses.map((row) => [String(row.id), String(text(row.name) ?? row.id)])),
+    uom: new Map(items.flatMap((row) => {
+      const name = uomName.get(String(row.uom));
+      return name ? [[String(row.id), name] as const] : [];
+    })),
+    batch: new Map(batches.map((row) => [
+      `${String(row.item_code)}\n${String(row.name)}`,
+      { id: String(row.id), expiryDate: dateText(row.expiry_date) },
+    ])),
   };
 }
+
+const extrasOf = (
+  names: Awaited<ReturnType<typeof namesOf>>,
+  itemCode: string,
+  batchNo: string | null | undefined,
+) => {
+  const batch = batchNo ? names.batch.get(`${itemCode}\n${batchNo}`) : undefined;
+  return {
+    uomName: names.uom.get(itemCode) ?? null,
+    batchId: batch?.id ?? null,
+    expiryDate: batch?.expiryDate ?? null,
+  };
+};
 
 /**
  * The ledger rows a voucher wrote (a cancelled voucher's rows and their reversals both stay), oldest first, for the "Sổ kho" tab of an
@@ -557,7 +603,7 @@ export async function voucherLedger(
     ));
   const names = await namesOf(
     connection,
-    found.map((row) => ({ itemCode: String(row.item_code), warehouse: String(row.warehouse) })),
+    found.map((row) => ({ itemCode: String(row.item_code), warehouse: String(row.warehouse), batchNo: text(row.batch_no) })),
   );
   return {
     rows: found.map((row) => ({
@@ -576,6 +622,7 @@ export async function voucherLedger(
       stockUom: text(row.stock_uom),
       isCancelled: row.is_cancelled === true || row.is_cancelled === 1,
       postingDate: text(row.posting_date),
+      ...extrasOf(names, String(row.item_code), text(row.batch_no)),
     })),
   };
 }
@@ -585,7 +632,13 @@ export async function previewWithNames(
   connection: DatabaseConnection,
   view: PreviewView,
 ): Promise<{
-  readonly rows: readonly (WrittenRow & { readonly itemName: string; readonly warehouseName: string })[];
+  readonly rows: readonly (WrittenRow & {
+    readonly itemName: string;
+    readonly warehouseName: string;
+    readonly uomName: string | null;
+    readonly batchId: string | null;
+    readonly expiryDate: string | null;
+  })[];
   readonly entries: PreviewView['entries'];
 }> {
   const names = await namesOf(connection, view.rows);
@@ -595,6 +648,7 @@ export async function previewWithNames(
       ...row,
       itemName: names.item.get(row.itemCode) ?? row.itemCode,
       warehouseName: names.warehouse.get(row.warehouse) ?? row.warehouse,
+      ...extrasOf(names, row.itemCode, row.batchNo),
     })),
   };
 }

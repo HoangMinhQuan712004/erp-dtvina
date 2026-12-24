@@ -6,6 +6,8 @@ import { StatusBadge } from '#components/status-badge';
 import type { QuotationStage, RfqStage } from './model.js';
 
 const TONE = {
+  amber:
+    'border-tone-amber-border bg-tone-amber-surface text-tone-amber-foreground',
   violet:
     'border-tone-violet-border bg-tone-violet-surface text-tone-violet-foreground',
   cyan: 'border-tone-cyan-border bg-tone-cyan-surface text-tone-cyan-foreground',
@@ -18,7 +20,7 @@ const TONE = {
 } as const;
 
 const RFQ_TONES: Partial<Record<RfqStage, keyof typeof TONE>> = {
-  waiting: 'violet',
+  waiting: 'amber',
   received: 'cyan',
   paused: 'slate',
 };

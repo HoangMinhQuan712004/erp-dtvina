@@ -431,3 +431,44 @@ test('what a customer or a supplier is owed is said only to who reads the price'
   expect(overview.status).toBe(200);
   expect((overview.body.data as unknown as { debts: unknown }).debts).toBeNull();
 });
+
+test('the documents beside a record carry their day, and their money only for who sees it', async ({
+  app,
+  testApp,
+}) => {
+  const w = await worldOf(app, testApp);
+  const customer = await customerOf(w);
+  const item = await create(w.admin, 'item', {
+    name: `Hàng ${randomUUID().slice(0, 8)}`,
+    uom: w.uom,
+    itemGroup: w.itemGroup,
+    isStockItem: true,
+  });
+  const order = await orderOf(w, customer, item);
+  const made = await call(
+    w.admin,
+    '/documents/deliveryNote/records',
+    await noteFrom(app, w, customer, item, order, 100_000),
+  );
+  expect(made.status).toBe(201);
+
+  const seen = async (actions: readonly string[]) => {
+    const who = await person(app, testApp, w, {
+      ...CATALOGS,
+      salesOrder: { actions: ['view', 'group.price.view'] },
+      deliveryNote: { actions },
+    });
+    const page = await call(who, `/documents/salesOrder/records/${order}/page`);
+    expect(page.status).toBe(200);
+    return (
+      page.body.data as unknown as {
+        related: { descendants: { date: unknown; amount: unknown }[] };
+      }
+    ).related.descendants[0]!;
+  };
+
+  const priced = await seen(['view', 'group.price.view']);
+  expect(priced.date).toBe(today);
+  expect(Number(priced.amount)).toBe(100_000);
+  expect(await seen(['view'])).toMatchObject({ date: today, amount: null });
+});

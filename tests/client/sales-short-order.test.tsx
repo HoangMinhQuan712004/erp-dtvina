@@ -285,7 +285,11 @@ describe('the short sales order', () => {
   it('lets the lines that follow the head go on following it', async () => {
     await show(
       <Order
-        lines={[{ itemCode: 'i', qty: '1', warehouse: 'w1' }]}
+        // A second line with a warehouse of its own keeps the column on screen.
+        lines={[
+          { itemCode: 'i', qty: '1', warehouse: 'w1' },
+          { itemCode: 'i', qty: '1', warehouse: 'w2' },
+        ]}
         values={{ deliveryDate: '2027-01-05' }}
       />,
     );
@@ -345,7 +349,7 @@ describe('the short sales order', () => {
 
   it('shows no money to a person without the price columns', async () => {
     await show(
-      <Order lines={[{ itemCode: 'i', qty: '2' }]} withPrices={false} />,
+      <Order lines={[{ itemCode: 'i', qty: '2', warehouse: 'w2' }]} withPrices={false} />,
     );
     await screen.findAllByText('Own warehouse');
     expect(document.querySelector('[data-slot=quotation-totals]')).toBeNull();

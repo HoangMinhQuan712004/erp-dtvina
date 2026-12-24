@@ -433,6 +433,14 @@ test('approving a card sets its status and records the first movement; cancellin
   expect(lines[0]!.sourceLocation).toBe(a.hall);
   expect((await step(w, 'assetMovement', movedId, 'submit')).status).toBe(200);
   expect((await row(app, 'assets', id)).location).toBe(a.yard);
+  // The list's card on a phone: the machines of each movement and its places, in one read for the page.
+  const cards = await call(w.admin, `/assets/movement-cards?ids=${movedId},none`);
+  expect(cards.status).toBe(200);
+  expect(cards.body.data).toEqual([
+    expect.objectContaining({ id: movedId, from: expect.any(String), to: expect.any(String) }),
+  ]);
+  expect((await anonymous(testApp, `/assets/movement-cards?ids=${movedId}`)).status).toBe(401);
+  expect((await call(w.stranger, `/assets/movement-cards?ids=${movedId}`)).body.data).toEqual([]);
   // Cancelling the transfer puts the card back to the location of the latest movement left.
   expect((await step(w, 'assetMovement', movedId, 'cancel')).status).toBe(200);
   expect((await row(app, 'assets', id)).location).toBe(a.hall);

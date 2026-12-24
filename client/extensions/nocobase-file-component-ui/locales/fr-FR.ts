@@ -18,6 +18,7 @@ const messages = {
     "Le fichier URL renvoie du HTML ou du XML au lieu d'un PDF.",
   previewFailed: "Impossible de charger l'aperçu du fichier.",
   'files.empty': 'Aucun dossier.',
+  'files.openTab': 'Ouvrir dans un nouvel onglet',
   'files.preview': 'Aperçu',
   'files.download': 'Télécharger',
   'files.remove': 'Supprimer',

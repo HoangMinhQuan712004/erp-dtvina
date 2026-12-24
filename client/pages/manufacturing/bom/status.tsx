@@ -11,9 +11,10 @@ export function BomChip({ stage }: { readonly stage: BomStage }): ReactElement {
   return (
     <StatusBadge
       size='sm'
-      status={
-        stage === 'active' ? 'approved' : stage === 'stopped' ? 'paused' : stage
-      }
+      // In use is green, as "Đang dùng" is everywhere.
+      {...(stage === 'active'
+        ? { tone: 'success' as const }
+        : { status: stage === 'stopped' ? 'paused' : stage })}
     >
       {t(`manufacturingScreens.bom.stages.${stage}`)}
     </StatusBadge>

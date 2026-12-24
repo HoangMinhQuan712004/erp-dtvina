@@ -29,6 +29,7 @@ import {
   columnsOf,
   createdAtPartitions,
   inNoUnit,
+  inUnit,
   lastSignIns,
   openWorkOf,
   namePartitions,
@@ -73,8 +74,8 @@ const Query = z
         'lastSignInAt',
       ])
       .optional(),
-    /** `none`: people in no (effective) unit. */
-    unit: z.enum(['none']).optional(),
+    /** `none`: people in no (effective) unit; otherwise the id of the unit they are in. */
+    unit: z.string().min(1).max(64).optional(),
     /** `never`: people who never signed in. */
     signIn: z.enum(['never']).optional(),
     order: z.enum(['asc', 'desc']).optional(),
@@ -153,7 +154,7 @@ export const usersListRoutes: AppApiRouteContribution<Application> =
         tags: ['Users'],
         summary: 'People for the Users settings page, sortable by any column',
         description:
-          'Records as the Users plugin returns them, plus `primaryUnit` ({id, title} or null), `unitCount`, `jobTitle` (title in the primary unit), `position` (head, deputy, staff or null), `lastSignInAt` (latest successful sign-in or session activity) and `passwordChangedAt` (when the password last changed; null when no change was recorded), `openWork` and `lateWork` (assigned work held, and past its deadline). Organisation columns count effective units only. `q` ignores accents and case. Sorts: name, email, username, status, roles, createdAt, primaryUnit, lastSignInAt; empty values last. Filters: status, roleScope+role, `unit=none`, `signIn=never`. Requires `user` read.',
+          'Records as the Users plugin returns them, plus `primaryUnit` ({id, title} or null), `unitCount`, `jobTitle` (title in the primary unit), `position` (head, deputy, staff or null), `lastSignInAt` (latest successful sign-in or session activity) and `passwordChangedAt` (when the password last changed; null when no change was recorded), `openWork` and `lateWork` (assigned work held, and past its deadline). Organisation columns count effective units only. `q` ignores accents and case. Sorts: name, email, username, status, roles, createdAt, primaryUnit, lastSignInAt; empty values last. Filters: status, roleScope+role, `unit=none` or `unit=<unit id>`, `signIn=never`. Requires `user` read.',
         operationId: 'listErpUsers',
         responses: {
           '200': listResponse(
@@ -180,7 +181,13 @@ export const usersListRoutes: AppApiRouteContribution<Application> =
           const connection = database.connection();
           const snapshot = await organization().snapshot();
           const where = [
-            ...(input.unit === 'none' ? [inNoUnit(snapshot)] : []),
+            ...(input.unit
+              ? [
+                  input.unit === 'none'
+                    ? inNoUnit(snapshot)
+                    : inUnit(input.unit),
+                ]
+              : []),
             ...(input.signIn === 'never' ? [neverSignedIn] : []),
           ];
           // A search ignores accents and case (F6): the application's index finds the people, the plugin reads them.

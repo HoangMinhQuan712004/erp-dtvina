@@ -17,9 +17,17 @@ import { dayText } from '#lib/day-text';
 import { PAYMENT_PATH } from '../sales/receipts/paths.js';
 import { PayChip } from '../sales/receipts/status.js';
 import { SellingChip } from '../sales/selling/chips.js';
-import { deliveryShown, orderShown, quotationShown } from '../sales/selling/model.js';
+import {
+  deliveryShown,
+  orderShown,
+  quotationShown,
+} from '../sales/selling/model.js';
 import { INVOICE_PATH } from '../sales/return/model.js';
-import { DELIVERY_PATH, ORDER_PATH, QUOTATION_PATH } from '../sales/selling/config.js';
+import {
+  DELIVERY_PATH,
+  ORDER_PATH,
+  QUOTATION_PATH,
+} from '../sales/selling/config.js';
 
 const PAGE = 20;
 
@@ -90,7 +98,11 @@ function PaperStatus({ row }: { readonly row: PaperRow }): ReactElement {
   }
 }
 
-function usePaged<Row>(customerId: string, part: string, scopes: readonly `documents/${string}`[]) {
+function usePaged<Row>(
+  customerId: string,
+  part: string,
+  scopes: readonly `documents/${string}`[],
+) {
   const [limit, setLimit] = useState(PAGE);
   const read = useListData<{ data: { rows: readonly Row[]; total: number } }>(
     `sales/customers/${encodeURIComponent(customerId)}/${part}?limit=${limit}`,
@@ -98,7 +110,9 @@ function usePaged<Row>(customerId: string, part: string, scopes: readonly `docum
   );
   const data = read.data?.data;
   const more =
-    data && data.total > data.rows.length && limit < 200 ? () => setLimit(limit + PAGE) : undefined;
+    data && data.total > data.rows.length && limit < 200
+      ? () => setLimit(limit + PAGE)
+      : undefined;
   return { data, failed: Boolean(read.error && !read.data), more };
 }
 
@@ -119,17 +133,30 @@ function Frame({
 }): ReactElement {
   const { t } = useTranslation();
   if (failed)
-    return <p className='py-6 text-center text-13 text-muted-foreground'>{t('shortForms.view.historyFailed')}</p>;
+    return (
+      <p className='py-6 text-center text-13 text-muted-foreground'>
+        {t('shortForms.view.historyFailed')}
+      </p>
+    );
   if (loading) return <Skeleton className='m-4 h-40' />;
   return (
-    <div data-slot={slot} className='@container/doc grid content-start gap-3 py-4'>
+    <div
+      data-slot={slot}
+      className='@container/doc grid content-start gap-3 py-4'
+    >
       {empty ? (
-        <p className='py-6 text-center text-13 text-muted-foreground'>{empty}</p>
+        <p className='py-6 text-center text-13 text-muted-foreground'>
+          {empty}
+        </p>
       ) : (
         <ShortTable>{children}</ShortTable>
       )}
       {more ? (
-        <Button variant='outline' className='justify-self-center' onClick={more}>
+        <Button
+          variant='outline'
+          className='justify-self-center'
+          onClick={more}
+        >
           {t('shortForms.view.showMore')}
         </Button>
       ) : null}
@@ -137,13 +164,26 @@ function Frame({
   );
 }
 
-export function CustomerGoodsTab({ customerId }: { readonly customerId: string }): ReactElement {
+export function CustomerGoodsTab({
+  customerId,
+}: {
+  readonly customerId: string;
+}): ReactElement {
   const { t, i18n } = useTranslation();
-  const { data, failed, more } = usePaged<SoldRow>(customerId, 'soldItems', ['documents/salesInvoice']);
+  const { data, failed, more } = usePaged<SoldRow>(customerId, 'soldItems', [
+    'documents/salesInvoice',
+  ]);
   const number = (value: number): string =>
-    new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 6 }).format(value);
+    new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 6 }).format(
+      value,
+    );
   const priced = Boolean(data?.rows.some((row) => row.value !== undefined));
-  const figure = (key: string, header: string, role: DocLineColumn['role'], width: string): DocLineColumn => ({
+  const figure = (
+    key: string,
+    header: string,
+    role: DocLineColumn['role'],
+    width: string,
+  ): DocLineColumn => ({
     key,
     header,
     role,
@@ -207,7 +247,11 @@ export function CustomerGoodsTab({ customerId }: { readonly customerId: string }
   );
 }
 
-export function CustomerPapersTab({ customerId }: { readonly customerId: string }): ReactElement {
+export function CustomerPapersTab({
+  customerId,
+}: {
+  readonly customerId: string;
+}): ReactElement {
   const { t, i18n } = useTranslation();
   const { data, failed, more } = usePaged<PaperRow>(customerId, 'papers', [
     'documents/salesOrder',
@@ -215,9 +259,16 @@ export function CustomerPapersTab({ customerId }: { readonly customerId: string 
     'documents/paymentEntry',
   ]);
   const number = (value: number): string =>
-    new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }).format(value);
+    new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }).format(
+      value,
+    );
   const priced = Boolean(data?.rows.some((row) => row.amount !== undefined));
-  const figure = (key: string, header: string, role: DocLineColumn['role'], width: string): DocLineColumn => ({
+  const figure = (
+    key: string,
+    header: string,
+    role: DocLineColumn['role'],
+    width: string,
+  ): DocLineColumn => ({
     key,
     header,
     role,
@@ -229,7 +280,9 @@ export function CustomerPapersTab({ customerId }: { readonly customerId: string 
     figure('type', t('shortForms.view.paperKind'), 'text', '12rem'),
     figure('date', t('shortForms.view.paperDate'), 'text', '8rem'),
     figure('status', t('shortForms.view.paperStatus'), 'text', '9rem'),
-    ...(priced ? [figure('amount', t('shortForms.view.paperAmount'), 'amount', '10rem')] : []),
+    ...(priced
+      ? [figure('amount', t('shortForms.view.paperAmount'), 'amount', '10rem')]
+      : []),
   ];
   return (
     <Frame

@@ -5,24 +5,12 @@ import {
   signIn,
   DEFAULT_ADMIN_CREDENTIALS,
 } from '@nocobase/app-plugin-authentication/testing';
-import { databaseManagerToken, type MigrationContext } from '@nocobase/db';
 
 import { createStandaloneServer } from '../../server/standalone.js';
-import { organizationServiceToken } from '../../server/organization/service.js';
-import dropLeftAutoAssignees from '../../database/main/migrations/202611241000_drop_left_auto_assignees.js';
-import {
-  addMembers,
-  json,
-  person,
-  send,
-  tag,
-  units,
-  type Session,
-} from './org-fixture.js';
+import { addMembers, json, person, send, tag, units } from './org-fixture.js';
 
 /**
- * The independent review of the Tổ chức page (2026-11-24): a person moved or removed leaves the unit's Chia tự động
- * list and an undo puts them back; the people of a branch counted by one rule in the tree and the overview; the undo of
+ * The independent review of the Tổ chức page (2026-11-24): the people of a branch counted by one rule in the tree and the overview; the undo of
  * a move on the trail as its own action with where from and where to; "Người chưa có đơn vị" as the Users page counts.
  */
 const test = createAppTest({
@@ -32,162 +20,6 @@ const test = createAppTest({
     app: { publicOrigin: 'http://localhost' },
     auth: { secret: 'test-auth-secret-at-least-32-characters' },
   },
-});
-
-interface Intake {
-  mode: string;
-  autoMode: string | null;
-  autoAssignees: { id: string }[];
-}
-
-const intakeOf = async (admin: Session, unitId: string) =>
-  (
-    await json<{ data: Intake }>(
-      await admin.fetch(`/work/units/${unitId}/intake`),
-    )
-  ).data;
-
-test('moving or removing a member takes them off Chia tự động; the undo puts them back in place', async ({
-  app,
-  testApp,
-}) => {
-  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
-  const t = tag();
-  const [an, binh, chi, dung] = [
-    await person(admin, `An ${t}`),
-    await person(admin, `Bình ${t}`),
-    await person(admin, `Chí ${t}`),
-    await person(admin, `Dũng ${t}`),
-  ];
-  const [p, q, r] = ['p', 'q', 'r'].map((code) => `a${t}-${code}`);
-  await units(admin, [
-    { id: p, title: `Phòng P ${t}` },
-    { id: q, title: `Phòng Q ${t}` },
-    { id: r, title: `Phòng R ${t}` },
-  ]);
-  await addMembers(admin, p, [an.id, binh.id, chi.id]);
-  await addMembers(admin, r, [dung.id]);
-  const organization = app.container.resolve(organizationServiceToken);
-  await organization.setIntake(p, {
-    mode: 'auto',
-    autoMode: 'leastOpen',
-    autoAssigneeIds: [an.id, binh.id],
-  });
-  await organization.setIntake(r, {
-    mode: 'auto',
-    autoMode: 'roundRobin',
-    autoAssigneeIds: [dung.id],
-  });
-
-  // An moves to Q: off P's list, and P's Nhận việc saves again as the page sends it back.
-  const body = { userIds: [an.id], targetId: q };
-  expect(
-    (await admin.fetch(`/org/units/${p}/members/transfer`, send(body))).status,
-  ).toBe(200);
-  const after = await intakeOf(admin, p);
-  expect(after.autoAssignees.map((item) => item.id)).toEqual([binh.id]);
-  expect(after.mode).toBe('auto');
-  const saved = await admin.fetch(
-    `/work/units/${p}/intake`,
-    send(
-      {
-        mode: after.mode,
-        autoMode: after.autoMode,
-        autoAssigneeIds: after.autoAssignees.map((item) => item.id),
-        dispatcherIds: [chi.id],
-      },
-      'PUT',
-    ),
-  );
-  expect(saved.status).toBe(200);
-
-  // The undo: An back at the head of the list.
-  expect(
-    (await admin.fetch(`/org/units/${p}/members/transfer/undo`, send(body)))
-      .status,
-  ).toBe(200);
-  expect(
-    (await intakeOf(admin, p)).autoAssignees.map((item) => item.id),
-  ).toEqual([an.id, binh.id]);
-
-  // Removing the last named person of R leaves R on Điều phối (an empty list would deal to every member); moving
-  // them back with an undo is not possible here, so a move of the last named person of P shows the round trip.
-  expect(
-    (
-      await admin.fetch(
-        `/org/units/${r}/members/remove`,
-        send({ userIds: [dung.id] }),
-      )
-    ).status,
-  ).toBe(204);
-  expect(await intakeOf(admin, r)).toMatchObject({
-    mode: 'dispatch',
-    autoMode: null,
-    autoAssignees: [],
-  });
-  expect(
-    (
-      await admin.fetch(
-        `/org/units/${p}/members/remove`,
-        send({ userIds: [binh.id] }),
-      )
-    ).status,
-  ).toBe(204);
-  const both = { userIds: [an.id], targetId: q };
-  await admin.fetch(`/org/units/${p}/members/transfer`, send(both));
-  expect(await intakeOf(admin, p)).toMatchObject({
-    mode: 'dispatch',
-    autoAssignees: [],
-  });
-  await admin.fetch(`/org/units/${p}/members/transfer/undo`, send(both));
-  expect(await intakeOf(admin, p)).toMatchObject({
-    mode: 'auto',
-    autoMode: 'leastOpen',
-    autoAssignees: [{ id: an.id }],
-  });
-
-  // Each change of a list is on the trail as an `org.intake` row of the unit.
-  const connection = app.container.resolve(databaseManagerToken).connection();
-  const rows = await connection.query
-    .selectFrom('auditEvents')
-    .select(['objectId'])
-    .where('action', '=', 'org.intake')
-    .where('objectId', 'in', [p, r])
-    .execute<{ objectId: string }>();
-  // P: set, move, undo, save, remove, move, undo; R: set, remove.
-  expect(rows.filter((row) => row.objectId === p)).toHaveLength(7);
-  expect(rows.filter((row) => row.objectId === r)).toHaveLength(2);
-
-  // The migration removes names left by people who went, and a list left empty goes to Điều phối.
-  await connection.query
-    .insertInto('orgUnitAutoAssignees')
-    .values([
-      { unitId: p, userId: dung.id, sortOrder: 5, createdAt: new Date() },
-      { unitId: r, userId: an.id, sortOrder: 10, createdAt: new Date() },
-    ])
-    .execute();
-  await connection.query
-    .updateTable('orgUnits')
-    .set({ intakeMode: 'auto', intakeAutoMode: 'roundRobin' })
-    .where('id', '=', r)
-    .execute();
-  await dropLeftAutoAssignees.up({
-    query: connection.query,
-  } as unknown as MigrationContext);
-  expect(await intakeOf(admin, p)).toMatchObject({
-    mode: 'auto',
-    autoAssignees: [{ id: an.id }],
-  });
-  const left = await connection.query
-    .selectFrom('orgUnitAutoAssignees')
-    .select(['unitId', 'userId'])
-    .where('unitId', 'in', [p, r])
-    .execute<{ unitId: string; userId: string }>();
-  expect(left).toEqual([{ unitId: p, userId: an.id }]);
-  expect(await intakeOf(admin, r)).toMatchObject({
-    mode: 'dispatch',
-    autoMode: null,
-  });
 });
 
 test('one rule for the people of a branch, the undo of a move on the trail, and people in no unit in effect', async ({

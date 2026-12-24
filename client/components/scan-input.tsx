@@ -10,6 +10,7 @@ import {
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { cn } from 'cn';
 
+import { useMediaQuery } from '#components/list-detail/layout';
 import { AttachCode } from '#components/scan-attach';
 import { scanBeep } from '#components/scan-beep';
 import { ScanCamera } from '#components/scan-camera';
@@ -351,8 +352,17 @@ export function ScanInput({
     return true;
   };
   const failed = message?.kind === 'error';
+  // A tablet's box holds the short words only: the long ones were cut.
+  const narrow = useMediaQuery('(min-width: 640px) and (max-width: 899px)');
   const hint =
-    ownHint ?? t(short ? 'shortForms.frame.scanHint' : 'k57.scan.placeholder');
+    ownHint ??
+    t(
+      short
+        ? narrow
+          ? 'shortForms.frame.scanShort'
+          : 'shortForms.frame.scanHint'
+        : 'k57.scan.placeholder',
+    );
   return (
     <div
       data-slot='scan-input'

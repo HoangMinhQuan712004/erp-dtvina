@@ -23,19 +23,28 @@ export function StepStrip({
   return (
     <ol
       data-slot='step-strip'
-      className='grid overflow-hidden rounded-xl border bg-card max-sm:grid-cols-2 sm:auto-cols-fr sm:grid-flow-col'
+      // A phone reads it downwards, one person a row with the word at its end (mockup dv-13).
+      className='grid overflow-hidden rounded-xl border bg-card max-sm:grid-cols-1 sm:auto-cols-fr sm:grid-flow-col'
     >
       {cells.map((cell) => (
         <li
           key={cell.key}
           className={cn(
-            'flex min-w-0 flex-col gap-1.5 border-r px-3.5 py-3 last:border-r-0 max-sm:border-b',
+            'flex min-w-0 flex-col gap-1.5 border-r px-3.5 py-3 last:border-r-0 max-sm:flex-row max-sm:items-center max-sm:border-r-0 max-sm:border-b max-sm:last:border-b-0',
             cell.state === 'current' && 'bg-tone-blue-surface/30',
           )}
         >
           {/* Where a box is narrow the step keeps its own line and the word with its time goes under it. */}
-          <span className='flex flex-wrap items-baseline justify-between gap-x-2 text-[0.8125rem] leading-4'>
-            <span className='truncate text-muted-foreground'>{cell.label}</span>
+          <span className='flex flex-wrap items-baseline justify-between gap-x-2 text-[0.8125rem] leading-4 max-sm:order-last max-sm:ml-auto max-sm:shrink-0'>
+            <span
+              className={cn(
+                'truncate text-muted-foreground',
+                // Where the work goes next has no word of its own: its label stands for it.
+                !cell.note && 'max-sm:hidden',
+              )}
+            >
+              {cell.label}
+            </span>
             {cell.word ? (
               <span
                 className={cn(
@@ -56,11 +65,14 @@ export function StepStrip({
             </span>
           </span>
           {cell.note ? (
-            <span className='truncate text-[0.8125rem] leading-4 text-muted-foreground'>
+            <span className='truncate text-[0.8125rem] leading-4 text-muted-foreground max-sm:hidden'>
               {cell.note}
             </span>
           ) : (
-            <span aria-hidden className='mt-auto h-1.5 rounded-full bg-muted'>
+            <span
+              aria-hidden
+              className='mt-auto h-1.5 rounded-full bg-muted max-sm:hidden'
+            >
               <span
                 className={cn(
                   'block h-full rounded-full',

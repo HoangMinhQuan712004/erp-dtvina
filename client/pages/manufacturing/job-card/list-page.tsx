@@ -174,7 +174,6 @@ export function JobCardListPage(): ReactElement {
     header: (
       <PageHeader
         title={t('manufacturingScreens.jobCard.title')}
-        description={t('manufacturingScreens.jobCard.listHint')}
         icon={ClipboardList}
         tone='orange'
       />
@@ -196,14 +195,15 @@ export function JobCardListPage(): ReactElement {
         {
           value: 'running',
           label: label('tabRunning'),
-          conditions: [{ field: 'workStatus', op: 'in', value: ['inProgress'] }],
+          // A paused card was started: it is being worked, not waiting.
+          conditions: [
+            { field: 'workStatus', op: 'in', value: ['inProgress', 'onHold'] },
+          ],
         },
         {
           value: 'open',
           label: label('tabOpen'),
-          conditions: [
-            { field: 'workStatus', op: 'in', value: ['open', 'onHold'] },
-          ],
+          conditions: [{ field: 'workStatus', op: 'in', value: ['open'] }],
         },
         {
           value: 'done',
@@ -216,7 +216,23 @@ export function JobCardListPage(): ReactElement {
     savedViews: true,
     common: ['operationId', 'workstationId', 'workStatus'],
     columns,
-    filterFields: (_description, fields) => [...fields],
+    // The state of the work is picked from the same words and chips the list shows, never typed.
+    filterFields: (_description, fields) =>
+      fields.map((field) =>
+        field.name === 'workStatus'
+          ? {
+              ...field,
+              operators: ['in', 'notIn'],
+              options: ['open', 'inProgress', 'onHold', 'completed'].map(
+                (value) => ({
+                  value,
+                  label: t(`manufacturing.jobCard.options.workStatus.${value}`),
+                }),
+              ),
+              renderOption: (option) => <WorkChip status={option.value} />,
+            }
+          : field,
+      ),
     serverConditions: (conditions) => conditions,
     renderCard,
     emptyState: () => (

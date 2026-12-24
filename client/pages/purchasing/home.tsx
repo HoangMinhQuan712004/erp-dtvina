@@ -82,7 +82,7 @@ const TONES: Readonly<Record<Attention['key'], string>> = {
   dueThisWeek: 'bg-tone-amber-surface text-tone-amber-foreground',
   lateOrders: 'bg-tone-rose-surface text-tone-rose-foreground',
   unbilledReceipts: 'bg-tone-violet-surface text-tone-violet-foreground',
-  awaitingAdjustment: 'bg-tone-violet-surface text-tone-violet-foreground',
+  awaitingAdjustment: 'bg-tone-amber-surface text-tone-amber-foreground',
   supplierOwes: 'bg-tone-amber-surface text-tone-amber-foreground',
 };
 

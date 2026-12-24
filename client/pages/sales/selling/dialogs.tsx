@@ -1,5 +1,6 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { cn } from 'cn';
 import { Plus, Trash2 } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
@@ -11,6 +12,7 @@ import { DatePicker } from '#components/date-picker';
 import { DocDialog, DocField } from '#components/document-form';
 import { ItemUnitSelect } from '#components/item-unit-select';
 import { recordPath } from '#components/record-page/model';
+import { ShortItem } from '#components/short-form';
 import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
 import { Textarea } from '#components/ui/textarea';
@@ -488,11 +490,17 @@ export function UpdateItemsDialog({
       />
     );
 
+  const columns = prices
+    ? 'sm:grid-cols-[minmax(0,1fr)_6rem_6rem_8rem_10rem_3rem]'
+    : 'sm:grid-cols-[minmax(0,1fr)_6rem_6rem_10rem_3rem]';
+  const cell = 'grid content-center gap-1 sm:border-l sm:px-2 sm:py-2';
+
   return (
     <DocDialog
       open
       onClose={onClose}
-      size='lg'
+      size='xl'
+      cancelLabel={t('shortForms.dismiss')}
       title={t('sales.screens.order.update.title', { number })}
       busy={busy}
       dirty={dirty}
@@ -508,37 +516,124 @@ export function UpdateItemsDialog({
             {failure}
           </p>
         ) : null}
-        <ul className='grid gap-3'>
-          {rows.map((row, index) => {
-            const delivered = numberOf(row.values.deliveredQty);
-            const invoiced = numberOf(row.values.invoicedQty);
-            return (
-              <li key={row.key} className='grid gap-2 border-b pb-3' data-slot='update-line'>
-                <div className='flex items-start gap-2'>
-                  <div className='min-w-0 flex-1'>
-                    {!row.id && itemField ? (
-                      <DocControl
-                        docType={ORDER_KEY}
-                        field={itemField}
-                        line='items'
-                        id={`update-item-${index}`}
-                        label={t(itemField.title)}
-                        value={row.values.itemCode ?? ''}
-                        onChange={(next) => patch(row.key, { itemCode: next, uom: '' })}
-                        head={row.values}
-                        refs={refs}
-                        clearable={false}
-                        placeholder={t('sales.screens.pickItem')}
-                      />
-                    ) : (
-                      <span className='text-sm font-medium break-words'>{name(row)}</span>
-                    )}
+        <div className='grid sm:overflow-hidden sm:rounded-xl sm:border' data-slot='update-lines'>
+          {/* A table on a wide screen, one card a line on a phone: the same boxes. */}
+          <div
+            aria-hidden
+            className={cn(
+              'hidden bg-muted/50 text-12 font-medium text-muted-foreground sm:grid',
+              columns,
+            )}
+          >
+            <span className='px-3 py-2'>{t('sales.screens.item')}</span>
+            <span className='border-l px-2 py-2 text-right'>{t('sales.screens.qty')}</span>
+            <span className='border-l px-2 py-2'>{t('catalogs.fields.uom')}</span>
+            {prices ? (
+              <span className='border-l px-2 py-2 text-right'>{t('sales.screens.rate')}</span>
+            ) : null}
+            <span className='border-l px-2 py-2'>{t('sales.screens.order.deliveryDate')}</span>
+            <span className='border-l' />
+          </div>
+          <ul className='grid gap-3 sm:gap-0'>
+            {rows.map((row, index) => {
+              const delivered = numberOf(row.values.deliveredQty);
+              const invoiced = numberOf(row.values.invoicedQty);
+              return (
+                <li
+                  key={row.key}
+                  data-slot='update-line'
+                  className={cn(
+                    'relative grid grid-cols-2 gap-3 rounded-xl border p-3 text-foreground sm:gap-0 sm:rounded-none sm:border-0 sm:border-t sm:p-0',
+                    columns,
+                  )}
+                >
+                  <div className='col-span-2 min-w-0 pr-11 sm:col-span-1 sm:self-center sm:px-3 sm:py-2'>
+                    <ShortItem
+                      itemCode={row.values.itemCode ?? ''}
+                      {...(delivered > 0 || invoiced > 0
+                        ? {
+                            sub: t('sales.screens.order.update.progress', {
+                              delivered,
+                              invoiced,
+                            }),
+                          }
+                        : {})}
+                    >
+                      {!row.id && itemField ? (
+                        <DocControl
+                          docType={ORDER_KEY}
+                          field={itemField}
+                          line='items'
+                          id={`update-item-${index}`}
+                          label={t(itemField.title)}
+                          value={row.values.itemCode ?? ''}
+                          onChange={(next) => patch(row.key, { itemCode: next, uom: '' })}
+                          head={row.values}
+                          refs={refs}
+                          clearable={false}
+                          placeholder={t('sales.screens.pickItem')}
+                        />
+                      ) : (
+                        <span data-short-item-name>{name(row)}</span>
+                      )}
+                    </ShortItem>
                   </div>
+                  <label className={cell}>
+                    <span className='text-12 text-muted-foreground sm:sr-only'>
+                      {t('sales.screens.qty')}
+                    </span>
+                    <NumberCell
+                      value={row.values.qty ?? ''}
+                      onChange={(next) => patch(row.key, { qty: next })}
+                      unit='number'
+                      label={`${t('sales.screens.qty')} ${index + 1}`}
+                      className='w-full text-foreground pointer-coarse:h-11'
+                    />
+                  </label>
+                  <div className={cell}>
+                    <span className='text-12 text-muted-foreground sm:sr-only'>
+                      {t('catalogs.fields.uom')}
+                    </span>
+                    <ItemUnitSelect
+                      itemId={row.values.itemCode || undefined}
+                      value={row.values.uom ?? ''}
+                      label={t('catalogs.fields.uom')}
+                      disabled={Boolean(row.id)}
+                      onChange={(uom) => patch(row.key, { uom })}
+                      className='w-full gap-1 px-2 pointer-coarse:h-11'
+                    />
+                  </div>
+                  {prices ? (
+                    <label className={cell}>
+                      <span className='text-12 text-muted-foreground sm:sr-only'>
+                        {t('sales.screens.rate')}
+                      </span>
+                      <NumberCell
+                        value={row.values.rate ?? ''}
+                        onChange={(next) => patch(row.key, { rate: next })}
+                        unit='money'
+                        label={`${t('sales.screens.rate')} ${index + 1}`}
+                        className='w-full text-foreground pointer-coarse:h-11'
+                      />
+                    </label>
+                  ) : null}
+                  <label className={cell}>
+                    <span className='text-12 text-muted-foreground sm:sr-only'>
+                      {t('sales.screens.order.deliveryDate')}
+                    </span>
+                    <DatePicker
+                      label={`${t('sales.screens.order.deliveryDate')} ${index + 1}`}
+                      value={(row.values.deliveryDate ?? '').slice(0, 10)}
+                      onChange={(next) => patch(row.key, { deliveryDate: next })}
+                      clearable={false}
+                      className='w-full'
+                    />
+                  </label>
                   <Button
                     type='button'
                     variant='ghost'
                     size='icon'
-                    className='shrink-0 pointer-coarse:size-11'
+                    className='absolute top-2 right-2 sm:static sm:self-center sm:justify-self-center sm:border-l pointer-coarse:size-11'
                     disabled={delivered > 0 || invoiced > 0}
                     aria-label={t('sales.screens.removeLine', { number: index + 1 })}
                     onClick={() =>
@@ -547,63 +642,11 @@ export function UpdateItemsDialog({
                   >
                     <Trash2 />
                   </Button>
-                </div>
-                <div className='flex flex-wrap items-end gap-3'>
-                  <label className='grid gap-1 text-12 text-muted-foreground'>
-                    {t('sales.screens.qty')}
-                    <span className='flex items-center gap-1.5'>
-                      <NumberCell
-                        value={row.values.qty ?? ''}
-                        onChange={(next) => patch(row.key, { qty: next })}
-                        unit='number'
-                        label={`${t('sales.screens.qty')} ${index + 1}`}
-                        className='w-24 pointer-coarse:h-11'
-                      />
-                      <ItemUnitSelect
-                        itemId={row.values.itemCode || undefined}
-                        value={row.values.uom ?? ''}
-                        label={t('catalogs.fields.uom')}
-                        disabled={Boolean(row.id)}
-                        onChange={(uom) => patch(row.key, { uom })}
-                        className='w-[5.5rem] gap-1 px-2 pointer-coarse:h-11'
-                      />
-                    </span>
-                  </label>
-                  {prices ? (
-                    <label className='grid gap-1 text-12 text-muted-foreground'>
-                      {t('sales.screens.rate')}
-                      <NumberCell
-                        value={row.values.rate ?? ''}
-                        onChange={(next) => patch(row.key, { rate: next })}
-                        unit='money'
-                        label={`${t('sales.screens.rate')} ${index + 1}`}
-                        className='w-32 pointer-coarse:h-11'
-                      />
-                    </label>
-                  ) : null}
-                  <label className='grid gap-1 text-12 text-muted-foreground'>
-                    {t('sales.screens.order.deliveryDate')}
-                    <DatePicker
-                      label={`${t('sales.screens.order.deliveryDate')} ${index + 1}`}
-                      value={(row.values.deliveryDate ?? '').slice(0, 10)}
-                      onChange={(next) => patch(row.key, { deliveryDate: next })}
-                      clearable={false}
-                      className='w-40'
-                    />
-                  </label>
-                  {delivered > 0 || invoiced > 0 ? (
-                    <span className='pb-2 text-12 text-muted-foreground'>
-                      {t('sales.screens.order.update.progress', {
-                        delivered,
-                        invoiced,
-                      })}
-                    </span>
-                  ) : null}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
         <Button
           type='button'
           variant='outline'

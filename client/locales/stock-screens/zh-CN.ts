@@ -17,6 +17,11 @@ export const stockScreens = {
     batchNo: '批次',
     stockValueDifference: '金额',
     qtyAfterTransaction: '结存',
+    in: '入库',
+    out: '出库',
+    uom: '单位',
+    cost: '成本',
+    expires: '到期 {{day}}',
   },
   entry: {
     today: '今天',
@@ -203,6 +208,7 @@ export const stockScreens = {
         '此视图已隐藏 {{count}} 行相符或未盘的行;盘点单只记录有差异的行。',
     },
     drafts: {
+      short: '有 {{count}} 张未确认的草稿涉及此仓库，账面数未包含它们',
       title: '{{warehouse}} 还有 {{count}} 张草稿单',
       text: '草稿({{numbers}})中的货物尚未入账,此处账面数量不含它们。',
       open: '查看 {{count}} 张',

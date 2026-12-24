@@ -367,7 +367,7 @@ export const selling = {
       status: {
         draft: 'Nháp',
         review: 'Chờ duyệt',
-        returned: 'Trả lại',
+        returned: 'Bị trả lại',
         cancelled: 'Đã huỷ',
         open: 'Mở',
         partlyOrdered: 'Đã đặt một phần',
@@ -474,7 +474,7 @@ export const selling = {
       status: {
         draft: 'Nháp',
         review: 'Chờ duyệt',
-        returned: 'Trả lại',
+        returned: 'Bị trả lại',
         cancelled: 'Đã huỷ',
         paused: 'Tạm dừng',
         closed: 'Đã đóng',

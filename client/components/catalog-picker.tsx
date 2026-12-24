@@ -2,6 +2,7 @@ import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ChevronDownIcon, PlusIcon, XIcon } from 'lucide-react';
 import {
+  useContext,
   useEffect,
   useRef,
   useState,
@@ -16,6 +17,7 @@ import { IconTile } from '#components/icon-tile';
 import { ItemThumb } from '#components/item-photo';
 import { useMediaQuery } from '#components/list-detail/layout';
 import { CutText } from '#components/cut-text';
+import { PickerNoneContext } from '#components/picker-none';
 import { StatusBadge } from '#components/status-badge';
 import type { Tone } from '#components/tone';
 import { Button } from '#components/ui/button';
@@ -345,7 +347,9 @@ export function CatalogPicker({
     (bare
       ? (cellText ?? t('catalogs.common.choosePlaceholder'))
       : (cellText ?? t('catalogs.picker.placeholder', { noun })));
-  const hasClear = clearable && value !== null && !disabled;
+  const noneLabel = useContext(PickerNoneContext);
+  const byList = phone && noneLabel !== undefined;
+  const hasClear = clearable && value !== null && !disabled && !byList;
   // The number and the name are two columns of a grid aligned on the first line: when the name takes a second line,
   // the number stays beside its first one (docs/design/accounting-ui.md, "Ô chọn liên kết"). A name is never cut.
   const shown = current ? (
@@ -536,6 +540,20 @@ export function CatalogPicker({
         >
           {filterNote}
         </p>
+      ) : null}
+      {byList && clearable && value !== null ? (
+        <Button
+          type='button'
+          variant='ghost'
+          data-slot='picker-none'
+          className='min-h-11 justify-start px-3 font-normal text-muted-foreground'
+          onClick={() => {
+            onChange(null);
+            setOpen(false);
+          }}
+        >
+          {noneLabel}
+        </Button>
       ) : null}
       <ComboboxList className={phone ? 'max-h-[60dvh]' : 'max-h-80'}>
         {(item: string) => {

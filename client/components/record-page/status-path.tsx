@@ -55,7 +55,10 @@ export function StatusPath({
         className='inline-flex shrink-0 items-center rounded-(--radius-control) outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:-my-2 pointer-coarse:py-2'
       >
         <StatusBadge
-          status={status}
+          // "Đã xác nhận" of a record nobody approves is green, not the colour of an approval.
+          {...(plain && status === 'approved' && process.submitLabel === 'confirm'
+            ? { tone: 'success' as const }
+            : { status })}
           dot={!plain}
           className='cursor-pointer gap-1'
         >

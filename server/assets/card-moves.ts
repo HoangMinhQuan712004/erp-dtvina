@@ -5,11 +5,11 @@
  */
 import type { DatabaseConnection } from '@nocobase/db';
 
-import { ASSET_MOVEMENT_ITEMS_COLLECTION } from '../accounting/asset-types.js';
-import type {
-  DocumentCaller,
-  DocumentService,
-} from '../documents/service.js';
+import {
+  ASSET_MOVEMENT_ITEMS,
+  ASSET_MOVEMENT_ITEMS_COLLECTION,
+} from '../accounting/asset-types.js';
+import type { DocumentCaller, DocumentService } from '../documents/service.js';
 
 type Row = Record<string, unknown>;
 
@@ -98,13 +98,60 @@ export async function cardMoves(
       id: String(move.id),
       number: text(move.number) || null,
       purpose: text(move.purpose) || null,
-      transactionDate:
-        at instanceof Date ? at.toISOString() : text(at) || null,
+      transactionDate: at instanceof Date ? at.toISOString() : text(at) || null,
       status: text(move.status),
       fromPlace: places.get(text(line.sourceLocation)) ?? null,
       toPlace: places.get(text(line.targetLocation)) ?? null,
       fromHolder: people.get(text(line.fromEmployee)) ?? null,
       toHolder: people.get(text(line.toEmployee)) ?? null,
+    };
+  });
+}
+
+/** What a movement's card of the list says: the machines it moves and where from and to. */
+export interface MovementCard {
+  readonly id: string;
+  readonly assets: readonly string[];
+  /** The one place every line leaves or reaches; null when there is none, '' when the lines differ. */
+  readonly from: string | null;
+  readonly to: string | null;
+}
+
+/** The cards of the movements of one page of the list, read in one go and by the person's view scope. */
+export async function movementCards(
+  deps: {
+    readonly documents: DocumentService;
+    readonly connection: DatabaseConnection;
+  },
+  caller: DocumentCaller,
+  ids: readonly string[],
+): Promise<MovementCard[]> {
+  const found = await deps.documents.getMany(caller, 'assetMovement', ids);
+  const linesOf = (movement: (typeof found)[number]): readonly Row[] =>
+    (movement.lines as Record<string, Row[]> | undefined)?.[
+      ASSET_MOVEMENT_ITEMS
+    ] ?? [];
+  const places = await names(
+    deps.connection,
+    'locations',
+    found.flatMap((movement) =>
+      linesOf(movement).flatMap((line) => [
+        text(line.sourceLocation),
+        text(line.targetLocation),
+      ]),
+    ),
+  );
+  return found.map((movement) => {
+    const lines = linesOf(movement);
+    const common = (field: 'sourceLocation' | 'targetLocation') => {
+      const set = [...new Set(lines.map((line) => text(line[field])))];
+      return set.length > 1 ? '' : (places.get(set[0] ?? '') ?? null);
+    };
+    return {
+      id: String(movement.id),
+      assets: lines.map((line) => text(line.assetName)).filter(Boolean),
+      from: common('sourceLocation'),
+      to: common('targetLocation'),
     };
   });
 }

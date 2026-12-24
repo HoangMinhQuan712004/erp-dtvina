@@ -13,7 +13,10 @@ import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
 import { Skeleton } from '#components/ui/skeleton';
 import { announceDataChange } from '#hooks/use-data-changes';
+import { StatusBadge } from '#components/status-badge';
 import { useFeatureOff } from '#lib/features';
+
+import { useMachine } from '../../manufacturing/short/machine.js';
 import { useListData } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
 import { settleSubmission } from '#hooks/use-submissions';
@@ -217,10 +220,28 @@ function ScreenRecord({
       : undefined;
   // A short asset draft is filled and confirmed on its facts tab: it opens there, and its own bar holds the send step.
   const assetDraft = short && config.key === 'asset' && status === 'draft';
+  // A card stands first on the work of its station; with no station that tab waits behind the movements.
+  const machine = useMachine(
+    'asset',
+    id,
+    short && !assetsOff && config.key === 'asset',
+  );
+  const atStation = Boolean(machine?.station);
+  const movements = useListData<{ data: readonly unknown[] }>(
+    `assets/${encodeURIComponent(id)}/movements`,
+    { active: short && !assetsOff && config.key === 'asset' && id !== '' },
+  ).data?.data;
+  const inUse =
+    short &&
+    config.key === 'asset' &&
+    status === 'approved' &&
+    textOf(bundle?.record.assetStatus) === 'submitted';
   const tabContext: ScreenTabContext = {
     t,
     booksOff,
     machines: short && !assetsOff,
+    workCount: machine?.work.length || undefined,
+    movementCount: movements?.length || undefined,
     description,
     draftOf,
     mayEdit: (page) =>
@@ -267,26 +288,36 @@ function ScreenRecord({
       badges={(current) => (
         <>
           {config.stateBadge?.(current.record)}
+          {inUse ? (
+            <StatusBadge tone='success' size='sm'>
+              {t('stockUi.item.inUse')}
+            </StatusBadge>
+          ) : null}
           <BundleReport bundle={current} onBundle={setBundle} />
         </>
       )}
+      // "Đang dùng" says it: no second "Đã xác nhận".
+      singleStatus={() => inUse}
       list={{ label: t(typeWord), to: listTo }}
+      // A card's draft is headed as its view is: the machine's name, its number beside it.
+      typeLabel={
+        assetDraft
+          ? () => textOf(bundle?.record.number)
+          : short
+            ? config.shortTitleKey
+            : undefined
+      }
       recordHref={(other) =>
         `${listPath}/${encodeURIComponent(other)}${search}`
       }
       title={({ record }) =>
+        (assetDraft ? config.view?.title?.(record) : '') ||
         textOf(record.number) ||
         textOf(record.title) ||
         textOf(record.name) ||
         t(typeWord)
       }
-      blocks={[
-        'quickActions',
-        'approval',
-        'assignments',
-        'related',
-        'owner',
-      ]}
+      blocks={['quickActions', 'approval', 'assignments', 'related', 'owner']}
       comments
       fieldLabel={(name) => {
         const field = description
@@ -299,42 +330,43 @@ function ScreenRecord({
       tabs={[
         // A tab that says `first` stands before the record's own.
         ...(config.extraTabs?.(tabContext) ?? []).filter(
-          (tab) => 'first' in tab && !assetDraft,
+          (tab) => 'first' in tab && !assetDraft && atStation,
         ),
         view && description
           ? {
               value: 'info',
               label: t(view.tab.labelKey),
+              count: tabContext.movementCount,
               content: (page: RecordPageContextValue) =>
                 view.tab.main(page, description),
             }
           : {
-          value: 'info',
-          label: t(
-            booksOff && config.text.infoTabBooksOff
-              ? config.text.infoTabBooksOff
-              : config.text.infoTab,
-          ),
-          count: mainRows,
-          fields: description
-            ? formFields(description).map((field) => field.name)
-            : [],
-          content: (page) => (
-            <InfoTab
-              page={page}
-              description={description}
-              edits={edits}
-              onEdit={setEdits}
-              recordId={id}
-              config={config}
-              onRows={setMainRows}
-            />
-          ),
-        },
+              value: 'info',
+              label: t(
+                booksOff && config.text.infoTabBooksOff
+                  ? config.text.infoTabBooksOff
+                  : config.text.infoTab,
+              ),
+              count: mainRows,
+              fields: description
+                ? formFields(description).map((field) => field.name)
+                : [],
+              content: (page) => (
+                <InfoTab
+                  page={page}
+                  description={description}
+                  edits={edits}
+                  onEdit={setEdits}
+                  recordId={id}
+                  config={config}
+                  onRows={setMainRows}
+                />
+              ),
+            },
         ...(config.extraTabs?.(tabContext) ?? []).filter(
           (tab) =>
             !view?.tab.hides?.includes(tab.value) &&
-            (assetDraft || !('first' in tab)),
+            (assetDraft || !('first' in tab) || !atStation),
         ),
         ...(config.ledger && !booksOff
           ? [
@@ -372,7 +404,9 @@ function ScreenRecord({
             frame: 'record' as const,
             leftColumn: (current: RecordPageContextValue) =>
               view.left(current, description),
-            headerPrintLabel: t('print.button'),
+            // A machine card's head also holds "Báo máy ngừng" and "Điều chuyển": "In" waits under "…" (mock noi-8), or
+            // the three make two rows on a tablet.
+            ...(atStation ? {} : { headerPrintLabel: t('print.button') }),
             typeLabel: () => view.typeLabel(bundle?.record ?? {}),
             ...(view.title
               ? {

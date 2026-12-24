@@ -17,11 +17,14 @@ export function isMoneyField(field: DocumentFieldInfo): boolean {
   );
 }
 
-/** An amount in the company's currency (dong): "70.000.000 ₫" in Vietnamese, "₫70,000,000" in English. */
+/** An amount in the company's currency (dong), written "70.000.000 đ" as the app writes it everywhere. */
 export function formatMoney(value: number, locale: string): string {
-  return new Intl.NumberFormat(locale, {
-    style: 'currency',
-    currency: 'VND',
-    maximumFractionDigits: 0,
-  }).format(value);
+  return `${formatAmount(value, locale)} đ`;
+}
+
+/** The same amount inside a table, whose column already says it is money. */
+export function formatAmount(value: number, locale: string): string {
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(
+    value,
+  );
 }

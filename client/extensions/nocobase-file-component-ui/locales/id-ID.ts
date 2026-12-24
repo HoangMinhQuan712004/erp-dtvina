@@ -16,6 +16,7 @@ const messages = {
   pdfPreviewMarkup: 'File URL mengembalikan HTML atau XML, bukan PDF.',
   previewFailed: 'Tidak dapat memuat pratinjau file.',
   'files.empty': 'Tidak ada file.',
+  'files.openTab': 'Buka di tab baru',
   'files.preview': 'Pratinjau',
   'files.download': 'Unduh',
   'files.remove': 'Hapus',

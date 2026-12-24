@@ -105,6 +105,10 @@ export const inboxPage = {
   },
   facts: {
     priceChange: '与上次价格相比',
+    stockShort: '库存缺货',
+    stockEnough: '库存充足',
+    stockShortOne: '{{item}} 缺 {{quantity}}',
+    stockShortMany: '{{quantity}} 种缺货',
     priceSame: '无变化',
     priceUp: '{{item}}上涨 {{money}}',
     priceDown: '{{item}}下降 {{money}}',

@@ -12,7 +12,7 @@ import { useVisibleDescription } from '#lib/visible-type';
 import { useFeatureOff } from '#lib/features';
 
 import { useDocumentCan } from '../../../routing/document-view-access.js';
-import { PurchaseCreateDrawer } from '../create-drawer.js';
+import { CreateHead, PurchaseCreateDrawer } from '../create-drawer.js';
 import { ReturnPicker } from './picker.js';
 import { ReturnForm } from './form.js';
 import {
@@ -35,10 +35,13 @@ function PlainDrawer({
   return (
     <RouteDrawer
       title={t('purchasingReturns.newTitle')}
+      bare
       className={DRAWER_WIDTH.invoice}
     >
+      {/* The same head as every entry form: the subsystem's tile and a large title. */}
+      <CreateHead icon={Undo2} title={t('purchasingReturns.newTitle')} />
       <div
-        className='grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4'
+        className='grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4 px-4 py-4 sm:px-6'
         data-slot='return-pick'
       >
         {children}

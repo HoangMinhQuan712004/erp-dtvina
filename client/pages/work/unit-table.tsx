@@ -41,7 +41,8 @@ import {
 } from './filter-model.js';
 import { WorkFilter } from './filter.js';
 import {
-  dueLabel,
+  dueTime,
+  workDue,
   goodsText,
   lookOf,
   numberText,
@@ -74,9 +75,6 @@ interface UnitRow {
   readonly line?: ItemLine;
   readonly lineCount?: number;
 }
-
-const dueValue = (item: WorkItem) =>
-  item.dueAt ? new Date(item.dueAt).getTime() : Number.MAX_SAFE_INTEGER;
 
 const dispatchPath = 'work/items/dispatch';
 
@@ -154,7 +152,7 @@ export function UnitTable({
       pieces,
       item:
         pieces.find((piece) => piece.status === 'queued') ??
-        [...pieces].sort((a, b) => dueValue(a) - dueValue(b))[0],
+        [...pieces].sort((a, b) => dueTime(a) - dueTime(b))[0],
     }));
     const shown = all.filter(
       ({ pieces }) =>
@@ -162,7 +160,7 @@ export function UnitTable({
           matches(filter, {
             text: textOf(item),
             kind: item.stepId,
-            late: item.overdue,
+            late: dueTime(item) < now,
           }),
         ) &&
         (!person || pieces.some((item) => item.assignee?.id === person)),
@@ -177,7 +175,7 @@ export function UnitTable({
         case 'source':
           return item.source.number ?? '';
         case 'due':
-          return dueValue(item);
+          return dueTime(item);
         case 'assignee':
           return item.assignee?.name ?? '';
         default:
@@ -198,10 +196,12 @@ export function UnitTable({
         return (b.item.doneAt ?? b.item.updatedAt).localeCompare(
           a.item.doneAt ?? a.item.updatedAt,
         );
+      // What is late first, then what nobody has, then the soonest.
       return (
+        Number(dueTime(a.item) >= now) - Number(dueTime(b.item) >= now) ||
         Number(a.item.status !== 'queued') -
           Number(b.item.status !== 'queued') ||
-        dueValue(a.item) - dueValue(b.item) ||
+        dueTime(a.item) - dueTime(b.item) ||
         a.item.arrivedAt.localeCompare(b.item.arrivedAt)
       );
     });
@@ -214,6 +214,7 @@ export function UnitTable({
     textOf,
     kindLabel,
     language,
+    now,
   ]);
 
   const byLine = groups.filter(
@@ -360,10 +361,11 @@ export function UnitTable({
         />
       );
     if (status === 'queued' && !line)
+      // Text in the column as in the mockup `dv-q10`: ten outlined boxes down a table read as ten separate alarms.
       return (
         <Button
-          variant='outline'
-          className='min-h-9 w-full font-semibold text-primary pointer-coarse:min-h-11'
+          variant='link'
+          className='min-h-9 justify-start px-2 font-semibold pointer-coarse:min-h-11'
           disabled={action.busy}
           onClick={(event) => {
             event.stopPropagation();
@@ -578,7 +580,7 @@ export function UnitTable({
         ) : view === 'done' ? (
           <span>{shortDate(row.item.doneAt ?? row.item.updatedAt)}</span>
         ) : (
-          <DueText due={dueLabel(row.item.dueAt, t, now)} />
+          <DueText due={workDue(row.item, t, now)} />
         ),
     ),
     column(
@@ -603,13 +605,13 @@ export function UnitTable({
       const { item } = held;
       if (held.line)
         return (
-          <div className='grid gap-2 pl-6'>
+          <div className='ml-6 grid gap-2 rounded-xl border bg-card p-4'>
             {lineCell(held.line)}
             {assigneeCell(held)}
           </div>
         );
       return (
-        <div className='grid gap-2.5' onClick={() => onOpen(item.id)}>
+        <div className='grid gap-2.5 rounded-xl border bg-card p-4' onClick={() => onOpen(item.id)}>
           <div className='flex items-start gap-2'>
             <div className='min-w-0 flex-1'>
               <TaskCell
@@ -619,7 +621,7 @@ export function UnitTable({
               />
             </div>
             <DueText
-              due={view === 'done' ? null : dueLabel(item.dueAt, t, now)}
+              due={view === 'done' ? null : workDue(item, t, now)}
             />
             <span onClick={(event) => event.stopPropagation()}>
               {parts.actions}
@@ -697,7 +699,7 @@ export function UnitTable({
         />
         <WorkFilter value={filter} kinds={kinds} onChange={setFilter} />
         {dispatcher && open ? (
-          <div className='flex flex-wrap gap-2 max-lg:basis-full lg:ml-auto'>
+          <div className='flex flex-wrap gap-2 max-lg:basis-full max-sm:hidden lg:ml-auto'>
             {sortedPeople.map((one) => (
               <button
                 key={one.id}
@@ -744,6 +746,9 @@ export function UnitTable({
           onSortingChange={setSorting}
           getColumnLabel={(held) => held.columnDef.meta?.label ?? held.id}
           renderCard={card}
+          // The mockup's phone list is cards alone: no sort row, and boxes only once "Chọn nhiều" is asked for.
+          noPhoneSort
+          selectOnDemand
           rowData={(row) => ({
             'work-row': row.kind,
             'work-item': row.item.id,

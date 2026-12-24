@@ -95,3 +95,56 @@ export function firstApproverOf(preview: SendPreview | undefined) {
   )?.groups[0]?.members[0];
   return member?.delegate?.name ?? member?.name ?? null;
 }
+
+type Words = (key: string, values?: Record<string, unknown>) => string;
+
+/**
+ * The button that sends a document and the toast after it, by the road it will really take: nobody to ask is "Xác
+ * nhận" and "Đã xác nhận"; somebody is "Gửi <tên> duyệt" and "Đã gửi <tên> duyệt". `preview` is what a new form read
+ * about its own values; without it the type's own `submitLabel` stands.
+ */
+export function sendWording(
+  t: Words,
+  submitLabel: 'submit' | 'confirm' | undefined,
+  preview?: SendPreview,
+  name: string | null = firstApproverOf(preview),
+): { readonly label: string; readonly sent: string } {
+  const nobody =
+    preview !== undefined &&
+    !preview.blocked &&
+    !preview.approval?.steps.some((step) => step.status !== 'skipped');
+  if (submitLabel !== 'submit' || nobody)
+    return {
+      label: t('approval.submit.confirm'),
+      sent: t('approval.submit.confirmed'),
+    };
+  return name
+    ? {
+        label: t('docRoad.sendTo', { name }),
+        sent: t('docRoad.sentTo', { name }),
+      }
+    : {
+        label: t('approval.submit.submit'),
+        sent: t('approval.submit.submitted'),
+      };
+}
+
+/** Who sending a saved document asks first; null when nobody, or when the road cannot be read. */
+export async function approverOf(
+  api: ReturnType<typeof useApiClient>,
+  type: string,
+  id: string,
+  signal?: AbortSignal,
+): Promise<string | null> {
+  try {
+    const { data } = await api.request<{ data: SendPreview }>({
+      path: 'work/route/preview',
+      method: 'POST',
+      json: { type, id },
+      ...(signal ? { signal } : {}),
+    });
+    return firstApproverOf(data);
+  } catch {
+    return null;
+  }
+}

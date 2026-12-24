@@ -19,6 +19,13 @@ export const DRAFT_STATUSES: readonly string[] = [
 ];
 const PARTY_FIELDS = ['customerName', 'supplierName'] as const;
 const AMOUNT_FIELD = 'grandTotal';
+/** The date a source asks its next step by, the first it has: delivery, needed by, to be finished, to be started. */
+const DUE_FIELDS = [
+  'deliveryDate',
+  'scheduleDate',
+  'expectedEndDate',
+  'plannedStartDate',
+] as const;
 
 export interface SourceSummary {
   readonly party: string | null;
@@ -30,6 +37,8 @@ export interface SourceSummary {
   readonly left: number | null;
   /** The name of the unit of `done` and `left` when every line counts in the same one. */
   readonly uom: string | null;
+  /** The source's own date for the next step, `YYYY-MM-DD`. */
+  readonly due: string | null;
   readonly drafts: readonly Downstream[];
   /** The first unfinished job card of a work order whose goods are still to come: what the work opens first. */
   readonly card: Downstream | null;
@@ -65,7 +74,7 @@ export async function describeSources(
     if (!visible.size) continue;
     const ids = [...visible];
     const amountShown = await seesAmount(deps.documents, caller, type);
-    const columns = [...PARTY_FIELDS, AMOUNT_FIELD].filter(
+    const columns = [...PARTY_FIELDS, AMOUNT_FIELD, ...DUE_FIELDS].filter(
       (field) => field in type.fields,
     );
     const heads = columns.length
@@ -131,8 +140,10 @@ export async function describeSources(
           (value) => typeof value === 'string' && value,
         ) as string | undefined;
         const amount = row?.[AMOUNT_FIELD];
+        const due = DUE_FIELDS.map((field) => row?.[field]).find(Boolean);
         result.set(item.id, {
           party: party ?? null,
+          due: due ? dayOf(due) : null,
           goods: open.length
             ? { name: open[0].name, more: open.length - 1 }
             : null,
@@ -226,4 +237,13 @@ export async function seesAmount(
   const group = type.groupOf.get(AMOUNT_FIELD);
   if (!group) return true;
   return (await documents.groupLevels(caller, type)).get(group) !== 'hidden';
+}
+
+/** A stored date as `YYYY-MM-DD`; PostgreSQL hands a date column back as a `Date` of local midnight. */
+function dayOf(value: unknown): string {
+  if (value instanceof Date) {
+    const two = (part: number) => String(part).padStart(2, '0');
+    return `${value.getFullYear()}-${two(value.getMonth() + 1)}-${two(value.getDate())}`;
+  }
+  return String(value).slice(0, 10);
 }

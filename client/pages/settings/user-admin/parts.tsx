@@ -53,7 +53,7 @@ export function UserCell({
    * so the rows do not alternate between one and two lines depending on how long an address is.
    */
   readonly stacked?: boolean;
-  /** A 32px avatar with the letters of the last two words, as mock `mo-nguoi-dung` draws it ("VK"). */
+  /** A 32px avatar (the letters of the last two words, "VK"), as mock `mo-nguoi-dung` draws it. */
   readonly face?: boolean;
 }): ReactElement {
   const second = email ?? username;
@@ -65,7 +65,7 @@ export function UserCell({
       >
         <PersonAvatar
           id={id}
-          name={face ? name.trim().split(/\s+/u).slice(-2).join(' ') : name}
+          name={name}
           size={face ? 32 : 24}
           decorative
         />

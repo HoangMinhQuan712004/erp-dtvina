@@ -26,7 +26,11 @@ function Pills<T extends string>({
   readonly label: string;
 }): ReactElement {
   return (
-    <div role='tablist' aria-label={label} className='flex max-w-full flex-wrap gap-1'>
+    <div
+      role='tablist'
+      aria-label={label}
+      className='flex max-w-full flex-wrap gap-1'
+    >
       {items.map((item) => (
         <Button
           key={item.key}
@@ -71,28 +75,61 @@ interface CardLine {
 }
 
 /** Thẻ giá thành: the four rows of the printed form, then the cost of one unit. */
-export function CardsTab({ page }: { readonly page: RecordPageContextValue }): ReactElement {
+export function CardsTab({
+  page,
+}: {
+  readonly page: RecordPageContextValue;
+}): ReactElement {
   const { t, i18n } = useTranslation();
   const { books, loading } = useCostBooks(page);
   const download = useDownload();
   const [picked, setPicked] = useState<string>();
   const text = (key: string, options?: Record<string, unknown>): string =>
     t(`manufacturingScreens.costing.books.${key}`, options);
-  const money = (value: number): string => formatAmount(String(Math.round(value)), i18n.language);
-  if (loading && !books) return <p className='px-6 py-4 text-sm text-muted-foreground'>{text('loading')}</p>;
+  const money = (value: number): string =>
+    formatAmount(String(Math.round(value)), i18n.language);
+  if (loading && !books)
+    return (
+      <p className='px-6 py-4 text-sm text-muted-foreground'>
+        {text('loading')}
+      </p>
+    );
   if (!books || books.cards.length === 0)
-    return <p className='m-4 rounded-lg border px-4 py-3 text-sm text-muted-foreground'>{text('noCards')}</p>;
-  const key = (card: CostCard, at: number): string => card.itemId ?? `order-${at}`;
-  const cardsKeyed = books.cards.map((card, at) => ({ card, key: key(card, at) }));
+    return (
+      <p className='m-4 rounded-lg border px-4 py-3 text-sm text-muted-foreground'>
+        {text('noCards')}
+      </p>
+    );
+  const key = (card: CostCard, at: number): string =>
+    card.itemId ?? `order-${at}`;
+  const cardsKeyed = books.cards.map((card, at) => ({
+    card,
+    key: key(card, at),
+  }));
   const current = cardsKeyed.find((one) => one.key === picked) ?? cardsKeyed[0];
   const card = current.card;
   const unitOf = (figure: number): number =>
     card.completedQty > 0 ? figure / card.completedQty : 0;
   const lines: CardLine[] = [
-    { id: 'opening', label: text('rows.opening'), row: card.opening, strong: false },
-    { id: 'incurred', label: text('rows.incurred'), row: card.incurred, strong: false },
+    {
+      id: 'opening',
+      label: text('rows.opening'),
+      row: card.opening,
+      strong: false,
+    },
+    {
+      id: 'incurred',
+      label: text('rows.incurred'),
+      row: card.incurred,
+      strong: false,
+    },
     { id: 'cost', label: text('rows.cost'), row: card.cost, strong: true },
-    { id: 'ending', label: text('rows.ending'), row: card.ending, strong: false },
+    {
+      id: 'ending',
+      label: text('rows.ending'),
+      row: card.ending,
+      strong: false,
+    },
     {
       id: 'unit',
       label: text('rows.unit'),
@@ -107,7 +144,13 @@ export function CardsTab({ page }: { readonly page: RecordPageContextValue }): R
     },
   ];
   const columns: DocLineColumn[] = [
-    { key: 'label', header: text('columns.target'), role: 'name', width: 'minmax(12rem,1fr)', keepFloor: true },
+    {
+      key: 'label',
+      header: text('columns.target'),
+      role: 'name',
+      width: 'minmax(12rem,1fr)',
+      keepFloor: true,
+    },
     ...(['total', 'material', 'labor', 'overhead'] as const).map(
       (name): DocLineColumn => ({
         key: name,
@@ -130,7 +173,10 @@ export function CardsTab({ page }: { readonly page: RecordPageContextValue }): R
           {cardsKeyed.length > 1 ? (
             <Pills
               label={text('pickCard')}
-              items={cardsKeyed.map((one) => ({ key: one.key, label: one.card.itemName || text('noItem') }))}
+              items={cardsKeyed.map((one) => ({
+                key: one.key,
+                label: one.card.itemName || text('noItem'),
+              }))}
               value={current.key}
               onChange={setPicked}
             />
@@ -167,7 +213,11 @@ export function CardsTab({ page }: { readonly page: RecordPageContextValue }): R
         columns={columns}
         renderCell={(row, column) =>
           column.key === 'label' ? (
-            <span className={`flex min-h-8 items-center ${row.strong ? 'font-semibold' : ''}`}>{row.label}</span>
+            <span
+              className={`flex min-h-8 items-center ${row.strong ? 'font-semibold' : ''}`}
+            >
+              {row.label}
+            </span>
           ) : (
             <span
               className={`flex min-h-8 w-full items-center justify-end tabular-nums ${row.strong ? 'font-semibold' : ''}`}
@@ -190,8 +240,13 @@ export function CardsTab({ page }: { readonly page: RecordPageContextValue }): R
         cardBody={(row) => (
           <dl className='grid gap-1 text-sm'>
             {(['material', 'labor', 'overhead'] as const).map((key) => (
-              <div key={key} className='flex items-baseline justify-between gap-3'>
-                <dt className='text-muted-foreground'>{text(`columns.${key}`)}</dt>
+              <div
+                key={key}
+                className='flex items-baseline justify-between gap-3'
+              >
+                <dt className='text-muted-foreground'>
+                  {text(`columns.${key}`)}
+                </dt>
                 <dd className='tabular-nums'>{money(row.row[key])}</dd>
               </div>
             ))}
@@ -215,7 +270,11 @@ interface LedgerRow {
 }
 
 /** Sổ chi phí: the entries of one account in the period, opening and closing balance around them. */
-export function LedgerTab({ page }: { readonly page: RecordPageContextValue }): ReactElement {
+export function LedgerTab({
+  page,
+}: {
+  readonly page: RecordPageContextValue;
+}): ReactElement {
   const { t, i18n } = useTranslation();
   const { books } = useCostBooks(page);
   const download = useDownload();
@@ -230,9 +289,15 @@ export function LedgerTab({ page }: { readonly page: RecordPageContextValue }): 
     )}`,
     { active: !!account },
   );
-  if (!books) return <p className='px-6 py-4 text-sm text-muted-foreground'>{text('loading')}</p>;
+  if (!books)
+    return (
+      <p className='px-6 py-4 text-sm text-muted-foreground'>
+        {text('loading')}
+      </p>
+    );
   const ledger = answer.data?.data;
-  const money = (value: number): string => formatAmount(String(Math.round(value)), i18n.language);
+  const money = (value: number): string =>
+    formatAmount(String(Math.round(value)), i18n.language);
   const rows: LedgerRow[] = ledger
     ? [
         {
@@ -278,12 +343,49 @@ export function LedgerTab({ page }: { readonly page: RecordPageContextValue }): 
       ]
     : [];
   const columns: DocLineColumn[] = [
-    { key: 'date', header: text('columns.date'), role: 'text', width: '6.5rem', card: 'pair' },
-    { key: 'number', header: text('columns.voucher'), role: 'text', width: 'minmax(6.5rem,9rem)', card: 'pair' },
-    { key: 'text', header: text('columns.text'), role: 'name', width: 'minmax(9rem,1fr)', keepFloor: true },
-    { key: 'contra', header: text('columns.contra'), role: 'text', width: '5.5rem', card: 'pair', wrapHeader: true },
-    { key: 'debit', header: text('columns.debit'), role: 'amount', width: 'minmax(6rem,8rem)', card: 'pair' },
-    { key: 'credit', header: text('columns.credit'), role: 'amount', width: 'minmax(6rem,8rem)', card: 'pair' },
+    {
+      key: 'date',
+      header: text('columns.date'),
+      role: 'text',
+      width: '6.5rem',
+      card: 'pair',
+    },
+    {
+      key: 'number',
+      header: text('columns.voucher'),
+      role: 'text',
+      width: 'minmax(6.5rem,9rem)',
+      card: 'pair',
+    },
+    {
+      key: 'text',
+      header: text('columns.text'),
+      role: 'name',
+      width: 'minmax(9rem,1fr)',
+      keepFloor: true,
+    },
+    {
+      key: 'contra',
+      header: text('columns.contra'),
+      role: 'text',
+      width: '5.5rem',
+      card: 'pair',
+      wrapHeader: true,
+    },
+    {
+      key: 'debit',
+      header: text('columns.debit'),
+      role: 'amount',
+      width: 'minmax(6rem,8rem)',
+      card: 'pair',
+    },
+    {
+      key: 'credit',
+      header: text('columns.credit'),
+      role: 'amount',
+      width: 'minmax(6rem,8rem)',
+      card: 'pair',
+    },
   ];
   return (
     <div data-slot='costing-ledger' className='grid min-w-0 gap-3 py-4'>
@@ -294,7 +396,10 @@ export function LedgerTab({ page }: { readonly page: RecordPageContextValue }): 
         <div className='flex flex-wrap items-center gap-2'>
           <Pills
             label={text('pickAccount')}
-            items={books.accounts.map((one) => ({ key: one.number, label: one.number }))}
+            items={books.accounts.map((one) => ({
+              key: one.number,
+              label: one.number,
+            }))}
             value={account}
             onChange={setPicked}
           />
@@ -318,7 +423,10 @@ export function LedgerTab({ page }: { readonly page: RecordPageContextValue }): 
       </div>
       {ledger ? (
         <p className='text-13 text-muted-foreground'>
-          {text('ledgerNote', { account: ledger.account, name: ledger.accountName })}
+          {text('ledgerNote', {
+            account: ledger.account,
+            name: ledger.accountName,
+          })}
         </p>
       ) : null}
       <DocLines<LedgerRow>
@@ -339,7 +447,9 @@ export function LedgerTab({ page }: { readonly page: RecordPageContextValue }): 
           }
           // Same height and centring as the amount cells, so a line's text stands level with its figures.
           return (
-            <span className={`flex min-h-8 items-center ${row.strong ? 'font-semibold' : ''}`}>
+            <span
+              className={`flex min-h-8 items-center ${row.strong ? 'font-semibold' : ''}`}
+            >
               {row[column.key as 'date' | 'number' | 'text' | 'contra']}
             </span>
           );

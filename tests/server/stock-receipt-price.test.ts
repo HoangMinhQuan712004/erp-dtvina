@@ -128,4 +128,13 @@ test('a keeper keeps the draft of an unpriced receipt; who sees costs prices and
   const after = await call(keeper, `${PATH}/${id}`);
   expect(after.body.data).toMatchObject({ status: 'approved' });
   expect(JSON.stringify(after.body.data)).not.toMatch(COSTS);
+
+  // "Sổ kho" names the unit beside the quantity, and still carries no cost to the keeper.
+  const book = await call(keeper, `/stock/entries/${id}/ledger`);
+  const { rows } = book.body.data as unknown as { rows: Row[] };
+  expect(rows).toHaveLength(1);
+  expect(typeof rows[0]!.uomName).toBe('string');
+  expect(rows[0]).toMatchObject({ batchId: null, expiryDate: null });
+  expect(rows[0]).not.toHaveProperty('stockValueDifference');
+  expect(rows[0]).not.toHaveProperty('valuationRate');
 });

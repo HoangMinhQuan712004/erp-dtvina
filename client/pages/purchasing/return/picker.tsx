@@ -253,7 +253,7 @@ export function ReturnPicker({
       className='grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3'
     >
       <div className='grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]'>
-        <InputGroup>
+        <InputGroup className='h-10'>
           <InputGroupAddon>
             <SearchIcon aria-hidden />
           </InputGroupAddon>
@@ -275,6 +275,7 @@ export function ReturnPicker({
           tone='blue'
           clearable
           emptyText={t('purchasingReturns.pick.allSuppliers')}
+          triggerClassName='min-h-10! pointer-coarse:min-h-11!'
         />
       </div>
       {read.error ? (

@@ -1012,6 +1012,7 @@ export const HEAD_SURFACE = {
     'einvoiceIssuedAt',
     'einvoiceSignedAt',
     'updateStock',
+    'businessLocation',
     'setWarehouse',
     'paymentSource',
     'customer',
@@ -1155,6 +1156,12 @@ export const HEAD_SURFACE = {
     'toDate',
     // Returns to a supplier: the return screen will show them.
     'returnDocumentNo',
+    // Bán hàng dot 6: set by the return form and the return itself, read by the screens of Bán hàng.
+    'returnKind',
+    'einvoiceRefNumber',
+    'einvoiceRefSeries',
+    'einvoiceRefDate',
+    'progressReturned',
     // Why a customer returns: asked by the short return form (`sales/return/`).
     'returnReason',
     'collectedBy',
@@ -1247,6 +1254,8 @@ export const ITEM_SURFACE = {
     'dnDetail',
     'incomingRate',
     'deliveredQty',
+    'returnedQty',
+    'taxIndustryGroup',
     'documentQty',
     'rejectedQty',
     'rejectedReason',

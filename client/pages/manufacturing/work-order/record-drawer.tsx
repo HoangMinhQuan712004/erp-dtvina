@@ -79,27 +79,6 @@ interface Edits {
   readonly draft: CatalogDraft;
 }
 
-/** "Đang làm" as soon as a card of the order runs: the order's own status moves only when a card is confirmed. */
-function LiveChip({
-  id,
-  status,
-}: {
-  readonly id: string;
-  readonly status: DocumentStatus;
-}): ReactElement {
-  const filter = JSON.stringify([
-    { field: 'workOrderId', op: 'eq', value: id },
-    { field: 'workStatus', op: 'in', value: ['inProgress', 'onHold', 'completed'] },
-  ]);
-  const going = useListData<{ data: { items: readonly unknown[] } }>(
-    `documents/${JOB_CARD_KEY}/records?limit=1&count=false&filter=${encodeURIComponent(filter)}`,
-    { active: status === 'approved', scopes: [`documents/${JOB_CARD_KEY}`] },
-  ).data?.data.items.length;
-  return (
-    <WorkOrderChip status={status === 'approved' && going ? 'active' : status} />
-  );
-}
-
 function BundleReport({
   bundle,
   onBundle,
@@ -189,7 +168,9 @@ function WorkOrderTab({
               }
             : undefined
         }
+        // One foot for the drawer: every mounted tab draws this form, and each bar would stand under the last.
         bar={
+          part !== 'operations' &&
           editable &&
           (kept ||
             (status === 'draft' &&
@@ -341,17 +322,18 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
     const rows = (record.lines as Record<string, unknown> | undefined)?.items;
     return (
       Array.isArray(rows) &&
-      rows.some((row: Record<string, unknown>) =>
-        Number(row.transferredQty ?? 0) -
-          Number(row.returnedQty ?? 0) -
-          Number(row.consumedQty ?? 0) >
-        1e-9)
+      rows.some(
+        (row: Record<string, unknown>) =>
+          Number(row.transferredQty ?? 0) -
+            Number(row.returnedQty ?? 0) -
+            Number(row.consumedQty ?? 0) >
+          1e-9,
+      )
     );
   };
   const waitsForMaterial = (record: Record<string, unknown>): boolean => {
     const lines = record.lines as
-      | Record<string, readonly Record<string, unknown>[]>
-      | undefined;
+      Record<string, readonly Record<string, unknown>[]> | undefined;
     const operations = lines?.operations ?? [];
     const made =
       operations.length > 0 &&
@@ -366,7 +348,9 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
       )
     );
   };
-  const createItems = (current: RecordPageBundle): readonly RecordCreateItem[] => {
+  const createItems = (
+    current: RecordPageBundle,
+  ): readonly RecordCreateItem[] => {
     const status = textOf(current.record.status);
     const order = textOf(current.record.id);
     // "Return Components" shows only once the order is completed or closed, and only while material is left in the workshop
@@ -390,21 +374,25 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
         ['entry', 'entry', ENTRY_KEY],
       ] as const
     )
-      .filter(([kind, , type]) => allowed.has(type) && !(viewing && kind !== 'additional'))
+      .filter(
+        ([kind, , type]) =>
+          allowed.has(type) && !(viewing && kind !== 'additional'),
+      )
       .map(([kind, key]) => ({
         key,
         label: t(`manufacturingScreens.workOrder.create.${key}`),
         to: newPaperPath(kind, order),
       }));
-    const more = withOperations && allowed.has(JOB_CARD_KEY)
-      ? [
-          {
-            key: 'jobCard',
-            label: t('manufacturingScreens.workOrder.create.jobCard'),
-            to: `${JOB_CARD_PATH}/new?${new URLSearchParams({ source: `workOrder:${order}` })}`,
-          },
-        ]
-      : [];
+    const more =
+      withOperations && allowed.has(JOB_CARD_KEY)
+        ? [
+            {
+              key: 'jobCard',
+              label: t('manufacturingScreens.workOrder.create.jobCard'),
+              to: `${JOB_CARD_PATH}/new?${new URLSearchParams({ source: `workOrder:${order}` })}`,
+            },
+          ]
+        : [];
     return consumes && allowed.has(CONSUMPTION_KEY)
       ? [
           ...items,
@@ -432,6 +420,8 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
             leftColumn: (current: RecordPageContextValue) => (
               <WorkOrderViewLeft page={current} description={description} />
             ),
+            // "In" stands in the head when the order has a print template (mock `xem-lenh`).
+            headerPrintLabel: t('print.button'),
             stateSteps: (current: RecordPageContextValue) => {
               const order = textOf(current.bundle.record.id);
               if (
@@ -446,9 +436,12 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
                   ? [
                       {
                         key: 'issue',
-                        label: t('manufacturingScreens.workOrder.overview.issue'),
+                        label: t(
+                          'manufacturingScreens.workOrder.overview.issue',
+                        ),
                         icon: PackageMinus,
-                        onSelect: () => void navigate(newPaperPath('transfer', order)),
+                        onSelect: () =>
+                          void navigate(newPaperPath('transfer', order)),
                       },
                     ]
                   : []),
@@ -458,7 +451,8 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
                         key: 'entry',
                         label: t('manufacturingScreens.workOrder.create.entry'),
                         icon: PackageCheck,
-                        onSelect: () => void navigate(newPaperPath('entry', order)),
+                        onSelect: () =>
+                          void navigate(newPaperPath('entry', order)),
                       },
                     ]
                   : []),
@@ -482,7 +476,7 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
       badges={(current) => (
         <>
           <BundleReport bundle={current} onBundle={setBundle} />
-          <LiveChip
+          <WorkOrderChip
             id={textOf(current.record.id)}
             status={
               (textOf(current.record.status) || 'draft') as DocumentStatus
@@ -491,12 +485,7 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
         </>
       )}
       singleStatus={() => true}
-      blocks={[
-        'quickActions',
-        'approval',
-        'assignments',
-        'owner',
-      ]}
+      blocks={['quickActions', 'approval', 'assignments', 'owner']}
       comments
       // "Tạo ▾": the papers made from the order (docs/design/san-xuat-mau.md, Lệnh sản xuất). "Xuất nguyên liệu" stands beside it.
       {...(viewing
@@ -515,74 +504,78 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
           ? t(field.title)
           : t(`documents.columns.${name}`, { defaultValue: name });
       }}
-      tabs={viewing ? [
-        {
-          value: 'overview',
-          label: t('manufacturingShort.view.progress'),
-          content: (page) => {
-            pageRef.current = page;
-            return <WorkOrderViewMain page={page} />;
-          },
-        },
-        {
-          value: 'links',
-          label: t('shortForms.view.papers'),
-          count: bundle ? relatedDocuments(bundle).length : undefined,
-          content: (page) => <PapersTab bundle={page.bundle} />,
-        },
-      ] : [
-        {
-          value: 'overview',
-          label: t('manufacturingScreens.workOrder.parts.overview'),
-          // The first tab of an order that has started; a draft opens on its materials.
-          hidden: ['draft', 'review', 'returned'].includes(
-            textOf(bundle?.record.status),
-          ),
-          content: (page) => <WorkOrderOverviewTab page={page} />,
-        },
-        {
-          value: 'materials',
-          label: t('manufacturingScreens.workOrder.parts.materials'),
-          count: countOf(held?.items),
-          fields: [
-            ...(description
-              ? formFields(description).map((field) => field.name)
-              : []),
-            'lines.items',
-          ],
-          content: (page) => {
-            pageRef.current = page;
-            return (
-              <WorkOrderTab
-                part='materials'
-                page={page}
-                gate={gate}
-                description={description}
-                edits={edits}
-                onEdit={setEdits}
-              />
-            );
-          },
-        },
-        {
-          value: 'operations',
-          label: t('manufacturingScreens.workOrder.parts.operations'),
-          count: countOf(held?.operations),
-          // Operations are a tab only for an order that has them (mock "Không có công đoạn").
-          hidden: !withOperations,
-          fields: ['lines.operations'],
-          content: (page) => (
-            <WorkOrderTab
-              part='operations'
-              page={page}
-              gate={gate}
-              description={description}
-              edits={edits}
-              onEdit={setEdits}
-            />
-          ),
-        },
-      ]}
+      tabs={
+        viewing
+          ? [
+              {
+                value: 'overview',
+                label: t('manufacturingShort.view.progress'),
+                content: (page) => {
+                  pageRef.current = page;
+                  return <WorkOrderViewMain page={page} />;
+                },
+              },
+              {
+                value: 'links',
+                label: t('shortForms.view.papers'),
+                count: bundle ? relatedDocuments(bundle).length : undefined,
+                content: (page) => <PapersTab bundle={page.bundle} />,
+              },
+            ]
+          : [
+              {
+                value: 'overview',
+                label: t('manufacturingScreens.workOrder.parts.overview'),
+                // The first tab of an order that has started; a draft opens on its materials.
+                hidden: ['draft', 'review', 'returned'].includes(
+                  textOf(bundle?.record.status),
+                ),
+                content: (page) => <WorkOrderOverviewTab page={page} />,
+              },
+              {
+                value: 'materials',
+                label: t('manufacturingScreens.workOrder.parts.materials'),
+                count: countOf(held?.items),
+                fields: [
+                  ...(description
+                    ? formFields(description).map((field) => field.name)
+                    : []),
+                  'lines.items',
+                ],
+                content: (page) => {
+                  pageRef.current = page;
+                  return (
+                    <WorkOrderTab
+                      part='materials'
+                      page={page}
+                      gate={gate}
+                      description={description}
+                      edits={edits}
+                      onEdit={setEdits}
+                    />
+                  );
+                },
+              },
+              {
+                value: 'operations',
+                label: t('manufacturingScreens.workOrder.parts.operations'),
+                count: countOf(held?.operations),
+                // Operations are a tab only for an order that has them (mock "Không có công đoạn").
+                hidden: !withOperations,
+                fields: ['lines.operations'],
+                content: (page) => (
+                  <WorkOrderTab
+                    part='operations'
+                    page={page}
+                    gate={gate}
+                    description={description}
+                    edits={edits}
+                    onEdit={setEdits}
+                  />
+                ),
+              },
+            ]
+      }
       submitGate={gate}
       submitInBarOnPhone
       stateActionsLast

@@ -111,10 +111,14 @@ export const brandLogoUrl = (version: string): string =>
 /** Asks the server who the customer is; called at startup and after the company is saved. A failure keeps what is shown. */
 export async function refreshBrand(): Promise<void> {
   try {
-    const response = await fetch(`${apiBase()}/public/brand`, {
-      cache: 'no-cache',
-      credentials: 'omit',
-    });
+    // The first ask was made by index.html beside the bundle; it is used once.
+    const early = (window as { __erp2Brand?: Promise<Response> }).__erp2Brand;
+    delete (window as { __erp2Brand?: Promise<Response> }).__erp2Brand;
+    const response = await (early ??
+      fetch(`${apiBase()}/public/brand`, {
+        cache: 'no-cache',
+        credentials: 'omit',
+      }));
     if (!response.ok) return;
     const { data } = (await response.json()) as {
       data: Omit<BrandState, 'wide'>;

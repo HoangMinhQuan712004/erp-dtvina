@@ -117,6 +117,7 @@ import {
   numberingV2,
   printRedo,
 } from './lam-lai-5-module/en-US.js';
+import meNotices from './me-notices/en-US.js';
 import notificationSettings from './notification-settings/en-US.js';
 import systemStatus from './system-status/en-US.js';
 import settingsAttention, { companyPage } from './settings-attention/en-US.js';
@@ -998,6 +999,29 @@ const enUS = {
   shortForms: shortForms.messages,
   homeBoard: homeBoard.messages,
   stockShort: stockShort.messages,
+  // A group of a short project opens on what it holds (mau xem-nhom).
+  groupView: {
+    name: 'Name',
+    parent: 'Part of',
+    hasChildren: 'Has sub-groups',
+    owner: 'Owner',
+    item: 'Item',
+    customer: 'Customer',
+    supplier: 'Supplier',
+    tab: { item: 'Item', customer: 'Customer', supplier: 'Supplier' },
+    code: 'Code',
+    stock: 'On hand',
+    unit: 'Unit',
+    phone: 'Phone',
+    state: 'Status',
+    failed: 'The list could not be loaded.',
+    empty: {
+      item: 'No item in this group yet.',
+      customer: 'No customer in this group yet.',
+      supplier: 'No supplier in this group yet.',
+    },
+    more: 'Showing {{shown}} of {{total}}.',
+  },
   priceBoard: priceBoard.messages,
   groupForm: groupForm.messages,
   salesShort: salesShort.messages,
@@ -3036,6 +3060,7 @@ const enUS = {
   luotChay,
   orgChart,
   // System settings › Thông báo (docs/design/notification-settings.md).
+  meNotices,
   notificationSettings,
   // Cài đặt hệ thống › Tình trạng hệ thống (docs/design/cai-dat-gon.md, mục 5).
   systemStatus,
@@ -5532,6 +5557,8 @@ const enUS = {
       rejected: 'Rejected.',
       failed: 'That did not go through. Try again.',
       sendBack: 'Send back',
+      sendBackDocTitle: 'Send back {{type}}',
+      sendBackName: 'Send back to {{name}}',
       sendBackTitle: 'Send this document back',
       sentBack: 'Sent back.',
       rejectTitle: 'Reject this document',
@@ -6288,6 +6315,7 @@ const enUS = {
   },
   // UX review 2026-11-21 (build-decisions.md, "Sửa sau rà soát UX trang quản trị"): the template's denied page names
   // the route id; the application's wording does not.
+  'status.routeFailedDescription': 'This page could not be opened.',
   'status.deniedDescription':
     'You do not have permission to open this page. Ask an administrator.',
   // The shared rule for unit codes and role keys (server/shared/codes.ts): hint and error use the same words.
@@ -6840,6 +6868,7 @@ const enUS = {
   // Label of the place a record returns to when it was opened from the bell (`#lib/return-origin`).
   returnOrigin: { previous: 'Previous page' },
   recordPage: {
+    saveDraft: 'Save draft',
     drawerTitle: 'Record',
     tabs: 'Record sections',
     side: 'Record details',
@@ -6853,6 +6882,8 @@ const enUS = {
     saveFailed: 'The record was not saved. Try again.',
     saveInvalid:
       'Not saved: some fields need attention. Tabs with an error are marked.',
+    waitingYou: 'Waiting for your approval',
+    waitingFor: 'Waiting for {{name}}',
     unsaved: 'Not saved',
     tabHasError: '(has an error)',
     readOnlyReview:

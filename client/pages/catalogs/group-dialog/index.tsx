@@ -5,19 +5,8 @@
  */
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import {
-  ChevronDown,
-  CircleAlert,
-  Folder,
-  TriangleAlert,
-} from 'lucide-react';
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactElement,
-} from 'react';
+import { ChevronDown, CircleAlert, Folder, TriangleAlert } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 
 import type { CatalogOption } from '#components/catalog-picker';
 import type { DocumentTypeDescription } from '#components/document-list';
@@ -462,9 +451,7 @@ export function GroupDialog({
               className='data-[size=default]:h-[22px]! data-[size=default]:w-[38px]! [&_[data-slot=switch-thumb]]:ml-[2px] [&_[data-slot=switch-thumb]]:size-[18px]!'
             />
             <span>
-              <span className='block font-semibold'>
-                {word('isGroup')}
-              </span>
+              <span className='block font-semibold'>{word('isGroup')}</span>
               <span className='mt-0.5 block text-[13px] font-semibold text-muted-foreground'>
                 {word('isGroupHint')}
               </span>

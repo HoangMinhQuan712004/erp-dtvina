@@ -7,9 +7,9 @@ import type { RequestStage } from './model.js';
 
 const TONE: Partial<Record<RequestStage, string>> = {
   waiting:
-    'border-tone-violet-border bg-tone-violet-surface text-tone-violet-foreground',
+    'border-tone-amber-border bg-tone-amber-surface text-tone-amber-foreground',
   partly:
-    'border-tone-cyan-border bg-tone-cyan-surface text-tone-cyan-foreground',
+    'border-tone-amber-border bg-tone-amber-surface text-tone-amber-foreground',
   awaiting:
     'border-tone-amber-border bg-tone-amber-surface text-tone-amber-foreground',
   paused:

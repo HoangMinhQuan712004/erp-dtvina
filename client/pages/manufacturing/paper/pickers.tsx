@@ -96,52 +96,56 @@ export function KindTabs({
   const names = ['transfer', 'additional', 'return'] as const;
   return (
     <>
-    {/* A phone has no room for three words beside the title: the same choice in one box. */}
-    <Select
-      items={names.map((name) => ({
-        value: name,
-        label: t(`manufacturingShort.paper.kind.${name}`),
-      }))}
-      value={kind}
-      onValueChange={(next) => next && next !== kind && onPick(next)}
-    >
-      <SelectTrigger
-        aria-label={t('manufacturingShort.paper.kinds')}
-        className='shrink-0 font-semibold sm:hidden pointer-coarse:h-11'
+      {/* A phone has no room for three words beside the title: the same choice in one box. */}
+      <Select
+        items={names.map((name) => ({
+          value: name,
+          label: t(`manufacturingShort.paper.kind.${name}`),
+        }))}
+        value={kind}
+        onValueChange={(next) => next && next !== kind && onPick(next)}
       >
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {names.map((name) => (
-          <SelectItem key={name} value={name} disabled={kind !== name && (!orderId || Boolean(why[name]))}>
-            {t(`manufacturingShort.paper.kind.${name}`)}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-    <div
-      role='tablist'
-      aria-label={t('manufacturingShort.paper.kinds')}
-      className='flex gap-1 rounded-lg bg-muted p-1 text-13 font-semibold max-sm:hidden'
-    >
-      {names.map((name) => (
-        <button
-          key={name}
-          type='button'
-          role='tab'
-          aria-selected={kind === name}
-          disabled={kind !== name && (!orderId || Boolean(why[name]))}
-          title={why[name]}
-          className={cn(
-            'h-8 rounded-md px-3 whitespace-nowrap disabled:opacity-50 pointer-coarse:h-11',
-            kind === name && 'bg-background shadow-sm',
-          )}
-          onClick={() => kind !== name && onPick(name)}
+        <SelectTrigger
+          aria-label={t('manufacturingShort.paper.kinds')}
+          className='shrink-0 font-semibold sm:hidden pointer-coarse:h-11'
         >
-          {t(`manufacturingShort.paper.kind.${name}`)}
-        </button>
-      ))}
-    </div>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {names.map((name) => (
+            <SelectItem
+              key={name}
+              value={name}
+              disabled={kind !== name && (!orderId || Boolean(why[name]))}
+            >
+              {t(`manufacturingShort.paper.kind.${name}`)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <div
+        role='tablist'
+        aria-label={t('manufacturingShort.paper.kinds')}
+        className='flex gap-1 rounded-lg bg-muted p-1 text-13 font-semibold max-sm:hidden'
+      >
+        {names.map((name) => (
+          <button
+            key={name}
+            type='button'
+            role='tab'
+            aria-selected={kind === name}
+            disabled={kind !== name && (!orderId || Boolean(why[name]))}
+            title={why[name]}
+            className={cn(
+              'h-8 rounded-md px-3 whitespace-nowrap disabled:opacity-50 pointer-coarse:h-11',
+              kind === name && 'bg-background shadow-sm',
+            )}
+            onClick={() => kind !== name && onPick(name)}
+          >
+            {t(`manufacturingShort.paper.kind.${name}`)}
+          </button>
+        ))}
+      </div>
     </>
   );
 }

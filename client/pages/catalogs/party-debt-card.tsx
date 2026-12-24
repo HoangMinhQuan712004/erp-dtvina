@@ -20,10 +20,14 @@ export function PartyDebtCard({
       data-slot='party-debt'
       className='grid min-w-0 gap-2 rounded-[14px] border border-(--short-frame) bg-card p-4'
     >
-      <span className='text-13 font-semibold text-muted-foreground'>{label}</span>
+      <span className='text-13 font-semibold text-muted-foreground'>
+        {label}
+      </span>
       <b className='text-28 font-bold break-words tabular-nums'>
         {value}
-        <span className='ml-1.5 text-14 font-normal text-muted-foreground'>{unit}</span>
+        <span className='ml-1.5 text-14 font-normal text-muted-foreground'>
+          {unit}
+        </span>
       </b>
       {children}
     </div>

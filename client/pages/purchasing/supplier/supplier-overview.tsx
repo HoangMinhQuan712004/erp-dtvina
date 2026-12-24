@@ -399,40 +399,43 @@ export function SupplierViewLeft({
   const payee = overview?.payee;
   return (
     <>
-      <ShortParty
-        label={t(
-          contact ? 'shortForms.view.contact' : 'homeBoard.columns.supplier',
-        )}
-        id={supplierId}
-        name={contact || textOf(record.name)}
-      >
-        {phone || email ? (
-          <div className='mr-2 grid gap-1'>
-            {phone ? (
-              <div data-short-link>
-                <span>{t('shortForms.view.phone')}</span>
-                <a
-                  href={`tel:${phone.replace(/\s+/gu, '')}`}
-                  className='font-bold text-primary pointer-coarse:py-3'
-                >
-                  {phone}
-                </a>
+      {/* The contact, never the company again: the head already names it. */}
+      {contact || phone || email ? (
+        <div data-view-wide>
+          <ShortParty
+            label={t('shortForms.view.contact')}
+            id={supplierId}
+            name={contact || phone || email}
+          >
+            {phone || email ? (
+              <div className='mr-2 grid gap-1'>
+                {phone ? (
+                  <div data-short-link>
+                    <span>{t('shortForms.view.phone')}</span>
+                    <a
+                      href={`tel:${phone.replace(/\s+/gu, '')}`}
+                      className='font-bold text-primary pointer-coarse:py-3'
+                    >
+                      {phone}
+                    </a>
+                  </div>
+                ) : null}
+                {email ? (
+                  <div data-short-link>
+                    <span>{t('shortForms.view.mail')}</span>
+                    <a
+                      href={`mailto:${email}`}
+                      className='min-w-0 truncate font-bold text-primary pointer-coarse:py-3'
+                    >
+                      {email}
+                    </a>
+                  </div>
+                ) : null}
               </div>
             ) : null}
-            {email ? (
-              <div data-short-link>
-                <span>{t('shortForms.view.mail')}</span>
-                <a
-                  href={`mailto:${email}`}
-                  className='min-w-0 truncate font-bold text-primary pointer-coarse:py-3'
-                >
-                  {email}
-                </a>
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-      </ShortParty>
+          </ShortParty>
+        </div>
+      ) : null}
       {data ? (
         <PartyDebtCard
           label={t('shortForms.purchaseView.toPay')}

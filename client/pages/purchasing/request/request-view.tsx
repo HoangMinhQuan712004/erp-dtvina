@@ -294,6 +294,7 @@ export function RequestViewMain({
           mode='view'
           short
           shortCardLabels
+          shortCardColumns={['qty', 'ordered', 'received']}
           tableId='purchase.request.view'
           rows={view.lines}
           columns={columns}

@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
+import { useDraftWording } from '#hooks/use-draft-wording';
 import { AmendNote } from '#components/amend-note';
 import type { DocumentTypeDescription } from '#components/document-list';
 import { useDrawerHeadControls } from '#components/drawer-head';
@@ -227,6 +228,7 @@ function CreateForm({
       },
     };
   const draft = typed ?? initial;
+  const wording = useDraftWording(ENTRY_KEY, description, draft);
   const tracked = useBatchTracked(
     (draft?.lines.items ?? []).map((row) => row.values.itemCode ?? ''),
   );
@@ -466,11 +468,7 @@ function CreateForm({
                 edited: short ? 0 : edited,
                 send: short
                   ? {
-                      label: t(
-                        description.submitLabel === 'submit'
-                          ? 'approval.submit.submit'
-                          : 'approval.submit.confirm',
-                      ),
+                      label: wording.label,
                       onSelect: () => void submit(true),
                     }
                   : undefined,

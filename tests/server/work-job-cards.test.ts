@@ -11,6 +11,7 @@ import {
   documentServiceToken,
   type DocumentCaller,
 } from '../../server/documents/service.js';
+import { liesAt } from '../../server/manufacturing/lies-at.js';
 import { stockLedgerServiceToken } from '../../server/stock/ledger.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import {
@@ -94,10 +95,25 @@ test('the workshop gets the work once the materials are out, and it opens the fi
     .set({ defaultWarehouse: defects })
     .where('id', '=', itemId)
     .execute();
+  // Goods on the road hold the most: neither a warehouse typed transit nor one named as another's transit counts.
+  const road = await create(w.admin, 'warehouse', { name: `Di duong ${ID()}` });
+  await connection.query
+    .updateTable('warehouses')
+    .set({ warehouseType: 'transit' })
+    .where('id', '=', road)
+    .execute();
+  const named = await create(w.admin, 'warehouse', { name: `Kho trung ${ID()}` });
+  await connection.query
+    .updateTable('warehouses')
+    .set({ defaultInTransitWarehouse: named })
+    .where('id', '=', main)
+    .execute();
   const stock = app.container.resolve(stockLedgerServiceToken);
   for (const [warehouse, actualQty] of [
     [main, 100],
     [defects, 500],
+    [road, 900],
+    [named, 800],
   ] as const)
     await connection.transaction((tx) =>
       stock.post(tx, {
@@ -133,6 +149,23 @@ test('the workshop gets the work once the materials are out, and it opens the fi
     .where('documentId', '=', paper)
     .execute<Row>();
   expect(line.sourceWarehouseId).toBe(main);
+  // Run out everywhere, the store that held it is still the answer: buying starts exactly then.
+  const gone = await newItem(w);
+  for (const actualQty of [10, -10])
+    await connection.transaction((tx) =>
+      stock.post(tx, {
+        voucherType: 'stockTest',
+        voucherId: ID(),
+        postingDate: today,
+        postingTime: '00:00:02',
+        entries: [
+          { itemCode: gone, warehouse: main, actualQty, incomingRate: 1000 },
+        ],
+      }),
+    );
+  expect(
+    (await connection.transaction((tx) => liesAt(tx, [gone]))).get(gone),
+  ).toBe(main);
   const sent = await step(w.admin, 'manufactureTransfer', paper, 'submit');
   expect(sent.status).toBe(200);
   const item = await work();

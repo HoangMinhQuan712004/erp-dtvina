@@ -69,7 +69,9 @@ export function userListParams({
       : statuses.length === 1
         ? { status: statuses[0] }
         : {}),
-    ...(choicesOf(conditions, 'unit').includes('none') ? { unit: 'none' } : {}),
+    ...(choicesOf(conditions, 'unit')[0]
+      ? { unit: choicesOf(conditions, 'unit')[0] }
+      : {}),
     ...(choicesOf(conditions, 'signIn').includes('never')
       ? { signIn: 'never' }
       : {}),

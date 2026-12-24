@@ -1,6 +1,15 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { ChevronDown, Loader2, Send } from 'lucide-react';
-import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import {
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+import { createPortal } from 'react-dom';
 import { useInRouterContext, useSearchParams } from 'react-router';
 import { cn } from 'cn';
 
@@ -13,6 +22,7 @@ import {
 } from '#components/ui/dropdown-menu';
 import { Kbd } from '#components/ui/kbd';
 import { WorkReturnButton } from '../../pages/work/work-form-bar.js';
+import { DraftFootContext } from './draft-foot.js';
 
 export interface DocBarMenuItem {
   readonly key: string;
@@ -68,24 +78,7 @@ function useTotalsInView(watch: boolean): boolean {
   return watch && inView;
 }
 
-export function DocBar({
-  summary,
-  figures,
-  edited = 0,
-  errors = 0,
-  onNextError,
-  onDiscard,
-  discardLabel,
-  primary,
-  menu = [],
-  busy = false,
-  total,
-  shortcuts = true,
-  className,
-  discardOnPhone = false,
-  send,
-  sendInline = false,
-}: {
+interface DocBarProps {
   /** Untouched: the figure the person needs (the total, the unallocated amount, Nợ and Có). */
   readonly summary?: ReactNode;
   /**
@@ -142,7 +135,77 @@ export function DocBar({
   /** `false` where the page already binds Ctrl S (a record page does): the keys are then only written, not bound. */
   readonly shortcuts?: boolean;
   readonly className?: string;
-}): ReactElement {
+}
+
+export function DocBar(props: DocBarProps): ReactElement {
+  // In a saved draft's drawer the bar is the drawer's one foot (`DraftFootContext`), whatever form drew it.
+  const foot = useContext(DraftFootContext);
+  const anchor = useRef<HTMLSpanElement>(null);
+  const [inside, setInside] = useState(false);
+  const root = foot?.root;
+  const register = foot?.register;
+  useLayoutEffect(() => {
+    if (!root || !register || !anchor.current || !root.contains(anchor.current))
+      return;
+    setInside(true);
+    return register();
+  }, [root, register]);
+  const send = foot && (props.send ?? foot.send);
+  return (
+    <>
+      {foot ? <span ref={anchor} hidden /> : null}
+      {foot && inside && foot.node ? (
+        createPortal(
+          <Bar
+            {...props}
+            send={
+              // The page's own step saves first when there are changes; a form's own send cannot, so it waits.
+              send
+                ? {
+                    ...send,
+                    disabled:
+                      send.disabled || (foot.dirty && Boolean(props.send)),
+                  }
+                : undefined
+            }
+            sendInline
+            onDiscard={foot.dirty ? props.onDiscard : undefined}
+            primary={{
+              ...props.primary,
+              disabled: props.primary.disabled || !foot.dirty,
+            }}
+            edited={0}
+            summary={undefined}
+            figures={undefined}
+            total={undefined}
+          />,
+          foot.node,
+        )
+      ) : (
+        <Bar {...props} />
+      )}
+    </>
+  );
+}
+
+function Bar({
+  summary,
+  figures,
+  edited = 0,
+  errors = 0,
+  onNextError,
+  onDiscard,
+  discardLabel,
+  primary,
+  menu = [],
+  busy = false,
+  total,
+  shortcuts = true,
+  className,
+  discardOnPhone = false,
+  send,
+  sendInline = false,
+}: DocBarProps): ReactElement {
   const { t } = useTranslation();
   // A form opened from a work item (`?workItem=`) offers to give the work back, whatever it makes (mockup dv-q17).
   const inRouter = useInRouterContext();
@@ -204,6 +267,8 @@ export function DocBar({
         'sticky bottom-0 z-10 flex min-h-16 items-center gap-3 border-t bg-card px-3 py-2 @min-[40rem]/doc:px-6',
         // On a phone "Trả lại việc" takes a line of its own under the buttons.
         'has-[[data-work-return]]:max-sm:flex-wrap',
+        // On a phone the sentence about what is wrong has a line of its own over the buttons (ban-cuoi 25).
+        errors > 0 && 'max-sm:flex-wrap max-sm:gap-y-1',
         className,
       )}
     >
@@ -227,6 +292,7 @@ export function DocBar({
           className={cn(
             'min-w-0 flex-1 text-sm',
             send && !errors && '@max-[40rem]/doc:hidden',
+            errors > 0 && 'max-sm:basis-full',
           )}
         >
           {left}
@@ -240,6 +306,10 @@ export function DocBar({
               ? 'shrink-0 @max-[40rem]/doc:min-w-0 @max-[40rem]/doc:flex-1 @max-[40rem]/doc:[&>*]:flex-1'
               : 'min-w-0 flex-1 [&>*]:flex-1'
             : 'shrink-0',
+          errors > 0 &&
+            (send
+              ? 'max-sm:min-w-0 max-sm:basis-full max-sm:[&>*]:flex-1'
+              : 'max-sm:ml-auto'),
         )}
       >
         {onDiscard && (!send || sendInline) ? (

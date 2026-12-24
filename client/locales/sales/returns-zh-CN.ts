@@ -114,9 +114,17 @@ export const returns = {
     noMatch: '没有匹配的单据。',
     showMore: '显示更多',
   },
-  status: { draft: '草稿', review: '审批中', cancelled: '已取消' },
+  status: {
+    confirmed: '已确认',
+    returned: '已退回',
+    draft: '草稿',
+    review: '审批中',
+    cancelled: '已取消',
+  },
   tabs: { all: '全部', draft: '草稿', owed: '待退款' },
   list: {
+    kind: '单据类型',
+    export: '导出 Excel',
     number: '单号',
     customer: '客户',
     status: '状态',

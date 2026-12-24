@@ -17,7 +17,10 @@ export function CellSaveBar({
   detail,
   onDiscard,
   onSave,
+  row,
 }: {
+  /** The changes stand beside the count, on one row. */
+  readonly row?: boolean;
   readonly count: number;
   readonly saving: boolean;
   /** Why the last save was refused, in words. */
@@ -34,6 +37,7 @@ export function CellSaveBar({
       {count > 0 ? (
         <div className='sticky bottom-0 z-20 -mx-3 md:-mx-5'>
           <SaveBar
+            row={row}
             title={t('cellEdit.changes', { count })}
             status={
               error ? (

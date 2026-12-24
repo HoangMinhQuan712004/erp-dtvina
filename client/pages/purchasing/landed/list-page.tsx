@@ -169,7 +169,6 @@ export function LandedListPage(): ReactElement {
             ? {
                 label: t('purchasingLanded.make'),
                 icon: Plus,
-                labelOnPhone: true,
                 render: (
                   <Link to={{ pathname: `${LANDED_PATH}/new`, search }} />
                 ),

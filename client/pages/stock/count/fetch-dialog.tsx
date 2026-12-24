@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactElement } from 'react';
 
 import { DocDialog, DocField } from '#components/document-form';
 import { Switch } from '#components/ui/switch';
+import { useFeatureOff } from '#lib/features';
 
 import {
   CATALOG_ICONS,
@@ -15,7 +16,6 @@ import { catalogModule } from '../../catalogs/modules.js';
 import { useCatalogNoun } from '../../catalogs/noun.js';
 import { COUNT_KEY, FETCH_LIMIT } from '../voucher-config.js';
 import type { FetchedRow } from './model.js';
-import { useFeatureOff } from '#lib/features';
 
 export interface FetchAnswer {
   readonly rows: readonly FetchedRow[];
@@ -128,6 +128,8 @@ export function FetchDialog({
     };
   }, [api, open, warehouse, itemGroup, item, skipZero]);
 
+  // The short form says nothing the four fields do not say (mau-phieu).
+  const short = useFeatureOff('fullEntry');
   const count = answer?.rows.length ?? 0;
   const kept = answer ? held(answer.rows) : 0;
   return (
@@ -153,9 +155,11 @@ export function FetchDialog({
         },
       }}
     >
-      <p className='text-13 text-muted-foreground'>
-        {t('stockScreens.count.fetch.text')}
-      </p>
+      {short ? null : (
+        <p className='text-13 text-muted-foreground'>
+          {t('stockScreens.count.fetch.text')}
+        </p>
+      )}
       <div className='mt-3 grid gap-3'>
         <PickField
           id='fetch-warehouse'

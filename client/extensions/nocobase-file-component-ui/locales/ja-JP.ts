@@ -19,6 +19,7 @@ const messages = {
     'ファイル URL は PDF ではなく HTML または XML を返しました。',
   previewFailed: 'ファイルプレビューを読み込めません。',
   'files.empty': 'ファイルがありません。',
+  'files.openTab': '新しいタブで開く',
   'files.preview': 'プレビュー',
   'files.download': 'ダウンロード',
   'files.remove': '削除',

@@ -204,6 +204,16 @@ const luongDuyet = {
       step: '上方某步',
     },
   },
+  cond: {
+    unit: '部门',
+    otherUnit: '其他部门',
+    gte: '{{value}} 起',
+    gt: '超过 {{value}}',
+    lt: '{{value}} 以下',
+    lte: '不超过 {{value}}',
+    eq: '{{value}}',
+    ne: '非 {{value}}',
+  },
   fork: {
     condition: '按条件',
     parallel: '并行',

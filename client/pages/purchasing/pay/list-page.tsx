@@ -38,6 +38,7 @@ import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { RecordLink } from '#components/record-link';
 import { rememberSequence } from '#components/record-page/model';
+import { DropdownMenuItem } from '#components/ui/dropdown-menu';
 import { Button } from '#components/ui/button';
 import {
   InputGroup,
@@ -408,6 +409,16 @@ export function PaymentListPage(): ReactElement {
       {t('purchasingPay.exportExcel')}
     </Button>
   ) : null;
+  // In a phone's "⋯" menu the export is a row like the others, not a button inside the menu.
+  const exportItem = !canExport ? null : (
+    <DropdownMenuItem
+      disabled={!found?.total}
+      onClick={() => void exportAll()}
+    >
+      <FileSpreadsheet aria-hidden />
+      {t('purchasingPay.exportExcel')}
+    </DropdownMenuItem>
+  );
 
   return (
     <PageContainer className='grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 space-y-0 sm:space-y-0'>
@@ -420,7 +431,6 @@ export function PaymentListPage(): ReactElement {
             ? {
                 label: t('purchasingPay.pay'),
                 icon: Plus,
-                labelOnPhone: true,
                 render: (
                   <Link to={{ pathname: `${PAYMENT_PATH}/new`, search }} />
                 ),
@@ -498,7 +508,7 @@ export function PaymentListPage(): ReactElement {
             first();
           }}
           toolbar={() => exportButton}
-          moreMenu={() => exportButton}
+          moreMenu={() => exportItem}
           bulkActions={
             canExport
               ? () => [

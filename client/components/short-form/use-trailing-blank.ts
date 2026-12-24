@@ -13,8 +13,10 @@ export function useTrailingBlank(
   add: () => void,
 ): void {
   const latest = useRef(add);
+  const last = useRef(lastItem);
   useEffect(() => {
     latest.current = add;
+    last.current = lastItem;
   });
   // One line a time: not again until the number of lines has changed.
   const asked = useRef(-1);
@@ -27,7 +29,13 @@ export function useTrailingBlank(
       if (lastItem) asked.current = count;
     }
     if (!active || !lastItem || asked.current === count) return;
-    asked.current = count;
-    latest.current();
+    // The table adds the same line itself when an item is picked into the last one (`enterFlow`): one turn later
+    // the last line is then already blank, and nothing is added twice.
+    const turn = setTimeout(() => {
+      if (!last.current) return;
+      asked.current = count;
+      latest.current();
+    }, 0);
+    return () => clearTimeout(turn);
   }, [active, lastItem, count]);
 }

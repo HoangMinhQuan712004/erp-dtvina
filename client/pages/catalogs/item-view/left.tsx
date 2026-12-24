@@ -1,11 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { Lock } from 'lucide-react';
-import {
-  useEffect,
-  useState,
-  type ReactElement,
-  type ReactNode,
-} from 'react';
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 
 import type { CatalogRefs } from '#components/document-list';
 import { ItemPhoto } from '#components/item-photo';
@@ -84,7 +79,10 @@ export function ItemLeft({
   const priced = panel?.priced !== false;
   const unit = panel?.uomName ?? '';
   return (
-    <div ref={ref} className='grid min-w-0 content-start gap-[18px] text-[14px]'>
+    <div
+      ref={ref}
+      className='grid min-w-0 content-start gap-[18px] text-[14px]'
+    >
       <div className='flex min-w-0 items-start gap-3 @min-[48rem]/record:grid @min-[48rem]/record:gap-[18px]'>
         <ItemPhoto
           key={id}
@@ -99,7 +97,9 @@ export function ItemLeft({
             className='grid min-w-0 flex-1 gap-[13px] rounded-[14px] border bg-card px-4 py-[15px]'
           >
             <div className='flex flex-wrap items-baseline justify-between gap-2'>
-              <span className='text-muted-foreground'>{t('itemView.onHand')}</span>
+              <span className='text-muted-foreground'>
+                {t('itemView.onHand')}
+              </span>
               <span className='tabular-nums'>
                 <b className='text-[28px] tracking-tight'>
                   {numberText(panel.totalQty, i18n.language, 3)}
@@ -230,7 +230,10 @@ export function ItemKeyFields({
   };
   return (
     <div className='grid min-w-0 content-start gap-[18px] text-[14px]'>
-      <div data-slot='item-key-fields' className='rounded-[14px] border bg-card'>
+      <div
+        data-slot='item-key-fields'
+        className='rounded-[14px] border bg-card'
+      >
         <Row label={t('itemView.group')}>
           {pick('itemGroup', 'itemGroup', t('itemView.group'))}
         </Row>

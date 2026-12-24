@@ -9,18 +9,16 @@ function firstLetter(word: string): string {
 
 /**
  * The letters a person's avatar shows when there is no photo (visual-language.md, "Chữ viết tắt trên avatar").
- * A Vietnamese name is called by its last word, so a 24px avatar shows that word's first letter ("Nguyễn Văn An" is
- * "A"); from 32px it shows the first letters of the first and the last word ("NA"). A one-word name shows one
- * letter at every size. Letters keep their accents ("Đặng Thị Ánh" is "ĐÁ").
+ * One rule at every size and on every screen: the first letters of the last two words ("Nguyễn Văn An" is "VA"), so
+ * a person is never "VK" in the list and "TK" on their profile. A one-word name shows one letter. Letters keep their
+ * accents ("Đặng Thị Ánh" is "TÁ").
  */
-export function initialsOf(name: string, size: PersonAvatarSize): string {
+export function initialsOf(name: string): string {
   const words = name
     .normalize('NFC')
     .split(/\s+/u)
     .map(firstLetter)
     .filter(Boolean);
   if (words.length === 0) return '';
-  const last = words.at(-1)!;
-  const letters = size === 24 || words.length === 1 ? last : words[0] + last;
-  return letters.toLocaleUpperCase('vi');
+  return words.slice(-2).join('').toLocaleUpperCase('vi');
 }

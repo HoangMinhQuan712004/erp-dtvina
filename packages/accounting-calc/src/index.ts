@@ -26,6 +26,7 @@ export {
   NUMBER_FORMAT_DECIMALS,
   currencyPrecision,
   numberFormatDecimals,
+  rateDecimals,
   type PrecisionSettings,
 } from './number-format.ts';
 export { moneyInWords, wholeNumberInWords } from './money-words.ts';

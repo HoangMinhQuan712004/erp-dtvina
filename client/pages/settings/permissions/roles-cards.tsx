@@ -10,7 +10,8 @@ import {
   LayoutGrid,
   ListChecks,
   Lock,
-  ShieldCheck,
+  Plus,
+  Search,
   Table2,
 } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
@@ -18,14 +19,17 @@ import { Link, useSearchParams } from 'react-router';
 import { cn } from 'cn';
 
 import { IconTile } from '#components/icon-tile';
-import { toneOf, type Tone } from '#components/tone';
+import { AvatarStack } from '#components/person-avatar';
+import { Input } from '#components/ui/input';
 import { Button } from '#components/ui/button';
+import { useMediaQuery } from '#components/list-detail';
 import { useFeatureOff } from '#lib/features';
 
 import { useSettingsData } from '../hooks.js';
 import { rolePath, useRoles, useTitle } from './data.js';
 import AddRoleDialog from './role-page/add-role.js';
 import type { RoleSummary } from './model.js';
+import { barsFromLevels, roleLook } from './role-page/look.js';
 
 const COLUMNS = [
   'sales',
@@ -37,12 +41,6 @@ const COLUMNS = [
   'pay',
 ] as const;
 type Column = (typeof COLUMNS)[number];
-const BARS: Readonly<Record<string, number>> = {
-  none: 0,
-  view: 1,
-  work: 2,
-  manage: 3,
-};
 const COLOR: Readonly<Record<Column, string>> = {
   sales: 'bg-tone-orange',
   purchasing: 'bg-tone-blue',
@@ -52,6 +50,13 @@ const COLOR: Readonly<Record<Column, string>> = {
   collect: 'bg-tone-green',
   pay: 'bg-tone-rose',
 };
+
+interface Holders {
+  readonly items: readonly {
+    readonly userId: string;
+    readonly name: string;
+  }[];
+}
 
 interface Detail {
   readonly levels?: {
@@ -91,7 +96,7 @@ export function RoleViewToggle(): ReactElement {
     <div
       role='group'
       aria-label={String(t('shortForms.roleCards.view'))}
-      className='flex rounded-lg bg-muted p-1'
+      className='flex rounded-lg bg-border/60 p-1'
     >
       {(
         [
@@ -102,7 +107,12 @@ export function RoleViewToggle(): ReactElement {
         <Button
           key={key}
           size='sm'
-          variant={compare === value ? 'outline' : 'ghost'}
+          variant='ghost'
+          className={cn(
+            compare === value
+              ? 'bg-card font-semibold shadow-xs hover:bg-card'
+              : 'text-muted-foreground',
+          )}
           aria-pressed={compare === value}
           onClick={() => pick(value)}
         >
@@ -118,13 +128,16 @@ export function RoleViewToggle(): ReactElement {
 function RoleBars({
   columns,
   barsOf,
+  small,
 }: {
+  /** The narrower cards of the new-role dialog keep the smaller words. */
+  readonly small?: boolean;
   readonly columns: readonly Column[];
   readonly barsOf: (column: Column) => number;
 }): ReactElement {
   const { t } = useTranslation();
   return (
-    <span className='flex gap-1.5'>
+    <span className={cn('flex', small ? 'gap-1' : 'gap-1.5')}>
       {columns.map((column) => {
         const bars = barsOf(column);
         return (
@@ -140,7 +153,9 @@ function RoleBars({
             ))}
             <span
               className={cn(
-                'text-center text-11 whitespace-nowrap xl:text-12',
+                'text-center whitespace-nowrap',
+                // The dialog's cards are narrow: "Xưởng" and "Máy" must not touch.
+                small ? 'text-[0.625rem]' : 'text-11 xl:text-12',
                 bars ? 'font-semibold' : 'text-muted-foreground',
               )}
             >
@@ -157,6 +172,91 @@ function RoleBars({
           </span>
         );
       })}
+    </span>
+  );
+}
+
+/** Up to four faces in the card's corner and "+n" for the rest; the card itself is the link. */
+function Faces({
+  holders,
+  total,
+}: {
+  readonly holders: Holders | undefined;
+  readonly total: number;
+}): ReactElement | null {
+  const shown = holders?.items.slice(0, 4) ?? [];
+  if (!shown.length) return null;
+  return (
+    <span aria-hidden className='flex shrink-0 items-center gap-1'>
+      <AvatarStack
+        label=''
+        size={32}
+        people={shown.map((one) => ({ id: one.userId, name: one.name }))}
+      />
+      {total > shown.length ? (
+        <span className='text-12 text-muted-foreground'>
+          +{total - shown.length}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+const LEVEL_CHIP = [
+  '',
+  'bg-tone-teal-surface text-tone-teal-foreground',
+  'bg-tone-blue-surface text-tone-blue-foreground',
+  'bg-tone-violet-surface text-tone-violet-foreground',
+] as const;
+
+/** "Kho: Làm" for each module the role reaches; one chip when it manages them all. */
+function LevelChips({
+  columns,
+  barsOf,
+}: {
+  readonly columns: readonly Column[];
+  readonly barsOf: (column: Column) => number;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const modules = columns.filter(
+    (column) => column !== 'collect' && column !== 'pay',
+  );
+  const level = (bars: number): string =>
+    String(
+      t(
+        `shortForms.roleLevels.level.${(['none', 'view', 'work', 'manage'] as const)[bars]}`,
+      ),
+    );
+  const chips = modules.every((column) => barsOf(column) === 3)
+    ? [
+        {
+          key: 'all',
+          bars: 3,
+          name: String(
+            t('shortForms.roleCards.allModules', { count: modules.length }),
+          ),
+        },
+      ]
+    : modules.map((column) => ({
+        key: column,
+        bars: barsOf(column),
+        name: String(t(`shortForms.userCells.about.module.${column}`)),
+      }));
+  return (
+    <span className='flex flex-wrap gap-1.5 empty:hidden'>
+      {chips
+        .filter((chip) => chip.bars > 0)
+        .map((chip) => (
+          <span
+            key={chip.key}
+            className={cn(
+              'rounded-md px-2 py-1 text-12 font-semibold',
+              LEVEL_CHIP[chip.bars],
+            )}
+          >
+            {chip.name}: {level(chip.bars)}
+          </span>
+        ))}
     </span>
   );
 }
@@ -200,30 +300,67 @@ export default function RoleCards(): ReactElement {
     return () => controller.abort();
   }, [api, keys]);
 
-  const [adding, setAdding] = useState(false);
+  // The first few who hold each role, for the faces on its card.
+  const held = list
+    .filter((role) => role.recipientCount > 0)
+    .map((role) => role.key)
+    .join(',');
+  const [holders, setHolders] = useState<ReadonlyMap<string, Holders>>(
+    new Map(),
+  );
+  useEffect(() => {
+    if (!held) return;
+    const controller = new AbortController();
+    void Promise.all(
+      held.split(',').map((key) =>
+        api
+          .request<{ data: Holders }>({
+            path: `${rolePath(key)}/recipients?pageSize=4`,
+            signal: controller.signal,
+          })
+          .then((answer) => [key, answer.data] as const)
+          .catch(() => undefined),
+      ),
+    ).then((found) => {
+      if (!controller.signal.aborted)
+        setHolders(new Map(found.flatMap((item) => (item ? [item] : []))));
+    });
+    return () => controller.abort();
+  }, [api, held]);
+
+  const [params, setParams] = useSearchParams();
+  // `?add=1` is how "So sánh" asks for the dialog.
+  const [adding, setAdding] = useState(params.get('add') === '1');
+  // A phone finds a role by name and reads its levels in words (mockup `mo-dt-nguoi-vai-tro`).
+  const phone = useMediaQuery('(max-width: 767px)');
+  const [search, setSearch] = useState('');
+  const shown = phone
+    ? list.filter((role) =>
+        title(role.title, role.key)
+          .toLocaleLowerCase()
+          .includes(search.trim().toLocaleLowerCase()),
+      )
+    : list;
   const word = (key: string, values?: Record<string, unknown>): string =>
     String(t(`shortForms.roleCards.${key}`, values));
-  const barsOf = (role: RoleSummary, column: Column): number => {
-    if (role.unrestricted) return 3;
-    const levels = details.get(role.key)?.levels;
-    if (!levels) return 0;
-    const side = column === 'collect' || column === 'pay';
-    const held = levels.subsystems[side ? 'money' : column];
-    if (!held || (side && !held.sides?.includes(column))) return 0;
-    return BARS[held.level === 'custom' ? held.base : held.level] ?? 0;
-  };
+  const barsOf = (role: RoleSummary, column: Column): number =>
+    role.unrestricted
+      ? 3
+      : barsFromLevels(details.get(role.key)?.levels, column);
   const prices = (role: RoleSummary): string => {
     const seen = details.get(role.key)?.levels?.prices;
     if (!seen || (!seen.sell && !seen.buy)) return 'none';
     return seen.sell && seen.buy ? 'all' : seen.sell ? 'sell' : 'buy';
   };
+  const look = (role: RoleSummary) =>
+    roleLook(role, columns, (column) => barsOf(role, column));
   const incoming = (key: string): number =>
     receivers.data?.data.modules.filter(
       (module) => module.receiver?.roleKey === key,
     ).length ?? 0;
 
   return (
-    <div className='flex h-full min-h-0 flex-col gap-4 p-4 sm:p-6'>
+    <div className='relative flex h-full min-h-0 flex-col gap-4 p-4 sm:p-6'>
       <header className='flex flex-wrap items-center justify-between gap-2'>
         <h1 className='text-20 font-semibold'>
           {word('title')}{' '}
@@ -232,28 +369,49 @@ export default function RoleCards(): ReactElement {
           </span>
         </h1>
         <span className='flex flex-wrap items-center gap-2'>
-          <RoleViewToggle />
-          <Button onClick={() => setAdding(true)}>{word('add')}</Button>
+          {phone ? null : <RoleViewToggle />}
+          <Button
+            className='h-9 pointer-coarse:min-h-11 max-md:absolute max-md:top-4 max-md:right-4'
+            aria-label={word('add')}
+            onClick={() => setAdding(true)}
+          >
+            <Plus aria-hidden />
+            <span className='max-md:hidden'>{word('add')}</span>
+          </Button>
         </span>
       </header>
+      {phone ? (
+        <label className='relative block'>
+          <Search
+            aria-hidden
+            className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground'
+          />
+          <Input
+            className='h-11 pl-9'
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder={word('search')}
+            aria-label={word('search')}
+          />
+        </label>
+      ) : null}
       <ul className='grid gap-3 sm:grid-cols-2 xl:grid-cols-3'>
-        {list.map((role) => (
+        {shown.map((role) => (
           <li key={role.key}>
             <Link
               to={`?role=${encodeURIComponent(role.key)}`}
-              className='flex h-full flex-col gap-3 rounded-xl border bg-card p-4'
+              className={cn(
+                'flex h-full flex-col gap-3 rounded-xl border p-4',
+                role.unrestricted ? 'bg-muted/40' : 'bg-card',
+              )}
             >
               <span className='flex items-center gap-3'>
                 <IconTile
-                  icon={role.unrestricted ? Lock : ShieldCheck}
-                  tone={
-                    role.unrestricted
-                      ? 'slate'
-                      : ((role.tone as Tone | null) ?? toneOf(role.key))
-                  }
+                  icon={look(role)[0]}
+                  tone={look(role)[1]}
                   size={48}
                 />
-                <span>
+                <span className='min-w-0 flex-1'>
                   <span className='block text-16 font-semibold'>
                     {title(role.title, role.key)}
                   </span>
@@ -261,12 +419,25 @@ export default function RoleCards(): ReactElement {
                     {word('people', { count: role.recipientCount })}
                   </span>
                 </span>
+                {phone ? null : (
+                  <Faces
+                    holders={holders.get(role.key)}
+                    total={role.recipientCount}
+                  />
+                )}
               </span>
-              <RoleBars
-                columns={columns}
-                barsOf={(column) => barsOf(role, column)}
-              />
-              <span className='mt-auto flex justify-between gap-2 border-t pt-3 text-13'>
+              {phone ? (
+                <LevelChips
+                  columns={columns}
+                  barsOf={(column) => barsOf(role, column)}
+                />
+              ) : (
+                <RoleBars
+                  columns={columns}
+                  barsOf={(column) => barsOf(role, column)}
+                />
+              )}
+              <span className='mt-auto flex justify-between gap-2 border-t pt-3 text-13 max-md:hidden'>
                 {role.unrestricted ? (
                   <span className='flex items-center gap-1.5 text-muted-foreground'>
                     <Lock aria-hidden className='size-4' />
@@ -296,19 +467,44 @@ export default function RoleCards(): ReactElement {
           </li>
         ))}
       </ul>
-      <p className='text-12 text-muted-foreground'>{word('legend')}</p>
+      <ul className='flex flex-wrap gap-x-6 gap-y-2 text-12 text-muted-foreground max-md:hidden'>
+        {([3, 2, 1, 0] as const).map((level) => (
+          <li key={level} className='flex items-center gap-2'>
+            <span aria-hidden className='flex w-6 flex-col gap-0.5'>
+              {[3, 2, 1].map((step) => (
+                <span
+                  key={step}
+                  className={cn(
+                    'h-1 rounded-sm',
+                    step <= level ? 'bg-muted-foreground' : 'bg-border',
+                  )}
+                />
+              ))}
+            </span>
+            {word(`legendLevel.${level}`)}
+          </li>
+        ))}
+      </ul>
       {adding ? (
         <AddRoleDialog
           roles={list.filter(
             (role) => !role.unrestricted && role.key !== 'member',
           )}
+          look={look}
           bars={(role) => (
             <RoleBars
+              small
               columns={columns}
               barsOf={(column) => barsOf(role, column)}
             />
           )}
-          onClose={() => setAdding(false)}
+          onClose={() => {
+            setAdding(false);
+            if (!params.has('add')) return;
+            const query = new URLSearchParams(params);
+            query.delete('add');
+            setParams(query, { replace: true });
+          }}
         />
       ) : null}
     </div>

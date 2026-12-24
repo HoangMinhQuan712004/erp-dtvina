@@ -3,6 +3,8 @@ import type { ComponentType, ReactNode } from 'react';
 
 import type {
   CatalogRefs,
+  DocumentCardParts,
+  DocumentExtraColumn,
   DocumentCellRenderers,
   DocumentTypeDescription,
 } from '#components/document-list';
@@ -82,6 +84,20 @@ export interface ScreenConfig {
   readonly titleKey: string;
   /** The word a project of short forms uses for the type instead ("Thiết bị" for a fixed asset). */
   readonly shortTitleKey?: string;
+  /** The short list of a subsystem that draws its tile and its own words on the "new" button (Thiết bị). */
+  readonly shortNewKey?: string;
+  /** A paper nobody approves: its list says "Đã xác nhận" and draws its tile. */
+  readonly confirmsOnly?: boolean;
+  /** The words of the type's card on a phone, where its fields would say too little. */
+  readonly cardParts?: DocumentCardParts;
+  /** What the short list adds to the type's fields, and which of those start hidden. */
+  readonly listExtras?: {
+    readonly columns: readonly (Omit<DocumentExtraColumn, 'title'> & {
+      /** The translation key of the heading. */
+      readonly titleKey: string;
+    })[];
+    readonly hidden: readonly string[];
+  };
   readonly text: {
     readonly new: string;
     readonly newTitle: string;
@@ -176,6 +192,9 @@ export interface ScreenTabContext {
   readonly booksOff: boolean;
   /** A project of short forms with assets: the card shows the work on its machine. */
   readonly machines?: boolean;
+  /** How many rows the card's own tabs hold, said beside their names. */
+  readonly workCount?: number;
+  readonly movementCount?: number;
   /** The draft of the page now: the saved record, or what the person has changed of it. */
   readonly draftOf: (page: RecordPageContextValue) => CatalogDraft | undefined;
   /** Whether the person may change the draft (a draft document they may update). */

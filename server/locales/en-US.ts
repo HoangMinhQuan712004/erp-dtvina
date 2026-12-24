@@ -70,15 +70,28 @@ const enUS = {
   // Work assignment notices (server/assignment/notify.ts): the type to create, the source and its number, the unit and
   // the deadline; never a field value.
   assignment: {
+    acts: {
+      deliveryNote: 'Deliver to',
+      purchaseReceipt: 'Receive from',
+      salesInvoice: 'Invoice',
+      purchaseInvoice: 'Record the invoice of',
+      purchaseOrder: 'Order for',
+      workOrder: 'Plan production for',
+      stockEntry: 'Transfer for',
+      manufactureTransfer: 'Issue materials for',
+      manufactureEntry: 'Receive products for',
+      more: '{{name}} and {{count}} more',
+      waiting: 'waiting in {{unit}}',
+    },
     notices: {
       due: 'Due {{due}}.',
       queued: {
         title: 'Work to dispatch: {{target}} from {{number}}',
-        body: 'Create {{target}} from {{source}} {{number}} is waiting in the queue of {{unit}}.',
+        body: 'Waiting in the queue of {{unit}}.',
       },
       assigned: {
         title: 'Work for you: {{target}} from {{number}}',
-        body: 'You are assigned to create {{target}} from {{source}} {{number}} ({{unit}}).',
+        body: 'Given to you in {{unit}}.',
       },
       returned: {
         title: 'Work returned: {{target}} from {{number}}',

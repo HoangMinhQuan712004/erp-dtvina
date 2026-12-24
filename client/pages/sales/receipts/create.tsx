@@ -4,6 +4,7 @@ import { Banknote, CircleAlert } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
+import { focusDocField } from '#components/document-form/focus-field';
 import { useDrawerHeadControls } from '#components/drawer-head';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
 import { HeadTile } from '#components/head-tile';
@@ -31,6 +32,7 @@ import {
   refundBodyOf,
   formOfDetail,
   missingOf,
+  bankRefMissing,
   PAYMENT_ENTRY,
   toNumber,
   type PayForm,
@@ -211,7 +213,7 @@ function CreateDrawer({ preset }: { readonly preset: Preset }): ReactElement {
       toNumber(form.amount) <= 0 &&
       creditsOf(form).length > 0 &&
       Object.keys(form.invoices).length > 0;
-    const missing = offset
+    const needed: string[] = offset
       ? missingOf({ ...form, amount: '1' }, false).filter(
           (name) => name === 'customer' || name === 'date',
         )
@@ -221,12 +223,20 @@ function CreateDrawer({ preset }: { readonly preset: Preset }): ReactElement {
             name !== 'amount' ||
             !Object.keys(form.credits).length,
         );
+    const missing =
+      !draft && !offset && bankRefMissing(form)
+        ? [...needed, 'referenceNo']
+        : needed;
     setProblems(
       Object.fromEntries(
         missing.map((name) => [name, t(`salesCollect.required.${name}`)]),
       ),
     );
-    if (missing.length) return;
+    if (missing.length) {
+      // The cursor goes to the first field still to fill, which its error frames in red.
+      focusDocField(missing[0] ?? '', () => {});
+      return;
+    }
     const refund = form.mode === 'refund';
     const json = offset
       ? {

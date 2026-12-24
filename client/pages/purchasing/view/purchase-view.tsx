@@ -49,7 +49,11 @@ import { ReceiptStrip } from './receipt-strip.js';
 import { INVOICE_PATH } from '../invoice/goods-model.js';
 import { numberOf, relatedDocuments } from '../model.js';
 import { REQUEST_PATH } from '../request/model.js';
-import { useMoney, usePurchaseDefaults } from '../shared-hooks.js';
+import {
+  useMoney,
+  usePurchaseDefaults,
+  useSeesDebts,
+} from '../shared-hooks.js';
 
 export type PurchaseViewKind = 'order' | 'receipt' | 'invoice';
 
@@ -95,10 +99,11 @@ export function PurchaseViewLeft({
   const supplier = textOf(record.supplier);
   const party = usePartyRecord('supplier', supplier);
   const currency = textOf(record.currency);
-  // Refused without the right to the debt reports: the two rows are simply not there.
+  // Without the right to the debt reports the two rows are not there, and nothing is asked.
+  const seesDebt = useSeesDebts();
   const owed = useListData<{ data: Payables }>(
     `purchasing/payables?view=supplier&supplier=${encodeURIComponent(supplier)}`,
-    { active: Boolean(supplier) },
+    { active: seesDebt && Boolean(supplier) },
   ).data?.data.rows.find(
     (row) =>
       row.supplier === supplier &&
@@ -135,13 +140,33 @@ export function PurchaseViewLeft({
       <ShortParty
         label={t('homeBoard.columns.supplier')}
         id={supplier}
+        to={
+          supplier
+            ? `/purchasing/suppliers/${encodeURIComponent(supplier)}`
+            : undefined
+        }
         name={
           party?.name ??
           (refName(page, 'supplier', supplier) || textOf(record.supplierName))
         }
-        sub={partyLine(party, (taxId) =>
-          t('shortForms.frame.taxLine', { taxId }),
-        )}
+        sub={
+          <>
+            <span data-view-wide>
+              {partyLine(party, (taxId) =>
+                t('shortForms.frame.taxLine', { taxId }),
+              )}
+            </span>
+            {/* A phone says the debt under the name, in place of the block below (mock xem-dien-thoai). */}
+            {showsPrices && owed && owed.debt > 0 ? (
+              <span data-view-narrow data-view-debt>
+                {t('shortForms.view.owing', { amount: number(owed.debt) })}
+                {owed.overdue > 0
+                  ? `, ${t('shortForms.view.overdue').toLocaleLowerCase(i18n.language)} ${number(owed.overdue)}`
+                  : null}
+              </span>
+            ) : null}
+          </>
+        }
       >
         {showsPrices && owed && owed.debt > 0 ? (
           <div data-slot='supplier-owed' className='grid gap-1.5'>
@@ -199,6 +224,9 @@ export function PurchaseViewLeft({
           </>
         ) : kind === 'receipt' ? (
           <>
+            <ViewFact label={t('shortForms.purchaseView.order')}>
+              {orderLinks(page)}
+            </ViewFact>
             <ViewFact label={t('homeBoard.columns.receivedOn')}>
               {[day('postingDate'), textOf(record.postingTime).slice(0, 5)]
                 .filter(Boolean)
@@ -252,6 +280,28 @@ export function PurchaseViewLeft({
       </ShortFacts>
     </>
   );
+}
+
+/** The orders a receipt took from, each a link; nothing when it stands alone. */
+function orderLinks(page: RecordPageContextValue): ReactElement | null {
+  const orders = relatedDocuments(page.bundle).flatMap((item) =>
+    item.type === 'purchaseOrder' && !item.forbidden && item.id && item.number
+      ? [{ id: item.id, number: item.number }]
+      : [],
+  );
+  return orders.length ? (
+    <span className='flex flex-wrap gap-x-2'>
+      {orders.map((order) => (
+        <Link
+          key={order.id}
+          to={`${ORDER_PATH}/${encodeURIComponent(order.id)}`}
+          className='font-bold text-primary'
+        >
+          {order.number}
+        </Link>
+      ))}
+    </span>
+  ) : null;
 }
 
 export function PurchaseViewMain({
@@ -478,7 +528,8 @@ export function PurchaseViewMain({
             'lot',
             t('shortForms.view.lot'),
             'text',
-            'var(--col-lot-view,116px)',
+            // The lot number and its expiry are each one line: the column is as wide as the longer of them.
+            'minmax(var(--col-lot-view,116px),max-content)',
           ),
         ]
       : []),
@@ -593,11 +644,16 @@ export function PurchaseViewMain({
     return said ? Number(said.replace(',', '.')) : documentRate;
   };
 
-  const doneCell = (line: Line, value: unknown): ReactElement => {
+  const doneCell = (
+    line: Line,
+    value: unknown,
+    word?: string,
+  ): ReactElement => {
     const qty = numberOf(line.qty);
     const taken = numberOf(value);
     return (
       <ViewDone
+        word={word}
         done={number(taken)}
         left={
           taken >= qty
@@ -639,7 +695,7 @@ export function PurchaseViewMain({
         if (!lot) return name;
         const expiry = textOf(lot.expiryDate).slice(0, 10);
         return (
-          <span className='grid'>
+          <span className='grid whitespace-nowrap'>
             <Link
               to={`/stock/batches/${encodeURIComponent(lot.id)}`}
               className='font-bold text-primary hover:underline'
@@ -667,7 +723,11 @@ export function PurchaseViewMain({
       case 'uom':
         return uoms.name(line.uom);
       case 'received':
-        return doneCell(line, line.receivedQty);
+        return doneCell(
+          line,
+          line.receivedQty,
+          t('shortForms.purchaseView.received').toLocaleLowerCase(i18n.language),
+        );
       case 'invoiced':
         return doneCell(line, line.invoicedQty);
       case 'missing': {
@@ -792,7 +852,12 @@ export function PurchaseViewMain({
             { key: 'net', label: t('shortForms.view.net'), value: number(net) },
             {
               key: 'tax',
-              label: t('doc.vat'),
+              label:
+                kind === 'invoice' &&
+                taxRows.length > 0 &&
+                taxRows.every((row) => String(row.vatDeductible) !== 'false')
+                  ? t('shortForms.purchaseView.deductibleVat')
+                  : t('doc.vat'),
               value: number(numberOf(record.grandTotal) - net),
             },
             kind === 'order' &&

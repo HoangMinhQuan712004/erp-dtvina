@@ -50,9 +50,16 @@ import { subjectOf, useCatalogActions } from './actions.js';
 import { canDisableCatalog, type CatalogConfig } from './config.js';
 import { focusFirstInvalid, invalidForm, useFormProblems } from './errors.js';
 import { CatalogFields } from './fields.js';
+import {
+  GROUP_MEMBERS,
+  isMemberGroup,
+  useGroupMembers,
+} from './group-members.js';
+import { GroupMembers } from './group-view.js';
 import { ItemShortForm } from './item-short.js';
 import { ItemRecord } from './item-view/index.js';
 import { changedCount, errorsAfter, type Edits } from './edit-state.js';
+import { CustomerDeclared } from './customer-declared.js';
 import { CustomerShortForm } from './customer-short.js';
 import { SupplierShortForm } from './supplier-short.js';
 import { useFeatureOff } from '#lib/features';
@@ -75,21 +82,20 @@ import {
   type CatalogDraft,
 } from './form-model.js';
 import { RecordPeopleGroup } from '#components/record-page/record-people';
-import { isGroupCatalog } from './group-dialog/model.js';
-import {
-  LocationAssets,
-  LocationViewLeft,
-} from '../accounting/assets/location-view.js';
+import { LocationAssets } from '../accounting/assets/location-view.js';
 import { LotViewLeft, LotViewMain } from '../stock/lot-view.js';
 import {
   WarehouseViewLeft,
   WarehouseViewStock,
 } from '../stock/warehouse-view.js';
-import { GroupRecord } from './group-dialog/route.js';
+import './short-rows.css';
+import { FoldRows } from './fold-rows.js';
 import { useCatalogLinks } from './links.js';
 import { STATE_TONES, stateOf } from './list-model.js';
 import { catalogModule, type CatalogPlace } from './modules.js';
 import { SmallDialog } from './small-dialog.js';
+import { DocCurrencyProvider } from '../../hooks/doc-currency.js';
+import { shopShortConfig } from '../manufacturing/short/shop-config.js';
 import { CATALOG_PARTS, type CatalogHead } from './parts.js';
 import { useVisibleDescription } from '#lib/visible-type';
 import { useCatalogConfig, visibleCatalogConfig } from './visible-config.js';
@@ -239,7 +245,20 @@ function InfoTab({
             return Top ? <Top key={line} problems={page.errors} /> : null;
           })
         : null}
-      {PartyForm && editing && canEdit ? (
+      {PartyForm && editing && canEdit && config.key === 'customer' ? (
+        <CustomerDeclared
+          place={place}
+          config={config}
+          description={description}
+          draft={draft}
+          onChange={edit}
+          problems={page.errors}
+          refs={page.bundle.refs?.catalogs}
+          mode='edit'
+          idPrefix={`catalog-${place.key}`}
+          recordId={String(record.id)}
+        />
+      ) : PartyForm && editing && canEdit ? (
         <PartyForm
           place={place}
           config={config}
@@ -317,7 +336,10 @@ function InfoTab({
       {only ? null : (
         <div
           data-slot='catalog-people'
-          className={cn('border-t', sideHolds && '@min-[48rem]/record:hidden')}
+          className={cn(
+            'border-t empty:hidden',
+            sideHolds && '@min-[48rem]/record:hidden',
+          )}
         >
           <RecordPeopleGroup assignments={config.drawer !== 'simple'} />
         </div>
@@ -510,13 +532,24 @@ function CatalogRecord({
     partyHome && type === 'customer',
   );
   // A warehouse of one opens on what it holds (mau xem-kho).
+  /** The warehouse a warehouse stands in, by name. */
+  const parentOf = (page: RecordPageContextValue): string =>
+    textOf(
+      page.bundle.refs?.catalogs?.warehouse?.[
+        textOf(page.bundle.record.parentWarehouse)
+      ]?.name,
+    );
   const warehouseHome = shortEdition && type === 'warehouse';
   // A lot opens on where it is and what moved it (xem-lo), a place on what stands there (xem-vi-tri).
   const lotHome = shortEdition && type === 'batch';
   const placeHome = shortEdition && type === 'location';
-  const stockHome = warehouseHome || lotHome || placeHome;
+  // A group of items, customers or suppliers opens on what it holds (mau xem-nhom), its own three answers at the left.
+  const groupHome = shortEdition && isMemberGroup(type) ? type : undefined;
+  const members = useGroupMembers(type, id, Boolean(groupHome));
+  const stockHome = warehouseHome || lotHome || placeHome || Boolean(groupHome);
   // A station (`xem-tram`): what it is at the left, edited where it stands; the work at it beside.
-  const stationHome = shortEdition && type === 'workstation';
+  const stationHome =
+    shortEdition && (type === 'workstation' || type === 'operation');
   // "Sửa" of a warehouse, a unit or a lot of a short project is the box it was added in, filled in (mau-kho-dvt-lo).
   // (A unit keeps its box; a warehouse and a lot are edited where they stand, at the left, as xem-kho and xem-lo draw.)
   const boxEdit = shortEdition && type === 'uom';
@@ -546,7 +579,16 @@ function CatalogRecord({
   // The record's own answer to "may this person change it", read from the bundle the page holds.
   const mayEdit = bundle ? isEditable(bundle) : false;
   // A live-edit catalog (item, warehouse) has no "Sửa": the form is open for whoever may edit a record still in use.
-  const live = !boxEdit && (lotHome || Boolean(CATALOG_PARTS[type]?.liveEdit));
+  const live =
+    !boxEdit &&
+    (lotHome ||
+      placeHome ||
+      // A customer of a short project is corrected where it is read (mock xem-khac): no "Sửa" first.
+      (partyHome && type === 'customer') ||
+      Boolean(groupHome) ||
+      Boolean(CATALOG_PARTS[type]?.liveEdit) ||
+      // An operation of a short project is edited where it stands, like its station.
+      (shortEdition && type === 'operation'));
   const formOpen =
     editing || (live && mayEdit && bundle?.record.active !== false);
   // `E` opens the form while the record is read, unless the cursor is in a box or a dialog is open.
@@ -598,6 +640,8 @@ function CatalogRecord({
     page: RecordPageContextValue,
     shown: CatalogConfig,
     titles?: Readonly<Record<string, string>>,
+    /** The fields alone: the line tables of the type are not drawn here. */
+    bare?: boolean,
   ) => (
     // The form is a size container: it needs a width of its own in a column that shrinks to its content.
     <div className='w-full justify-self-stretch self-stretch [&_[data-slot=catalog-record]]:min-h-0!'>
@@ -609,6 +653,7 @@ function CatalogRecord({
           titles && description
             ? {
                 ...description,
+                ...(bare ? { lines: [] } : {}),
                 fields: description.fields.map((field) =>
                   titles[field.name]
                     ? { ...field, title: titles[field.name] }
@@ -637,6 +682,19 @@ function CatalogRecord({
         {
           field: (name) =>
             name !== 'manufacturingDate' && name !== 'expiryDate',
+          table: () => false,
+          line: () => false,
+        },
+        false,
+      )
+    : formConfig;
+  const parentField = config.tree?.parent ?? '';
+  const groupBoxes = groupHome
+    ? visibleCatalogConfig(
+        formConfig,
+        {
+          field: (name) =>
+            name !== 'name' && name !== parentField && name !== 'isGroup',
           table: () => false,
           line: () => false,
         },
@@ -687,20 +745,24 @@ function CatalogRecord({
               })
             : textOf(record.name)
         }
-        purpose={() => (supplierHome || warehouseHome ? null : head.purpose)}
+        purpose={() =>
+          supplierHome || warehouseHome || groupHome ? null : head.purpose
+        }
         // The code is not a box (it never changes): it is the small line above the name.
-        code={({ record }) => (hideCode ? null : textOf(record.code))}
+        code={({ record }) =>
+          hideCode || groupHome ? null : textOf(record.code)
+        }
         // The head is drawn on every tab, so the summary also reads when the drawer opens on "Nhật ký".
         // K57a: an item template is called so above its name (mock bien-the.html), a variant keeps "Mặt hàng".
         typeLabel={
           lotHome
             ? () => 'stockShort.view.lotKind'
             : config.key === 'item'
-            ? (current) =>
-                current.record.hasVariants === true
-                  ? 'k57.variants.templateKind'
-                  : undefined
-            : undefined
+              ? (current) =>
+                  current.record.hasVariants === true
+                    ? 'k57.variants.templateKind'
+                    : undefined
+              : undefined
         }
         badges={(current) => (
           <>
@@ -709,6 +771,8 @@ function CatalogRecord({
             {current.record.active === false ? null : head.badge}
             {(lotHome ||
               supplierHome ||
+              // A station says it is in use beside its name (mock xem-tram).
+              (stationHome && config.key === 'workstation') ||
               (shortEdition && config.key === 'customer')) &&
             current.record.active !== false ? (
               <StatusBadge tone='success' size='sm'>
@@ -745,11 +809,20 @@ function CatalogRecord({
               leftColumn: (page: RecordPageContextValue) => (
                 <>
                   <WarehouseViewLeft page={page} />
-                  {boxes(page, formConfig, {
-                    parentWarehouse: 'stockShort.view.parent',
-                    isGroup: 'stockShort.view.hasChildren',
-                    addressLine1: 'stockShort.view.address',
-                  })}
+                  <FoldRows
+                    summary={[
+                      parentOf(page)
+                        ? t('stockShort.view.under', { name: parentOf(page) })
+                        : '',
+                      textOf(page.bundle.record.addressLine1),
+                    ]}
+                  >
+                    {boxes(page, formConfig, {
+                      parentWarehouse: 'stockShort.view.parent',
+                      isGroup: 'stockShort.view.hasChildren',
+                      addressLine1: 'stockShort.view.address',
+                    })}
+                  </FoldRows>
                 </>
               ),
               stateSteps: () => [
@@ -769,8 +842,14 @@ function CatalogRecord({
         {...(stationHome
           ? {
               shortView: true,
-              leftColumn: (page: RecordPageContextValue) =>
-                boxes(page, formConfig),
+              // Rows of label and value, edited where they stand (mock `xem-tram`).
+              leftColumn: (page: RecordPageContextValue) => (
+                <DocCurrencyProvider currency='đ'>
+                  <div className='catalog-rows catalog-rows-shop'>
+                    {boxes(page, shopShortConfig(formConfig))}
+                  </div>
+                </DocCurrencyProvider>
+              ),
             }
           : {})}
         {...(lotHome
@@ -780,10 +859,70 @@ function CatalogRecord({
                 <>
                   <LotViewLeft page={page} />
                   {/* The two dates as rows of label and value (mock `xem-lo`). */}
-                  <div className='rounded-xl border bg-card px-4 py-3 [&_[data-slot=catalog-grid]]:grid-cols-1! [&_[data-slot=form-field]]:grid [&_[data-slot=form-field]]:grid-cols-[7.5rem_minmax(0,1fr)] [&_[data-slot=form-field]]:items-center'>
+                  <FoldRows
+                    summary={(
+                      [
+                        [
+                          'madeOn',
+                          textOf(page.bundle.record.manufacturingDate),
+                        ],
+                        ['expiresOn', textOf(page.bundle.record.expiryDate)],
+                      ] as const
+                    ).map(([key, value], at) => {
+                      if (!value) return '';
+                      const words = t(`stockShort.view.${key}`, {
+                        date: dayText(value),
+                      });
+                      return at
+                        ? words
+                        : words.charAt(0).toLocaleUpperCase() + words.slice(1);
+                    })}
+                  >
                     {boxes(page, lotBoxes)}
-                  </div>
+                  </FoldRows>
                 </>
+              ),
+            }
+          : {})}
+        {...(groupHome
+          ? {
+              shortView: true,
+              leftColumn: (page: RecordPageContextValue) => (
+                // The three answers as rows of label and value, the person responsible under them (mock `xem-nhom`).
+                <div className='catalog-rows'>
+                  {boxes(
+                    page,
+                    groupBoxes,
+                    {
+                      name: 'groupView.name',
+                      [parentField]: 'groupView.parent',
+                      isGroup: 'groupView.hasChildren',
+                    },
+                    true,
+                  )}
+                  <p className='grid min-h-12 grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-2 border-t text-14'>
+                    <span className='text-muted-foreground'>
+                      {t('groupView.owner')}
+                    </span>
+                    {textOf(
+                      page.bundle.refs?.users?.[
+                        textOf(page.bundle.record.ownerId)
+                      ],
+                    ) ? (
+                      <b>
+                        {textOf(
+                          page.bundle.refs?.users?.[
+                            textOf(page.bundle.record.ownerId)
+                          ],
+                        )}
+                      </b>
+                    ) : (
+                      <span className='text-muted-foreground'>
+                        {t('stockShort.view.nobody')}
+                      </span>
+                    )}
+                  </p>
+                </div>
               ),
             }
           : {})}
@@ -791,7 +930,19 @@ function CatalogRecord({
           ? {
               shortView: true,
               leftColumn: (page: RecordPageContextValue) => (
-                <LocationViewLeft page={page} />
+                // Edited where it stands (mock `xem-vi-tri`).
+                <div className='catalog-rows'>
+                  {boxes(
+                    page,
+                    formConfig,
+                    {
+                      name: 'stockShort.view.placeName',
+                      parentLocation: 'groupForm.location.parent',
+                      isGroup: 'stockShort.view.hasSubPlaces',
+                    },
+                    true,
+                  )}
+                </div>
               ),
             }
           : {})}
@@ -921,6 +1072,18 @@ function CatalogRecord({
                   },
                 ]
               : []),
+            ...(groupHome
+              ? [
+                  {
+                    value: 'members',
+                    label: t(`groupView.tab.${GROUP_MEMBERS[groupHome]}`),
+                    count: members.found?.total ?? members.found?.items.length,
+                    content: () => (
+                      <GroupMembers place={place} type={groupHome} id={id} />
+                    ),
+                  },
+                ]
+              : []),
             ...(placeHome
               ? [
                   {
@@ -932,7 +1095,12 @@ function CatalogRecord({
               : []),
             {
               // A station's fields stand in its left column.
-              hidden: stationHome || warehouseHome || lotHome,
+              hidden:
+                stationHome ||
+                warehouseHome ||
+                lotHome ||
+                placeHome ||
+                Boolean(groupHome),
               value: 'info',
               label:
                 partyHome || lotHome || placeHome
@@ -993,7 +1161,9 @@ function CatalogRecord({
                   },
                 ]
               : []),
-            ...Object.entries(config.lineTabs ?? {}).flatMap(([line, tab]) =>
+            ...Object.entries(
+              (groupHome ? undefined : config.lineTabs) ?? {},
+            ).flatMap(([line, tab]) =>
               description?.lines.some((item) => item.key === line)
                 ? [
                     {
@@ -1028,32 +1198,36 @@ function CatalogRecord({
                   ]
                 : [],
             ),
-            ...(CATALOG_PARTS[type]?.tabs?.((key) => t(key)) ?? []).map(
-              (tab) => ({
-                ...tab,
-                ...(warehouseHome && tab.value === 'stock'
-                  ? {
-                      label: t('stockShort.view.held'),
-                      content: (page: RecordPageContextValue) => (
-                        <WarehouseViewStock page={page} />
-                      ),
-                    }
-                  : {}),
-                count: head.counts?.[tab.value] ?? tab.count,
-                hidden:
-                  // The overview of a short supplier page says what "Công nợ" said.
-                  (supplierHome && tab.value === 'debts') ||
-                  (head.hiddenTabs?.includes(tab.value) ?? tab.hidden),
-              }),
-            ),
+            ...(
+              (groupHome ? undefined : CATALOG_PARTS[type]?.tabs)?.((key) =>
+                t(key),
+              ) ?? []
+            ).map((tab) => ({
+              ...tab,
+              ...(warehouseHome && tab.value === 'stock'
+                ? {
+                    label: t('stockShort.view.held'),
+                    content: (page: RecordPageContextValue) => (
+                      <WarehouseViewStock page={page} />
+                    ),
+                  }
+                : {}),
+              count: head.counts?.[tab.value] ?? tab.count,
+              hidden:
+                // The overview of a short supplier page says what "Công nợ" said.
+                (supplierHome && tab.value === 'debts') ||
+                (head.hiddenTabs?.includes(tab.value) ?? tab.hidden),
+            })),
           ],
           partyHome || lotHome
             ? 'overview'
-            : placeHome
-              ? 'assets'
-              : warehouseHome
-                ? 'stock'
-                : head.firstTab,
+            : groupHome
+              ? 'members'
+              : placeHome
+                ? 'assets'
+                : warehouseHome
+                  ? 'stock'
+                  : head.firstTab,
         )}
         saveInHeader={false}
         stateActionsLast={CATALOG_PARTS[type]?.actionsLast}
@@ -1198,19 +1372,6 @@ export function CatalogRecordPage({
   // A project of short forms has one price table and no page of a price list.
   if (shortEntry && place.key === 'priceList')
     return <Navigate to={listPath} replace />;
-  // A group of a short project is edited in the same box that adds it.
-  // A place has a drawer of its own here: what stands in it, and its two answers under "Khai báo".
-  if (shortEntry && isGroupCatalog(place.key) && place.key !== 'location')
-    return (
-      <GroupRecord
-        place={place}
-        config={config}
-        listPath={listPath}
-        fallback={
-          <CatalogRecord key={id} place={place} config={config} id={id} />
-        }
-      />
-    );
   // Another record is another form: nothing typed follows along.
   return shortEntry && place.key === 'item' ? (
     <ItemRecord key={id} place={place} config={config} id={id} />

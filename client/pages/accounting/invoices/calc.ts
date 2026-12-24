@@ -446,7 +446,8 @@ function unseenTaxAccount(draft: CatalogDraft, context: CalcContext): string {
     ),
   );
   named.delete('');
-  return named.size === 1 ? [...named][0]! : '';
+  const [first] = named;
+  return named.size === 1 ? (first ?? '') : '';
 }
 
 /**

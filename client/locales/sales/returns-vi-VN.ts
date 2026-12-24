@@ -116,9 +116,17 @@ export const returns = {
     noMatch: 'Không tìm thấy chứng từ nào khớp.',
     showMore: 'Xem thêm',
   },
-  status: { draft: 'Nháp', review: 'Chờ duyệt', cancelled: 'Đã huỷ' },
+  status: {
+    confirmed: 'Đã xác nhận',
+    returned: 'Bị trả lại',
+    draft: 'Nháp',
+    review: 'Chờ duyệt',
+    cancelled: 'Đã huỷ',
+  },
   tabs: { all: 'Tất cả', draft: 'Nháp', owed: 'Còn nợ khách' },
   list: {
+    kind: 'Loại phiếu',
+    export: 'Xuất Excel',
     number: 'Số',
     customer: 'Khách hàng',
     status: 'Trạng thái',

@@ -9,6 +9,7 @@ import {
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import { databaseManagerToken } from '@nocobase/db';
 
+import { assignmentServiceToken } from '../../server/assignment/service.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import { registerFakeTypes } from './documents-fixture.js';
 
@@ -279,6 +280,27 @@ test('gives the work of a module to the holders of one role', async ({
   expect(await sees('lan', pooled!.id)).toBe(true);
   expect(await sees('mai', pooled!.id)).toBe(true);
   expect(await sees('khac', pooled!.id)).toBe(false);
+
+  // A holder who loses the role leaves a shared queue shared: the others still take it, no head in between. Who
+  // shares the queue out and took the work keeps it, though they do not hold the role.
+  const service = app.container.resolve(assignmentServiceToken);
+  expect(
+    (await call(as.mai, `/work/items/${pooled!.id}/claim`, {})).status,
+  ).toBe(200);
+  const hold = (await authz.permissionSets.listAssignments('receiving')).find(
+    (row) => row.subject.id === ids.mai,
+  )!;
+  await authz.permissionSets.revoke(hold.id);
+  const own = await approvedA();
+  const [mine] = await workOf(own);
+  expect(
+    (await call(as.truong, '/work/items/selfAssign', { itemIds: [mine!.id] }))
+      .status,
+  ).toBe(200);
+  expect(await service.requeueDeparted()).toBe(1);
+  expect(await sees('lan', pooled!.id)).toBe(true);
+  expect((await workOf(own))[0]).toMatchObject({ status: 'assigned' });
+  await assign('receiving', 'mai');
 
   // Pressing on the document itself takes the work: two members at once, one of them gets it and the other reads who.
   const source = await approvedA();

@@ -128,7 +128,7 @@ export const messages: DocMessages = {
     timePlain: 'Giờ',
   },
   dialog: {
-    cancel: 'Huỷ',
+    cancel: 'Thôi',
     close: 'Đóng',
   },
 };

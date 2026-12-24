@@ -162,7 +162,9 @@ function Chip({ change }: { readonly change: Change }): ReactElement | null {
   const { type, record } = change;
   const status = textOf(record.status) || 'draft';
   if (type === WORK_ORDER_KEY)
-    return <WorkOrderChip status={status as DocumentStatus} />;
+    return (
+      <WorkOrderChip id={textOf(record.id)} status={status as DocumentStatus} />
+    );
   if (type === JOB_CARD_KEY)
     return <WorkChip status={textOf(record.workStatus)} />;
   return <PaperChip status={status} />;

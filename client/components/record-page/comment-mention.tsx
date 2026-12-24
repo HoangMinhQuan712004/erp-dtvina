@@ -70,8 +70,15 @@ export function MentionPopup({
                   size={32}
                   decorative
                 />
-                <span className='min-w-0 font-medium break-words'>
-                  {person.name}
+                <span className='min-w-0 py-1'>
+                  <span className='block font-medium break-words'>
+                    {person.name}
+                  </span>
+                  {person.detail ? (
+                    <span className='block truncate text-xs text-muted-foreground'>
+                      {person.detail}
+                    </span>
+                  ) : null}
                 </span>
               </div>
             ))}

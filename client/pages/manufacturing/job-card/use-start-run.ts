@@ -1,9 +1,5 @@
 /** "Bắt đầu" in one tap: the card is read and a run of it begins, without opening it. */
-import {
-  useApiClient,
-  useSubmission,
-  useToaster,
-} from '@nocobase/app-client';
+import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useState } from 'react';

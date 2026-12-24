@@ -439,7 +439,7 @@ export const userAdminRoutes: AppApiRouteContribution<Application> =
         tags: ['Users'],
         summary: 'Counts for the Users page header',
         description:
-          'People (not service accounts, not deleted): `total`, `enabled`, `disabled`, `withoutUnit` (in no effective unit), `neverSignedIn` (no successful sign-in and no session), `createdThisWeek` (created since `weekStart`, default Monday 00:00 company time). Six counting queries, independent of the number of people. Requires `user` read.',
+          'People (not service accounts, not deleted): `total`, `enabled`, `disabled`, `withoutUnit` (enabled, in no effective unit), `neverSignedIn` (no successful sign-in and no session), `createdThisWeek` (created since `weekStart`, default Monday 00:00 company time). Six counting queries, independent of the number of people. Requires `user` read.',
         operationId: 'getErpUsersSummary',
         responses: {
           '200': dataResponse(
@@ -476,7 +476,11 @@ export const userAdminRoutes: AppApiRouteContribution<Application> =
             countUsers(connection, {}),
             countUsers(connection, { status: 'enabled' }),
             countUsers(connection, { status: 'disabled' }),
-            countUsers(connection, { where: [inNoUnit(snapshot)] }),
+            // People who left need no unit: the count is of the ones working, as Tổ chức counts them.
+            countUsers(connection, {
+              status: 'enabled',
+              where: [inNoUnit(snapshot)],
+            }),
             countUsers(connection, { where: [neverSignedIn] }),
             countUsers(connection, {
               where: [(eb) => eb(`${USER}.createdAt`, '>=', weekStart)],

@@ -21,7 +21,10 @@ import { useFeatureOff } from '#lib/features';
 import { useVisibleDescription } from '#lib/visible-type';
 
 import { useDocumentCan } from '../../../routing/document-view-access.js';
-import { PurchaseCreateDrawer } from '../../purchasing/create-drawer.js';
+import {
+  CreateHead,
+  PurchaseCreateDrawer,
+} from '../../purchasing/create-drawer.js';
 import { useSettled } from '../../purchasing/shared-hooks.js';
 import { SalesReturnForm } from './form.js';
 import { SalesReturnPicker } from './picker.js';
@@ -44,14 +47,17 @@ function PlainDrawer({
 }): ReactElement {
   const { t } = useTranslation();
   const shortEntry = useFeatureOff('fullEntry');
+  const title = t(
+    shortEntry ? 'salesShort.returnTitle' : 'sales.returns.newTitle',
+  );
   return (
-    <RouteDrawer
-      title={t(
-        shortEntry ? 'salesShort.returnTitle' : 'sales.returns.newTitle',
-      )}
-      className={DRAWER_WIDTH.invoice}
-    >
-      <div className='grid content-start gap-4' data-slot='return-pick'>
+    <RouteDrawer title={title} bare className={DRAWER_WIDTH.invoice}>
+      {/* The same head as every entry form: the subsystem's tile and a large title. */}
+      <CreateHead icon={Undo2} title={title} />
+      <div
+        className='grid content-start gap-4 px-4 py-4 sm:px-6'
+        data-slot='return-pick'
+      >
         {children}
       </div>
     </RouteDrawer>

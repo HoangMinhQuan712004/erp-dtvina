@@ -46,7 +46,11 @@ export function LevelGrid({
     gridTemplateColumns: `var(--role-grid-head) repeat(${columns.length}, minmax(0, 1fr))`,
   };
   return (
-    <Card title={word('can')} hint={readOnly ? undefined : word('canHint')}>
+    <Card title={word('can')} hint={
+        readOnly ? undefined : (
+          <span className='max-sm:hidden'>{word('canHint')}</span>
+        )
+      }>
       <div className='[--role-grid-head:0px] md:[--role-grid-head:11rem]'>
         <div className='grid gap-1 md:gap-2' style={columnsStyle}>
           <span />

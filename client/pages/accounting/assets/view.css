@@ -1,0 +1,23 @@
+/*
+ * Over the tabs (phone, tablet) the card's number and state stand beside its picture: the head of the drawer keeps the
+ * machine's name only, or both are printed twice.
+ */
+@container record (width < 73.75rem) {
+  [data-slot='record-page']:has([data-asset-face])
+    [data-slot='record-header']
+    span:has(> [data-slot='record-type-word']) {
+    display: none;
+  }
+}
+
+/* A tablet's drawer: the machine's name takes two lines before the buttons of the head make a second row. */
+@container record (36rem <= width < 73.75rem) {
+  /* The name's column gives way (the frame keeps it 13rem): expand, tile, name, buttons, close. */
+  [data-slot='record-page']:has([data-asset-face]) [data-slot='record-header'] {
+    grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  }
+  [data-slot='record-page']:has([data-asset-face])
+    [data-slot='record-header-actions'] {
+    flex-wrap: nowrap;
+  }
+}

@@ -102,6 +102,19 @@ function Percent({
  * The columns of Phiếu giao hàng (mock phieu-giao-list-1440): number, customer, status, day, warehouse, order and, only for whoever
  * holds the "Giá" group, the amount before tax (`netTotal`; the server leaves the field out of the description otherwise).
  */
+/** The money stands beside the customer: a column at the far end goes under the pinned one and loses its last digits. */
+function moneyByCustomer(
+  columns: ColumnDef<DocumentRecord>[],
+): ColumnDef<DocumentRecord>[] {
+  const money = columns.find(
+    (column) => column.id === 'grandTotal' || column.id === 'netTotal',
+  );
+  if (!money) return columns;
+  const rest = columns.filter((column) => column !== money);
+  const at = rest.findIndex((column) => column.id === 'customer') + 1;
+  return [...rest.slice(0, at), money, ...rest.slice(at)];
+}
+
 function deliveryColumns(
   context: DocumentListContext,
   label: (key: string) => string,
@@ -220,7 +233,7 @@ function deliveryColumns(
         </span>
       ),
     });
-  return columns;
+  return moneyByCustomer(columns);
 }
 
 /** Báo giá and Đơn bán: one list each, the same layout (mockups/ban-hang/bao-gia.html, don-ban.html). */
@@ -284,7 +297,7 @@ function SellingListPage({ kind }: { readonly kind: Kind }): ReactElement {
         return deliveryColumns(context, label, recordHref, customerName, (record) =>
           shown(record),
         t);
-      return [
+      return moneyByCustomer([
         {
           id: 'number',
           accessorFn: (record) => record.number,
@@ -414,7 +427,7 @@ function SellingListPage({ kind }: { readonly kind: Kind }): ReactElement {
               } satisfies ColumnDef<DocumentRecord>,
             ]
           : []),
-      ];
+      ]);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [t, recordHref, customerName, total, day, kind, noStock],
@@ -442,8 +455,10 @@ function SellingListPage({ kind }: { readonly kind: Kind }): ReactElement {
               >
                 {textOf(record.number)}
               </RecordLink>
-              {shown(record)}
-              <span className='relative z-10 ml-auto'>{card.actions}</span>
+              <span className='ml-auto'>
+                {shown(record)}
+              </span>
+              <span className='relative z-10'>{card.actions}</span>
             </div>
             <div className='flex flex-wrap justify-between gap-x-3 pr-2'>
               <span className='min-w-0 break-words'>{customerName(context, record)}</span>

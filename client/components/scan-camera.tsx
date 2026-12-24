@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { Camera } from 'lucide-react';
+import { Camera, ScanBarcode } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 
 import { Button } from '#components/ui/button';
@@ -295,6 +295,8 @@ export function ScanCamera({
         }}
       >
         <Camera aria-hidden />
+        {/* A short form's phone shows a barcode in its place (short-form.css). */}
+        <ScanBarcode aria-hidden data-scan-barcode className='hidden' />
         {iconOnly ? (
           <span className='sr-only'>{t('k57.camera.button')}</span>
         ) : (

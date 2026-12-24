@@ -58,30 +58,45 @@
     grid-column: auto !important;
   }
 }
+/* Where the strip has two columns the facts stand alone on their row: they take the whole of it. */
+@container doc (min-width: 640px) and (max-width: 899px) {
+  .mfg-short [data-short-left] > [data-short-facts] {
+    grid-column: 1 / -1 !important;
+  }
+}
 @container doc (min-width: 900px) and (max-width: 1179px) {
-  /* Three equal columns: the picture over the facts, the thing made, its number. */
+  .mfg-short:not(.mfg-bom)
+    [data-short-left]:has(> [data-short-amount])
+    > [data-short-facts] {
+    grid-column: 1 / -1 !important;
+  }
+}
+@container doc (min-width: 900px) and (max-width: 1179px) {
+  /* The picture and what is made over two thirds, its number beside, the facts across the line below. */
   .mfg-short.mfg-bom [data-short-left] {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-template-rows: auto 1fr;
     column-gap: 14px;
   }
-  .mfg-short.mfg-bom [data-short-left] > [data-mfg-picture] {
-    grid-area: 1 / 1;
-  }
-  .mfg-short.mfg-bom [data-short-left] > [data-mfg-made] {
-    grid-area: 1 / 2 / 3 / 3;
+  .mfg-short.mfg-bom [data-short-left] > [data-mfg-head] {
+    grid-area: 1 / 1 / 2 / 3;
   }
   .mfg-short.mfg-bom [data-short-left] > [data-short-amount] {
-    grid-area: 1 / 3 / 3 / 4;
+    grid-area: 1 / 3 / 2 / 4;
   }
   .mfg-short.mfg-bom [data-short-left] > [data-short-facts] {
     grid-row: 2 !important;
-    grid-column: 1 !important;
+    grid-column: 1 / -1 !important;
   }
 }
+/* A phone form keeps the picture beside what is made (mock `sx-moi-dt-cac-form`: order and bill of materials). */
 @media (max-width: 639px) {
-  [data-mfg-picture] {
+  .mfg-short:not(.mfg-bom, .mfg-wo) [data-mfg-picture] {
     display: none;
+  }
+  .mfg-short:is(.mfg-bom, .mfg-wo) [data-mfg-head] > [data-mfg-picture] {
+    width: 72px;
+    height: 72px !important;
   }
 }
 
@@ -126,7 +141,10 @@
 }
 
 /* The boxes of a 54px line, and a finger's size for the small controls below the desktop. */
-.mfg-short:is(.mfg-bom, .mfg-wo, .mfg-paper) [data-short-table] [data-doc-cell]:not([data-doc-role='name']) :is(input:not([type='checkbox']), [role='combobox'], button[aria-haspopup]) {
+.mfg-short:is(.mfg-bom, .mfg-wo, .mfg-paper)
+  [data-short-table]
+  [data-doc-cell]:not([data-doc-role='name'])
+  :is(input:not([type='checkbox']), [role='combobox'], button[aria-haspopup]) {
   height: 46px !important;
 }
 @media (pointer: coarse) {
@@ -314,7 +332,7 @@
   background: var(--status-success);
 }
 [data-short-left] [data-mfg-segments] > i[data-state='inProgress'] {
-  background: var(--status-warning);
+  background: var(--color-amber-500);
 }
 [data-short-left] [data-mfg-order] {
   display: grid;
@@ -379,22 +397,33 @@
 .mfg-short [data-mfg-run] > i > i {
   display: block;
   height: 100%;
-  background: var(--status-warning);
+  background: var(--color-amber-500);
 }
 
 /* On a phone card the buy button is wider than a third of the card: it takes its own line under the two figures. */
 .mfg-short [data-short-table] [data-short-card-main]:has([data-doc-col='buy']) {
   flex-wrap: wrap;
 }
-.mfg-short [data-short-table] [data-short-card-main]:has([data-doc-col='buy']) > [data-short-card-field] {
+.mfg-short
+  [data-short-table]
+  [data-short-card-main]:has([data-doc-col='buy'])
+  > [data-short-card-field] {
   flex: 1 1 96px;
 }
-.mfg-short [data-short-table] [data-short-card-main] > [data-short-card-field][data-doc-col='buy'] {
+.mfg-short
+  [data-short-table]
+  [data-short-card-main]
+  > [data-short-card-field][data-doc-col='buy'] {
   flex-basis: 100%;
 }
 
 /* The figures of a phone card are text: the popover button is not a field. */
-.mfg-short.mfg-wo [data-short-table] [data-short-card] [data-doc-cell] [data-mfg-figures] button[data-mfg-plain][data-slot='popover-trigger'][aria-haspopup] {
+.mfg-short.mfg-wo
+  [data-short-table]
+  [data-short-card]
+  [data-doc-cell]
+  [data-mfg-figures]
+  button[data-mfg-plain][data-slot='popover-trigger'][aria-haspopup] {
   display: inline !important;
   min-width: 0 !important;
   width: auto !important;
@@ -405,25 +434,42 @@
   background: none !important;
   box-shadow: none !important;
 }
-.mfg-short [data-short-table] [data-short-card-main] > [data-short-card-field]:has([data-mfg-figures]) {
+.mfg-short
+  [data-short-table]
+  [data-short-card-main]
+  > [data-short-card-field]:has([data-mfg-figures]) {
   flex-basis: 100%;
 }
 /* A paper's card: the unit stands in one place on every card, and the stock takes its own line. */
 .mfg-short.mfg-paper [data-short-table] [data-short-card-main] {
   flex-wrap: wrap;
 }
-.mfg-short.mfg-paper [data-short-table] [data-short-card-main] > [data-short-card-field] {
+.mfg-short.mfg-paper
+  [data-short-table]
+  [data-short-card-main]
+  > [data-short-card-field] {
   flex: 1 1 0;
 }
-.mfg-short.mfg-paper [data-short-table] [data-short-card-main] > [data-short-card-field][data-doc-col='uom'] {
+.mfg-short.mfg-paper
+  [data-short-table]
+  [data-short-card-main]
+  > [data-short-card-field][data-doc-col='uom'] {
   flex: 0 0 112px;
 }
-.mfg-short.mfg-paper [data-short-table] [data-short-card-main] > [data-short-card-field][data-doc-col='uom'] [data-short-card-value] > span {
+.mfg-short.mfg-paper
+  [data-short-table]
+  [data-short-card-main]
+  > [data-short-card-field][data-doc-col='uom']
+  [data-short-card-value]
+  > span {
   display: flex;
   align-items: center;
   padding-left: 13px;
 }
-.mfg-short.mfg-paper [data-short-table] [data-short-card-main] > [data-short-card-field][data-doc-col='after'] {
+.mfg-short.mfg-paper
+  [data-short-table]
+  [data-short-card-main]
+  > [data-short-card-field][data-doc-col='after'] {
   flex-basis: 100%;
 }
 
@@ -449,6 +495,209 @@
 }
 
 /* Trả, tiêu hao on a phone card: how far the order went takes its own line, like the stock of an issue. */
-.mfg-short.mfg-paper [data-short-table] [data-short-card-main] > [data-short-card-field][data-doc-col='used'] {
+.mfg-short.mfg-paper
+  [data-short-table]
+  [data-short-card-main]
+  > [data-short-card-field][data-doc-col='used'] {
   flex: 1 0 100%;
+}
+
+/* A paper read in its drawer: the table takes the height left and the totals stand on the drawer's foot (mocks
+   `xem-nhap-thanh-pham`, `xem-xuat-nguyen-lieu`). A phone scrolls the page as one. */
+@container doc (min-width: 1180px) {
+  [data-short-form='view']
+    [data-slot='tabs-content']:not([hidden])
+    div:has(.mfg-paper-read) {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+  }
+  .mfg-paper-read.mfg-paper-read {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+  }
+  .mfg-paper-read [data-slot='paper-view-money'] {
+    margin-top: auto;
+  }
+  .mfg-paper-read.mfg-paper-read [data-short-table],
+  .mfg-paper-read.mfg-paper-read [data-short-table] > div,
+  .mfg-paper-read [data-short-table] [data-slot='table-container'] {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+  }
+}
+
+/* "Thêm phiếu công đoạn" is a small box in the middle of the screen (mock `sx-moi-tram-cong-doan`): the create drawer's
+   panel, drawn centred and as tall as what it asks. A phone keeps the whole screen. */
+@media (min-width: 640px) {
+  [role='dialog']:has([data-slot='job-card-create']) {
+    top: 50% !important;
+    right: auto !important;
+    bottom: auto !important;
+    left: 50% !important;
+    width: 34rem !important;
+    max-width: 34rem !important;
+    height: auto !important;
+    max-height: 92dvh;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    translate: -50% -50% !important;
+    transform: none !important;
+  }
+  [role='dialog']:has([data-slot='job-card-create']) div {
+    min-height: 0;
+  }
+}
+
+/* One box in blue at a time: while the product is being chosen, the quantity below it stands quiet. */
+[data-short-left]:has([data-doc-field='itemId'] :focus-visible)
+  [data-short-amount-box] {
+  border-color: var(--border);
+  box-shadow: none;
+}
+
+/* "Cho lệnh": the order stands in large type with no box of its own (mocks `sx-moi-nhap`, `sx-moi-xuat`). */
+.mfg-short [data-mfg-order] [role='combobox'] {
+  height: auto;
+  min-height: 32px;
+  padding-inline: 0;
+  border-color: transparent;
+  background: transparent;
+  font-size: var(--text-20);
+  font-weight: 700;
+}
+.mfg-short.mfg-entry [data-short-left] [data-mfg-order] {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+/* A short form on a phone: the buttons stand on the screen's foot also when there is little to fill in. */
+@media (max-width: 639px) {
+  [data-slot='route-overlay-body']:has(.mfg-short) {
+    display: flex;
+    flex-direction: column;
+  }
+  [data-slot='route-overlay-body']:has(.mfg-short)
+    > [data-slot='purchase-create-drawer'] {
+    flex: 1 0 auto;
+  }
+}
+
+/* The picture and what is made are one block. */
+[data-mfg-head],
+[data-mfg-head-body] {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+@media (max-width: 1279px) {
+  [data-mfg-head] {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+  [data-mfg-head] > [data-mfg-picture] {
+    flex: none;
+    width: 88px;
+    height: 88px !important;
+    min-height: 0 !important;
+    aspect-ratio: auto !important;
+    overflow: hidden;
+    align-items: center;
+    justify-content: center;
+  }
+  [data-mfg-head] > [data-mfg-picture] * {
+    max-width: 88px;
+    max-height: 88px;
+  }
+  [data-mfg-head] > [data-mfg-head-body] {
+    flex: 1;
+  }
+}
+/* A form on a phone has no room for a picture; a record read there keeps the small one. */
+@media (max-width: 639px) {
+  [data-short-form='view'] [data-mfg-picture] {
+    display: flex;
+  }
+}
+[data-view-done].mfg-over[data-tone] b {
+  color: var(--tone-amber-foreground);
+}
+[data-view-done].mfg-over [data-view-bar][data-tone] > i {
+  background: var(--tone-amber);
+}
+
+/* A phone has no room for "Mua hết N món thiếu" beside the count: it takes its own line. */
+@media (max-width: 639px) {
+  .mfg-short.mfg-wo [data-short-actions] {
+    flex: 1 0 100%;
+  }
+}
+
+/* A lot stands under the item's name: the whole line is as tall as the two, or the picker is cut. */
+.mfg-short.mfg-paper
+  [data-slot='doc-lines'][data-layout='table']
+  [data-doc-row]:has([data-doc-role='name'] [data-slot='batch-cell'])
+  > [data-doc-cell] {
+  height: 84px;
+}
+
+/* A phone card of a paper read: the sentence against the BOM or the order takes the card's whole width, its bar with it. */
+.mfg-paper-read [data-view-card] [data-view-field][data-doc-col='against'] {
+  flex: 1 0 100%;
+}
+.mfg-paper-read [data-view-card] [data-doc-col='against'] [data-doc-cell] {
+  flex: 1;
+}
+.mfg-paper-read [data-view-card] [data-view-done] > span:first-child {
+  justify-content: space-between;
+}
+/* The result's four figures stand in two columns on a phone: no rule at the right edge. */
+@media (max-width: 767px) {
+  .mfg-paper-read [data-slot='paper-view-result'] > :nth-child(even) {
+    border-right-width: 0;
+  }
+}
+
+/* A draft order read in its drawer: the stock column keeps a margin, and the arrow stands clear of the thing made. */
+.mfg-short.mfg-wo [data-short-table] [role='cell'] > [data-mfg-after] {
+  padding-inline: 10px;
+}
+.mfg-short [data-mfg-made] button[role='combobox'] {
+  column-gap: 12px;
+}
+
+/* The machine's work: a row is as tall as its two-line name and order number. */
+.mfg-short.mfg-machine [data-short-table] [role='cell'] {
+  height: auto;
+  padding-block: 6px;
+}
+
+/* The parts of an entry's value stay on a phone, two to a row: only the total moves to the foot. */
+@media (max-width: 639px) {
+  [data-slot='record-page']
+    .mfg-short
+    [data-short-totals][data-slot='paper-view-money'] {
+    position: static;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    height: auto;
+    margin: 0;
+    border-width: 1px;
+    border-radius: 13px;
+  }
+  [data-slot='record-page']
+    .mfg-short
+    [data-slot='paper-view-money']
+    > [data-short-total] {
+    display: grid;
+    flex: 1 1 8rem;
+    border: 0;
+    background: none;
+  }
 }

@@ -15,6 +15,7 @@ const messages = {
   pdfPreviewMarkup: '文件 URL 返回的是 HTML 或 XML，而不是 PDF。',
   previewFailed: '无法加载文件预览。',
   'files.empty': '暂无文件。',
+  'files.openTab': '在新标签页打开',
   'files.preview': '预览',
   'files.download': '下载',
   'files.remove': '移除',

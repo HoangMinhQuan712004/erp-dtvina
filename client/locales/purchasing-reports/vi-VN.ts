@@ -18,7 +18,7 @@ export const purchasingReports = {
     },
     purpose: 'Mục đích',
     excel: 'Xuất Excel',
-    excelFailed: 'Chưa xuất được file Excel',
+    excelFailed: 'Chưa xuất được tệp Excel',
     refresh: 'Tải lại',
     total: 'Cộng',
     late: 'Trễ',

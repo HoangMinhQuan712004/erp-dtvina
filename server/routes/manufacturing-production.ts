@@ -54,7 +54,7 @@ const id = z.string().min(1).max(64);
 const Params = z.object({ id });
 const Defaults = z
   .object({
-    kind: z.enum(['transfer', 'additional', 'return', 'entry']),
+    kind: z.enum(['transfer', 'additional', 'return', 'consumption', 'entry']),
     qty: z.coerce.number().finite().gt(0).max(1e12).optional(),
   })
   .strict();
@@ -175,7 +175,7 @@ export const manufacturingProductionRoutes: AppApiRouteContribution<Application>
         tags,
         summary: 'The head and rows a paper of a work order starts with',
         description:
-          '`kind` is `transfer` (what each material still needs), `additional` (an extra issue), `return` (what is left in the workshop) or `entry` (finished goods for `qty`, all that is left when not given). Nothing is saved. Needs view on the work order.',
+          '`kind` is `transfer` (what each material still needs), `additional` (an extra issue), `return` (what is left in the workshop), `consumption` (the same, to be recorded as used) or `entry` (finished goods for `qty`, all that is left when not given). Nothing is saved. Needs view on the work order.',
         operationId: 'getWorkOrderPaperDefaults',
         responses: {
           '200': dataResponse(z.record(z.string(), z.unknown())),

@@ -93,7 +93,10 @@ function PersonPanel({
   };
 
   return (
-    <div className='grid gap-3' data-testid='org-person'>
+    <div
+      className='grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3'
+      data-testid='org-person'
+    >
       <header className='flex items-center gap-3 pr-8'>
         <PersonAvatar id={userId} name={user?.name} size={40} decorative />
         <span className='min-w-0 flex-1'>

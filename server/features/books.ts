@@ -11,6 +11,8 @@ import { featuresServiceToken } from './service.js';
 
 export interface BooksSwitch {
   readonly booksOff: (tx?: DatabaseConnection) => Promise<boolean>;
+  /** Whether entry uses the short forms (`fullEntry` closed). */
+  readonly shortForms: (tx?: DatabaseConnection) => Promise<boolean>;
   readonly openYear: (tx: DatabaseConnection, day: string) => Promise<void>;
 }
 
@@ -20,6 +22,11 @@ export function booksSwitch(container: Application['container']): BooksSwitch {
       container.has(featuresServiceToken) &&
       (await container.resolve(featuresServiceToken).closed(tx)).has(
         'accounting',
+      ),
+    shortForms: async (tx) =>
+      container.has(featuresServiceToken) &&
+      (await container.resolve(featuresServiceToken).closed(tx)).has(
+        'fullEntry',
       ),
     openYear: async (tx, day) => {
       const type = container.resolve(documentRegistryToken).get('fiscalYear');

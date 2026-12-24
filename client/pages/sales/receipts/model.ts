@@ -272,6 +272,45 @@ export function creditsOf(form: PayForm): { id: string; amount: number }[] {
     .filter((one) => one.amount > 0);
 }
 
+/**
+ * A kept draft can name a document that has since been paid, returned or closed. Those rows leave the form (and a
+ * row larger than what is still owed is held to it); null when every row still stands.
+ */
+export function withoutSettled(
+  form: PayForm,
+  open: PayOpen,
+): { readonly form: PayForm; readonly gone: readonly string[] } | null {
+  const gone: string[] = [];
+  const keep = (
+    rows: PayForm['invoices'],
+    owed: ReadonlyMap<string, number>,
+  ): PayForm['invoices'] =>
+    Object.fromEntries(
+      Object.entries(rows).flatMap(([id, amount]) => {
+        const left = owed.get(id);
+        if (left !== undefined && toNumber(amount) <= left + 1e-9)
+          return [[id, amount]];
+        gone.push(id);
+        return left === undefined ? [] : [[id, plainNumber(left)]];
+      }),
+    );
+  const invoices = keep(
+    form.invoices,
+    new Map(open.invoices.map((one) => [one.id, one.outstanding])),
+  );
+  const orders = keep(
+    form.orders,
+    new Map(open.orders.map((one) => [one.id, one.left])),
+  );
+  const credits = keep(
+    form.credits,
+    new Map(open.credits.map((one) => [one.invoiceId, one.amount])),
+  );
+  return gone.length
+    ? { form: { ...form, invoices, orders, credits }, gone }
+    : null;
+}
+
 /** The body of `POST /sales/collect`. */
 export function bodyOf(
   form: PayForm,
@@ -299,7 +338,7 @@ export function bodyOf(
     ...(form.referenceNo.trim()
       ? { referenceNo: form.referenceNo.trim() }
       : {}),
-    ...(form.referenceDate ? { referenceDate: form.referenceDate } : {}),
+    ...(bankRefDate(form) ? { referenceDate: bankRefDate(form) } : {}),
     ...(form.payerName.trim() ? { payerName: form.payerName.trim() } : {}),
     ...(options.draft ? { draft: true } : {}),
     ...(options.id ? { id: options.id } : {}),
@@ -334,7 +373,7 @@ export function refundBodyOf(
     ...(form.referenceNo.trim()
       ? { referenceNo: form.referenceNo.trim() }
       : {}),
-    ...(form.referenceDate ? { referenceDate: form.referenceDate } : {}),
+    ...(bankRefDate(form) ? { referenceDate: bankRefDate(form) } : {}),
     ...(form.payerName.trim() ? { payeeName: form.payerName.trim() } : {}),
     ...(options.draft ? { draft: true } : {}),
     ...(options.id ? { id: options.id } : {}),
@@ -425,6 +464,17 @@ export function formOfDetail(
           : 'orders',
   };
 }
+
+/**
+ * Money through a bank is not confirmed without the bank's own transaction number (a draft may still be kept without it).
+ * The date of the transaction is filled with the day of the voucher and only typed when it differs.
+ */
+export const bankRefMissing = (form: PayForm): boolean =>
+  Boolean(form.source) && form.source !== 'cash' && !form.referenceNo.trim();
+
+export const bankRefDate = (form: PayForm): string =>
+  form.referenceDate ||
+  (form.source && form.source !== 'cash' ? form.date : '');
 
 /** The fields still to fill, by name; empty when the receipt can be sent. */
 export function missingOf(

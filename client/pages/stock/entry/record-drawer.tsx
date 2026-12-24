@@ -395,7 +395,8 @@ function EntryRecord({ id }: { readonly id: string }): ReactElement {
       propertyColumn
       saveInHeader={false}
       purpose={({ record }) =>
-        textOf(record.status) !== 'draft' && textOf(record.remarks) ? (
+        // The short view says the note among its facts: not a second time under the number.
+        !short && textOf(record.status) !== 'draft' && textOf(record.remarks) ? (
           <CutText text={textOf(record.remarks)} lines={1} />
         ) : (
           ''
@@ -430,6 +431,13 @@ function EntryRecord({ id }: { readonly id: string }): ReactElement {
               {t('stockShort.view.issued')}
             </StatusBadge>
           ) : null}
+          {viewing &&
+          textOf(current.record.status) === 'approved' &&
+          textOf(current.record.purpose) === 'materialReceipt' ? (
+            <StatusBadge size='sm' tone='success'>
+              {t('stockShort.view.receivedIn')}
+            </StatusBadge>
+          ) : null}
           {current.record.isOpening === true ? (
             <StatusBadge tone='neutral' size='sm'>
               {t('stockScreens.entry.openingBadge')}
@@ -442,6 +450,7 @@ function EntryRecord({ id }: { readonly id: string }): ReactElement {
         short &&
         textOf(record.status) === 'approved' &&
         (textOf(record.purpose) === 'materialIssue' ||
+          textOf(record.purpose) === 'materialReceipt' ||
           Boolean(textOf(record.transitStatus)))
       }
       blocks={[
@@ -588,7 +597,8 @@ function EntryRecord({ id }: { readonly id: string }): ReactElement {
             leftColumn: (current: RecordPageContextValue) => (
               <EntryViewLeft page={current} source={links.source} />
             ),
-            headerPrintLabel: t('print.button'),
+            headerPrintLabel: t('stockScreens.entry.print'),
+            printPrimary: true,
             typeLabel: () =>
               `stockShort.titles.${textOf(bundle?.record.purpose) || 'materialReceipt'}`,
             stateActions: () => null,

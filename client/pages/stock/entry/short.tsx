@@ -1,6 +1,6 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Plus, Trash2, Truck, Warehouse } from 'lucide-react';
+import { Plus, Trash2, Truck, Warehouse, TriangleAlert } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -41,8 +41,8 @@ import {
   ShortTotals,
   type ShortNotice,
 } from '#components/short-form';
-import { useTrailingBlank } from '#components/short-form/use-trailing-blank';
 import { useLatest } from '#hooks/use-latest';
+import { useTrailingBlank } from '#components/short-form/use-trailing-blank';
 import { useListData } from '#hooks/use-list-data';
 
 import { NumberCell } from '../../accounting/invoices/number-cell.js';
@@ -71,6 +71,7 @@ import {
 } from './model.js';
 import { entryTypeFor, isTransit } from './short-model.js';
 import { TakeRequests } from './take-requests.js';
+import '../../catalogs/short-rows.css';
 import { useEntryContext, type RowContext } from './use-entry-context.js';
 
 /**
@@ -378,10 +379,18 @@ export function ShortEntryFields({
               key: row.key,
               tone: 'danger',
               slot: 'stock-short',
-              title: t('stockShort.short.title', {
-                item: itemName(row),
-                qty: amount(lacking),
-              }),
+              title: (
+                <>
+                  <TriangleAlert
+                    aria-hidden
+                    className='mr-1.5 inline size-4 align-[-2px]'
+                  />
+                  {t('stockShort.short.title', {
+                    item: itemName(row),
+                    qty: amount(lacking),
+                  })}
+                </>
+              ),
               text: rich
                 ? t('stockShort.short.other', {
                     warehouse: warehouses.name(rich.warehouse),
@@ -399,7 +408,12 @@ export function ShortEntryFields({
                         }))
                       }
                     >
-                      {t('stockShort.short.take', { qty: amount(here) })}
+                      {t(
+                        purpose === 'materialTransfer'
+                          ? 'stockShort.short.takeMove'
+                          : 'stockShort.short.take',
+                        { qty: amount(here) },
+                      )}
                     </NoticeButton>
                   ) : null}
                   {rich && here > 0 ? (
@@ -445,10 +459,15 @@ export function ShortEntryFields({
                         }))
                       }
                     >
-                      {t('stockShort.short.all', {
+                      {t(
+                        purpose === 'materialTransfer'
+                          ? 'stockShort.short.allMove'
+                          : 'stockShort.short.all',
+                        {
                         qty: amount(need),
                         warehouse: warehouses.name(whole.warehouse),
-                      })}
+                        },
+                      )}
                     </NoticeButton>
                   ) : null}
                 </>
@@ -883,7 +902,12 @@ export function ShortEntryFields({
       ? [
           column(
             'amount',
-            t('stockScreens.entry.lines.amount'),
+            t(
+              // What leaves the store is counted at cost, not sold.
+              purpose === 'materialIssue'
+                ? 'stockShort.costValue'
+                : 'stockScreens.entry.lines.amount',
+            ),
             'amount',
             SHORT_WIDTH.amount,
           ),
@@ -1051,11 +1075,6 @@ export function ShortEntryFields({
   const left = (
     <>
       {card}
-      {!receiving &&
-      onChange &&
-      (purpose === 'materialIssue' || purpose === 'materialTransfer') ? (
-        <TakeRequests purpose={purpose} draft={draft} onChange={commit} />
-      ) : null}
       <ShortFacts>
         {outgoing && source.data ? (
           <ShortFact
@@ -1098,7 +1117,7 @@ export function ShortEntryFields({
         {remarks ? (
           <ShortFact
             name='remarks'
-            label={t(remarks.title)}
+            label={t('stockShort.view.note')}
             htmlFor={fieldId(idPrefix, 'remarks')}
           >
             <input
@@ -1217,9 +1236,10 @@ export function ShortEntryFields({
               : values.fromWarehouse
           )
             ? {
-                id: (purpose === 'materialReceipt'
-                  ? values.toWarehouse
-                  : values.fromWarehouse)!,
+                id:
+                  purpose === 'materialReceipt'
+                    ? values.toWarehouse
+                    : values.fromWarehouse,
                 name: warehouses.name(
                   purpose === 'materialReceipt'
                     ? values.toWarehouse
@@ -1285,6 +1305,11 @@ export function ShortEntryFields({
         count={t('shortForms.frame.items', { count: picked.length })}
       >
         {scan}
+        {!receiving &&
+        onChange &&
+        (purpose === 'materialIssue' || purpose === 'materialTransfer') ? (
+          <TakeRequests purpose={purpose} draft={draft} onChange={commit} />
+        ) : null}
         {disposal && purpose === 'materialIssue' ? (
           <ExpiredLotsButton
             rows={items}
@@ -1312,6 +1337,31 @@ export function ShortEntryFields({
             rows={items.map((row) => ({ ...row, id: row.key }))}
             columns={columns}
             renderCell={renderCell}
+            cardSub={(row) => {
+              const found = byRow.get(row.key);
+              if (receiving || purpose === 'materialReceipt' || !found)
+                return null;
+              const size = factor(row);
+              const have = qtyText(round(found.onHand / size), language);
+              const short = round(found.shortBy / size);
+              return short > 0
+                ? {
+                    tone: 'danger',
+                    text: t('stockShort.cardShort', {
+                      have,
+                      qty: qtyText(short, language),
+                    }),
+                  }
+                : {
+                    text: t('stockShort.cardLeft', {
+                      have,
+                      qty: qtyText(
+                        round(found.onHand / size - numberOf(row.values.qty)),
+                        language,
+                      ),
+                    }),
+                  };
+            }}
             enterFlow={
               !receiving
                 ? {

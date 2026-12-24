@@ -4,11 +4,11 @@ import { CreditCard } from 'lucide-react';
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 
 import { AmountInput } from '#components/amount-input';
-import type { DocumentTypeDescription } from '#components/document-list';
 import { FormField } from '#components/overlay';
 
 import { useMoneyUnit } from '../../hooks/use-money-unit.js';
 import { formatAmount, type CatalogDraft } from './form-model.js';
+import { LIMITS, onlyLimit } from './customer-limit.js';
 import { Card } from './item-short.js';
 import { fieldId } from './noun.js';
 import {
@@ -25,20 +25,10 @@ const CUSTOMER: PartyShortSpec = {
   detailsField: 'customerDetails',
   contact: ['contactName', 'phone', 'email', 'address'],
   taxMatchesPath: 'sales/customers/taxMatches',
-  notesClass: '[&_textarea]:min-h-56!',
+  // Two lines where the form is one column (a tablet, a phone), so "Liên hệ" stays on the screen.
+  notesClass: '[&_textarea]:min-h-16! lg:[&_textarea]:min-h-56!',
   reminderClass: 'text-(--status-warning)',
 };
-
-const LIMITS = 'creditLimits';
-
-/**
- * The "Công nợ" card holds the credit limit only while that is all the limit's row has; a project that shows more of the row
- * gets the whole table under the left part, as every other table.
- */
-function onlyLimit(description: DocumentTypeDescription): boolean {
-  const line = description.lines.find((one) => one.key === LIMITS);
-  return line?.fields.length === 1 && line.fields[0].name === 'creditLimit';
-}
 
 export function CustomerShortForm(props: PartyShortFormProps): ReactElement {
   const card = onlyLimit(props.description);
@@ -61,17 +51,20 @@ export function CustomerShortForm(props: PartyShortFormProps): ReactElement {
   );
 }
 
-function CreditCardBox({
-  draft,
-  onChange,
-  error,
-  idPrefix,
-}: {
+interface CreditProps {
   readonly draft: CatalogDraft;
   readonly onChange: (draft: CatalogDraft) => void;
   readonly error: ReactNode;
   readonly idPrefix: string;
-}): ReactElement {
+}
+
+/** The credit limit as one box, writing the single row of `creditLimits`; the blank box says what the server would hold. */
+export function CreditInput({
+  draft,
+  onChange,
+  error,
+  idPrefix,
+}: CreditProps): ReactElement {
   const { t, i18n } = useTranslation();
   const unit = useMoneyUnit();
   const row = draft.lines[LIMITS]?.[0];
@@ -90,34 +83,41 @@ function CreditCardBox({
       },
     });
   return (
+    <div className='relative min-w-0'>
+      <AmountInput
+        id={id}
+        aria-invalid={Boolean(error) || undefined}
+        autoComplete='off'
+        className='pr-14 tabular-nums pointer-coarse:h-11'
+        // A stored zero is no limit, the same as nothing typed.
+        value={value !== '' && Number(value) === 0 ? '' : value}
+        placeholder={
+          inherited === undefined
+            ? ''
+            : inherited === null
+              ? t('sales.customerShort.noLimit')
+              : formatAmount(String(inherited), i18n.language)
+        }
+        onValue={(next) => set(String(next))}
+      />
+      <span className='pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted-foreground'>
+        {unit}
+      </span>
+    </div>
+  );
+}
+
+function CreditCardBox(props: CreditProps): ReactElement {
+  const { t } = useTranslation();
+  return (
     <Card icon={CreditCard} title={t('catalogs.lines.creditLimits')}>
       <FormField
-        id={id}
+        id={fieldId(props.idPrefix, 'creditLimit')}
         label={t('catalogs.fields.creditLimit')}
-        error={error}
+        error={props.error}
         markOptional={false}
       >
-        <div className='relative min-w-0'>
-          <AmountInput
-            id={id}
-            aria-invalid={Boolean(error) || undefined}
-            autoComplete='off'
-            className='pr-14 tabular-nums pointer-coarse:h-11'
-            // A stored zero is no limit, the same as nothing typed.
-            value={value !== '' && Number(value) === 0 ? '' : value}
-            placeholder={
-              inherited === undefined
-                ? ''
-                : inherited === null
-                  ? t('sales.customerShort.noLimit')
-                  : formatAmount(String(inherited), i18n.language)
-            }
-            onValue={(next) => set(String(next))}
-          />
-          <span className='pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted-foreground'>
-            {unit}
-          </span>
-        </div>
+        <CreditInput {...props} />
       </FormField>
     </Card>
   );

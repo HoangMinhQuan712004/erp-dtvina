@@ -566,7 +566,7 @@ export async function returnView(
   const usedBy: Row[] = await knex(PLE_TABLE)
     .where({ against_voucher_no: id, delinked: false })
     .whereNot('voucher_no', id)
-    .select('voucher_no');
+    .select('voucher_no', 'voucher_type');
   // The documents the credit was taken off, named by the locked cancel.
   const numbered: Row[] = usedBy.length
     ? await knex('doc_registry')
@@ -681,6 +681,9 @@ export async function returnView(
     ),
     creditUsed: usedBy.length > 0,
     creditUsedIn: [...new Set(usedIn)].join(', '),
+    creditUsedByPayment:
+      usedBy.length > 0 &&
+      usedBy.every((row) => row.voucher_type === 'paymentEntry'),
     closeOrders: approved ? await ordersToClose(tx, rows) : [],
   };
 }

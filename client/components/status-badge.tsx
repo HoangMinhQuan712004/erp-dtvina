@@ -1,6 +1,12 @@
-import type { ComponentProps, CSSProperties, ReactElement } from 'react';
+import {
+  useContext,
+  type ComponentProps,
+  type CSSProperties,
+  type ReactElement,
+} from 'react';
 import { cn } from 'cn';
 import type { DocumentStatus } from '#components/document-status';
+import { WaitingForContext } from '#components/status-waiting';
 import { Badge } from '#components/ui/badge';
 
 const tones = {
@@ -28,6 +34,7 @@ export function StatusBadge({
   dot = true,
   className,
   style,
+  children,
   ...props
 }: Omit<ComponentProps<typeof Badge>, 'variant'> & {
   readonly tone?: keyof typeof tones;
@@ -36,6 +43,7 @@ export function StatusBadge({
   /** The 6px dot before the text (default); a badge that is not a state of a record turns it off. */
   readonly dot?: boolean;
 }): ReactElement {
+  const waiting = useContext(WaitingForContext);
   return (
     <Badge
       {...props}
@@ -53,6 +61,8 @@ export function StatusBadge({
               '--badge-status-foreground': `var(--status-${status}-foreground)`,
             } as CSSProperties)
       }
-    />
+    >
+      {status === 'review' && waiting ? waiting : children}
+    </Badge>
   );
 }

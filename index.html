@@ -291,6 +291,14 @@
           var api = base.replace(/\/+$/, '');
           link.href = api + '/auth/get-session';
           document.head.appendChild(link);
+          /* The company name and logo, asked by the client at start-up (client/lib/brand-theme.ts takes this answer). Its
+             request sends no cookie and skips the HTTP cache, which a fetch preload cannot say, so the request itself is
+             made here and handed over. */
+          window.__erp2Brand = fetch(api + '/public/brand', {
+            cache: 'no-cache',
+            credentials: 'omit',
+          });
+          window.__erp2Brand.catch(function () {});
           /* Application change (perf-load, 2026-12-14): the requests every signed-in page makes once the session is
              known (permissions, accounting framework, assistant and inbox badges) waited one round trip each for the
              render that asks for them. A device that has signed in before (the sign-in page remembers the login name)
@@ -301,12 +309,21 @@
             !/\/login\/?$/.test(location.pathname)
           ) {
             /* Without Kế toán (an edition ceiling or the switch) its path answers 404: the features provider remembers the
-               last answer under erp2.features.accountingOff, so the framework is not asked for then. */
+               last answer under erp2.features.accountingOff: the framework is asked for only when that says it is on. */
+            /* The preferences are asked by the person's id: the one signed in last (the features provider keeps it). The
+               address only matches when it is the same person, so another's answer is never used. */
+            var last = localStorage.getItem('erp2.lastUserId');
             [
               '/authorization/permissions',
-              localStorage.getItem('erp2.features.accountingOff')
-                ? null
-                : '/accounting/financial/framework',
+              '/features',
+              '/work/badge',
+              last
+                ? '/users/me/preferences?expectedUserId=' +
+                  encodeURIComponent(last)
+                : null,
+              localStorage.getItem('erp2.features.accountingOff') === '0'
+                ? '/accounting/financial/framework'
+                : null,
               '/agents/conversationAttention',
               '/notificationInApp/messages/unreadCount',
             ].forEach(function (path) {

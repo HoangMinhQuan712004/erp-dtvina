@@ -30,11 +30,12 @@ export const salesCollect = {
   nothingOwedAhead:
     'The customer owes no invoice. The money is kept as paid ahead. To attach it to an order choose "Collect ahead by order".',
   prepayByOrder: 'Collect ahead by order',
-  listFoot: '{{shown}} of {{total}} receipts, drafts first',
   freesOrders:
     'Once collected, {{numbers}} waiting on the credit limit can be confirmed.',
   nothingOwed: 'The customer owes nothing and has no order to collect ahead.',
   nothingToRefund: 'The customer has no return to pay back.',
+  changedSince:
+    '{{numbers}} changed since this draft was saved: the receipt now follows what is still owed. Check the amount.',
   loadFailed: 'Could not load the figures. Try again.',
   payWhich: 'Collect',
   overdue: 'Overdue',
@@ -128,6 +129,7 @@ export const salesCollect = {
   tabOrders: 'Orders collected ahead',
   tabReturns: 'Return invoices paid back',
   required: {
+    referenceNo: 'The bank transaction number is still missing.',
     customer: 'Choose a customer.',
     source: 'Choose where the money goes.',
     amount: 'Enter the amount.',

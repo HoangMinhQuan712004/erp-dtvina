@@ -771,3 +771,44 @@ test('resolve: the path, the approvers of each step and where a rejection goes; 
     ).status,
   ).toBe(400);
 });
+
+test('the label of the send step follows the road of this document: nobody on it, "confirm"', async ({
+  app,
+  testApp,
+  database,
+}) => {
+  const w = await world(app, testApp, database);
+  await save(
+    w.admin,
+    graphOf(
+      'c',
+      {
+        id: 'c',
+        kind: 'condition',
+        join: 'cj',
+        rule: { kind: 'rules' },
+        branches: [
+          {
+            key: 'big',
+            active: true,
+            next: 's1',
+            when: [{ field: 'amount', op: 'gte', value: 100 }],
+          },
+          { key: 'rest', active: true, next: 'cj' },
+        ],
+      },
+      stepNode('s1', 'cj', w.ids.p1),
+      { id: 'cj', kind: 'join', of: 'c', next: 'end' },
+    ),
+  );
+  const label = async (amount: number) => {
+    const made = await api(w.as.maker, '/documents/A/records', {
+      values: { title: `road-${amount}`, amount },
+    });
+    const { id } = made.body.data as { id: string };
+    const seen = await api(w.as.maker, `/documents/A/records/${id}/process`);
+    return (seen.body.data as { submitLabel: string }).submitLabel;
+  };
+  expect(await label(10)).toBe('confirm');
+  expect(await label(150)).toBe('submit');
+});

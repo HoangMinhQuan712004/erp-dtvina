@@ -56,6 +56,7 @@ import {
   type PayForm,
   type PaymentDetail,
 } from './model.js';
+import { bankRefDate } from './model.js';
 import { OwedSearch, OwedSuppliers, type OwedRow } from './owed.js';
 import type { PayData } from './use-pay.js';
 
@@ -590,7 +591,8 @@ export function PayEditForm({
         <DatePicker
           id={idOf('referenceDate')}
           label={t('purchasingPay.referenceDate')}
-          value={form.referenceDate}
+          clearable={false}
+          value={bankRefDate(form)}
           onChange={(next) => set({ referenceDate: next })}
         />
       </Line>
@@ -842,14 +844,19 @@ export function PayEditForm({
       owed !== undefined && remaining !== undefined
         ? Math.max(0, owed - remaining)
         : 0;
+    // Money on the voucher that no invoice and no order carries: it is shown, so the foot adds up to what is paid.
+    const loose =
+      !invoiceIds.length && !orderIds.length ? toNumber(form.amount) : 0;
     const textFact = (
       name: 'referenceNo' | 'payeeName',
       hint: string,
+      required = false,
     ): ReactElement => (
       <ShortFact
         name={name}
         label={t(`purchasingPay.${name}`)}
         htmlFor={idOf(name)}
+        required={required}
         error={problems[name]}
       >
         <Input
@@ -957,16 +964,22 @@ export function PayEditForm({
                 textFact('payeeName', t('purchasingPay.typeName'))
               ) : source ? (
                 <>
-                  {textFact('referenceNo', t('purchasingPay.typeWhenSent'))}
+                  {textFact(
+                    'referenceNo',
+                    t('purchasingPay.typeWhenSent'),
+                    true,
+                  )}
                   <ShortFact
                     name='referenceDate'
                     label={t('purchasingPay.referenceDate')}
                     htmlFor={idOf('referenceDate')}
+                    required
                   >
                     <DatePicker
                       id={idOf('referenceDate')}
                       label={t('purchasingPay.referenceDate')}
-                      value={form.referenceDate}
+                      clearable={false}
+                      value={bankRefDate(form)}
                       onChange={(next) => set({ referenceDate: next })}
                     />
                   </ShortFact>
@@ -1150,6 +1163,13 @@ export function PayEditForm({
                   value: debt(orderSum),
                 }
               : null,
+            loose > 0
+              ? {
+                  key: 'loose',
+                  label: t('shortForms.pay.loose'),
+                  value: sourceMoney(loose),
+                }
+              : null,
             invoiceIds.length && creditSum
               ? {
                   key: 'credits',
@@ -1175,7 +1195,7 @@ export function PayEditForm({
             },
           ]}
           middle={
-            owed !== undefined && owed > 0 && remaining !== undefined ? (
+            !loose && owed !== undefined && owed > 0 && remaining !== undefined ? (
               <>
                 <span data-short-total-label data-row='owed'>
                   {t('shortForms.pay.progress', {

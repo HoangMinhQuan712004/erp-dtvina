@@ -9,6 +9,8 @@ import { useFeatureOff } from '#lib/features';
 
 import { formatAmount, type CatalogDraft } from '../catalogs/form-model.js';
 
+import { useRouteCan } from '../../routing/document-view-access.js';
+
 export interface PurchaseDefaults {
   readonly companyCurrency: string;
   readonly roundingMethod: string;
@@ -166,3 +168,11 @@ export function useDraftCommit(
     },
   };
 }
+
+const DEBT_REPORTS = {
+  resource: { type: 'settings', id: 'purchasing.reports' },
+  action: 'view',
+} as const;
+
+/** Whether this session may read what is owed to suppliers: without it a screen does not ask. */
+export const useSeesDebts = (): boolean => useRouteCan(DEBT_REPORTS).can;

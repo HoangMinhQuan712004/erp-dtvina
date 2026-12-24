@@ -36,7 +36,7 @@ import { ReturnSourceLink } from '../return/notice.js';
 import { DELIVERY_PATH, ORDER_PATH } from '../selling/config.js';
 import { useCreditStatus } from '../selling/credit-status.js';
 import { documentTax } from '../selling/document-tax.js';
-import { CustomerDebt } from '../selling/view-bits.js';
+import { CustomerDebt, PartySub } from '../selling/view-bits.js';
 import { ReturnMade } from './return-made.js';
 import { daysSince } from '../selling/days.js';
 import { useSalesDefaults } from '../selling/defaults.js';
@@ -84,13 +84,19 @@ export function InvoiceViewLeft({
           party?.name ??
           (refName(page, 'customer', customerId) || textOf(record.customerName))
         }
+        to={party ? `/sales/customers/${encodeURIComponent(customerId)}` : undefined}
         // A return says what is left to pay once it is counted, in place of the tax code.
         sub={
-          record.isReturn === true && credit
-            ? t('shortForms.view.stillOwes', { amount: money(credit.owed) })
-            : partyLine(party, (taxId) =>
+          record.isReturn === true && credit ? (
+            t('shortForms.view.stillOwes', { amount: money(credit.owed) })
+          ) : (
+            <PartySub
+              wide={partyLine(party, (taxId) =>
                 t('shortForms.frame.taxLine', { taxId }),
-              )
+              )}
+              credit={credit}
+            />
+          )
         }
       >
         {credit && record.isReturn !== true ? (
@@ -130,7 +136,7 @@ export function InvoiceViewLeft({
         </ViewFact>
         <ViewFact label={t('shortForms.view.email')} secondary>
           {textOf(record.contactEmail) ? (
-            <span className='block min-w-0 truncate' title={textOf(record.contactEmail)}>
+            <span className='block min-w-0 [overflow-wrap:anywhere]' title={textOf(record.contactEmail)}>
               {textOf(record.contactEmail)}
             </span>
           ) : null}
@@ -154,7 +160,8 @@ export function InvoiceViewLeft({
         <ViewFact label={t('shortForms.view.project')} secondary>
           {refName(page, 'project', record.project)}
         </ViewFact>
-        <ShortMore />
+        <ShortMore
+          title={t('shortForms.view.infoInvoice')} />
       </ShortFacts>
       <RecordPeopleGroup />
     </>
@@ -199,6 +206,7 @@ export function InvoiceViewMain({
       link: {
         text: order.number ?? '',
         to: `${ORDER_PATH}/${encodeURIComponent(order.id)}`,
+        short: 1,
       },
       title: t('shortForms.view.ordered'),
       percent: 100,

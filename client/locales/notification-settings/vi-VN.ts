@@ -112,7 +112,7 @@ const notificationSettings = {
     edit: 'Sửa nội dung',
     save: 'Lưu',
     saved: 'Đã lưu nội dung',
-    cancel: 'Huỷ',
+    cancel: 'Thôi',
     reset: 'Về mặc định',
     resetTitle: 'Dùng lại câu mặc định?',
     resetDescription: 'Câu đã sửa bị xoá và câu này được gửi lại:',
@@ -224,6 +224,7 @@ const notificationSettings = {
     configNote:
       'Máy chủ gửi thư, khoá push và người gửi nằm trong tệp cấu hình của máy chủ, không chỉnh ở trang này.',
   },
+  invitationCategory: 'Tài khoản',
   pushReminder: {
     send: 'Gửi lời nhắc',
     done: 'Đã nhắc hôm nay',
@@ -316,7 +317,7 @@ const notificationSettings = {
     description: 'Lần gửi qua {{channel}} được xếp hàng lại.',
     reason: 'Lý do (không bắt buộc)',
     reasonHint: 'Được ghi vào nhật ký.',
-    cancel: 'Huỷ',
+    cancel: 'Thôi',
     confirm: 'Gửi lại',
     done: 'Đã xếp hàng gửi lại',
     notRetryable:

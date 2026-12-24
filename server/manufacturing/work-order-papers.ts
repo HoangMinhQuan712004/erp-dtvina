@@ -9,6 +9,101 @@ import { pendingTransferRows, returnableRows } from './material-issue.js';
 import { readManufacturingSettings } from './settings.js';
 import { deliveryDateOf, shortOf } from './work-order-needs.js';
 
+/** What each material of an order still needs and what the store has for it. */
+function materialsOf(
+  order: {
+    readonly head: Record<string, unknown>;
+    readonly items: readonly Record<string, unknown>[];
+  },
+  parts: Awaited<ReturnType<typeof usableParts>>,
+  needBy: Parameters<typeof figuresOf>[1],
+): MaterialView[] {
+  const own = new Set([String(order.head.id)]);
+  return order.items
+    .filter((row) => row.includeItemInManufacturing !== false)
+    .map((row) => {
+      const warehouse =
+        text(row.sourceWarehouseId) ?? text(order.head.sourceWarehouseId);
+      const required = numberOf(row.requiredStockQty);
+      const transferred = numberOf(row.transferredQty);
+      const pending = Math.max(roundTo(required - transferred, 9), 0);
+      const figures = figuresOf(
+        partsFor(parts, {
+          item: String(row.itemId),
+          warehouse,
+          exclude: own,
+        }),
+        needBy,
+      );
+      return {
+        id: String(row.id),
+        itemId: String(row.itemId),
+        itemName: text(row.itemName),
+        uomId: text(row.stockUomId) ?? text(row.uomId),
+        required,
+        transferred,
+        consumed: numberOf(row.consumedQty),
+        returned: numberOf(row.returnedQty),
+        pending,
+        sourceWarehouseId: warehouse,
+        onHand: figures.onHand,
+        usable: figures.usable,
+        late: figures.late,
+        lateDate: figures.lateDate,
+        short: shortOf(pending, figures.usable),
+      };
+    });
+}
+
+/**
+ * The materials of several open orders, for a board: two reads of the orders and one of the store, whatever their number.
+ * The sales day is read only for an order with no date of its own.
+ */
+export async function materialsOfOrders(
+  tx: DatabaseConnection,
+  orderIds: readonly string[],
+): Promise<Map<string, MaterialView[]>> {
+  const out = new Map<string, MaterialView[]>();
+  if (!orderIds.length) return out;
+  const heads = await tx.query
+    .selectFrom('workOrders')
+    .selectAll()
+    .where('id', 'in', [...orderIds])
+    .execute<Record<string, unknown>>();
+  const items = await tx.query
+    .selectFrom('workOrderItems')
+    .selectAll()
+    .where('documentId', 'in', [...orderIds])
+    .orderBy('sort')
+    .execute<Record<string, unknown>>();
+  const parts = await usableParts(tx, [
+    ...new Set(items.map((row) => String(row.itemId))),
+  ]);
+  for (const head of heads) {
+    const id = String(head.id);
+    const salesOrderId = text(head.salesOrderId);
+    const needBy =
+      dateText(head.plannedStartDate) ??
+      dateText(head.expectedEndDate) ??
+      (salesOrderId
+        ? await deliveryDateOf(
+            tx,
+            salesOrderId,
+            text(head.salesOrderLineId) ?? undefined,
+          )
+        : null);
+    out.set(
+      id,
+      materialsOf(
+        { head, items: items.filter((row) => String(row.documentId) === id) },
+        parts,
+        needBy,
+      ),
+    );
+  }
+  return out;
+}
+
 /**
  * What the overview of a work order shows and what a paper starts with (docs/design/san-xuat-fields/dot-5-nhap-thanh-pham.md): read from
  * the order and the stock bins, nothing written. The materials carry what each needs, what was issued, used and returned, the stock where
@@ -43,7 +138,6 @@ export async function overviewOf(
   const parts = await usableParts(tx, [
     ...new Set(order.items.map((row) => String(row.itemId))),
   ]);
-  const own = new Set([orderId]);
   const start = dateText(order.head.plannedStartDate);
   const end = dateText(order.head.expectedEndDate);
   const salesOrderId = text(order.head.salesOrderId);
@@ -55,40 +149,7 @@ export async function overviewOf(
       )
     : null;
   const needBy = start ?? end ?? salesDay;
-  const materials: MaterialView[] = order.items
-    .filter((row) => row.includeItemInManufacturing !== false)
-    .map((row) => {
-      const warehouse =
-        text(row.sourceWarehouseId) ?? text(order.head.sourceWarehouseId);
-      const required = numberOf(row.requiredStockQty);
-      const transferred = numberOf(row.transferredQty);
-      const pending = Math.max(roundTo(required - transferred, 9), 0);
-      const figures = figuresOf(
-        partsFor(parts, {
-          item: String(row.itemId),
-          warehouse,
-          exclude: own,
-        }),
-        needBy,
-      );
-      return {
-        id: String(row.id),
-        itemId: String(row.itemId),
-        itemName: text(row.itemName),
-        uomId: text(row.stockUomId) ?? text(row.uomId),
-        required,
-        transferred,
-        consumed: numberOf(row.consumedQty),
-        returned: numberOf(row.returnedQty),
-        pending,
-        sourceWarehouseId: warehouse,
-        onHand: figures.onHand,
-        usable: figures.usable,
-        late: figures.late,
-        lateDate: figures.lateDate,
-        short: shortOf(pending, figures.usable),
-      };
-    });
+  const materials = materialsOf(order, parts, needBy);
   const qty = numberOf(order.head.qty);
   const made = numberOf(order.head.producedQty);
   return {
@@ -100,7 +161,8 @@ export async function overviewOf(
     wipWarehouseId: text(order.head.wipWarehouseId),
     fgWarehouseId: text(order.head.fgWarehouseId),
     // Whether the consumption paper is in use ("Tiêu hao nguyên liệu"): the order's "Tạo" offers it only then.
-    materialConsumption: (await readManufacturingSettings(tx)).materialConsumption,
+    materialConsumption: (await readManufacturingSettings(tx))
+      .materialConsumption,
     needBy,
     // "theo đơn": the expected end is still the delivery date of the sales order.
     expectedEndFromOrder: !!end && end === salesDay,
@@ -113,7 +175,7 @@ export async function overviewOf(
 export async function paperDefaults(
   tx: DatabaseConnection,
   orderId: string,
-  kind: 'transfer' | 'additional' | 'return' | 'entry',
+  kind: 'transfer' | 'additional' | 'return' | 'consumption' | 'entry',
   qty?: number,
 ): Promise<Record<string, unknown>> {
   const order = await readOrder(tx, orderId);
@@ -138,16 +200,53 @@ export async function paperDefaults(
       },
       rows: [],
     };
-  if (kind === 'return')
+  if (kind === 'return') {
+    const rows = await returnableRows(tx, orderId);
+    // One store for the whole paper when every line goes back to the same one.
+    const stores = new Set(rows.map((row) => text(row.targetWarehouseId)));
     return {
       values: {
         workOrderId: orderId,
         isReturn: true,
         fromWarehouseId: wip,
-        toWarehouseId: source,
+        toWarehouseId: stores.size === 1 ? [...stores][0] : null,
       },
-      rows: await returnableRows(tx, orderId),
+      rows,
     };
+  }
+  if (kind === 'consumption') {
+    // What the order still holds in the workshop; an order that takes straight from the store, what it still needs.
+    const direct = !!order.head.skipTransfer;
+    return {
+      values: {
+        workOrderId: orderId,
+        fromWarehouseId: direct ? source : wip,
+      },
+      rows: direct
+        ? order.items.flatMap((item) => {
+            const need = roundTo(
+              numberOf(item.requiredStockQty) - numberOf(item.consumedQty),
+              9,
+            );
+            return need > 0
+              ? [
+                  {
+                    itemId: item.itemId,
+                    itemName: item.itemName,
+                    qty: need,
+                    uomId: item.stockUomId,
+                    workOrderItemId: item.id,
+                    sourceWarehouseId: text(item.sourceWarehouseId) ?? source,
+                  },
+                ]
+              : [];
+          })
+        : (await returnableRows(tx, orderId)).map((row) => ({
+            ...row,
+            targetWarehouseId: undefined,
+          })),
+    };
+  }
   const left = Math.max(
     roundTo(
       numberOf(order.head.qty) -

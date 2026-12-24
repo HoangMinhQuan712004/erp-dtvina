@@ -98,7 +98,7 @@ export interface RecordComment {
 
 /** What a person picker tied to one record answers: who may be chosen, and whether some matches were left out. */
 export interface PersonSuggestions {
-  readonly people: { id: string; name: string }[];
+  readonly people: { id: string; name: string; detail?: string }[];
   readonly hiddenMatches: boolean;
 }
 
@@ -181,6 +181,15 @@ export interface RecordCommentDependencies {
   readonly files: () => CommentFileService;
   /** Says a record's comments changed, after the commit, so open pages read them again. */
   readonly changed?: (type: string, recordId: string) => void;
+}
+
+/** The text of a stored role title; nothing for a translation key. */
+function plainTitle(title: unknown): string | undefined {
+  if (typeof title !== 'string') return undefined;
+  if (title.startsWith('{')) return undefined;
+  if (!title.startsWith('"')) return title || undefined;
+  const parsed: unknown = JSON.parse(title);
+  return typeof parsed === 'string' && parsed ? parsed : undefined;
 }
 
 export class RecordCommentService {
@@ -761,7 +770,69 @@ export class RecordCommentService {
     search: string,
   ): Promise<PersonSuggestions> {
     await this.deps.documents().get(caller, type, recordId);
-    return this.scan(search, (id) => this.mayView(id, type, recordId));
+    const found = await this.scan(search, (id) =>
+      this.mayView(id, type, recordId),
+    );
+    return { ...found, people: await this.withDetails(found.people) };
+  }
+
+  /** The department and the roles of each person suggested, so two of one name are told apart. */
+  private async withDetails(
+    people: PersonSuggestions['people'],
+  ): Promise<PersonSuggestions['people']> {
+    if (!people.length) return people;
+    const ids = people.map((person) => person.id);
+    const query = this.deps.database.connection().query;
+    const [memberships, assignments] = await Promise.all([
+      query
+        .selectFrom('orgMemberships')
+        .select(['userId', 'unitId', 'isPrimary'])
+        .where('userId', 'in', ids)
+        .execute<{ userId: string; unitId: string; isPrimary: unknown }>(),
+      query
+        .selectFrom('authorizationPermissionSetAssignments')
+        .select(['subjectId', 'permissionSetKey'])
+        .where('subjectType', '=', 'user')
+        .where('subjectId', 'in', ids)
+        .execute<{ subjectId: string; permissionSetKey: string }>(),
+    ]);
+    const unitIds = [...new Set(memberships.map((row) => row.unitId))];
+    const keys = [...new Set(assignments.map((row) => row.permissionSetKey))];
+    const [units, sets] = await Promise.all([
+      unitIds.length
+        ? query
+            .selectFrom('orgUnits')
+            .select(['id', 'title'])
+            .where('id', 'in', unitIds)
+            .execute<{ id: string; title: string }>()
+        : [],
+      keys.length
+        ? query
+            .selectFrom('authorizationPermissionSets')
+            .select(['key', 'title'])
+            .where('key', 'in', keys)
+            .execute<{ key: string; title: unknown }>()
+        : [],
+    ]);
+    const unitTitles = new Map(units.map((unit) => [unit.id, unit.title]));
+    // A role somebody named is plain text; the built-in ones are translation keys and say nothing about a person.
+    const roleTitles = new Map(
+      sets.map((set) => [set.key, plainTitle(set.title)]),
+    );
+    return people.map((person) => {
+      const unit = memberships
+        .filter((row) => row.userId === person.id)
+        .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary))[0];
+      const detail = [
+        unit ? unitTitles.get(unit.unitId) : undefined,
+        ...assignments
+          .filter((row) => row.subjectId === person.id)
+          .map((row) => roleTitles.get(row.permissionSetKey)),
+      ]
+        .filter(Boolean)
+        .join(', ');
+      return detail ? { ...person, detail } : person;
+    });
   }
 
   /**

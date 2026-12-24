@@ -1466,7 +1466,7 @@ export function SalesReturnForm({
                         ? 'sales.returns.money.reduction'
                         : 'sales.returns.money.goods',
                     ),
-                    value: goods ? `−${figure(goods)}` : figure(0),
+                    value: `${figure(goods)} đ`,
                   }
                 : {
                     key: 'left',

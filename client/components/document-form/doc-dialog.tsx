@@ -8,13 +8,15 @@ import { Button } from '#components/ui/button';
 import { DialogTitle } from '#components/ui/dialog';
 import { Kbd } from '#components/ui/kbd';
 
-/** The three sizes of a document dialog: a confirmation, a form of up to six fields, a picker with a table. */
-export type DocDialogSize = 'sm' | 'md' | 'lg';
+/** The sizes of a document dialog: a confirmation, a form of up to six fields, a picker with a table, an order's lines. */
+export type DocDialogSize = 'sm' | 'md' | 'lg' | 'xl';
 
 const WIDTH: Record<DocDialogSize, string> = {
   sm: 'sm:max-w-[24rem]',
   md: 'sm:max-w-[32rem]',
   lg: 'sm:max-w-[44rem]',
+  // A table of lines with a picture in each.
+  xl: 'sm:max-w-[56rem]',
 };
 
 /**
@@ -92,25 +94,31 @@ export function DocDialog({
       footer={
         <div
           data-slot='doc-dialog-foot'
-          className='flex items-center gap-3 border-t px-4 py-3 sm:px-(--overlay-pad)'
+          className='flex items-center gap-3 border-t px-4 py-3 max-sm:flex-wrap sm:px-(--overlay-pad)'
         >
-          <div className='min-w-0 flex-1 text-[12.5px] leading-4 text-muted-foreground'>
+          <div
+            className={cn(
+              'min-w-0 flex-1 text-[12.5px] leading-4 text-muted-foreground max-sm:basis-full',
+              // On a phone the two buttons share the whole width, the note above them.
+              !note && 'max-sm:hidden',
+            )}
+          >
             {note}
           </div>
           <Button
             type='button'
             variant='ghost'
-            className='pointer-coarse:h-11'
+            className='max-sm:flex-1 max-sm:border-border pointer-coarse:h-11'
             disabled={busy}
             onClick={onClose}
           >
             {cancelLabel ?? t('doc.dialog.cancel')}
-            <Kbd className='pointer-coarse:hidden'>Esc</Kbd>
+            <Kbd className='max-sm:hidden pointer-coarse:hidden'>Esc</Kbd>
           </Button>
           <Button
             type='button'
             variant={primary.destructive ? 'destructive' : 'default'}
-            className='pointer-coarse:h-11'
+            className='max-sm:flex-1 pointer-coarse:h-11'
             disabled={primary.disabled || busy}
             onClick={primary.onSelect}
           >

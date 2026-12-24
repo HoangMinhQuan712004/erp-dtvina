@@ -273,7 +273,6 @@ describe('UnitOverview', () => {
     expect([...figures.children].map((figure) => figure.textContent)).toEqual([
       '120People in the branch',
       '14Units below (3 levels deep, 1 archived)',
-      '2Steps sending work here',
     ]);
   });
 
@@ -327,10 +326,8 @@ describe('UnitOverview', () => {
         children: { total: 0, items: [] },
       }),
     );
-    const figures = screen.getByLabelText('Figures of the branch');
-    expect([...figures.children].map((figure) => figure.textContent)).toEqual([
-      '2Steps sending work here',
-    ]);
+    // Nothing below and no secondary member: no figure has anything to say, so no strip.
+    expect(screen.queryByLabelText('Figures of the branch')).toBeNull();
     await user.click(within(issueLines()[0]!).getAllByRole('button')[0]!);
     expect(onGo).toHaveBeenCalledWith({
       tab: 'members',
@@ -362,8 +359,8 @@ describe('UnitOverview', () => {
     const lines = await within(members).findAllByRole('listitem');
     // The avatar's initials, the name, the seat or state, then the job title, on every line.
     expect(lines.map((line) => line.textContent)).toEqual([
-      'PHead PersonHeadHead Person title',
-      '1Deputy 1DeputyDeputy 1 title',
+      'HPHead PersonHeadHead Person title',
+      'D1Deputy 1DeputyDeputy 1 title',
       'LLanDisabledLan title',
       'MMinhMinh title',
     ]);
@@ -404,11 +401,8 @@ describe('UnitOverview', () => {
     });
     await user.click(within(lead).getByRole('button', { name: 'Head Person' }));
     expect(onPerson).toHaveBeenCalledWith('h');
-    // How work comes in is its own section, "Change" opening its tab.
-    const intake = screen.getByRole('region', { name: 'Work intake' });
-    expect(within(intake).getByText('2 steps send work here')).toBeTruthy();
-    await user.click(within(intake).getByRole('button', { name: 'Change' }));
-    expect(onGo).toHaveBeenLastCalledWith({ open: 'work' });
+    // Work is received by a role: the unit's overview says nothing of it (lượt D-3).
+    expect(screen.queryByRole('region', { name: 'Work intake' })).toBeNull();
   });
 
   it('shows the direct members of a unit with units below as faces', async () => {

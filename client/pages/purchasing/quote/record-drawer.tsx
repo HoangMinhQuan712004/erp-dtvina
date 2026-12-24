@@ -1,3 +1,4 @@
+import { useFeatureOff } from '#lib/features';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ShoppingBasket, TextQuote } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
@@ -37,6 +38,7 @@ import { QuotationChip } from './status.js';
 const SAID = new Set(['expired', 'noPrice', 'nothingLeft']);
 
 function QuotationRecord({ id }: { readonly id: string }): ReactElement {
+  const shortEntry = useFeatureOff('fullEntry');
   const { t } = useTranslation();
   const search = usePageSearch();
   const listTo = `${QUOTATION_PATH}${withoutRecordTab(search)}`;
@@ -183,7 +185,9 @@ function QuotationRecord({ id }: { readonly id: string }): ReactElement {
         tabs={[
           {
             value: 'info',
-            label: t('purchasingScreens.lines'),
+            label: shortEntry
+              ? t('shortForms.view.goodsQuoted')
+              : t('purchasingScreens.lines'),
             count: (bundle?.record.lines as { items?: unknown[] } | undefined)
               ?.items?.length,
             fields: [

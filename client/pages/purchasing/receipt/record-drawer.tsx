@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   type ReactElement,
+  useContext,
 } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 
@@ -34,6 +35,7 @@ import { usePageSearch } from '#hooks/use-page-search';
 import { settleSubmission } from '#hooks/use-submissions';
 import { MachineCards } from './machine-cards.js';
 import { ReceiptStrip } from '../view/receipt-strip.js';
+import { ViewSlotsContext } from '#components/short-form/view-slots';
 import { dayText } from '#lib/day-text';
 import { useFeatureOff } from '#lib/features';
 import { PurchaseViewLeft, PurchaseViewMain } from '../view/purchase-view.js';
@@ -318,6 +320,20 @@ function InfoTab({
   );
 }
 
+/**
+ * The strip of the equipment tab. A phone hoists the strip over the tabs and the goods tab, kept mounted, already sends it
+ * there: a second one would stand under the first.
+ */
+function DeskStrip({
+  page,
+}: {
+  readonly page: RecordPageContextValue;
+}): ReactElement | null {
+  return useContext(ViewSlotsContext)?.steps ? null : (
+    <ReceiptStrip page={page} />
+  );
+}
+
 function BundleReport({
   bundle,
   onBundle,
@@ -330,6 +346,7 @@ function BundleReport({
 }
 
 function ReceiptRecord({ id }: { readonly id: string }): ReactElement {
+  const shortEntry = useFeatureOff('fullEntry');
   const returnsOf = useReturnsOf(id);
   // The right the server asks of a correction after approval.
   const maySubmit = useDocumentCan(RECEIPT_KEY, 'submit').can;
@@ -521,7 +538,7 @@ function ReceiptRecord({ id }: { readonly id: string }): ReactElement {
         tabs={[
           {
             value: 'info',
-            label: viewing
+            label: viewing || shortEntry
               ? t('shortForms.purchaseView.goodsIn')
               : t('purchasingScreens.lines'),
             count:
@@ -557,7 +574,7 @@ function ReceiptRecord({ id }: { readonly id: string }): ReactElement {
             count: machines || undefined,
             content: (page) => (
               <div className='grid content-start gap-3 pt-4'>
-                <ReceiptStrip page={page} />
+                <DeskStrip page={page} />
                 <MachineCards receiptId={id} />
               </div>
             ),

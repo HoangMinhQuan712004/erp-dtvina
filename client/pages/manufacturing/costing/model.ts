@@ -68,8 +68,14 @@ export interface CostBooks {
   readonly to: string;
   readonly costCenterName: string | null;
   readonly cards: readonly CostCard[];
-  readonly capacity: { readonly hours: number; readonly normalHours: number } | null;
-  readonly accounts: readonly { readonly number: string; readonly name: string }[];
+  readonly capacity: {
+    readonly hours: number;
+    readonly normalHours: number;
+  } | null;
+  readonly accounts: readonly {
+    readonly number: string;
+    readonly name: string;
+  }[];
 }
 
 export interface LedgerLine {

@@ -58,6 +58,29 @@ export function takesRuns(record: Row): boolean {
   );
 }
 
+/** A run is open or paused: a phone shows the clock and its two buttons. */
+export function inRun(record: Row): boolean {
+  return (
+    takesRuns(record) &&
+    (openLog(record) !== undefined || record.isPaused === true)
+  );
+}
+
+/** Everything the card is for has been written. */
+export function allMade(record: Row): boolean {
+  return leftOf(record) <= 0 && Number(record.totalCompletedQty ?? 0) > 0;
+}
+
+/** What the head of a card not yet confirmed says, from the work written on it. */
+export function workState(
+  record: Row,
+): 'notStarted' | 'running' | 'paused' | 'done' {
+  if (openLog(record)) return 'running';
+  if (record.isPaused === true) return 'paused';
+  if (logsOf(record).length === 0) return 'notStarted';
+  return allMade(record) ? 'done' : 'running';
+}
+
 /** What is left to make on the card: what it is for, less what was made and what is already counted as loss. */
 export function leftOf(record: Row): number {
   const left =

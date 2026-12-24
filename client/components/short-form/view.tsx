@@ -3,12 +3,14 @@
  * record opens on. `RecordPage` with `shortView` draws the head and the two columns; a page fills them with these and with the
  * blocks of the entry frame (`ShortParty`, `ShortCredit`, `ShortFacts`, `ShortTable`, `ShortTotals`).
  */
-import { type ReactElement, type ReactNode } from 'react';
+import { useContext, type ReactElement, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
 import { cn } from 'cn';
 
 import './short-view.css';
 import { ShortFact } from './left.js';
+import { ViewSlotsContext } from './view-slots.js';
 
 /** One read fact. With no value, faded words say why (never a dash). */
 export function ViewFact({
@@ -53,6 +55,8 @@ export interface ViewStep {
     readonly text: ReactNode;
     readonly to?: string;
     readonly tone?: 'danger' | 'plain';
+    /** What a phone says instead of a long document number ("1"), on the name's row. */
+    readonly short?: ReactNode;
   };
   readonly title: ReactNode;
   readonly aside?: ReactNode;
@@ -60,6 +64,13 @@ export interface ViewStep {
   readonly percent: number;
   readonly tone: ViewTone;
 }
+
+/** A phone has no room for a document's number beside the step's name: it says how many there are. */
+const shortOf = (link: NonNullable<ViewStep['link']>): ReactNode =>
+  link.short ??
+  (typeof link.text === 'string' && /^\p{Lu}{2,}[-/]\S*\d/u.test(link.text)
+    ? 1
+    : undefined);
 
 const toneOfPercent = (percent: number): ViewTone =>
   percent >= 100 ? 'done' : percent > 0 ? 'part' : 'none';
@@ -119,11 +130,19 @@ export function ViewProgress({
   readonly steps: readonly ViewStep[];
   readonly label: string;
 }): ReactElement | null {
-  if (!steps.length) return null;
-  return (
+  const view = useContext(ViewSlotsContext);
+  const slot = view?.steps;
+  if (!steps.length || view?.quiet) return null;
+  // The first step not finished is the one being worked on.
+  const current = steps.find((step) => step.tone !== 'done')?.key;
+  const strip = (
     <ol data-short-progress aria-label={label}>
       {steps.map((step) => (
-        <li key={step.key} data-step={step.key}>
+        <li
+          key={step.key}
+          data-step={step.key}
+          data-current={step.key === current || undefined}
+        >
           <span data-view-step-head>
             <span data-view-step-name>
               {step.icon}
@@ -132,7 +151,14 @@ export function ViewProgress({
             {step.link ? (
               step.link.to ? (
                 <Link to={step.link.to} data-view-step-link>
-                  {step.link.text}
+                  {shortOf(step.link) === undefined ? (
+                    step.link.text
+                  ) : (
+                    <>
+                      <span data-view-wide>{step.link.text}</span>
+                      <span data-view-narrow>{shortOf(step.link)}</span>
+                    </>
+                  )}
                 </Link>
               ) : (
                 <span data-view-step-link data-tone={step.link.tone}>
@@ -150,6 +176,7 @@ export function ViewProgress({
       ))}
     </ol>
   );
+  return slot ? createPortal(strip, slot) : strip;
 }
 
 /** A cell of a line: what was done, what is left, and the bar ("6.000  còn 4.000"). */
@@ -158,7 +185,10 @@ export function ViewDone({
   left,
   percent,
   className,
+  word,
 }: {
+  /** What the figure is, said only on a phone card, which has no column heading ("đã nhận 0"). */
+  readonly word?: string;
   readonly done: ReactNode;
   readonly left: ReactNode;
   readonly percent: number;
@@ -168,7 +198,10 @@ export function ViewDone({
   return (
     <span data-view-done data-tone={tone} className={cn(className)}>
       <span>
-        <span>{done}</span>
+        <span>
+          {word ? <span data-view-card-word>{word} </span> : null}
+          {done}
+        </span>
         <b>{left}</b>
       </span>
       <ViewBar percent={percent} tone={tone} />

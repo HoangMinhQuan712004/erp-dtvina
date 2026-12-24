@@ -47,11 +47,11 @@ export function transferRules(): DocumentRules {
         (flag(head.isReturn)
           ? text(order.head.wipWarehouseId)
           : text(order.head.sourceWarehouseId));
+      // A return goes back line by line to where each was taken from (`fillTransfer`), so the head stays empty
+      // unless somebody names one store.
       values.toWarehouseId ??=
         text(head.toWarehouseId) ??
-        (flag(head.isReturn)
-          ? text(order.head.sourceWarehouseId)
-          : text(order.head.wipWarehouseId));
+        (flag(head.isReturn) ? null : text(order.head.wipWarehouseId));
       head.fromWarehouseId = values.fromWarehouseId;
       head.toWarehouseId = values.toWarehouseId;
       if (rows) await fillTransfer(tx, head, rows);

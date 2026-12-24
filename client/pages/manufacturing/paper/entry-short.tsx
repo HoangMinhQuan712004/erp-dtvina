@@ -5,8 +5,14 @@
  */
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Plus, Trash2 } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { Plus, Trash2, Warehouse } from 'lucide-react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 
 import { DatePicker } from '#components/date-picker';
 import {
@@ -46,8 +52,8 @@ import { useRecordReader } from '../../purchasing/shared-hooks.js';
 import { BatchCell } from '../../stock/batch-cell.js';
 import { useCatalogRows } from '../../stock/catalog-rows.js';
 import { useBatchTracked } from '../../stock/use-batch-tracked.js';
-import { useNoMoney } from '../price-group.js';
-import { ItemPicture } from '../short/parts.js';
+import { WarehouseRow } from '../../stock/entry/short.js';
+import { MadeHead } from '../short/parts.js';
 import type { PaperFieldsProps } from './fields.js';
 import { followHeadWarehouse } from './model.js';
 
@@ -73,7 +79,10 @@ export function EntryShortForm({
   const uoms = useCatalogRows('uom');
   const noStock = useFeatureOff('stock');
   const expiryOff = useFeatureOff('batchExpiry');
-  const noMoney = useNoMoney(description, 'totalAmount');
+  // The extra costs are the stock's own valuation, not the books': they follow the price group alone, as the view does.
+  const noCosts =
+    description !== undefined &&
+    !description.fields.some((field) => field.name === 'totalAmount');
   const values = draft.values;
   const rows = draft.lines.items ?? [];
   const costs = draft.lines.costs ?? [];
@@ -90,11 +99,14 @@ export function EntryShortForm({
   const spoiled = numberOf(values.processLossQty);
   const good = Math.max(Math.round((made - spoiled) * 1e6) / 1e6, 0);
   const planned = numberOf(order?.qty);
-  const already = numberOf(order?.producedQty) + numberOf(order?.processLossQty);
+  const already =
+    numberOf(order?.producedQty) + numberOf(order?.processLossQty);
   const left = Math.max(planned - already, 0);
   const total = already + made;
   const lot = useBatchTracked([itemId]).has(itemId);
-  const batchItems = useBatchTracked(rows.map((row) => row.values.itemId ?? ''));
+  const batchItems = useBatchTracked(
+    rows.map((row) => row.values.itemId ?? ''),
+  );
 
   const nowRef = useRef<CatalogDraft>(draft);
   useEffect(() => {
@@ -107,7 +119,10 @@ export function EntryShortForm({
   };
   const set = (patch: Record<string, string>): void =>
     commit((held) => ({ ...held, values: { ...held.values, ...patch } }));
-  const setTable = (table: 'items' | 'costs', next: readonly LineDraft[]): void =>
+  const setTable = (
+    table: 'items' | 'costs',
+    next: readonly LineDraft[],
+  ): void =>
     commit((held) => ({ ...held, lines: { ...held.lines, [table]: next } }));
   const patch = (
     table: 'items' | 'costs',
@@ -124,7 +139,9 @@ export function EntryShortForm({
     );
 
   // What the BOM asks for this many, by item; the lines follow it until one is touched.
-  const [standard, setStandard] = useState<Readonly<Record<string, number>>>({});
+  const [standard, setStandard] = useState<Readonly<Record<string, number>>>(
+    {},
+  );
   // A draft opened again (no order to pick) holds its own lines: the BOM's never write over them.
   const touched = useRef(orderPicker === undefined);
   useEffect(() => {
@@ -167,7 +184,9 @@ export function EntryShortForm({
     };
   }, [orderId, made]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const byName = new Map(description.fields.map((field) => [field.name, field]));
+  const byName = new Map(
+    description.fields.map((field) => [field.name, field]),
+  );
   const lineFields =
     description.lines.find((line) => line.key === 'items')?.fields ?? [];
   const itemField = lineFields.find((field) => field.name === 'itemId');
@@ -207,14 +226,20 @@ export function EntryShortForm({
     value: number,
     write: (next: number) => void,
   ): ReactNode => (
-    <label data-mfg-output={kind} data-doc-field={kind === 'good' ? 'fgCompletedQty' : 'processLossQty'}>
+    <label
+      data-mfg-output={kind}
+      data-doc-field={kind === 'good' ? 'fgCompletedQty' : 'processLossQty'}
+    >
       <span>
         <i aria-hidden />
         {text(kind)}
       </span>
       <span>
         <input
-          id={fieldId(idPrefix, kind === 'good' ? 'fgCompletedQty' : 'processLossQty')}
+          id={fieldId(
+            idPrefix,
+            kind === 'good' ? 'fgCompletedQty' : 'processLossQty',
+          )}
           inputMode='decimal'
           aria-label={text(kind)}
           value={value ? String(value) : ''}
@@ -230,10 +255,16 @@ export function EntryShortForm({
     </label>
   );
 
-  const warehouse = (name: string, label: string): ReactNode => {
+  const warehouse = (name: string, label: string, tone: string): ReactNode => {
     const field = byName.get(name);
     return field && !noStock ? (
-      <ShortFact name={name} label={label} error={problems[name]}>
+      <WarehouseRow
+        tone={tone}
+        icon={<Warehouse />}
+        label={label}
+        field={name}
+        error={problems[name]}
+      >
         <DocControl
           docType={type}
           field={field}
@@ -243,7 +274,13 @@ export function EntryShortForm({
           onChange={(next) =>
             name === 'fromWarehouseId'
               ? commit((held) =>
-                  followHeadWarehouse(held, 'items', name, 'sourceWarehouseId', next),
+                  followHeadWarehouse(
+                    held,
+                    'items',
+                    name,
+                    'sourceWarehouseId',
+                    next,
+                  ),
                 )
               : set({ [name]: next })
           }
@@ -252,10 +289,10 @@ export function EntryShortForm({
           invalid={Boolean(problems[name])}
           clearable={false}
           bare
-          clamp={1}
+          clamp={2}
           className='w-full min-w-0'
         />
-      </ShortFact>
+      </WarehouseRow>
     ) : null;
   };
   const day = (name: string, label: string): ReactNode => (
@@ -279,11 +316,24 @@ export function EntryShortForm({
       width: 'minmax(12rem,1fr)',
       keepFloor: true,
     },
-    { key: 'qty', header: text('used'), role: 'quantity', width: SHORT_WIDTH.qty, required: true },
+    {
+      key: 'qty',
+      header: text('used'),
+      role: 'quantity',
+      width: SHORT_WIDTH.qty,
+      required: true,
+    },
     { key: 'uom', header: text('uom'), role: 'text', width: SHORT_WIDTH.uom },
     { key: 'standard', header: text('versus'), role: 'text', width: '15rem' },
     ...(batchItems.size
-      ? [{ key: 'batch', header: text('lot'), role: 'text' as const, width: SHORT_WIDTH.own }]
+      ? [
+          {
+            key: 'batch',
+            header: text('lot'),
+            role: 'text' as const,
+            width: SHORT_WIDTH.own,
+          },
+        ]
       : []),
   ];
   const cell = (row: LineDraft, column: DocLineColumn): ReactNode => {
@@ -369,7 +419,11 @@ export function EntryShortForm({
               </b>
             </span>
             <i aria-hidden>
-              <i style={{ width: `${top > 0 ? (Math.min(used, need) / top) * 100 : 0}%` }} />
+              <i
+                style={{
+                  width: `${top > 0 ? (Math.min(used, need) / top) * 100 : 0}%`,
+                }}
+              />
             </i>
           </span>
         );
@@ -380,7 +434,9 @@ export function EntryShortForm({
           <BatchCell
             id={id}
             itemCode={code}
-            warehouse={row.values.sourceWarehouseId ?? values.fromWarehouseId ?? ''}
+            warehouse={
+              row.values.sourceWarehouseId ?? values.fromWarehouseId ?? ''
+            }
             value={row.values.batchNo ?? ''}
             onChange={(next) => patch('items', row.key, { batchNo: next })}
             canCreate={false}
@@ -395,38 +451,58 @@ export function EntryShortForm({
     }
   };
 
-  const rate = total > 0 && made > 0 ? Math.round((good / made) * 1000) / 10 : 0;
+  const rate =
+    total > 0 && made > 0 ? Math.round((good / made) * 1000) / 10 : 0;
   return (
     <ShortForm
       className='mfg-short mfg-paper mfg-entry'
       strip={<DocErrorStrip errors={errors} />}
       left={
         <>
-          <ItemPicture itemId={itemId} />
-          <div data-mfg-order data-doc-field='workOrderId'>
-            <span data-short-label>
-              {text('order')}
-              <span data-short-star>{'\u00a0*'}</span>
-            </span>
-            {orderPicker ?? (
-              <b className='whitespace-nowrap'>{textOf(order?.number)}</b>
-            )}
-            {order ? (
-              <span className='text-13 text-muted-foreground'>
-                {text('notIn', {
-                  item: items.name(itemId) || textOf(order.itemName),
-                  qty: figure(left),
-                  uom: unit,
-                })}
+          <MadeHead itemId={itemId}>
+            <div data-mfg-order data-doc-field='workOrderId'>
+              <span data-short-label>
+                {text('order')}
+                <span data-short-star>{'\u00a0*'}</span>
               </span>
-            ) : null}
-          </div>
+              {orderPicker ?? (
+                <b className='whitespace-nowrap'>{textOf(order?.number)}</b>
+              )}
+              {order ? (
+                <span className='text-13 text-muted-foreground'>
+                  {text('notIn', {
+                    item: items.name(itemId) || textOf(order.itemName),
+                    qty: figure(left),
+                    uom: unit,
+                  })}
+                </span>
+              ) : null}
+            </div>
+          </MadeHead>
+          {noStock ? null : (
+            <section data-short-party>
+              <div className='grid gap-3'>
+                {warehouse(
+                  'fromWarehouseId',
+                  text('materialsFrom'),
+                  'bg-tone-orange-surface text-tone-orange-foreground',
+                )}
+                {warehouse(
+                  'toWarehouseId',
+                  text('into'),
+                  'bg-tone-green-surface text-tone-green-foreground',
+                )}
+              </div>
+            </section>
+          )}
           <ShortFacts>
-            {warehouse('fromWarehouseId', text('materialsFrom'))}
-            {warehouse('toWarehouseId', text('into'))}
             {day('postingDate', text('entryDate'))}
             {lot ? (
-              <ShortFact name='batchNo' label={`${text('lotNo')} *`} error={problems.batchNo}>
+              <ShortFact
+                name='batchNo'
+                label={`${text('lotNo')} *`}
+                error={problems.batchNo}
+              >
                 <BatchCell
                   id={fieldId(idPrefix, 'batchNo')}
                   itemCode={itemId}
@@ -439,7 +515,9 @@ export function EntryShortForm({
                 />
               </ShortFact>
             ) : null}
-            {lot && !expiryOff ? day('manufacturingDate', text('madeOn')) : null}
+            {lot && !expiryOff
+              ? day('manufacturingDate', text('madeOn'))
+              : null}
             {lot && !expiryOff ? day('expiryDate', text('expires')) : null}
             {byName.has('remarks') ? (
               <ShortFact name='remarks' label={text('note')}>
@@ -482,7 +560,10 @@ export function EntryShortForm({
           set({ fgCompletedQty: String(next + spoiled) }),
         )}
         {amount('spoiled', spoiled, (next) =>
-          set({ processLossQty: String(next), fgCompletedQty: String(good + next) }),
+          set({
+            processLossQty: String(next),
+            fgCompletedQty: String(good + next),
+          }),
         )}
       </div>
       <div data-mfg-yield>
@@ -491,11 +572,16 @@ export function EntryShortForm({
         </i>
         <span className='flex justify-between gap-3 text-13'>
           <span>
-            {text('total', { done: figure(total), qty: figure(planned), uom: unit })}
+            {text('total', {
+              done: figure(total),
+              qty: figure(planned),
+              uom: unit,
+            })}
           </span>
           {made > 0 ? (
             <span>
-              {text('rate')} <b className='text-(--status-success)'>{`${figure(rate)}%`}</b>
+              {text('rate')}{' '}
+              <b className='text-(--status-success)'>{`${figure(rate)}%`}</b>
             </span>
           ) : null}
         </span>
@@ -515,25 +601,44 @@ export function EntryShortForm({
           rows={rows.map((row) => ({ ...row, id: row.key }))}
           columns={columns}
           renderCell={cell}
-          cellDeps={[t, i18n.language, refs, items.rows, uoms.rows, standard, batchItems, rows, values.fromWarehouseId]}
+          cellDeps={[
+            t,
+            i18n.language,
+            refs,
+            items.rows,
+            uoms.rows,
+            standard,
+            batchItems,
+            rows,
+            values.fromWarehouseId,
+          ]}
           addLabel={text('add')}
           onAdd={() => {
             touched.current = true;
-            setTable('items', [...rows, { key: newLineKey(rows.length), values: {} }]);
+            setTable('items', [
+              ...rows,
+              { key: newLineKey(rows.length), values: {} },
+            ]);
           }}
           onRemove={(row) => {
             touched.current = true;
-            setTable('items', rows.filter((held) => held.key !== row.id));
+            setTable(
+              'items',
+              rows.filter((held) => held.key !== row.id),
+            );
           }}
           rowLabel={(_row, index) => text('row', { number: index + 1 })}
           rowTitle={(row) => items.name(row.values.itemId ?? '')}
         />
       </ShortTable>
-      {noMoney ? null : (
+      {noCosts ? null : (
         <div data-mfg-costs>
           <h3 className='text-15 font-bold'>{text('costs')}</h3>
           {costs.map((row) => (
-            <div key={row.key} className='flex min-w-0 flex-wrap items-center gap-2'>
+            <div
+              key={row.key}
+              className='flex min-w-0 flex-wrap items-center gap-2'
+            >
               <Input
                 value={row.values.description ?? ''}
                 aria-label={text('costName')}
@@ -555,7 +660,12 @@ export function EntryShortForm({
                 type='button'
                 aria-label={text('costRemove')}
                 className='grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-destructive pointer-coarse:size-11'
-                onClick={() => setTable('costs', costs.filter((held) => held.key !== row.key))}
+                onClick={() =>
+                  setTable(
+                    'costs',
+                    costs.filter((held) => held.key !== row.key),
+                  )
+                }
               >
                 <Trash2 className='size-4' aria-hidden />
               </button>
@@ -566,7 +676,10 @@ export function EntryShortForm({
             variant='link'
             className='justify-self-start px-0 pointer-coarse:h-11'
             onClick={() =>
-              setTable('costs', [...costs, { key: newLineKey(costs.length), values: {} }])
+              setTable('costs', [
+                ...costs,
+                { key: newLineKey(costs.length), values: {} },
+              ])
             }
           >
             <Plus data-icon='inline-start' />

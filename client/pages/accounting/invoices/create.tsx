@@ -1,3 +1,4 @@
+import { useDraftWording } from '#hooks/use-draft-wording';
 import { COMPANY_CURRENCY } from '#hooks/use-currencies';
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -24,6 +25,7 @@ import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 import { AmendNote } from '#components/amend-note';
 import { AMEND_PARAM, useAmendDraft } from '#hooks/use-amend-draft';
+import { approverOf, sendWording } from '#components/approval/send-preview';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useFeatureOff } from '#lib/features';
 import { useListData } from '#hooks/use-list-data';
@@ -236,6 +238,7 @@ function CreateForm({
   const [brought, setBrought] = useState<CatalogDraft>();
   const initial = brought ?? start;
   const draft = typed ?? initial;
+  const wording = useDraftWording(kind.type, description, draft);
   // A buying list the person may not make: the head button stays shut too (the form's own bar is shut by the same hook).
   const listLocked = useBuyingListLock(
     kind.key === 'purchase' && draft?.values.purchaseKind === 'buyingList',
@@ -360,6 +363,10 @@ function CreateForm({
       }>({ path: `${record}/process` });
       const path = `${record}/transitions/submit`;
       const json = { expectVersion: data.version };
+      const asked =
+        data.submitLabel === 'submit'
+          ? await approverOf(api, kind.type, id)
+          : null;
       await step.run({ path, body: json }, (key, signal) =>
         api
           .request({
@@ -374,11 +381,7 @@ function CreateForm({
       announceDataChange({ scopes: [`documents/${kind.type}`] });
       toaster.show({
         type: 'success',
-        title: t(
-          data.submitLabel === 'confirm'
-            ? 'approval.submit.confirmed'
-            : 'approval.submit.submitted',
-        ),
+        title: sendWording(t, data.submitLabel, undefined, asked).sent,
       });
       return true;
     } catch (error) {
@@ -414,11 +417,6 @@ function CreateForm({
         ? usesShortInvoice(draft.values)
         : usesShortSale(draft.values)),
     );
-  const sendLabel = t(
-    formSettings.data?.data.submitLabel === 'submit'
-      ? 'approval.submit.submit'
-      : 'approval.submit.confirm',
-  );
   useEffect(() => {
     if (!shownDraft || !(direct || kind.key === 'sales')) return;
     if (!window.matchMedia?.('(pointer: fine)').matches) return;
@@ -475,7 +473,7 @@ function CreateForm({
                 onClick={() => void submit(true)}
               >
                 <Send aria-hidden />
-                {sendLabel}
+                {wording.label}
               </Button>
             ) : null
           }
@@ -532,7 +530,7 @@ function CreateForm({
                   send:
                     sendsFromBar && formSettings.data
                       ? {
-                          label: sendLabel,
+                          label: wording.label,
                           disabled: busy || listLocked,
                           onSelect: () => void submit(true),
                         }

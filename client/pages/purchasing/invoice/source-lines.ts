@@ -103,3 +103,19 @@ export function useSupplierSources(supplier: string): Sources | undefined {
   );
   return supplier ? read.data?.data : undefined;
 }
+
+/**
+ * What a new purchase invoice is made from: `?receipt=<id>[,<id>]`, `?order=<id>`, or
+ * `?source=purchaseReceipt:<id>` / `purchaseOrder:<id>`, which is what a work item and "Tạo ▾" write.
+ */
+export function addressSources(params: URLSearchParams): {
+  readonly receipts: string[];
+  readonly order: string;
+} {
+  const [type, from = ''] = (params.get('source') ?? '').split(':');
+  const receipts = params.get('receipt') ?? (type === 'purchaseReceipt' ? from : '');
+  return {
+    receipts: receipts.split(',').filter(Boolean),
+    order: params.get('order') ?? (type === 'purchaseOrder' ? from : ''),
+  };
+}

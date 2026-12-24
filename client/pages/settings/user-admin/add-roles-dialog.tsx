@@ -17,6 +17,7 @@ import { Label } from '#components/ui/label';
 import { matchesSearch } from '#lib/search-text';
 
 import { errorKey } from '../permissions/model.js';
+import { useRoleLooks } from '../permissions/role-page/use-role-looks.js';
 import { UnitsField, type UnitChoice } from '../permissions/role-units.js';
 import { refusalKey } from './model.js';
 
@@ -64,6 +65,7 @@ export function AddRolesDialog({
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
+  const { look } = useRoleLooks(options.map((option) => option.key));
   const shown = options.filter(
     (option) =>
       picked.includes(option.key) || matchesSearch(option.title, query),
@@ -143,7 +145,11 @@ export function AddRolesDialog({
                       toggle(option.key, next === true)
                     }
                   />
-                  <IconTile icon={ShieldCheck} tone={option.tone} size={24} />
+                  <IconTile
+                    icon={look(option.key)[0]}
+                    tone={look(option.key)[1]}
+                    size={24}
+                  />
                   <Label
                     htmlFor={checkbox}
                     className='min-w-0 flex-1 cursor-pointer py-2 font-normal break-words'

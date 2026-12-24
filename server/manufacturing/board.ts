@@ -10,7 +10,7 @@ import type { DocumentCaller, DocumentService } from '../documents/service.js';
 import { DocumentError } from '../documents/values.js';
 import type { ExtraStep, StepRow } from '../home-board/board.js';
 import { readManufacturingSettings } from './settings.js';
-import { overviewOf } from './work-order-papers.js';
+import { materialsOfOrders } from './work-order-papers.js';
 import { workItemsOf } from './work-order-sales.js';
 
 export interface ManufacturingBoardDeps {
@@ -159,12 +159,14 @@ export async function manufacturingExtras(
         limit: READ,
         count: true,
       });
-      const records: Row[] = [];
-      // One after the other: SQLite takes one statement at a time.
-      for (const item of page.items)
-        records.push(
-          read ? await documents.get(caller, type, String(item.id)) : item,
-        );
+      // All at once: one read of the records and one per line table, however many wait.
+      const records: Row[] = read
+        ? await documents.getMany(
+            caller,
+            type,
+            page.items.map((item) => String(item.id)),
+          )
+        : page.items;
       return { total: page.total ?? records.length, records };
     } catch (error) {
       if (denied(error)) return null;
@@ -276,19 +278,16 @@ export async function manufacturingExtras(
       string,
       { qty: number; date: string | null; orders: string[]; uomId?: string }
     >();
+    const materials = await materialsOfOrders(
+      connection,
+      running.records.map((order) => String(order.id)),
+    );
     for (const order of running.records) {
       const id = String(order.id);
-      const view = (await overviewOf(connection, id)) as {
-        materials: readonly {
-          itemId: string;
-          uomId: string | null;
-          pending: number;
-          short: number;
-        }[];
-      };
+      const rows = materials.get(id) ?? [];
       const date = day(order.expectedEndDate);
-      const pending = view.materials.filter((row) => row.pending > 0);
-      const missing = view.materials.filter((row) => row.short > 0);
+      const pending = rows.filter((row) => row.pending > 0);
+      const missing = rows.filter((row) => row.short > 0);
       for (const row of missing) {
         const held = short.get(row.itemId) ?? {
           qty: 0,

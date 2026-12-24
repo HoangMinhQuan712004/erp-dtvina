@@ -1123,7 +1123,8 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
             referenceNo: text(record.chequeNo),
             referenceDate: dateText(record.chequeDate),
             payeeName: text(record.payeeName),
-            remarks: text(record.remarks),
+            // Only what somebody wrote: the sentences the books compose by themselves stay in the books.
+            remarks: flag(record.customRemarks) ? text(record.remarks) : null,
             invoices: rows,
             credits,
             orders: orders.map((row) => ({

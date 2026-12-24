@@ -112,10 +112,11 @@ async function listed(
       limit: READ,
       count: true,
     });
-    const records: Row[] = [];
-    // One after the other: SQLite takes one statement at a time.
-    for (const item of page.items.slice(0, ROWS))
-      records.push(await deps.documents.get(caller, type, String(item.id)));
+    const records: Row[] = await deps.documents.getMany(
+      caller,
+      type,
+      page.items.slice(0, ROWS).map((item) => String(item.id)),
+    );
     return { total: page.total ?? page.items.length, records };
   } catch (error) {
     if (denied(error)) return null;
@@ -505,4 +506,54 @@ export async function storeStart(
     if (row.length) return false;
   }
   return true;
+}
+
+/**
+ * A goods-out row says whether the store has it (mock `tq-cuoi-dien-thoai-kho`): what is on hand of the first item over the
+ * stores the person may see. Only a line in the item's own unit is compared, the row carries no conversion factor.
+ */
+export async function withStoreHas(
+  connection: DatabaseConnection,
+  reach: Reach,
+  rows: readonly StepRow[],
+  /** The step whose rows ask: goods-out in Kho, the orders waiting in Bán hàng. */
+  step = 'deliver',
+): Promise<StepRow[]> {
+  const wanted = rows.flatMap((row) =>
+    row.step === step &&
+    row.item &&
+    (!reach.items || reach.items.has(row.item.id))
+      ? [row.item.id]
+      : [],
+  );
+  if (!wanted.length) return [...rows];
+  const bins = await connection.query
+    .selectFrom('stockBins')
+    .select(['itemCode', 'warehouse', 'actualQty'])
+    .where('itemCode', 'in', wanted)
+    .execute<Row>();
+  const items = await connection.query
+    .selectFrom('items')
+    .select(['id', 'uom'])
+    .where('id', 'in', wanted)
+    .execute<Row>();
+  const uoms = await named(
+    connection,
+    'uoms',
+    items.map((item) => item.uom),
+  );
+  return rows.map((row) => {
+    if (row.step !== step || !row.item || !wanted.includes(row.item.id))
+      return row;
+    const unit = items.find((item) => String(item.id) === row.item!.id)?.uom;
+    if (text(uoms.get(String(unit))?.name) !== row.uom) return row;
+    const have = bins
+      .filter(
+        (bin) =>
+          String(bin.itemCode) === row.item!.id &&
+          (!reach.warehouses || reach.warehouses.has(String(bin.warehouse))),
+      )
+      .reduce((sum, bin) => sum + numberOf(bin.actualQty), 0);
+    return { ...row, have: roundTo(have, 3) };
+  });
 }

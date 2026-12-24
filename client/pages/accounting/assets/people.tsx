@@ -105,6 +105,7 @@ export function UnitCell({
   readonly onChange?: (value: string) => void;
   readonly disabled?: boolean;
 }): ReactElement | null {
+  const { t } = useTranslation();
   const [picked, setPicked] = useState<Readonly<Record<string, string>>>({});
   const name = value ? (picked[value] ?? names?.[value] ?? '') : '';
   if (!onChange)
@@ -123,6 +124,7 @@ export function UnitCell({
       value={value || null}
       valueLabel={name || undefined}
       clearable
+      placeholder={t('stockShort.asset.noDepartment')}
       disabled={disabled}
       onChange={(next, option) => {
         if (next && option)

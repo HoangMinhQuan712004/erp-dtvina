@@ -143,7 +143,8 @@ test('rows leave as jobs on the dedicated noticeOutbox backend', async ({
     added.mockRestore();
     release();
   }
-});
+  // The first test of the file also boots the app, which alone takes minutes on a loaded machine.
+}, 900_000);
 
 test('a rolled-back write leaves no outbox row: a transaction, a receipt, a savepoint inside a receipt', async ({
   app,

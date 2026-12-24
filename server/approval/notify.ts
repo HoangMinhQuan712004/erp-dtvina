@@ -246,7 +246,7 @@ export class ApprovalNotifier {
   }
 
   /** A translator without the rewritten words: type titles and other text that is not a notice's words. */
-  private async plainTranslator(): Promise<Translate> {
+  async plainTranslator(): Promise<Translate> {
     const i18n = this.deps.i18n();
     if (!i18n) return (key) => key;
     await i18n.ensureLocaleLoaded(this.deps.locale);

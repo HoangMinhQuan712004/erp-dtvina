@@ -1,13 +1,12 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { Plus } from 'lucide-react';
-import { useCallback, type ReactElement } from 'react';
+import { useCallback, useMemo, type ReactElement } from 'react';
 import { Link } from 'react-router';
 
 import {
   DocumentListPage,
   type DocumentRecord,
 } from '#components/document-list';
-import { Button } from '#components/ui/button';
 import { usePageSearch } from '#hooks/use-page-search';
 import { useFeatureOff } from '#lib/features';
 
@@ -30,6 +29,7 @@ export function ScreenListPage({
   const { t } = useTranslation();
   const search = usePageSearch();
   const short = useFeatureOff('fullEntry');
+  const confirms = short && Boolean(config.shortNewKey || config.confirmsOnly);
   const listPath = `${config.base ?? '/accounting'}${config.path}`;
   const create =
     useDocumentCan(config.key, 'create').can && !config.noCreateButton;
@@ -39,10 +39,23 @@ export function ScreenListPage({
   );
   const only = config.listOnly ?? [];
   const without = new Set(config.listWithout);
+  const extras = short ? config.listExtras : undefined;
+  const extraColumns = useMemo(
+    () =>
+      extras?.columns.map(({ titleKey, ...column }) => ({
+        ...column,
+        title: t(titleKey),
+      })),
+    [extras, t],
+  );
   return (
     <DocumentListPage
       type={config.key}
       titleKey={short ? config.shortTitleKey : undefined}
+      headIcon={confirms ? { icon: config.icon, tone: 'violet' } : undefined}
+      cardParts={short ? config.cardParts : undefined}
+      extraColumns={extraColumns}
+      hiddenColumns={extras?.hidden}
       columns={columns.filter((name) => !without.has(name))}
       recordHref={recordHref}
       cellOf={config.listCells}
@@ -67,7 +80,10 @@ export function ScreenListPage({
                   },
                   {
                     value: 'approved',
-                    label: t('listToolbar.tabs.approved'),
+                    // Equipment is confirmed, nobody approves it.
+                    label: confirms
+                      ? t('stockShort.view.confirmed')
+                      : t('listToolbar.tabs.approved'),
                     conditions: [
                       ...only,
                       { field: 'status', op: 'in', value: ['approved'] },
@@ -81,17 +97,14 @@ export function ScreenListPage({
         savedViews: true,
         common: common.filter((name) => !without.has(name)),
       }}
-      actions={
-        create ? (
-          <Button
-            className='pointer-coarse:min-h-11'
-            render={<Link to={{ pathname: `${listPath}/new`, search }} />}
-            nativeButton={false}
-          >
-            <Plus aria-hidden />
-            {t(config.text.new)}
-          </Button>
-        ) : undefined
+      primaryAction={
+        create
+          ? {
+              label: t((short && config.shortNewKey) || config.text.new),
+              icon: Plus,
+              render: <Link to={{ pathname: `${listPath}/new`, search }} />,
+            }
+          : undefined
       }
     />
   );

@@ -9,7 +9,7 @@ export function Card({
   className,
 }: {
   readonly title: string;
-  readonly hint?: string;
+  readonly hint?: ReactNode;
   readonly action?: ReactNode;
   readonly children?: ReactNode;
   readonly className?: string;

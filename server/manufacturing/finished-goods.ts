@@ -12,7 +12,10 @@ import { estimatedRate } from '../stock/entry.js';
 import type { StockEntryDraft, StockVoucher } from '../stock/ledger.js';
 import { parseSerials } from '../stock/serials.js';
 import { timeNow, timeText } from '../stock/voucher-common.js';
-import { CONSUMPTION_COLLECTION } from './consumption.js';
+import {
+  CONSUMPTION_COLLECTION,
+  CONSUMPTION_ITEMS_COLLECTION,
+} from './consumption.js';
 import {
   ORDER_OPEN,
   fillUnit,
@@ -133,6 +136,13 @@ export async function defaultEntryRows(
   const settings = await readManufacturingSettings(tx);
   const qty = numberOf(order.head.qty);
   const rows: Row[] = [];
+  const written = settings.materialConsumption
+    ? await onConsumptionPapers(tx, orderId)
+    : new Set<string>();
+  const toMake =
+    qty -
+    numberOf(order.head.producedQty) -
+    numberOf(order.head.processLossQty);
   const coveredFg = roundTo(
     transferredFor(order).transferred -
       numberOf(order.head.producedQty) -
@@ -154,11 +164,31 @@ export async function defaultEntryRows(
         coveredFg > 0 && fgQty < coveredFg - EPS
           ? roundTo((left * fgQty) / coveredFg, 9)
           : left;
-    } else
+    } else {
       take =
         qty > 0
           ? roundTo((numberOf(item.requiredStockQty) * fgQty) / qty, 9)
           : 0;
+      // What a consumption paper already took is not taken again: of such a material the entry takes its share of
+      // what is still unused, never more than the bill asks (`add_unconsumed_raw_materials`, manufacturing.py:674).
+      // A material on no consumption paper is taken exactly as with the setting off.
+      if (
+        (written.has(String(item.id)) || written.has(String(item.itemId))) &&
+        toMake > 0
+      )
+        take = Math.min(
+          take,
+          roundTo(
+            (Math.max(
+              numberOf(item.requiredStockQty) - numberOf(item.consumedQty),
+              0,
+            ) *
+              fgQty) /
+              toMake,
+            9,
+          ),
+        );
+    }
     if (take <= 0) continue;
     rows.push({
       itemId: item.itemId,
@@ -170,6 +200,28 @@ export async function defaultEntryRows(
     });
   }
   return rows;
+}
+
+/** The rows of the order (or, for a line that names none, the items) on a confirmed consumption paper. */
+async function onConsumptionPapers(
+  tx: DatabaseConnection,
+  orderId: string,
+): Promise<Set<string>> {
+  const papers = await tx.query
+    .selectFrom(CONSUMPTION_COLLECTION)
+    .select(['id'])
+    .where('workOrderId', '=', orderId)
+    .where('status', 'in', [...COUNTED_STATUSES])
+    .execute<Row>();
+  const out = new Set<string>();
+  for (const paper of papers)
+    for (const line of await rowsOf(
+      tx,
+      CONSUMPTION_ITEMS_COLLECTION,
+      String(paper.id),
+    ))
+      out.add(String(line.workOrderItemId ?? line.itemId));
+  return out;
 }
 
 /** The work order's operating cost this entry takes: its share by quantity, never more than is left of it (`add_additional_cost`, :1279). */

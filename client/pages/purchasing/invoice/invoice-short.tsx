@@ -402,7 +402,21 @@ export function InvoiceShort(props: InvoiceShortProps): ReactElement {
       amountOf(values.discountAmount) ? '140px' : SHORT_WIDTH.amount,
     ),
     ...(showLineTax
-      ? [figure('taxAmount', t('invoiceShort.lineTax'), SHORT_WIDTH.taxAmount)]
+      ? [
+          {
+            ...figure(
+              'taxAmount',
+              t('invoiceShort.lineTax'),
+              SHORT_WIDTH.taxAmount,
+            ),
+            // Beside the lines' warehouse the table has no room for it; while every line follows the invoice's tax the
+            // strip under the table says the whole tax.
+            ...(((stocked && has('warehouse')) || hasMachine) &&
+            !items.some((row) => row.values.itemTaxTemplate)
+              ? { defaultHidden: true, quietWhenHidden: true }
+              : {}),
+          },
+        ]
       : []),
     // "Kho riêng" stands before the lot columns, so a lot-tracked line never pushes it out of sight.
     ...((stocked && has('warehouse')) || hasMachine
@@ -1050,7 +1064,7 @@ export function InvoiceShort(props: InvoiceShortProps): ReactElement {
         Boolean(foreignCode && props.baseTotal) && {
           key: 'baseTotal',
           label: t('accounting.invoiceFx.baseTotal'),
-          value: `${money(props.baseTotal)} VND`,
+          value: `${money(props.baseTotal)} ${t('purchasingScreens.currency')}`,
         },
         owes && {
           key: 'total',

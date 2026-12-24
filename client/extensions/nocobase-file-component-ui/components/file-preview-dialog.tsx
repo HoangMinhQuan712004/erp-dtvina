@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, ExternalLink } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 
 import type {
@@ -12,7 +12,7 @@ import {
   resolveFilePreviewKind,
   type FilePreviewKind,
 } from '../lib/file-preview.js';
-import { Button } from '#components/ui/button';
+import { Button, buttonVariants } from '#components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '#components/ui/dialog';
 import { fileUrlCredentials, resolveSafeFileUrl } from '../lib/file-url.js';
 import { FilePreviewContent } from './previewers/file-preview-content.js';
@@ -105,7 +105,12 @@ function OpenFilePreviewDialog(
                 </Button>
               ) : null}
             </div>
-            <p className='text-sm text-muted-foreground'>{file.mimeType}</p>
+            {/* A person reads "PDF", not the media type. */}
+            <p className='text-sm text-muted-foreground'>
+              {file.ext
+                ? file.ext.replace(/^\./u, '').toUpperCase()
+                : file.mimeType}
+            </p>
           </div>
           <div className='flex shrink-0 gap-1'>
             {files.length > 1 ? (
@@ -206,6 +211,7 @@ function PreviewBody({
   file: FileRecord;
   onDownload?: () => void;
 }): ReactElement {
+  const { t } = useTranslation();
   const sourceUrl = resolveSafeFileUrl(file.contentUrl ?? '');
   const [text, setText] = useState<string>();
   const [blobUrl, setBlobUrl] = useState<string>();
@@ -267,7 +273,7 @@ function PreviewBody({
       });
     return () => controller.abort();
   }, [file, kind, url]);
-  return (
+  const content = (
     <FilePreviewContent
       file={file}
       kind={kind}
@@ -276,5 +282,23 @@ function PreviewBody({
       error={error}
       onDownload={onDownload}
     />
+  );
+  if (kind !== 'pdf' || !url) return content;
+  // Some browsers draw nothing in the frame: the same bytes open in a tab of their own.
+  return (
+    <>
+      <div className='flex justify-end pb-2'>
+        <a
+          href={url}
+          target='_blank'
+          rel='noopener'
+          className={buttonVariants({ variant: 'outline' })}
+        >
+          <ExternalLink aria-hidden='true' />
+          {t('fileUi.files.openTab', { defaultValue: 'Open in a new tab' })}
+        </a>
+      </div>
+      {content}
+    </>
   );
 }

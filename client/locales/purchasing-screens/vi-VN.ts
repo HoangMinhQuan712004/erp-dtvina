@@ -74,7 +74,7 @@ export const purchasingScreens = {
       print: 'In',
       monthHint:
         'Gộp các bảng kê đã xác nhận trong tháng theo ngày mua, cho một nơi thu mua hoặc tất cả.',
-      cancel: 'Huỷ',
+      cancel: 'Thôi',
       monthTitle: 'Bảng kê thu mua theo tháng',
       noSheets: 'Tháng này chưa có bảng kê đã xác nhận.',
     },

@@ -290,16 +290,20 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
       apiValidator('query', TasksQuery),
       async (context) => {
         const query = context.req.valid('query');
-        const { userId } = callerOf(context);
+        const caller = callerOf(context);
         return context.json({
           data: await translate(() =>
-            service().inbox(userId, {
-              view: query.view ?? 'pending',
-              ...(query.type ? { type: query.type } : {}),
-              ...(query.overdue === 'true' ? { overdue: true } : {}),
-              ...(query.limit ? { limit: query.limit } : {}),
-              ...(query.cursor ? { cursor: query.cursor } : {}),
-            }),
+            service().inbox(
+              caller.userId,
+              {
+                view: query.view ?? 'pending',
+                ...(query.type ? { type: query.type } : {}),
+                ...(query.overdue === 'true' ? { overdue: true } : {}),
+                ...(query.limit ? { limit: query.limit } : {}),
+                ...(query.cursor ? { cursor: query.cursor } : {}),
+              },
+              (type) => documents().seesTotal(caller, type),
+            ),
           ),
         });
       },

@@ -195,16 +195,20 @@ function wideScreen(): void {
   }));
 }
 
-it('on a wide screen shows a summary in the pane until a row is picked, then its content with no drawer', async () => {
+it('on a wide screen arrives with the first message open beside the list, then shows the one picked, with no drawer', async () => {
   wideScreen();
   try {
     await renderInbox();
-    const summary = await screen.findByTestId('inbox-pane-summary');
-    expect(summary).toHaveTextContent('Pick a message to read');
-    await waitFor(() =>
-      expect(screen.getByTestId('inbox-pane-unread')).toHaveTextContent('1'),
+    await waitFor(
+      () => expect(screen.queryByTestId('inbox-pane-summary')).toBeNull(),
+      { timeout: 3000 },
     );
-    fireEvent.click(await screen.findByText('Weekly report is ready'));
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-inbox-row][data-selected="true"]'),
+      ).not.toBeNull(),
+    );
+    fireEvent.click((await screen.findAllByText('Weekly report is ready'))[0]);
     const pane = await screen.findByTestId('inbox-pane');
     expect(
       await within(pane).findByText('The sales report for week 40 is ready.'),

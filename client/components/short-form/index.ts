@@ -23,7 +23,8 @@ export {
   type ShortNotice,
   type ShortTotal,
 } from './short-form.js';
-export { ShortStock, stockWords } from './stock.js';
+export { stockWords } from './stock-words.js';
+export { ShortStock } from './stock.js';
 export * from './widths.js';
 export { partyLine, usePartyRecord, type PartyRecord } from './party-record.js';
 export { shortTaxName } from './tax-names.js';

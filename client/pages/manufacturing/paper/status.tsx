@@ -14,8 +14,14 @@ export function PaperChip({
 }): ReactElement {
   const { t } = useTranslation();
   const shown = CONFIRMED.has(status) ? 'confirmed' : status;
+  // A confirmed paper is green, as on every other module; the other states keep the document's own colour.
   return (
-    <StatusBadge size='sm' status={status as DocumentStatus}>
+    <StatusBadge
+      size='sm'
+      {...(shown === 'confirmed'
+        ? { tone: 'success' as const }
+        : { status: status as DocumentStatus })}
+    >
       {t(`manufacturingScreens.paper.status.${shown}`, {
         defaultValue: status,
       })}

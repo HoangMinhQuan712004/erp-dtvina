@@ -73,14 +73,19 @@ export function WorkOrderRecentChanges({
               decorative
             />
             <div className='grid min-w-0 flex-1 gap-0.5 text-sm'>
-              {activityLines(activity, t, page.fieldLabel, page.bundle.refs).map(
-                (line) => (
-                  <p key={line.key} className='break-words'>
-                    <span className='font-medium'>{activityActor(activity, t)}</span>{' '}
-                    {line.text}
-                  </p>
-                ),
-              )}
+              {activityLines(
+                activity,
+                t,
+                page.fieldLabel,
+                page.bundle.refs,
+              ).map((line) => (
+                <p key={line.key} className='break-words'>
+                  <span className='font-medium'>
+                    {activityActor(activity, t)}
+                  </span>{' '}
+                  {line.text}
+                </p>
+              ))}
               <p className='text-13 text-muted-foreground'>
                 {relativeTime(activity.occurredAt, i18n.language)}
               </p>

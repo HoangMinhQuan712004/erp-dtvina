@@ -4,6 +4,7 @@ import { Banknote } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import { useParams } from 'react-router';
 
+import { focusDocField } from '#components/document-form/focus-field';
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
 import type { SubmitGate } from '#components/approval/submit-actions';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
@@ -30,6 +31,7 @@ import {
   formOfDetail,
   refundBodyOf,
   missingOf,
+  bankRefMissing,
   PAYMENT_ENTRY,
   type PayForm,
   type PaymentDetail,
@@ -227,6 +229,11 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
     before: (go) => {
       void (async () => {
         const current = form ?? stored;
+        if (current && bankRefMissing(current)) {
+          setProblems({ referenceNo: t('salesCollect.required.referenceNo') });
+          focusDocField('referenceNo', () => {});
+          return;
+        }
         if (current && dirty) {
           try {
             await write(current);
@@ -310,7 +317,7 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
               : detail && !detail.invoices.length && detail.orders.length
                 ? 'salesCollect.tabOrders'
                 : viewing
-                  ? 'shortForms.view.invoice'
+                  ? 'shortForms.view.paidInvoices'
                   : 'salesCollect.tabInvoices',
           ),
           count: paid,

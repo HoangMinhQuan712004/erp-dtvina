@@ -181,7 +181,7 @@ export function PurchaseMoney({
             {kit.head('conversionRate', {
               sub: t('accounting.invoiceFx.rateSub', {
                 from: foreignCode,
-                to: 'VND',
+                to: t('purchasingScreens.currency'),
               }),
               hint: rateDate,
               error: rateMissing
@@ -225,7 +225,7 @@ export function PurchaseMoney({
         {foreignCode && baseTotal ? (
           <FigureRow
             label={t('accounting.invoiceFx.baseTotal')}
-            value={`${formatAmount(String(baseTotal), i18n.language)} VND`}
+            value={`${formatAmount(String(baseTotal), i18n.language)} ${t('purchasingScreens.currency')}`}
           />
         ) : null}
         <FigureRow

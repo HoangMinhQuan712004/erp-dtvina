@@ -10,12 +10,11 @@ import type { RecordPageContextValue } from '#components/record-page/context';
 import {
   SHORT_WIDTH,
   ShortFacts,
+  ShortMore,
   ShortTotals,
 } from '#components/short-form';
 import {
   ViewFact,
-  ViewProgress,
-  toneOfPercent,
 } from '#components/short-form/view';
 import { dayText } from '#lib/day-text';
 import { useListData } from '#hooks/use-list-data';
@@ -27,6 +26,7 @@ import {
 } from '../../catalogs/form-model.js';
 import type { DocumentTypeDescription } from '#components/document-list';
 import { useCatalogRows } from '../catalog-rows.js';
+import { useStockLedgerRows } from '../ledger-rows.js';
 import { useViewText, viewItem, ViewLines } from '../view-parts.js';
 import { ENTRY_PATH } from '../voucher-config.js';
 import { WarehouseRow } from './short.js';
@@ -130,16 +130,11 @@ export function EntryViewLeft({
         </div>
       </section>
       <ShortFacts>
-        <ViewFact label={t('stockShort.date')}>
+        <ViewFact secondary label={t('stockShort.date')}>
           {dayText(textOf(record.postingDate))}
         </ViewFact>
-        {purpose === 'materialIssue' ? null : (
-          <ViewFact label={t('stockVouchers.stockEntry.fields.stockEntryType')}>
-            {textOf(type?.name)}
-          </ViewFact>
-        )}
         {requests.length ? (
-          <ViewFact label={t('purchasingScreens.request.title')}>
+          <ViewFact secondary label={t('purchasingScreens.request.title')}>
             <span className='flex flex-wrap gap-x-3'>
               {requests.map((id) => (
                 <RequestLink key={id} id={id} />
@@ -149,6 +144,7 @@ export function EntryViewLeft({
         ) : null}
         {source ? (
           <ViewFact
+          secondary
             label={t('stockVouchers.stockEntry.fields.outgoingStockEntry')}
           >
             <Link
@@ -159,9 +155,15 @@ export function EntryViewLeft({
             </Link>
           </ViewFact>
         ) : null}
-        <ViewFact label={t('stockShort.view.note')} empty={t('stockShort.noNote')}>
+        {record.addToTransit === true ? (
+          <ViewFact secondary label={t('stockShort.view.how')}>
+            {t('stockShort.view.onRoad')}
+          </ViewFact>
+        ) : null}
+        <ViewFact secondary label={t('stockShort.view.note')} empty={t('stockShort.noNote')}>
           {textOf(record.remarks)}
         </ViewFact>
+        <ShortMore />
       </ShortFacts>
     </>
   );
@@ -206,6 +208,12 @@ export function EntryViewMain({
   // Each line says its warehouse; on a transfer the head names both ends, so only a line that differs does.
   const moved = purpose === 'materialTransfer';
   const headPlace = textOf(record.fromWarehouse);
+  const transit = record.addToTransit === true;
+  const onRoad = transit && textOf(record.status) === 'approved';
+  const sentOf = (row: LineDraft): number =>
+    Number(row.values.transferQty || row.values.qty || 0);
+  const gotOf = (row: LineDraft): number =>
+    Number(row.values.transferredQty || 0);
   const columns: DocLineColumn[] = [
     column('item', t('stockScreens.entry.lines.item'), 'name'),
     ...(has('batchNo')
@@ -218,6 +226,9 @@ export function EntryViewMain({
       SHORT_WIDTH.qty,
     ),
     column('uom', t('k57b.unitColumn'), 'text', SHORT_WIDTH.uom),
+    ...(onRoad
+      ? [column('received', t('stockShort.view.received'), 'text', '180px')]
+      : []),
     ...(rows.some(
       (row) => row.values[own] && (!moved || row.values[own] !== headPlace),
     )
@@ -250,8 +261,63 @@ export function EntryViewMain({
         return <b className='tabular-nums'>{text.qty(row.values.qty)}</b>;
       case 'uom':
         return uoms.name(row.values.uom || row.values.stockUom);
-      case 'batch':
-        return row.values.batchNo ?? '';
+      case 'received': {
+        const left = Math.max(0, sentOf(row) - gotOf(row));
+        return (
+          <span className='block'>
+            <span className='flex justify-between gap-2 text-13 tabular-nums'>
+              <span>{text.qty(String(gotOf(row)))}</span>
+              <b
+                className={
+                  left ? 'text-tone-amber-foreground' : 'text-(--status-success)'
+                }
+              >
+                {left
+                  ? t('stockShort.view.stillLeft', {
+                      qty: text.qty(String(left)),
+                    })
+                  : t('stockShort.view.enough')}
+              </b>
+            </span>
+            <span className='mt-1 block h-1.75 overflow-hidden rounded bg-muted'>
+              <span
+                className={
+                  left
+                    ? 'block h-full bg-amber-500'
+                    : 'block h-full bg-(--status-success)'
+                }
+                style={{
+                  width: `${Math.min(100, (gotOf(row) / (sentOf(row) || 1)) * 100)}%`,
+                }}
+              />
+            </span>
+          </span>
+        );
+      }
+      case 'batch': {
+        const lot = lotOf.get(row.values.batchNo ?? '');
+        return (
+          <span className='flex min-w-0 flex-col'>
+            {lot?.batchId ? (
+              <Link
+                to={`/stock/batches/${encodeURIComponent(lot.batchId)}`}
+                className='font-semibold break-words text-primary'
+              >
+                {row.values.batchNo}
+              </Link>
+            ) : (
+              (row.values.batchNo ?? '')
+            )}
+            {lot?.expiryDate ? (
+              <span className='text-12 text-muted-foreground'>
+                {t('stockScreens.ledger.expires', {
+                  day: dayText(lot.expiryDate),
+                })}
+              </span>
+            ) : null}
+          </span>
+        );
+      }
       case 'own':
         return warehouses.name(row.values[own]);
       case 'rate':
@@ -263,25 +329,21 @@ export function EntryViewMain({
     }
   };
   const total = rows.reduce((sum, row) => sum + amountOf(row), 0);
-  const transit = record.addToTransit === true;
+  // A batch's card and the day it expires come with the rows of the stock ledger.
+  const ledger = useStockLedgerRows(
+    'entries',
+    String(record.id),
+    textOf(record.status),
+    page.refreshKey,
+    has('batchNo') && textOf(record.status) !== 'draft',
+  );
+  const lotOf = new Map(
+    ledger.rows.map((row) => [row.batchNo ?? '', row] as const),
+  );
+  const got = rows.reduce((sum, row) => sum + gotOf(row) * rateOf(row), 0);
   const percent = Number(record.perTransferred ?? 0);
   return (
     <div data-slot='view-main'>
-      {transit && textOf(record.status) === 'approved' ? (
-        <ViewProgress
-          label={t('stockShort.view.received')}
-          steps={[
-            {
-              key: 'received',
-              icon: <Truck aria-hidden />,
-              label: t('stockShort.view.received'),
-              title: `${text.qty(percent)}%`,
-              percent,
-              tone: toneOfPercent(percent),
-            },
-          ]}
-        />
-      ) : null}
       <ViewLines
         tableId={`stock.entryView.${purpose}`}
         rows={rows}
@@ -291,9 +353,33 @@ export function EntryViewMain({
       />
       {priced ? (
         <ShortTotals
+          middle={
+            onRoad ? (
+              <span className='grid w-full gap-2'>
+                <span className='text-13 text-muted-foreground'>
+                  {t('stockShort.view.receivedOf', {
+                    got: text.money(got),
+                    of: text.money(total),
+                  })}
+                </span>
+                <span className='block h-2.5 overflow-hidden rounded bg-muted'>
+                  <span
+                    className='block h-full bg-(--status-success)'
+                    style={{ width: `${Math.min(100, percent)}%` }}
+                  />
+                </span>
+              </span>
+            ) : undefined
+          }
           total={{
             key: 'total',
-            label: t(`stockShort.total.${purpose || 'materialReceipt'}`),
+            // A confirmed paper's value is no estimate any more.
+            label: t(
+              textOf(record.status) === 'approved' &&
+                (purpose === 'materialIssue' || moved)
+                ? `stockShort.totalDone.${purpose}`
+                : `stockShort.total.${purpose || 'materialReceipt'}`,
+            ),
             value: `${text.money(total)} ${t('stockScreens.currency')}`,
           }}
         />

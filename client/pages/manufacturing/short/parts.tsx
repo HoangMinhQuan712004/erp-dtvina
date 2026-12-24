@@ -26,6 +26,22 @@ export function ItemPicture({
   );
 }
 
+/** The picture and what is made as one block: stacked at a wide desk, a small picture beside the name below it. */
+export function MadeHead({
+  itemId,
+  children,
+}: {
+  readonly itemId: string;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <div data-mfg-head>
+      <ItemPicture itemId={itemId} />
+      <div data-mfg-head-body>{children}</div>
+    </div>
+  );
+}
+
 /** "Làm ra": a label over the big name of what is made (a picker while it can change). */
 export function Made({
   label,

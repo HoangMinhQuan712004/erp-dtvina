@@ -218,7 +218,12 @@ export function OperationEditor({
     if (step.key === PENDING) {
       if (!id) return;
       // eslint-disable-next-line react/purity -- runs when a box is added, not while drawing
-      const made = { ...step, key: `op-${Date.now()}`, values: { operationId: id } };
+      const stamp = Date.now();
+      const made = {
+        ...step,
+        key: `op-${stamp}`,
+        values: { operationId: id },
+      };
       commit(
         shown.map((item) => ({
           ...(item.key === PENDING ? made : item),
@@ -300,7 +305,8 @@ export function OperationEditor({
   };
 
   const card = (step: FlowStep): ReactNode => {
-    const invalid = indexOf(step.key) >= 0 &&
+    const invalid =
+      indexOf(step.key) >= 0 &&
       ['operationId', 'workstationId', 'timeInMins', 'previousSteps'].some(
         (name) => errorOf(step.key, name),
       );
@@ -409,9 +415,7 @@ export function OperationEditor({
   return (
     <section data-slot='operations-flow' className='min-w-0'>
       <div className='mb-3 flex flex-wrap items-center gap-x-5 gap-y-2'>
-        <h3 className='text-16 font-bold'>
-          {heading ?? text('title')}
-        </h3>
+        <h3 className='text-16 font-bold'>{heading ?? text('title')}</h3>
         {tools}
         <div className='ml-auto flex flex-wrap items-center justify-end gap-x-[18px] gap-y-1 text-13 text-muted-foreground'>
           {!figures.straight ? (
@@ -439,7 +443,9 @@ export function OperationEditor({
         </div>
       </div>
       <FlowCanvas
-        sizes={matchMedia('(pointer: coarse)').matches ? TOUCH_SIZES : undefined}
+        sizes={
+          matchMedia('(pointer: coarse)').matches ? TOUCH_SIZES : undefined
+        }
         steps={shown}
         renderCard={card}
         critical={figures.straight ? undefined : figures.edges}

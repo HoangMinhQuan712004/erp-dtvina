@@ -27,6 +27,7 @@ export const orgGrid = {
   conflict: 'Someone saved before you. Check, then press Save.',
   noUnitTitle: 'No unit yet',
   trayHint: 'Drag into a unit, or click a name',
+    trayMore: '{{count}} more',
   pickHead: 'Pick a head',
   pickSubHead: 'Pick a team lead',
   noHead: 'No head yet',

@@ -315,7 +315,12 @@ export function RecipientsTable({
       text(
         'unit',
         t('shortForms.userCells.unit'),
-        (person) => person.unit ?? '',
+        (person) =>
+          person.unit ?? (
+            <span className='text-(--status-warning)'>
+              {t('shortForms.userCells.noRoomShort')}
+            </span>
+          ),
         140,
       ),
       text('position', t('shortForms.userCells.position'), position, 130),
@@ -349,20 +354,27 @@ export function RecipientsTable({
           name={row.original.name}
           size={32}
           primary={name(row.original)}
-          secondary={[row.original.unit, position(row.original)]
-            .filter(Boolean)
-            .join(', ')}
+          secondary={
+            <>
+              {row.original.unit ?? (
+                <span className='text-(--status-warning)'>
+                  {t('shortForms.userCells.noRoomShort')}
+                </span>
+              )}
+              {position(row.original) ? `, ${position(row.original)}` : null}
+            </>
+          }
         />
-        <div className='flex flex-wrap items-center justify-between gap-2 pl-9 text-13'>
-          <span className='text-muted-foreground'>{day(row.original)}</span>
-          {takeAway(row.original)}
-        </div>
+        {/* The table puts its actions cell, "Bỏ vai trò", on the card itself. */}
+        <span className='pl-9 text-13 text-muted-foreground'>
+          {day(row.original)}
+        </span>
         {row.original.otherRoles?.length ? (
           <span className='pl-9 text-13'>{otherRoles(row.original)}</span>
         ) : null}
       </div>
     ),
-    [day, name, otherRoles, position, takeAway],
+    [day, name, otherRoles, position, t],
   );
 
   const renderCard = useCallback(

@@ -17,8 +17,9 @@ const TONE = {
 } as const;
 
 const TONED: Partial<Record<OrderShown | ReceiptShown, keyof typeof TONE>> = {
-  waiting: 'violet',
-  partial: 'cyan',
+  // Waiting and half done are orange everywhere.
+  waiting: 'amber',
+  partial: 'amber',
   awaitingBill: 'amber',
   waitingBill: 'amber',
   paused: 'slate',

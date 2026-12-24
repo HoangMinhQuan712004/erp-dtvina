@@ -383,12 +383,7 @@ function BomRecord({ id }: { readonly id: string }): ReactElement {
         </>
       )}
       singleStatus={() => true}
-      blocks={[
-        'quickActions',
-        'approval',
-        'assignments',
-        'owner',
-      ]}
+      blocks={['quickActions', 'approval', 'assignments', 'owner']}
       comments
       createItems={() => []}
       fieldLabel={(name) => {

@@ -33,7 +33,7 @@ import { textOf, type LineDraft } from '../../catalogs/form-model.js';
 import { fieldId } from '../../catalogs/noun.js';
 import { useCatalogRows } from '../../stock/catalog-rows.js';
 import { OperationEditor } from '../flow/editor.js';
-import { ItemPicture, Made } from '../short/parts.js';
+import { MadeHead, Made } from '../short/parts.js';
 import { useBomDraft, type BomFieldsProps } from './fields.js';
 import { BOM_KEY } from './model.js';
 
@@ -92,10 +92,8 @@ export function BomShortForm({
 
   const errors: DocError[] = Object.entries(problems).map(([path, message]) => {
     const line = /^lines\.(items|operations)\.(\d+)\.(.+)$/u.exec(path);
-    if (!line)
-      return { field: path, label: `${title(path)}: ${message}` };
-    const row =
-      (line[1] === 'items' ? items : operations)[Number(line[2])];
+    if (!line) return { field: path, label: `${title(path)}: ${message}` };
+    const row = (line[1] === 'items' ? items : operations)[Number(line[2])];
     return {
       field: row?.key ?? path,
       label: t('manufacturingScreens.bom.rowError', {
@@ -124,7 +122,12 @@ export function BomShortForm({
       width: SHORT_WIDTH.qty,
       required: true,
     },
-    { key: 'uom', header: full('columns.uom'), role: 'text', width: SHORT_WIDTH.uom },
+    {
+      key: 'uom',
+      header: full('columns.uom'),
+      role: 'text',
+      width: SHORT_WIDTH.uom,
+    },
     ...(noStock
       ? []
       : [
@@ -229,9 +232,8 @@ export function BomShortForm({
 
   const quantity = values.quantity ?? '';
   const loss = Number(values.processLossPercentage) || 0;
-  const good = Math.round(
-    (Number(quantity) || 0) * (1 - loss / 100) * 1000,
-  ) / 1000;
+  const good =
+    Math.round((Number(quantity) || 0) * (1 - loss / 100) * 1000) / 1000;
   const unit = uoms.name(values.uomId);
 
   const itemField = byName.get('itemId');
@@ -261,40 +263,41 @@ export function BomShortForm({
       strip={<DocErrorStrip errors={errors} />}
       left={
         <>
-          <ItemPicture itemId={values.itemId ?? ''} />
-          <Made
-            label={text('made')}
-            required
-            field='itemId'
-            error={problems.itemId}
-          >
-            {itemField ? (
-              <DocControl
-                docType={BOM_KEY}
-                field={itemField}
-                id={fieldId(idPrefix, 'itemId')}
-                label={text('made')}
-                value={values.itemId ?? ''}
-                onChange={(next) => {
-                  pickProduct(next);
-                  if (next)
-                    setTimeout(
-                      () =>
-                        document
-                          .getElementById(fieldId(idPrefix, 'quantity'))
-                          ?.focus(),
-                      50,
-                    );
-                }}
-                head={values}
-                refs={refs}
-                invalid={Boolean(problems.itemId)}
-                clearable={false}
-                placeholder={full('head.pickItem')}
-                className='w-full min-w-0'
-              />
-            ) : null}
-          </Made>
+          <MadeHead itemId={values.itemId ?? ''}>
+            <Made
+              label={text('made')}
+              required
+              field='itemId'
+              error={problems.itemId}
+            >
+              {itemField ? (
+                <DocControl
+                  docType={BOM_KEY}
+                  field={itemField}
+                  id={fieldId(idPrefix, 'itemId')}
+                  label={text('made')}
+                  value={values.itemId ?? ''}
+                  onChange={(next) => {
+                    pickProduct(next);
+                    if (next)
+                      setTimeout(
+                        () =>
+                          document
+                            .getElementById(fieldId(idPrefix, 'quantity'))
+                            ?.focus(),
+                        50,
+                      );
+                  }}
+                  head={values}
+                  refs={refs}
+                  invalid={Boolean(problems.itemId)}
+                  clearable={false}
+                  placeholder={full('head.pickItem')}
+                  className='w-full min-w-0'
+                />
+              ) : null}
+            </Made>
+          </MadeHead>
           <ShortAmount
             field='quantity'
             label={text('per')}
@@ -356,7 +359,10 @@ export function BomShortForm({
           </ShortFacts>
           {loss > 0 ? (
             <p className='text-13 text-muted-foreground'>
-              {text('good', { good: String(good).replace('.', ','), uom: unit })}
+              {text('good', {
+                good: String(good).replace('.', ','),
+                uom: unit,
+              })}
             </p>
           ) : null}
         </>
@@ -430,7 +436,10 @@ export function BomShortForm({
           idPrefix={idPrefix}
           tools={
             routingField ? (
-              <div data-doc-field='routingId' className='w-[250px] max-w-full pointer-coarse:w-[290px]'>
+              <div
+                data-doc-field='routingId'
+                className='w-[250px] max-w-full pointer-coarse:w-[290px]'
+              >
                 <DocControl
                   docType={BOM_KEY}
                   field={routingField}

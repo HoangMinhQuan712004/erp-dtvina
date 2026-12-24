@@ -471,6 +471,7 @@ function CountRecord({ id }: { readonly id: string }): ReactElement {
               <CountViewLeft page={current} description={description} />
             ),
             headerPrintLabel: t('print.button'),
+            printPrimary: true,
             typeLabel: () =>
               textOf(bundle?.record.purpose) === 'openingStock'
                 ? 'stockShort.count.titles.opening'

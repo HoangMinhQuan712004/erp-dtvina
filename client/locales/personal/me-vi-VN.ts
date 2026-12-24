@@ -17,7 +17,7 @@ const me = {
     hint: 'Máy gợi ý',
     later: 'Để sau',
     moreHints: '{{n}} gợi ý khác',
-    cancel: 'Huỷ',
+    cancel: 'Thôi',
     save: 'Lưu',
   },
   notify: {

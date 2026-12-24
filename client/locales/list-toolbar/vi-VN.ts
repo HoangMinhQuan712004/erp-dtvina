@@ -53,7 +53,7 @@ export const messages = {
     namePlaceholder: 'Ví dụ: Chưa trả của một khách',
     onlyYou: 'Chỉ mình bạn thấy bộ lọc này.',
     save: 'Lưu',
-    cancel: 'Huỷ',
+    cancel: 'Thôi',
     rename: 'Đổi tên',
     renameTitle: 'Đổi tên bộ lọc',
     delete: 'Xoá',

@@ -1,5 +1,8 @@
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
-import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
+import {
+  authorizationToken,
+  type AuthorizationContext,
+} from '@nocobase/app-plugin-authorization/server';
 import type { Application } from '@nocobase/app-server/application';
 import {
   apiErrorResponse,
@@ -16,6 +19,16 @@ import { z } from 'zod';
 import { numberOf, roundTo } from '../accounting/posting-math.js';
 import { dateText, flag, text } from '../accounting/records.js';
 import { documentRegistryToken } from '../documents/registry.js';
+import { excelServiceToken } from '../excel/service.js';
+import {
+  listSalesReturns,
+  salesReturnAccess,
+  SALES_RETURN_FILTERS,
+  SALES_RETURN_OPS,
+  SALES_RETURN_TABS,
+  type SalesReturnCondition,
+} from '../sales/return-list.js';
+import { excelTranslate } from './excel.js';
 import {
   documentServiceToken,
   type DocumentCaller,
@@ -32,6 +45,11 @@ import { listReturnSources } from '../sales/return-sources.js';
 import { takenOfInvoice } from '../sales/return-invoice.js';
 import { returnSummary } from '../sales/return-summary.js';
 import type { Row } from '../sales/shared.js';
+import {
+  markReplayed,
+  operationReceipt,
+  RECEIPT_NOTE,
+} from '../shared/operation-receipt.js';
 import { callerOf, translate } from './documents.js';
 
 const tags = ['Sales'];
@@ -47,17 +65,55 @@ const Data = z.record(z.string(), z.unknown());
 const Type = z.enum(['deliveryNote', 'salesInvoice']);
 const SourceQuery = z.object({ type: Type, id }).strict();
 const ViewParams = z.object({ type: Type, id });
-const TABS = ['all', 'draft', 'owed'] as const;
+const TABS = SALES_RETURN_TABS;
 const ListQuery = z
   .object({
     tab: z.enum(TABS).optional(),
     search: z.string().max(140).optional(),
     includeCancelled: z.enum(['true', 'false']).optional(),
     of: id.optional(),
+    filter: z.string().max(4000).optional(),
     page: z.coerce.number().int().min(1).max(100_000).optional(),
     pageSize: z.coerce.number().int().min(1).max(200).optional(),
   })
   .strict();
+
+const Conditions = z
+  .array(
+    z
+      .object({
+        field: z.enum(SALES_RETURN_FILTERS),
+        op: z.enum(SALES_RETURN_OPS),
+        value: z.string().max(140).optional(),
+      })
+      .strict(),
+  )
+  .max(20);
+const ExportBody = z
+  .object({
+    tab: z.enum(TABS).optional(),
+    search: z.string().max(140).optional(),
+    conditions: Conditions.optional(),
+    includeCancelled: z.boolean().optional(),
+    ids: z.array(id).min(1).max(1000).optional(),
+    language: z.enum(['vi-VN', 'en-US', 'zh-CN']),
+  })
+  .strict();
+
+/** The conditions of the address; anything else is a bad request, not an ignored filter. */
+function conditionsOf(raw: string | undefined): SalesReturnCondition[] {
+  if (!raw) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    parsed = undefined;
+  }
+  const result = Conditions.safeParse(parsed);
+  if (!result.success)
+    throw new DocumentError('INVALID_VALUE', 'The filter is not valid.');
+  return result.data;
+}
 
 const KEYS = ['deliveryNote', 'salesInvoice'] as const;
 const PreviewBody = z
@@ -150,17 +206,7 @@ export const salesReturnRoutes: AppApiRouteContribution<Application> =
       const record = await documents().get(caller, type, recordId);
       return { record, prices: record.grandTotal !== undefined };
     };
-    /** Whether the person reads the money of this type at all (the "Giá" group). */
-    const readsMoney = async (
-      caller: DocumentCaller,
-      key: (typeof KEYS)[number],
-    ): Promise<boolean> => {
-      const type = typeOf(key);
-      return Boolean(
-        type &&
-        (await documents().groupLevels(caller, type)).get('price') !== 'hidden',
-      );
-    };
+    const registry = () => app.container.resolve(documentRegistryToken);
     const mayCreate = async (
       caller: DocumentCaller,
       key: string,
@@ -250,7 +296,9 @@ export const salesReturnRoutes: AppApiRouteContribution<Application> =
       const open = await documents().viewable(caller, type, [...ids]);
       if (!open.size) return [];
       const rows = await database()
-        .query.selectFrom(type === 'salesOrder' ? 'salesOrders' : 'deliveryNotes')
+        .query.selectFrom(
+          type === 'salesOrder' ? 'salesOrders' : 'deliveryNotes',
+        )
         .select(
           type === 'salesOrder'
             ? ['id', 'number', 'transactionDate']
@@ -347,7 +395,9 @@ export const salesReturnRoutes: AppApiRouteContribution<Application> =
                   customer: text(head.customer),
                   customerName: text(head.customerName),
                   postingDate: dateText(head.postingDate),
-                  orderIds: text(head.salesOrder) ? [text(head.salesOrder)] : [],
+                  orderIds: text(head.salesOrder)
+                    ? [text(head.salesOrder)]
+                    : [],
                   noteIds: [] as string[],
                   reason:
                     reason ??
@@ -500,9 +550,7 @@ export const salesReturnRoutes: AppApiRouteContribution<Application> =
               uomName: line.uom ? (names.get(line.uom) ?? null) : null,
               ...(line.batchNo
                 ? {
-                    expiryDate: expiry.get(
-                      `${line.itemCode}|${line.batchNo}`,
-                    ),
+                    expiryDate: expiry.get(`${line.itemCode}|${line.batchNo}`),
                   }
                 : {}),
               ...(line.lots
@@ -536,134 +584,61 @@ export const salesReturnRoutes: AppApiRouteContribution<Application> =
         const caller = callerOf(context);
         const query = context.req.valid('query');
         const data = await translate(async () => {
-          const may = await readable(caller);
+          await readable(caller);
           const page = query.page ?? 1;
           const size = query.pageSize ?? 50;
-          const filtered = (table: 'deliveryNotes' | 'salesInvoices') => {
-            let q = database()
-              .query.selectFrom(table)
-              .where('isReturn', '=', true);
-            if (query.includeCancelled !== 'true')
-              q = q.where('status', '<>', 'cancelled');
-            if (query.tab === 'draft') q = q.where('status', '=', 'draft');
-            if (query.of) q = q.where('returnAgainst', '=', query.of);
-            if (query.search)
-              q = q.where((eb) =>
-                eb.or([
-                  eb('number', 'like', `%${query.search}%`),
-                  eb('customerName', 'like', `%${query.search}%`),
-                ]),
-              );
-            if (table === 'salesInvoices' && query.tab === 'owed')
-              q = q.where('outstandingAmount', '<', 0);
-            return q;
-          };
-          const none = (table: 'deliveryNotes' | 'salesInvoices'): boolean =>
-            table === 'deliveryNotes' && query.tab === 'owed';
-          // The person's data scope holds here too: only the ids of the returns they may open are counted and paged.
-          const pick = async (
-            key: (typeof KEYS)[number],
-            table: 'deliveryNotes' | 'salesInvoices',
-          ): Promise<Row[]> => {
-            if (!may[key] || none(table)) return [];
-            const found = await filtered(table)
-              .select(['id', 'status', 'postingDate'])
-              .execute<Row>();
-            const mine = await documents().viewable(
-              caller,
-              key,
-              found.map((row) => String(row.id)),
-            );
-            return found.filter((row) => mine.has(String(row.id)));
-          };
-          const notes = await pick('deliveryNote', 'deliveryNotes');
-          const invoices = await pick('salesInvoice', 'salesInvoices');
-          const total = notes.length + invoices.length;
-          const paged = [
-            ...notes.map((row) => ({ row, type: 'deliveryNote' as const })),
-            ...invoices.map((row) => ({ row, type: 'salesInvoice' as const })),
-          ]
-            .sort((a, b) => {
-              const draft =
-                Number(b.row.status === 'draft') -
-                Number(a.row.status === 'draft');
-              if (draft) return draft;
-              const day = String(
-                dateText(b.row.postingDate) ?? '',
-              ).localeCompare(String(dateText(a.row.postingDate) ?? ''));
-              return day || String(b.row.id).localeCompare(String(a.row.id));
-            })
-            .slice((page - 1) * size, page * size);
-          const full = new Map<string, Row>();
-          for (const [type, table] of [
-            ['deliveryNote', 'deliveryNotes'],
-            ['salesInvoice', 'salesInvoices'],
-          ] as const) {
-            const ids = paged
-              .filter((one) => one.type === type)
-              .map((one) => String(one.row.id));
-            if (!ids.length) continue;
-            for (const row of await database()
-              .query.selectFrom(table)
-              .selectAll()
-              .where('id', 'in', ids)
-              .execute<Row>())
-              full.set(String(row.id), row);
-          }
-          const money = {
-            deliveryNote: await readsMoney(caller, 'deliveryNote'),
-            salesInvoice: await readsMoney(caller, 'salesInvoice'),
-          };
-          // A note made with a return invoice carries no money of its own here: one return is one sum (return-pair.ts).
-          const paired = new Set<string>();
-          const noteIds = paged
-            .filter((one) => one.type === 'deliveryNote')
-            .map((one) => String(one.row.id));
-          if (noteIds.length && money.salesInvoice)
-            for (const row of await database()
-              .query.selectFrom('deliveryNoteItems')
-              .innerJoin(
-                'salesInvoices',
-                'salesInvoices.id',
-                'deliveryNoteItems.againstSalesInvoice',
-              )
-              .select(['deliveryNoteItems.documentId as id'])
-              .where('deliveryNoteItems.documentId', 'in', noteIds)
-              .where('salesInvoices.isReturn', '=', true)
-              .where('salesInvoices.status', 'in', [...SOURCE_STATUSES])
-              .execute<Row>())
-              paired.add(String(row.id));
-          return {
-            page,
-            pageSize: size,
-            total,
-            rows: paged.map(({ row: brief, type }) => {
-              const row = full.get(String(brief.id))!;
-              const prices = money[type] && !paired.has(String(row.id));
-              return {
-                id: String(row.id),
-                type,
-                number: text(row.number),
-                status: text(row.status),
-                customerName: text(row.customerName),
-                date: dateText(row.postingDate),
-                returnKind: text(row.returnKind) ?? 'goods',
-                returnReason: text(row.returnReason),
-                source: text(row.returnAgainst),
-                ...(prices
-                  ? {
-                      grandTotal: numberOf(row.grandTotal),
-                      refundDue:
-                        type === 'salesInvoice'
-                          ? Math.max(-numberOf(row.outstandingAmount), 0)
-                          : 0,
-                    }
-                  : {}),
-              };
-            }),
-          };
+          const found = await listSalesReturns(
+            database(),
+            documents(),
+            caller,
+            await salesReturnAccess(documents(), registry(), caller),
+            {
+              tab: query.tab,
+              search: query.search,
+              conditions: conditionsOf(query.filter),
+              includeCancelled: query.includeCancelled === 'true',
+              of: query.of,
+              page,
+              pageSize: size,
+            },
+          );
+          return { page, pageSize: size, ...found };
         });
         return context.json({ data });
+      },
+    );
+
+    router.post(
+      '/sales/returns/export',
+      describeRoute({
+        tags,
+        summary: 'Export the sales returns to Excel',
+        description:
+          'Queues an export task (follow it under /excel/tasks) of the list under its tab, search and filters, or of the `ids` ticked, with what the person may read when it runs. Needs export on the delivery note or the sales invoice.' +
+          RECEIPT_NOTE,
+        operationId: 'exportSalesReturns',
+        responses: { '200': dataResponse(Data), ...errors },
+      }),
+      apiValidator('json', ExportBody),
+      async (context) => {
+        const caller = callerOf(context);
+        const body = context.req.valid('json');
+        const authorization = (
+          context.var as unknown as { authz: AuthorizationContext }
+        ).authz;
+        const receipt = operationReceipt(context, app.appName, caller.userId);
+        const task = await excelTranslate(async () => {
+          await readable(caller);
+          return app.container
+            .resolve(excelServiceToken)
+            .startSalesReturnsExport(
+              { userId: caller.userId, authz: authorization },
+              body,
+              receipt,
+            );
+        });
+        markReplayed(context, receipt);
+        return context.json({ data: task });
       },
     );
 

@@ -3,8 +3,9 @@ import type { Knex } from 'knex';
 
 /**
  * Where a material lies when neither the work order nor its line names a warehouse: the item's own when it can be used,
- * else the usable one that holds most of it (never `exclude`, the workshop). So "Mua" and "Xuất hàng" do not end in a
- * question the person on that screen has to go and look up.
+ * else the usable one that holds most of it (never `exclude`, the workshop). One that has run out still counts — it is
+ * where the material was kept, and buying starts exactly then. So "Mua" and "Xuất hàng" do not end in a question the
+ * person on that screen has to go and look up.
  *
  * Usable: a store in use, not a group, with no warehouse type and no company's or warehouse's goods-in-transit one. A
  * type is how a company marks a warehouse for something else (transit, rejected goods, goods held by another party), so
@@ -42,7 +43,6 @@ export async function liesAt(
   const bins = await knex('stock_bins')
     .whereIn('item_code', itemIds)
     .whereIn('warehouse', usable())
-    .where('actual_qty', '>', 0)
     .orderBy('actual_qty', 'asc')
     .select<{ item_code: string; warehouse: string }[]>(
       'item_code',

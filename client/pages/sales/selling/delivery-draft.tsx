@@ -330,7 +330,7 @@ export function ShortagePanel({
             onLater(row),
           )
         : null}
-      {covers
+      {covers && row.onHand > 0
         ? option('split', words('split'), words('splitDetail'), () =>
             onSplit(row),
           )

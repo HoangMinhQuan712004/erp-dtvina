@@ -16,6 +16,7 @@ import { partyReach, reachesParty } from '../documents/party-reach.js';
 import { payableEntries } from '../purchasing/payables.js';
 import { workOrdersOfRequestLines } from '../purchasing/request-work-orders.js';
 import { sellableQuantities } from '../sales/availability.js';
+import { receivableEntries } from '../sales/receivables.js';
 import { today, type Row } from '../sales/shared.js';
 
 export interface TaskFactLine {
@@ -83,11 +84,22 @@ export async function orderTaskFacts(
     if (!may.priced || !customer) return { lines };
     const reach = await partyReach(connection, documents, caller, 'customer');
     if (!reachesParty(reach, customer)) return { lines };
-    const [owed, limit] = [
+    const [outstanding, limit] = [
       await customerOutstanding(connection, customer),
       await creditLimitOf(connection, customer),
     ];
-    const over = owed + numberOf(record.baseGrandTotal) - limit;
+    const over = outstanding + numberOf(record.baseGrandTotal) - limit;
+    // "Khách đang nợ" is the number of "Công nợ phải thu" and the customer's page; the limit above also counts what is
+    // ordered or delivered and not yet invoiced.
+    const owed = (
+      await receivableEntries(connection, {
+        today: today(),
+        companyCurrency: (await readCompany(connection)).defaultCurrency,
+        customer,
+        visible: true,
+        reach,
+      })
+    ).reduce((sum, entry) => sum + entry.outstandingBase, 0);
     return {
       lines,
       owed,

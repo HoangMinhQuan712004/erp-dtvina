@@ -210,6 +210,7 @@ const notificationSettings = {
     configNote:
       '邮件服务器、推送密钥和发件人在服务器的配置文件中设置，不在此页面修改。',
   },
+  invitationCategory: '账户',
   pushReminder: {
     send: '发送提醒',
     done: '今天已提醒',

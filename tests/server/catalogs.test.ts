@@ -125,8 +125,28 @@ function world(
         });
       return signIn(testApp, { username, password: PASSWORD });
     };
+    // Writes price lists, which name items and units, with no right on either catalog.
+    await authz.permissionSets.create({
+      key: 'priceClerk',
+      grants: [
+        {
+          resource: { type: 'composite', id: 'doc.priceList' },
+          actions: [
+            ['view', 'erp.all'],
+            ['create', null],
+          ].map(([action, scope]) => ({
+            action,
+            policy: {
+              type: 'composite',
+              scopes: scope ? { records: scope } : {},
+            },
+          })),
+        },
+      ] as never,
+    });
     return {
       admin,
+      priceClerk: await person('price', 'priceClerk'),
       clerk: await person('clerk', 'itemClerk'),
       nobody: await person('nobody'),
     };
@@ -650,7 +670,11 @@ test('labels and picker options reach a person who may not view the named catalo
   testApp,
   database,
 }) => {
-  const { admin, clerk, nobody } = await world(app, testApp, database);
+  const { admin, clerk, priceClerk, nobody } = await world(
+    app,
+    testApp,
+    database,
+  );
   const { uom, itemGroup, mark } = await base(admin);
   const off = await create(admin, 'uom', { name: `Thùng ${mark}` });
   await turn(admin, 'uom', off, false);
@@ -676,9 +700,72 @@ test('labels and picker options reach a person who may not view the named catalo
   ).toMatchObject({
     refs: { catalogs: { uom: { [uom]: { name: `Cái ${mark}` } } } },
   });
-  // The label is all they get: the record itself stays closed.
-  expect((await call(clerk, '/documents/uom/records')).status).toBe(403);
-  expect((await read(clerk, 'uom', uom)).status).toBe(404);
+  // Units, warehouses and items (and no other catalog) list their names to whoever writes a document naming them, so
+  // the form's pickers work without the right on the catalog (owner, 2026-12-23).
+  const warehouse = await create(admin, 'warehouse', {
+    name: `Kho ${mark}`,
+    phoneNo: '0909123456',
+    addressLine1: `Đường ${mark}`,
+  });
+  await create(admin, 'item', {
+    name: `Mực in ${randomUUID().slice(0, 6)}`,
+    uom,
+    itemGroup,
+    standardPrice: '12345',
+  });
+  const rowsOf = async (session: Session, path: string) => {
+    const answer = await call(session, path);
+    expect(answer.status, path).toBe(200);
+    return (answer.body.data as { items: Record<string, unknown>[] }).items;
+  };
+  // 1 and 2: id, code, name (an item also its picture): no price, stock, cost, phone or address.
+  for (const [session, type, keys] of [
+    [clerk, 'uom', ['code', 'id', 'name']],
+    [clerk, 'warehouse', ['code', 'id', 'name']],
+    [priceClerk, 'item', ['code', 'id', 'imageFileId', 'name']],
+  ] as const) {
+    const rows = await rowsOf(session, `/documents/${type}/records`);
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows)
+      expect(Object.keys(row).sort(), type).toEqual(keys);
+  }
+  // 3: the record itself stays closed.
+  for (const [session, type, id] of [
+    [clerk, 'uom', uom],
+    [clerk, 'warehouse', warehouse],
+  ] as const) {
+    expect((await read(session, type, id)).status).toBe(404);
+    expect(
+      (await call(session, `/documents/${type}/records/${id}/page`)).status,
+    ).not.toBe(200);
+  }
+  // 4: who writes no document naming the catalog, and a catalog outside the three.
+  for (const type of ['uom', 'warehouse', 'item'])
+    expect((await call(nobody, `/documents/${type}/records`)).status).toBe(403);
+  for (const type of ['customer', 'supplier'])
+    expect((await call(clerk, `/documents/${type}/records`)).status).toBe(403);
+  // 5: no other column can be asked about, by filter, sort or search.
+  for (const [type, column, value] of [
+    ['warehouse', 'phoneNo', '0909123456'],
+    ['item', 'standardPrice', '12345'],
+  ] as const) {
+    const session = type === 'item' ? priceClerk : clerk;
+    const filter = encodeURIComponent(
+      JSON.stringify([{ field: column, op: 'eq', value }]),
+    );
+    for (const query of [
+      `filter=${filter}`,
+      `sort=${column}`,
+      `sort=-${column}`,
+    ])
+      expect(
+        (await call(session, `/documents/${type}/records?${query}`)).status,
+        query,
+      ).toBe(400);
+    expect(
+      await rowsOf(session, `/documents/${type}/records?q=${value}`),
+    ).toEqual([]);
+  }
 
   const options = async (session: Session, query: string) =>
     call(session, `/documents/item/options/uom${query}`);

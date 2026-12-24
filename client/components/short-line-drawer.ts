@@ -20,6 +20,11 @@ const SHORT_LINE_TYPES: ReadonlySet<string> = new Set([
   'stockEntry',
   'stockReconciliation',
   'assetMovement',
+  // The card's view holds its own column beside the turns (mock `xem-phieu-cong-doan`).
+  'jobCard',
+  // A station and an operation: what it is at the left, the work beside (mock `xem-tram`).
+  'workstation',
+  'operation',
 ]);
 
 /** The types drawn in the shared frame of the short forms: their title, head and send button follow the mocks. */

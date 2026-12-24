@@ -333,6 +333,9 @@ export async function fillTransfer(
             : (text(row.itemId) ?? []),
         );
   const lies = await liesAt(tx, [...new Set(nowhere)], wip);
+  const taken = returning
+    ? await issuedFrom(tx, text(head.workOrderId) ?? '')
+    : new Map<string, string>();
   for (const [index, row] of rows.entries()) {
     const target = targetOf(row, order);
     const source =
@@ -341,8 +344,14 @@ export async function fillTransfer(
       lies.get(text(row.itemId) ?? '') ??
       null;
     if (returning) {
-      row.sourceWarehouseId ??= text(head.fromWarehouseId) ?? wip;
-      row.targetWarehouseId ??= text(head.toWarehouseId) ?? source;
+      // A form sends '' for a store nobody chose.
+      row.sourceWarehouseId =
+        text(row.sourceWarehouseId) ?? text(head.fromWarehouseId) ?? wip;
+      row.targetWarehouseId =
+        text(row.targetWarehouseId) ??
+        text(head.toWarehouseId) ??
+        taken.get(text(target?.id) ?? '') ??
+        source;
     } else {
       row.sourceWarehouseId ??= text(head.fromWarehouseId) ?? source;
       row.targetWarehouseId ??= text(head.toWarehouseId) ?? wip;
@@ -412,6 +421,7 @@ export async function returnableRows(
   orderId: string,
 ): Promise<Row[]> {
   const order = await readOrder(tx, orderId);
+  const taken = await issuedFrom(tx, orderId);
   const out: Row[] = [];
   for (const item of order.items) {
     const left = roundTo(
@@ -428,9 +438,42 @@ export async function returnableRows(
       uomId: item.stockUomId,
       workOrderItemId: item.id,
       sourceWarehouseId: text(order.head.wipWarehouseId),
+      // Back to where it was taken from; an order or a row that names a store only stands in for that.
       targetWarehouseId:
-        text(item.sourceWarehouseId) ?? text(order.head.sourceWarehouseId),
+        taken.get(String(item.id)) ??
+        text(item.sourceWarehouseId) ??
+        text(order.head.sourceWarehouseId),
     });
+  }
+  return out;
+}
+
+/** The store each row of the order was last issued from, by the confirmed issue papers. */
+async function issuedFrom(
+  tx: DatabaseConnection,
+  orderId: string,
+): Promise<Map<string, string>> {
+  const papers = await tx.query
+    .selectFrom('manufactureTransfers')
+    .select(['id'])
+    .where('workOrderId', '=', orderId)
+    .where('status', '=', 'approved')
+    .where('isReturn', '=', false)
+    .orderBy('postingDate', 'asc')
+    .orderBy('postingTime', 'asc')
+    .execute<Row>();
+  const out = new Map<string, string>();
+  for (const paper of papers) {
+    const lines = await tx.query
+      .selectFrom('manufactureTransferItems')
+      .select(['workOrderItemId', 'sourceWarehouseId'])
+      .where('documentId', '=', String(paper.id))
+      .execute<Row>();
+    for (const line of lines) {
+      const row = text(line.workOrderItemId);
+      const from = text(line.sourceWarehouseId);
+      if (row && from) out.set(row, from);
+    }
   }
   return out;
 }

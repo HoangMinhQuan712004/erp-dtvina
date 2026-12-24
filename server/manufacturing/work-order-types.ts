@@ -1,3 +1,4 @@
+import type { DatabaseConnection } from '@nocobase/db';
 import {
   defineDocumentType,
   type DocumentFieldDefinition,
@@ -5,6 +6,7 @@ import {
 } from '../documents/registry.js';
 import { workOrderAfterApproval, workOrderStep } from './work-order-steps.js';
 import { producedPercent } from './work-order-progress.js';
+import { runningOrders, workOrderRows } from './work-order-running.js';
 import { manufacturingPriceGroup } from './bom-types.js';
 import { MANUFACTURING_SUBSYSTEM } from './subsystem.js';
 
@@ -44,6 +46,18 @@ const cat = (name: string, catalog: string, extra: object = {}) =>
 export const TRANSFER_AGAINST = ['workOrder', 'jobCard'] as const;
 export const OPERATION_STATES = ['pending', 'inProgress', 'completed'] as const;
 
+/** The items a BOM in use can make: the product picker lists them first. */
+async function itemsWithBom(db: DatabaseConnection): Promise<string[]> {
+  const rows = await db.query
+    .selectFrom('boms')
+    .select(['itemId'])
+    .where('status', '=', 'approved')
+    .where('isActive', '=', true)
+    .where('isDefault', '=', true)
+    .execute<{ itemId: unknown }>();
+  return [...new Set(rows.map((row) => String(row.itemId)))];
+}
+
 export function workOrderType(): DocumentType {
   return defineDocumentType({
     key: WORK_ORDER,
@@ -63,6 +77,7 @@ export function workOrderType(): DocumentType {
         required: true,
         filterable: true,
         pickWhere: { isStockItem: true },
+        pickFirst: itemsWithBom,
       }),
       itemName: f('itemName', { type: 'string', searchable: true }),
       // `bom_no`: only an approved BOM in use (`validate_production_bom`); the default BOM of the item when none is given.
@@ -235,6 +250,9 @@ export function workOrderType(): DocumentType {
       onChange: workOrderAfterApproval,
     },
     onStep: workOrderStep,
+    // "Đang làm" from the first press of Bắt đầu, before anything is confirmed; "Bắt đầu" is that first run.
+    shownStatus: { from: 'approved', to: 'active', records: runningOrders },
+    annotate: workOrderRows,
     process: {
       execution: {
         parts: [

@@ -6,6 +6,8 @@ import { useEffect, useState } from 'react';
 import { operationKey } from '#lib/server-clock';
 import { useFeatureOff } from '#lib/features';
 
+import { useDocumentCan } from '../../../routing/document-view-access.js';
+
 export type LineAction = 'reduce' | 'keep' | 'stop' | 'add' | 'later';
 
 export interface WorkOrderImpact {
@@ -90,8 +92,11 @@ export function useEndImpact(
 ): OrderImpact | undefined {
   const api = useApiClient();
   const off = useFeatureOff('manufacturing');
+  // Cancelling and closing are the right to confirm the order: without it nothing is asked.
+  const may = useDocumentCan('salesOrder', 'submit').can;
   const [held, setHeld] = useState<{ key: string; impact: OrderImpact }>();
   const key =
+    may &&
     !off &&
     orderId &&
     ['approved', 'active', 'paused', 'completed'].includes(status)

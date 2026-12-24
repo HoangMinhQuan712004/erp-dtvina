@@ -39,7 +39,7 @@ import { useUnitPeople } from './data.js';
 import { ReturnDialog } from './dialogs.js';
 import {
   clock,
-  dueLabel,
+  workDue,
   goodsText,
   lookOf,
   partyText,
@@ -181,7 +181,7 @@ function Body({
   });
   const lower = (value: string) => value.toLocaleLowerCase(i18n.language);
   const open = item.status === 'queued' || item.status === 'assigned';
-  const due = open ? dueLabel(item.dueAt, t, now) : null;
+  const due = open ? workDue(item, t, now) : null;
   const moment = (iso: string) => `${shortDate(iso)}, ${clock(iso)}`;
   const me = item.actions.giveBack;
 

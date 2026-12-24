@@ -271,8 +271,10 @@ export function OrderListPage(): ReactElement {
               >
                 {textOf(record.number)}
               </RecordLink>
-              <ShownChip shown={orderShown(record)} />
-              <span className='relative z-10 ml-auto'>{card.actions}</span>
+              <span className='ml-auto'>
+                <ShownChip shown={orderShown(record)} />
+              </span>
+              <span className='relative z-10'>{card.actions}</span>
             </div>
             <div className='flex flex-wrap justify-between gap-x-3 pr-2'>
               <span className='min-w-0 break-words'>

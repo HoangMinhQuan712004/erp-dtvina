@@ -330,7 +330,7 @@ for (const profile of profiles) {
         `${applicationUrl}/accounting/reports/aging-receivable?mode=summary`,
       );
       await expect(
-        page.getByRole('heading', { name: 'Công nợ phải thu' }),
+        page.getByRole('heading', { name: 'Tuổi nợ phải thu' }),
       ).toBeVisible();
       await expect(page.locator('[data-slot=age-tabs]')).toBeVisible();
 

@@ -208,10 +208,20 @@ const luongDuyet = {
       step: 'Một bước trên',
     },
   },
+  cond: {
+    unit: 'phòng ban',
+    otherUnit: 'Phòng khác',
+    gte: 'Từ {{value}}',
+    gt: 'Trên {{value}}',
+    lt: 'Dưới {{value}}',
+    lte: 'Đến {{value}}',
+    eq: '{{value}}',
+    ne: 'Khác {{value}}',
+  },
   fork: {
     condition: 'Theo điều kiện',
     parallel: 'Song song',
-    by: 'Theo {{field}}',
+    by: 'Xét {{field}}',
     branches: '{{n}} nhánh',
   },
   branch: {

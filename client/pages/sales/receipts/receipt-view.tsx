@@ -100,7 +100,7 @@ export function ReceiptViewLeft({
         }
       />
       {/* The label sits inside the box with its figure. */}
-      <div data-short-facts className='grid gap-1 px-3.5 py-3'>
+      <div data-short-facts data-short-paid className='grid gap-1 px-3.5 py-3'>
         <span data-short-label>
           {t(refund ? 'shortForms.view.refundedAmount' : 'shortForms.view.receivedAmount')}
         </span>

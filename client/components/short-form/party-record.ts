@@ -1,6 +1,8 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useEffect, useState } from 'react';
 
+import { useDocumentCan } from '../../routing/document-view-access.js';
+
 export interface PartyRecord {
   readonly id: string;
   readonly name: string;
@@ -26,9 +28,11 @@ export function usePartyRecord(
   id: string,
 ): PartyRecord | undefined {
   const api = useApiClient();
+  // A role that may not read the catalog (a storekeeper on a receipt) is not asked to: the card keeps the name it has.
+  const mayRead = useDocumentCan(type, 'view').can;
   const [held, setHeld] = useState<PartyRecord>();
   useEffect(() => {
-    if (!id) return;
+    if (!id || !mayRead) return;
     let live = true;
     void api
       .request<{ data: Record<string, unknown> }>({
@@ -48,6 +52,6 @@ export function usePartyRecord(
     return () => {
       live = false;
     };
-  }, [api, type, id]);
+  }, [api, type, id, mayRead]);
   return held?.id === id ? held : undefined;
 }

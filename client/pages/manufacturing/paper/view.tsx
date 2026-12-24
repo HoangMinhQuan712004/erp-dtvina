@@ -5,13 +5,21 @@
  */
 import { useTranslation } from '@nocobase/i18n/client';
 import { Warehouse } from 'lucide-react';
-import type { ReactElement, ReactNode } from 'react';
+import { useContext, type ReactElement, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
 
 import { DocLines, type DocLineColumn } from '#components/document-form';
 import type { DocumentTypeDescription } from '#components/document-list';
 import type { RecordPageContextValue } from '#components/record-page/context';
-import { ShortFacts, ShortItem, ShortTable } from '#components/short-form';
+import {
+  ShortTotals,
+  ShortFacts,
+  ShortItem,
+  ShortMore,
+  ShortTable,
+} from '#components/short-form';
+import { ViewSlotsContext } from '#components/short-form/view-slots';
 import { ViewDone, ViewFact } from '#components/short-form/view';
 import { useListData } from '#hooks/use-list-data';
 import { dayText } from '#lib/day-text';
@@ -21,9 +29,14 @@ import { formatAmount, textOf } from '../../catalogs/form-model.js';
 import { numberOf } from '../../purchasing/model.js';
 import { useCatalogRows } from '../../stock/catalog-rows.js';
 import { WarehouseRow } from '../../stock/entry/short.js';
-import { ItemPicture } from '../short/parts.js';
+import { MadeHead } from '../short/parts.js';
 import { WORK_ORDER_PATH } from '../work-order/model.js';
-import { ENTRY_KEY, kindOfRecord, TRANSFER_KEY, type PaperType } from './model.js';
+import {
+  ENTRY_KEY,
+  kindOfRecord,
+  TRANSFER_KEY,
+  type PaperType,
+} from './model.js';
 
 type Row = Record<string, unknown>;
 
@@ -50,6 +63,12 @@ function useFigure(): (value: unknown) => string {
     );
 }
 
+/** Money is read in whole dong (mock xem-nhap-thanh-pham); quantities keep their decimals. */
+function useMoney(): (value: unknown) => string {
+  const figure = useFigure();
+  return (value) => figure(Math.round(numberOf(value)));
+}
+
 export function PaperViewLeft({
   type,
   page,
@@ -58,7 +77,8 @@ export function PaperViewLeft({
   readonly page: RecordPageContextValue;
 }): ReactElement {
   const { t } = useTranslation();
-  const text = (key: string): string => t(`manufacturingShort.paperView.${key}`);
+  const text = (key: string): string =>
+    t(`manufacturingShort.paperView.${key}`);
   const record = page.bundle.record as Row;
   const order = useOrder(record);
   const items = useCatalogRows('item');
@@ -91,24 +111,25 @@ export function PaperViewLeft({
     textOf(value) ? dayText(textOf(value).slice(0, 10)) : '';
   return (
     <>
-      <ItemPicture itemId={itemId} />
-      <div data-mfg-made className='grid gap-0.5'>
-        <b className='text-xl'>
-          {items.name(itemId) || textOf(order?.itemName)}
-        </b>
-        <span className='text-13 text-muted-foreground'>
-          {t('manufacturingShort.paperView.forOrder')}{' '}
-          <Link
-            className='text-primary whitespace-nowrap pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'
-            to={`${WORK_ORDER_PATH}/${encodeURIComponent(orderId)}`}
-          >
-            {textOf(order?.number)}
-          </Link>
-          {!entry && order
-            ? `, ${figure(order.qty)} ${uoms.name(textOf(order.uomId))}`
-            : null}
-        </span>
-      </div>
+      <MadeHead itemId={itemId}>
+        <div data-mfg-made className='grid gap-0.5'>
+          <b className='text-xl'>
+            {items.name(itemId) || textOf(order?.itemName)}
+          </b>
+          <span className='text-13 text-muted-foreground'>
+            {t('manufacturingShort.paperView.forOrder')}{' '}
+            <Link
+              className='text-primary whitespace-nowrap pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'
+              to={`${WORK_ORDER_PATH}/${encodeURIComponent(orderId)}`}
+            >
+              {textOf(order?.number)}
+            </Link>
+            {!entry && order
+              ? `, ${figure(order.qty)} ${uoms.name(textOf(order.uomId))}`
+              : null}
+          </span>
+        </div>
+      </MadeHead>
       {transfer ? (
         <section data-short-party>
           <div className='grid gap-3'>
@@ -159,7 +180,7 @@ export function PaperViewLeft({
         ) : null}
         {transfer ? null : (
           <ViewFact label={text('materialsAt')}>
-            {warehouse(record.fromWarehouseId)}
+            {places('sourceWarehouseId', record.fromWarehouseId)}
           </ViewFact>
         )}
         {entry ? (
@@ -179,6 +200,7 @@ export function PaperViewLeft({
         <ViewFact label={text('note')} empty={text('noNote')}>
           {textOf(record.remarks)}
         </ViewFact>
+        <ShortMore title={t('manufacturingShort.view.info')} />
       </ShortFacts>
     </>
   );
@@ -222,11 +244,13 @@ export function PaperViewMain({
   const { t, i18n } = useTranslation();
   const text = (key: string, options?: Record<string, unknown>): string =>
     t(`manufacturingShort.paperView.${key}`, options);
+  const foot = useContext(ViewSlotsContext)?.total;
   const record = page.bundle.record as Row;
   const order = useOrder(record);
   const uoms = useCatalogRows('uom');
   const items = useCatalogRows('item');
   const figure = useFigure();
+  const money = useMoney();
   // Cost is the stock's own valuation, not the books': who may see it is the price group alone (the server leaves the fields
   // out of the description and of the record for the others), with Kế toán on or off.
   const noMoney = !description.fields.some(
@@ -239,7 +263,9 @@ export function PaperViewMain({
     ...row,
     id: textOf(row.id) || String(index),
   }));
-  const costs = linesOf(record, 'costs');
+  const costs = linesOf(record, 'costs').filter(
+    (row) => numberOf(row.amount) !== 0,
+  );
 
   // What the order asks of each item and what has been issued to it.
   const asked = new Map<string, { required: number; issued: number }>();
@@ -256,17 +282,33 @@ export function PaperViewMain({
   const good = Math.max(made - spoiled, 0);
   const planned = numberOf(order?.qty);
   const unit = uoms.name(textOf(record.uomId) || textOf(order?.uomId));
-  const amounts = rows.reduce(
-    (sum, row) => sum + numberOf((row as Row).amount as string),
+
+  // Whole đồng, as they are shown, so that the parts add up to the value exactly: the lines of this paper, the material
+  // consumption papers had already taken, the machines' hours and the extra costs.
+  const whole = (value: unknown): number => Math.round(numberOf(value));
+  const linesPart = rows.reduce(
+    (sum, row) => sum + whole((row as Row).amount),
     0,
   );
+  const valued = numberOf(record.totalAmount) > 0;
+  const extraPart = costs.reduce((sum, row) => sum + whole(row.amount), 0);
+  // What the rounding leaves over goes to a figure nobody can add up on the screen: the consumption, else the hours.
+  const rest = valued ? whole(record.totalAmount) - extraPart : linesPart;
+  const consumedBefore = valued && numberOf(record.consumptionValue) > 0;
+  const hasHours = whole(record.operatingCost) !== 0;
+  const operating =
+    !valued || !hasHours
+      ? whole(record.operatingCost)
+      : consumedBefore
+        ? whole(record.operatingCost)
+        : rest - linesPart;
+  const materialPart = consumedBefore || hasHours ? linesPart : rest;
+  const priorPart = consumedBefore ? rest - linesPart - operating : 0;
 
   const manySources =
     !entry &&
     new Set(
-      rows
-        .map((row) => textOf((row as Row).sourceWarehouseId))
-        .filter(Boolean),
+      rows.map((row) => textOf((row as Row).sourceWarehouseId)).filter(Boolean),
     ).size > 1;
   const warehouses = useCatalogRows('warehouse');
 
@@ -322,6 +364,8 @@ export function PaperViewMain({
             header: text(entry ? 'against' : 'issued'),
             role: 'text' as const,
             width: '13rem',
+            // The phone sentence names itself: a heading before it would say the words twice.
+            cardBare: true,
           },
         ]),
     ...(noMoney
@@ -350,17 +394,27 @@ export function PaperViewMain({
     if (entry) {
       const standard = planned > 0 ? (held.required * made) / planned : 0;
       const more =
-        numberOf(row.qty) *
-          (numberOf(row.conversionFactor) || 1) -
-        standard;
+        numberOf(row.qty) * (numberOf(row.conversionFactor) || 1) - standard;
       return (
         <ViewDone
-          done={text('standard', { qty: figure(standard) })}
+          done={
+            foot
+              ? text('usedLine', {
+                  qty: figure(row.qty),
+                  unit: uoms.name(textOf(row.uomId)),
+                  standard: figure(standard),
+                })
+              : text('standard', { qty: figure(standard) })
+          }
           left={
             Math.abs(more) < 1e-6
               ? text('exact')
-              : text(more > 0 ? 'more' : 'less', { qty: figure(Math.abs(more)) })
+              : text(more > 0 ? 'more' : 'less', {
+                  qty: figure(Math.abs(more)),
+                })
           }
+          // Used past the standard is amber, not done.
+          className={more > 1e-6 ? 'mfg-over' : undefined}
           percent={
             standard > 0
               ? Math.min(((standard + more) / standard) * 100, 100)
@@ -372,18 +426,30 @@ export function PaperViewMain({
     const left = held.required - held.issued;
     return (
       <ViewDone
-        done={text('of', {
-          done: figure(held.issued),
-          total: figure(held.required),
-        })}
+        done={
+          foot
+            ? text('issuedLine', {
+                qty: figure(row.qty),
+                unit: uoms.name(textOf(row.uomId)),
+                done: figure(held.issued),
+                total: figure(held.required),
+              })
+            : text('of', {
+                done: figure(held.issued),
+                total: figure(held.required),
+              })
+        }
         left={left > 1e-6 ? text('left', { qty: figure(left) }) : text('full')}
         percent={held.required > 0 ? (held.issued / held.required) * 100 : 100}
       />
     );
   };
 
+  const totalLabel = text(
+    entry ? 'valueIn' : returned ? 'valueBack' : 'valueOut',
+  );
   return (
-    <div className='mfg-short mfg-wo grid min-w-0 gap-4'>
+    <div className='mfg-short mfg-wo mfg-paper-read grid min-w-0 gap-4'>
       {entry ? (
         <div
           data-slot='paper-view-result'
@@ -405,7 +471,9 @@ export function PaperViewMain({
             label={text('made')}
             value={figure(made)}
             unit={
-              planned > 0 ? text('onTotal', { qty: figure(planned), unit }) : unit
+              planned > 0
+                ? text('onTotal', { qty: figure(planned), unit })
+                : unit
             }
           />
           <Figure
@@ -422,9 +490,14 @@ export function PaperViewMain({
         <DocLines<Row & { readonly id: string }>
           mode='view'
           short
-          shortCardColumns={
-            noMoney ? ['qty', 'against'] : ['qty', 'against', 'amount']
-          }
+          // The lot is on the card too: it is what the person checks against the drum. The quantity is inside the
+          // "against" sentence where there is one.
+          shortCardColumns={[
+            ...(columns.some((column) => column.key === 'against')
+              ? ['lot', 'against']
+              : ['qty', 'lot']),
+            ...(noMoney ? [] : ['amount']),
+          ]}
           tableId={`documents.${type}.view`}
           rows={rows}
           columns={columns}
@@ -434,7 +507,9 @@ export function PaperViewMain({
                 return (
                   <ShortItem
                     itemCode={textOf(row.itemId)}
-                    title={items.name(textOf(row.itemId)) || textOf(row.itemName)}
+                    title={
+                      items.name(textOf(row.itemId)) || textOf(row.itemName)
+                    }
                   >
                     <span className='truncate font-medium'>
                       {items.name(textOf(row.itemId)) || textOf(row.itemName)}
@@ -458,11 +533,11 @@ export function PaperViewMain({
               case 'against':
                 return against(row);
               case 'rate':
-                return <span className='tabular-nums'>{figure(row.rate)}</span>;
+                return <span className='tabular-nums'>{money(row.rate)}</span>;
               case 'amount':
                 return (
                   <span className='font-semibold tabular-nums'>
-                    {figure(row.amount)}
+                    {money(row.amount)}
                   </span>
                 );
               default:
@@ -481,37 +556,63 @@ export function PaperViewMain({
           rowTitle={(row) => items.name(textOf(row.itemId))}
         />
       </ShortTable>
-      {noMoney ? null : (
-        <div
-          data-slot='paper-view-money'
-          className='flex min-w-0 flex-wrap items-stretch rounded-[10px] border bg-muted/40'
-        >
-          {entry ? (
-            <>
-              <Figure label={text('materialCost')} value={figure(amounts)} />
-              {costs.map((cost, index) => (
-                <Figure
-                  key={textOf(cost.id) || index}
-                  label={textOf(cost.description)}
-                  value={figure(cost.amount)}
-                />
-              ))}
-              {good > 0 ? (
-                <Figure
-                  label={text('perUnit', { unit })}
-                  value={figure(numberOf(record.totalAmount) / good)}
-                />
-              ) : null}
-            </>
-          ) : null}
-          <div className='ml-auto text-right'>
-            <Figure
-              label={text(entry ? 'valueIn' : returned ? 'valueBack' : 'valueOut')}
-              value={figure(record.totalAmount)}
-              unit='đ'
-            />
-          </div>
-        </div>
+      {noMoney ? null : entry ? (
+        // The parts add up to the value the stock came in at: material, the machines' hours, the extra costs.
+        <ShortTotals
+          slot='paper-view-money'
+          cells={[
+            materialPart !== 0 && {
+              key: 'material',
+              label: text('materialCost'),
+              value: money(materialPart),
+            },
+            priorPart !== 0 && {
+              key: 'consumed',
+              label: text('consumedBefore'),
+              value: money(priorPart),
+            },
+            operating !== 0 && {
+              key: 'operating',
+              label: text('operationCost'),
+              value: money(operating),
+            },
+            ...costs.map((cost, index) => ({
+              key: textOf(cost.id) || `cost-${index}`,
+              label: textOf(cost.description),
+              value: money(cost.amount),
+            })),
+          ]}
+          after={[
+            good > 0 && {
+              key: 'perUnit',
+              label: text('perUnit', { unit }),
+              value: money(numberOf(record.totalAmount) / good),
+            },
+          ]}
+          total={{
+            key: 'total',
+            label: totalLabel,
+            value: `${money(record.totalAmount)} đ`,
+          }}
+        />
+      ) : foot ? (
+        // A phone says it on the screen's foot, above the button (mock `xem-dien-thoai`).
+        createPortal(
+          <div data-short-total data-short-grand>
+            <span data-short-total-label>{totalLabel}</span>
+            <b>{`${money(record.totalAmount)} đ`}</b>
+          </div>,
+          foot,
+        )
+      ) : (
+        <ShortTotals
+          slot='paper-view-money'
+          total={{
+            key: 'total',
+            label: totalLabel,
+            value: `${money(record.totalAmount)} đ`,
+          }}
+        />
       )}
     </div>
   );

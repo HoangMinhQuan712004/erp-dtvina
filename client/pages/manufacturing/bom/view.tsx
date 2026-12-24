@@ -32,7 +32,7 @@ import {
   type FlowStep,
 } from '../flow/model.js';
 import { useNoMoney } from '../price-group.js';
-import { ItemPicture } from '../short/parts.js';
+import { MadeHead } from '../short/parts.js';
 import { BOM_KEY } from './model.js';
 import { useDurationWords } from '../flow/words.js';
 
@@ -76,12 +76,8 @@ function useWords() {
         i18n.language,
       ),
     money: (value: unknown): string =>
-      formatAmount(
-        String(Math.round(numberOf(value))),
-        i18n.language,
-      ),
-    time: (minutes: number): string =>
-      durationText(minutes, durationWords),
+      formatAmount(String(Math.round(numberOf(value))), i18n.language),
+    time: (minutes: number): string => durationText(minutes, durationWords),
     boxTime: (minutes: number): string =>
       // A step's box holds one line: the hours, without the working days.
       durationText(minutes, { ...durationWords, days: undefined }),
@@ -117,18 +113,19 @@ export function BomViewLeft({
   const by = page.bundle.refs?.users?.[textOf(record.approvedById)] ?? '';
   return (
     <>
-      <ItemPicture itemId={itemId} />
-      <div data-mfg-made className='grid gap-0.5'>
-        <b className='text-xl'>
-          {items.name(itemId) || textOf(record.itemName)}
-        </b>
-        <span className='text-13 text-muted-foreground'>
-          {text('per', {
-            qty: figure(record.quantity),
-            uom: uoms.name(textOf(record.uomId)),
-          })}
-        </span>
-      </div>
+      <MadeHead itemId={itemId}>
+        <div data-mfg-made className='grid gap-0.5'>
+          <b className='text-xl'>
+            {items.name(itemId) || textOf(record.itemName)}
+          </b>
+          <span className='text-13 text-muted-foreground'>
+            {text('per', {
+              qty: figure(record.quantity),
+              uom: uoms.name(textOf(record.uomId)),
+            })}
+          </span>
+        </div>
+      </MadeHead>
       <ShortFacts>
         <ViewFact label={t('manufacturingShort.bom.loss')}>
           {`${figure(record.processLossPercentage)} %`}
@@ -145,9 +142,7 @@ export function BomViewLeft({
         ) : null}
         {noMoney ? null : (
           <>
-            <ViewFact label={text('cost')}>
-              {money(record.totalCost)}
-            </ViewFact>
+            <ViewFact label={text('cost')}>{money(record.totalCost)}</ViewFact>
             {noParts ? null : (
               <ViewFact label={text('materialCost')} secondary>
                 {money(record.rawMaterialCost)}
@@ -160,7 +155,10 @@ export function BomViewLeft({
             ) : null}
           </>
         )}
-        <ViewFact label={t('manufacturingShort.bom.note')} empty={text('noNote')}>
+        <ViewFact
+          label={t('manufacturingShort.bom.note')}
+          empty={text('noNote')}
+        >
           {textOf(record.description)}
         </ViewFact>
         {approvedAt ? (
@@ -183,7 +181,17 @@ export function BomViewLeft({
             {routings.name(textOf(record.routingId))}
           </ViewFact>
         ) : null}
-        <ShortMore />
+        {/* Folded on a phone, the figures carry their words: bare, they read as nothing. */}
+        <ShortMore
+          summary={[
+            text('foldedLoss', {
+              loss: figure(record.processLossPercentage),
+            }),
+            ...(operations.length
+              ? [text('foldedHours', { time: time(machine) })]
+              : []),
+          ].join(', ')}
+        />
       </ShortFacts>
     </>
   );

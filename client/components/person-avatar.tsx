@@ -46,7 +46,7 @@ export function PersonAvatar({
 }: PersonAvatarProps): ReactElement {
   const { t } = useTranslation();
   const label = name?.trim() || t('identity.unnamedPerson');
-  const initials = name ? initialsOf(name, size) : '';
+  const initials = name ? initialsOf(name) : '';
   const tone = toneOf(id);
   return (
     <Avatar

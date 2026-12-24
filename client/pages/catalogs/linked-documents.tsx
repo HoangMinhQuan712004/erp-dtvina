@@ -71,25 +71,34 @@ export function LinkedDocuments({
   const steps = new Map<string, LinkedRow[]>();
   for (const row of rows)
     steps.set(row.kind, [...(steps.get(row.kind) ?? []), row]);
+  // With one kind of paper the column would say the same word on every row.
+  const mixed = steps.size > 1;
   const columns: DocLineColumn[] = [
     { key: 'paper', header: t('shortForms.view.paper'), role: 'name' },
-    {
-      key: 'kind',
-      header: t('shortForms.view.paperKind'),
-      role: 'text',
-      width: '11rem',
-    },
+    ...(mixed
+      ? [
+          {
+            key: 'kind',
+            header: t('shortForms.view.paperKind'),
+            role: 'text' as const,
+            width: '11rem',
+            cardHidden: true,
+          },
+        ]
+      : []),
     {
       key: 'date',
       header: t('shortForms.view.paperDate'),
       role: 'text',
       width: '8rem',
+      cardHidden: true,
     },
     {
       key: 'status',
       header: t('shortForms.view.paperStatus'),
       role: 'text',
       width: '10rem',
+      cardHidden: true,
     },
     ...(priced
       ? [
@@ -139,9 +148,16 @@ export function LinkedDocuments({
         <DocLines<LinkedRow>
           mode='view'
           short
-          shortCardLabels
+          cardSub={(row) => ({
+            text: [
+              mixed ? row.kind : '',
+              row.date ? dayText(row.date) : '',
+              row.status ?? '',
+            ]
+              .filter(Boolean)
+              .join(', '),
+          })}
           tableId='record.linkedDocuments'
-          shortCardColumns={['kind', 'date', 'status', 'amount']}
           rows={rows}
           columns={columns}
           renderCell={(row, column) =>
@@ -163,7 +179,10 @@ export function LinkedDocuments({
               )
             ) : column.key === 'status' ? (
               row.status ? (
-                <StatusBadge size='sm'>{row.status}</StatusBadge>
+                // As wide as its words, at the left of the cell.
+                <span className='flex'>
+                  <StatusBadge size='sm'>{row.status}</StatusBadge>
+                </span>
               ) : (
                 ''
               )

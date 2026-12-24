@@ -45,6 +45,7 @@ interface Row {
   readonly received?: { readonly done: number; readonly of: number };
   readonly note?: string;
   readonly warehouse?: string;
+  readonly have?: number;
   readonly group?: string;
   readonly to: string;
   readonly action: { readonly key: string; readonly to: string } | null;
@@ -80,6 +81,7 @@ export type Column =
   | 'uom'
   | 'usedFor'
   | 'received'
+  | 'have'
   | 'value'
   | 'total'
   | 'paid'
@@ -117,10 +119,11 @@ const NUMERIC: ReadonlySet<Column> = new Set([
 const WIDTHS: Partial<Record<Column, string>> = {
   date: 'w-27',
   party: 'w-64 @max-[1150px]/board:w-40',
-  qty: 'w-28',
-  uom: 'w-15',
+  qty: 'w-28 @max-[800px]/board:w-24',
+  uom: 'w-15 @max-[800px]/board:w-12',
   usedFor: 'w-48',
-  received: 'w-36',
+  received: 'w-36 @max-[800px]/board:w-28',
+  have: 'w-36 @max-[800px]/board:w-28',
   value: 'w-36',
   total: 'w-36',
   paid: 'w-36',
@@ -171,7 +174,17 @@ function DateChip({
   );
 }
 
-function ItemCell({ row }: { readonly row: Row }): ReactElement {
+function ItemCell({
+  row,
+  numbered,
+  party,
+}: {
+  readonly row: Row;
+  /** The paper's number stands here when no party column carries it. */
+  readonly numbered: boolean;
+  /** Who it is for, under the item on a board too narrow for a column of its own. */
+  readonly party?: string;
+}): ReactElement {
   const { t } = useTranslation();
   return (
     <span className='flex min-w-0 items-center gap-3'>
@@ -191,11 +204,18 @@ function ItemCell({ row }: { readonly row: Row }): ReactElement {
           {row.item?.name ?? row.number}
         </span>
         <span className='block truncate text-[13px] text-muted-foreground @max-[1150px]/board:line-clamp-2 @max-[1150px]/board:whitespace-normal'>
-          {row.number}
-          {row.item?.more
-            ? `, ${t('homeBoard.more', { count: row.item.more })}`
-            : ''}
+          {[
+            numbered ? row.number : '',
+            row.item?.more ? t('homeBoard.more', { count: row.item.more }) : '',
+          ]
+            .filter(Boolean)
+            .join(', ')}
         </span>
+        {party ? (
+          <span className='block text-[13px] text-muted-foreground @min-[800px]/board:hidden'>
+            {party}
+          </span>
+        ) : null}
       </span>
     </span>
   );
@@ -302,8 +322,11 @@ export function ModuleBoard({
     t(`homeBoard.${module}.${step}.${word}`);
   const opened = board?.steps.find((step) => step.key === open);
   // The late rows come from several steps: they share the columns every step has.
-  const columns: readonly Column[] =
-    view?.columns ?? (['date', 'party', 'item', 'qty', 'uom'] as const);
+  // The store column needs the right to see the stores: without it the progress stands there.
+  const stocked = board?.rows.some((row) => row.have !== undefined);
+  const columns: readonly Column[] = (
+    view?.columns ?? (['date', 'party', 'item', 'qty', 'uom'] as const)
+  ).map((column) => (column === 'have' && !stocked ? 'received' : column));
   const title = (column: Column): string =>
     column === 'date'
       ? t(`homeBoard.columns.${view?.dateTitle ?? 'due'}`)
@@ -322,6 +345,12 @@ export function ModuleBoard({
     });
   };
 
+  // A tablet standing up has no room for both: the party moves under the item, as on the mock (tq-cuoi-768).
+  const merged = (column: Column) =>
+    column === 'party' &&
+    columns.includes('item') &&
+    '@max-[800px]/board:hidden';
+
   const cell = (row: Row, column: Column): ReactNode => {
     switch (column) {
       case 'date':
@@ -333,7 +362,17 @@ export function ModuleBoard({
           />
         );
       case 'item':
-        return <ItemCell row={row} />;
+        return (
+          <ItemCell
+            row={row}
+            numbered={!columns.includes('party')}
+            party={
+              columns.includes('party')
+                ? `${row.party ?? t('homeBoard.notChosen')}, ${row.number}`
+                : undefined
+            }
+          />
+        );
       case 'record':
         return row.number;
       case 'party':
@@ -347,11 +386,9 @@ export function ModuleBoard({
             >
               {row.party ?? t('homeBoard.notChosen')}
             </span>
-            {view?.columns.includes('item') ? null : (
-              <span className='block truncate text-[13px] text-muted-foreground'>
-                {row.number}
-              </span>
-            )}
+            <span className='block truncate text-[13px] text-muted-foreground'>
+              {row.number}
+            </span>
           </span>
         );
       case 'qty':
@@ -382,7 +419,12 @@ export function ModuleBoard({
               </span>
               <span className='mt-1 block h-1.75 overflow-hidden rounded bg-muted'>
                 <span
-                  className='block h-full bg-(--status-success)'
+                  className={cn(
+                    'block h-full',
+                    row.received.done >= row.received.of
+                      ? 'bg-(--status-success)'
+                      : 'bg-amber-500',
+                  )}
                   style={{
                     width: `${Math.min(100, (row.received.done / (row.received.of || 1)) * 100)}%`,
                   }}
@@ -392,14 +434,23 @@ export function ModuleBoard({
           ) : (
             <span>{t('homeBoard.notStarted')}</span>
           );
+        if (row.received && row.received.done <= 0)
+          return (
+            <span>
+              {t(`homeBoard.none.${view?.titles?.received ?? 'received'}`)}
+            </span>
+          );
         return row.received ? (
           <span className='block'>
-            <span className='text-[13px] tabular-nums'>
-              {number(row.received.done)} / {number(row.received.of)}
+            <span className='text-[13px] text-muted-foreground tabular-nums'>
+              {t('homeBoard.outOf', {
+                done: number(row.received.done),
+                of: number(row.received.of),
+              })}
             </span>
             <span className='mt-1 block h-1.75 overflow-hidden rounded bg-muted'>
               <span
-                className='block h-full bg-primary'
+                className='block h-full bg-amber-500'
                 style={{
                   width: `${Math.min(100, (row.received.done / (row.received.of || 1)) * 100)}%`,
                 }}
@@ -407,6 +458,25 @@ export function ModuleBoard({
             </span>
           </span>
         ) : null;
+      case 'have':
+        if (row.have === undefined || row.qty === null) return null;
+        return row.have >= row.qty ? (
+          <b className='text-(--status-success)'>{t('homeBoard.enough')}</b>
+        ) : (
+          <span className='block'>
+            <b className='text-tone-amber-foreground tabular-nums'>
+              {t('homeBoard.inStore', {
+                qty: number(Math.max(row.have, 0)),
+              })}
+            </b>
+            <span className='block text-[13px] text-muted-foreground tabular-nums'>
+              {t('homeBoard.short', {
+                qty: number(row.qty - Math.max(row.have, 0)),
+              })}{' '}
+              {row.uom}
+            </span>
+          </span>
+        );
       case 'value':
         return <span className='tabular-nums'>{money(row.amount)}</span>;
       case 'total':
@@ -428,6 +498,34 @@ export function ModuleBoard({
           </span>
         );
     }
+  };
+
+  /** Under the quantity of a phone card: whether the store has it, or how much has come. */
+  const stock = (row: Row): ReactNode => {
+    if (row.have !== undefined && row.qty !== null)
+      return row.have >= row.qty ? (
+        <span className='block text-[13px] text-(--status-success)'>
+          {t('homeBoard.enough')}
+        </span>
+      ) : (
+        <span className='block text-[13px] text-tone-amber-foreground'>
+          {t('homeBoard.short', {
+            qty: number(row.qty - Math.max(row.have, 0)),
+          })}
+        </span>
+      );
+    if ((module !== 'stock' && module !== 'purchasing') || !row.received)
+      return null;
+    return (
+      <span className='block text-[13px] text-muted-foreground'>
+        {row.received.done <= 0
+          ? t(`homeBoard.none.${view?.titles?.received ?? 'received'}`)
+          : t('homeBoard.outOf', {
+              done: number(row.received.done),
+              of: number(row.received.of),
+            })}
+      </span>
+    );
   };
 
   const action = (row: Row, first: boolean): ReactNode =>
@@ -575,14 +673,14 @@ export function ModuleBoard({
         {firstSteps.length ? (
           <BoardStart steps={firstSteps} />
         ) : board ? (
-          <section className='overflow-hidden rounded-2xl border bg-card shadow-sm'>
-            <header className='flex min-h-13.5 items-center gap-3 border-b py-2 pr-4.5 pl-3.5'>
+          <section className='overflow-hidden rounded-2xl border bg-card shadow-sm @max-[700px]/board:overflow-visible @max-[700px]/board:rounded-none @max-[700px]/board:border-0 @max-[700px]/board:bg-transparent @max-[700px]/board:shadow-none'>
+            <header className='flex min-h-13.5 items-center gap-3 border-b py-2 pr-4.5 pl-3.5 @max-[700px]/board:border-0 @max-[700px]/board:p-0'>
               {view ? (
-                <span className='size-9 shrink-0 [&_svg]:size-full'>
+                <span className='size-11 shrink-0 @max-[700px]/board:hidden [&_svg]:size-full'>
                   {art[open]}
                 </span>
               ) : null}
-              <h2 className='min-w-0 flex-1 text-base font-semibold'>
+              <h2 className='min-w-0 flex-1 text-lg font-bold'>
                 {view ? words(open, 'title') : t('homeBoard.lateAll')}
               </h2>
               {open === 'late' ? (
@@ -601,9 +699,19 @@ export function ModuleBoard({
                   ) : null}
                   <Link
                     to={listOf(opened)}
-                    className='inline-flex items-center gap-1 text-sm font-semibold text-primary pointer-coarse:min-h-11'
+                    className='inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-primary pointer-coarse:min-h-11'
                   >
-                    {t(`homeBoard.${STEPS[opened.key].openWords ?? 'open'}`)}
+                    <span className='@max-[700px]/board:hidden'>
+                      {t(`homeBoard.${module}.${opened.key}.openList`, {
+                        defaultValue: t(
+                          `homeBoard.${STEPS[opened.key].openWords ?? 'open'}`,
+                        ),
+                      })}
+                    </span>
+                    {/* A phone has no room for what the list holds: the heading beside it says so. */}
+                    <span className='@min-[700px]/board:hidden'>
+                      {t('homeBoard.openShort')}
+                    </span>
                     <ChevronRight className='size-4' />
                   </Link>
                 </>
@@ -625,12 +733,20 @@ export function ModuleBoard({
                             'border-r border-(--table-column-line) px-3.5 text-left font-semibold',
                             WIDTHS[column],
                             NUMERIC.has(column) && 'text-right',
+                            merged(column),
                           )}
                         >
                           {title(column)}
                         </th>
                       ))}
-                      <th className='w-40' />
+                      <th
+                        className={
+                          // "Nhập thành phẩm" needs more room than the other row buttons.
+                          module === 'manufacturing'
+                            ? 'w-48'
+                            : 'w-40 @max-[800px]/board:w-34'
+                        }
+                      />
                     </tr>
                   </thead>
                   <tbody>
@@ -656,6 +772,7 @@ export function ModuleBoard({
                               className={cn(
                                 'overflow-hidden border-r border-(--table-column-line) px-3.5',
                                 NUMERIC.has(column) && 'text-right',
+                                merged(column),
                               )}
                             >
                               {column === 'item' || column === 'record' ? (
@@ -677,7 +794,7 @@ export function ModuleBoard({
                     ))}
                   </tbody>
                 </table>
-                <ul className='space-y-2.75 p-3 @min-[700px]/board:hidden'>
+                <ul className='space-y-2.75 pt-2 @min-[700px]/board:hidden'>
                   {board.rows.map((row, index) => (
                     <li key={`${row.step}:${row.id}`}>
                       {groupOf(row, index) ? (
@@ -685,26 +802,78 @@ export function ModuleBoard({
                           {groupOf(row, index)}
                         </p>
                       ) : null}
-                      <div className='space-y-2 rounded-[14px] border p-3'>
-                        <Link to={row.to} className='block space-y-2'>
-                          <span className='flex items-center justify-between gap-2'>
-                            {row.date ? cell(row, 'date') : <span />}
+                      <div className='space-y-2 rounded-[14px] border bg-card p-3'>
+                        <Link to={row.to} className='block space-y-2.5'>
+                          <span className='flex items-center gap-3'>
+                            {row.date ? cell(row, 'date') : null}
+                            <span className='min-w-0 flex-1'>
+                              {columns.includes('party') ? (
+                                <b
+                                  className={cn(
+                                    'block truncate text-[15px]',
+                                    !row.party && 'text-tone-amber-foreground',
+                                  )}
+                                >
+                                  {row.party ?? t('homeBoard.notChosen')}
+                                </b>
+                              ) : null}
+                              <span className='block truncate text-[13px] text-muted-foreground'>
+                                {row.number}
+                              </span>
+                            </span>
+                          </span>
+                          <span className='flex items-center gap-3 border-t pt-2.5'>
+                            {row.item ? (
+                              <ItemThumb
+                                itemId={row.item.id}
+                                fileId={row.item.imageFileId}
+                                size={44}
+                                className='rounded-[10px]'
+                              />
+                            ) : null}
+                            <span className='min-w-0 flex-1'>
+                              <b className='line-clamp-2'>{row.item?.name}</b>
+                              {row.item?.more ? (
+                                <span className='block text-[13px] text-muted-foreground'>
+                                  {t('homeBoard.more', {
+                                    count: row.item.more,
+                                  })}
+                                </span>
+                              ) : null}
+                            </span>
                             {/* A step about money says the money, even when the row has goods. */}
                             {row.qty !== null &&
                             STEPS[row.step]?.columns.includes('qty') ? (
-                              <span>
+                              <span className='shrink-0 text-right'>
                                 {cell(row, 'qty')} {row.uom}
+                                {stock(row)}
                               </span>
                             ) : (
-                              <b className='tabular-nums'>
+                              <b className='shrink-0 tabular-nums'>
                                 {money(row.amount)}
                               </b>
                             )}
                           </span>
-                          <ItemCell row={row} />
-                          {columns.includes('party') ? (
-                            <span className='block truncate text-[13px] text-muted-foreground'>
-                              {row.party ?? t('homeBoard.notChosen')}
+                          {/* A work order says how far it is, with its bar (mock `tq-cuoi-dien-thoai`). */}
+                          {module === 'manufacturing' && row.received ? (
+                            <span className='block'>
+                              <span className='block text-[13px] text-muted-foreground'>
+                                {t('homeBoard.madeOf', {
+                                  done: number(row.received.done),
+                                  of: number(row.received.of),
+                                })}
+                              </span>
+                              <span
+                                aria-hidden
+                                className='mt-1 block h-1.5 overflow-hidden rounded-full bg-muted'
+                              >
+                                <span
+                                  className='block h-full rounded-full bg-amber-500'
+                                  style={{
+                                    width: `${Math.min(100, (row.received.done / (row.received.of || 1)) * 100)}%`,
+                                  }}
+                                />
+                              </span>
                             </span>
                           ) : null}
                         </Link>

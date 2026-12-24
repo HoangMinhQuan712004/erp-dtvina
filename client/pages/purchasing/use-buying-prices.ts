@@ -44,7 +44,7 @@ export function useBuyingPrices({
   patchRow,
 }: {
   readonly active: boolean;
-  readonly type: 'order' | 'invoice';
+  readonly type: 'order' | 'invoice' | 'receipt';
   readonly supplier: string;
   readonly priceList: string;
   readonly currency: string;

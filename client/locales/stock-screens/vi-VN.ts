@@ -17,6 +17,11 @@ export const stockScreens = {
     batchNo: 'Lô',
     stockValueDifference: 'Giá trị',
     qtyAfterTransaction: 'Tồn sau',
+    in: 'Nhập',
+    out: 'Xuất',
+    uom: 'ĐVT',
+    cost: 'Giá vốn',
+    expires: 'hạn {{day}}',
   },
   entry: {
     today: 'Hôm nay',
@@ -206,6 +211,8 @@ export const stockScreens = {
         '{{count}} dòng khớp hoặc chưa đếm đã bỏ khỏi bản xem; phiếu chỉ ghi các dòng lệch.',
     },
     drafts: {
+      short:
+        '{{count}} phiếu nháp chưa xác nhận chạm tới kho này, số sổ chưa tính chúng',
       title: '{{warehouse}} đang có {{count}} phiếu nháp khác',
       text: 'Hàng trong các phiếu nháp ({{numbers}}) chưa vào sổ nên số sổ ở đây chưa kể đến.',
       open: 'Xem {{count}} phiếu',

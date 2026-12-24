@@ -6,7 +6,7 @@ import { cn } from 'cn';
 import type { DocLineColumn } from '#components/document-form';
 import type { DocumentTypeDescription } from '#components/document-list';
 import type { RecordPageContextValue } from '#components/record-page/context';
-import { SHORT_WIDTH, ShortFacts, ShortTotals } from '#components/short-form';
+import { SHORT_WIDTH, ShortFacts, ShortMore, ShortTotals } from '#components/short-form';
 import { ViewFact } from '#components/short-form/view';
 import { dayText } from '#lib/day-text';
 
@@ -79,13 +79,13 @@ export function CountViewLeft({
               <dt className='text-muted-foreground'>
                 {t('stockShort.view.over')}
               </dt>
-              <dd className='font-semibold text-tone-amber-foreground tabular-nums'>
+              <dd className='text-right font-semibold text-tone-amber-foreground tabular-nums'>
                 {signedText(totals.over.value, text.money(totals.over.value))}
               </dd>
               <dt className='text-muted-foreground'>
                 {t('stockShort.view.short')}
               </dt>
-              <dd className='font-semibold text-destructive tabular-nums'>
+              <dd className='text-right font-semibold text-destructive tabular-nums'>
                 {totals.short.value
                   ? text.money(-totals.short.value)
                   : text.money(0)}
@@ -96,28 +96,32 @@ export function CountViewLeft({
       ) : null}
       <ShortFacts>
         <ViewFact
+          secondary
           label={t('stockVouchers.stockReconciliation.fields.setWarehouse')}
         >
           {warehouses.name(record.setWarehouse)}
         </ViewFact>
         <ViewFact
+          secondary
           label={t(
             opening ? 'stockShort.count.startAt' : 'stockShort.count.countedAt',
           )}
         >
           {`${dayText(textOf(record.postingDate))} ${textOf(record.postingTime).slice(0, 5)}`.trim()}
         </ViewFact>
-        <ViewFact label={t('stockVouchers.stockReconciliation.fields.purpose')}>
+        <ViewFact secondary label={t('stockVouchers.stockReconciliation.fields.purpose')}>
           {t(`stockVouchers.options.purpose.${textOf(record.purpose)}`, {
             defaultValue: textOf(record.purpose),
           })}
         </ViewFact>
         <ViewFact
+          secondary
           label={t('stockShort.view.note')}
           empty={t('stockShort.noNote')}
         >
           {textOf(record.remarks)}
         </ViewFact>
+        <ShortMore />
       </ShortFacts>
     </>
   );

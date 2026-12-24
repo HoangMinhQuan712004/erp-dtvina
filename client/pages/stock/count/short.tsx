@@ -5,7 +5,7 @@
  */
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { ClipboardList, ClipboardPaste, Search, Warehouse } from 'lucide-react';
+import { ClipboardPaste, Package, Search, Warehouse } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -214,7 +214,8 @@ export function ShortCountFields({
 
   const pickItem = (key: string, id: string): void => {
     const held = (draftNow().lines.items ?? []).find((row) => row.key === key);
-    const place = held?.values.warehouse || draftNow().values.setWarehouse || '';
+    const place =
+      held?.values.warehouse || draftNow().values.setWarehouse || '';
     patch(key, {
       itemCode: id,
       itemName: catalog.name(id),
@@ -411,7 +412,7 @@ export function ShortCountFields({
             className='w-full'
             onFocus={() => setPinned(row.key)}
             onBlur={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget as Node))
+              if (!event.currentTarget.contains(event.relatedTarget))
                 setPinned((held) => (held === row.key ? '' : held));
             }}
             onKeyDown={(event) => {
@@ -578,14 +579,7 @@ export function ShortCountFields({
         ]
       : []),
     ...(showSerial
-      ? [
-          column(
-            'serial',
-            t('k57b.serialCell.header'),
-            'text',
-            SHORT_WIDTH.own,
-          ),
-        ]
+      ? [column('serial', t('k57b.serialCell.header'), 'text', SHORT_WIDTH.own)]
       : []),
   ];
   const otherPlaces = rows.some(
@@ -605,7 +599,12 @@ export function ShortCountFields({
         uom,
         ...(priced
           ? [
-              column('openRate', t('stockShort.rate'), 'rate', SHORT_WIDTH.rate),
+              column(
+                'openRate',
+                t('stockShort.rate'),
+                'rate',
+                SHORT_WIDTH.rate,
+              ),
               column(
                 'openAmount',
                 t('stockScreens.entry.lines.amount'),
@@ -625,12 +624,7 @@ export function ShortCountFields({
     : [
         item,
         ...lotColumns.map((one) => ({ ...one, width: '128px' })),
-        column(
-          'book',
-          t('stockScreens.count.lines.book'),
-          'quantity',
-          '72px',
-        ),
+        column('book', t('stockScreens.count.lines.book'), 'quantity', '72px'),
         column(
           'counted',
           t('stockScreens.count.lines.counted'),
@@ -638,21 +632,11 @@ export function ShortCountFields({
           '88px',
         ),
         { ...uom, width: '52px' },
-        column(
-          'diff',
-          t('stockScreens.count.lines.diff'),
-          'text',
-          '84px',
-        ),
+        column('diff', t('stockScreens.count.lines.diff'), 'text', '84px'),
         ...(priced
           ? [
               column('rate', t('stockShort.rate'), 'rate', '112px'),
-              column(
-                'newRate',
-                t('stockShort.count.newRate'),
-                'rate',
-                '96px',
-              ),
+              column('newRate', t('stockShort.count.newRate'), 'rate', '96px'),
               column(
                 'diffValue',
                 t('stockShort.count.value'),
@@ -694,7 +678,10 @@ export function ShortCountFields({
       };
     }
     const found = byName.get(path);
-    return { field: path, label: found ? `${t(found.title)}: ${message}` : message };
+    return {
+      field: path,
+      label: found ? `${t(found.title)}: ${message}` : message,
+    };
   });
   const rowErrors: Record<string, string> = {};
   for (const [path, message] of Object.entries(problems)) {
@@ -779,7 +766,7 @@ export function ShortCountFields({
         {remarks ? (
           <ShortFact
             name='remarks'
-            label={t(remarks.title)}
+            label={t('stockShort.view.note')}
             htmlFor={fieldId(idPrefix, 'remarks')}
           >
             <input
@@ -810,25 +797,28 @@ export function ShortCountFields({
     label: string,
     count: number,
     note: ReactNode,
+    tone?: string,
+    bar?: ReactNode,
   ): ReactElement => (
     <button
       type='button'
       aria-pressed={filter === value}
       onClick={() => setFilter(value)}
       className={cn(
-        'flex min-h-16 min-w-0 flex-col gap-1 rounded-xl border bg-card px-3 py-2 text-left',
+        'flex min-h-20 min-w-0 flex-col gap-1 rounded-xl border bg-card px-4 py-3 text-left',
         filter === value && 'border-primary bg-primary/5',
       )}
     >
-      <span className='flex items-baseline justify-between gap-2'>
-        <span className='text-13 font-semibold'>{label}</span>
-        <b className='text-xl tabular-nums'>{count}</b>
+      <span className='text-13 text-muted-foreground'>{label}</span>
+      <span className='flex min-w-0 flex-wrap items-baseline gap-x-3'>
+        <b className={cn('text-2xl tabular-nums', tone)}>{count}</b>
+        {note}
       </span>
-      {note}
+      {bar}
     </button>
   );
-  const note = (words: string): ReactElement => (
-    <span className='truncate text-12 text-muted-foreground'>{words}</span>
+  const note = (words: ReactNode): ReactElement => (
+    <span className='min-w-0 text-13 text-muted-foreground'>{words}</span>
   );
   const tiles =
     opening || scanMode ? null : (
@@ -836,24 +826,21 @@ export function ShortCountFields({
         role='group'
         aria-label={t('stockScreens.count.filters.label')}
         data-slot='stock-count-tiles'
-        className='grid shrink-0 grid-cols-2 gap-2 @min-[56rem]/doc:grid-cols-4'
+        className='grid shrink-0 grid-cols-2 gap-2 @min-[56rem]/doc:grid-cols-4 @min-[56rem]/doc:gap-4'
       >
         {tile(
           'all',
           t('stockShort.count.all'),
           totals.total,
-          <span className='flex items-center gap-2'>
-            <span className='h-1.5 min-w-0 flex-1 overflow-hidden rounded-sm bg-muted'>
-              <span
-                className='block h-full bg-primary'
-                style={{
-                  width: `${totals.total ? (totals.counted / totals.total) * 100 : 0}%`,
-                }}
-              />
-            </span>
-            <span className='text-12 text-muted-foreground'>
-              {t('stockShort.count.counted', { count: totals.counted })}
-            </span>
+          note(t('stockShort.count.counted', { count: totals.counted })),
+          undefined,
+          <span className='mt-1 block h-1.5 overflow-hidden rounded-sm bg-muted'>
+            <span
+              className='block h-full bg-primary'
+              style={{
+                width: `${totals.total ? (totals.counted / totals.total) * 100 : 0}%`,
+              }}
+            />
           </span>,
         )}
         {tile(
@@ -874,12 +861,19 @@ export function ShortCountFields({
                 })
               : t('stockShort.count.diffLines', { count: totals.differing }),
           ),
+          totals.differing ? 'text-destructive' : undefined,
         )}
-        {tile('match', t('stockShort.count.match'), totals.match, null)}
+        {tile(
+          'match',
+          t('stockShort.count.match'),
+          totals.match,
+          null,
+          totals.match ? 'text-(--status-success)' : undefined,
+        )}
       </div>
     );
 
-  const progress = t('stockScreens.count.progress.bar', {
+  const progress = t('stockShort.count.progressOf', {
     counted: totals.counted,
     total: totals.total,
   });
@@ -1061,11 +1055,11 @@ export function ShortCountFields({
             {scanMode ? null : (
               <Button
                 type='button'
-                variant='secondary'
-                className='pointer-coarse:h-11'
+                variant='outline'
+                className='bg-card pointer-coarse:h-11'
                 onClick={() => setFetching(true)}
               >
-                <ClipboardList data-icon='inline-start' />
+                <Package data-icon='inline-start' />
                 {t('stockScreens.count.fetch.button')}
               </Button>
             )}
@@ -1078,16 +1072,8 @@ export function ShortCountFields({
             key: 'drafts',
             tone: 'warn',
             slot: 'stock-count-drafts',
-            title: t('stockScreens.count.drafts.title', {
+            title: t('stockScreens.count.drafts.short', {
               count: others.length,
-              warehouse: warehouses.name(warehouse),
-            }),
-            text: t('stockScreens.count.drafts.text', {
-              numbers: others
-                .map((one) => one.number ?? '')
-                .filter(Boolean)
-                .slice(0, 2)
-                .join(' / '),
             }),
             actions: (
               <Button
@@ -1164,16 +1150,14 @@ export function ShortCountFields({
           />
         </ShortTable>
       </div>
-      <ShortTotals
-        cells={[
-          !opening && priced
-            ? { key: 'counted', label: t('stockShort.count.progress'), value: `${totals.counted} / ${totals.total}` }
-            : null,
-        ]}
-        total={
-          !priced
-            ? { key: 'total', label: t('stockShort.count.progress'), value: progress }
-            : opening
+      {/* Without the right to prices there is no money to total, and how many were counted stands in the boxes above. */}
+      {priced ? (
+        <ShortTotals
+          cells={[
+            opening ? null : { key: 'counted', label: progress, value: '' },
+          ]}
+          total={
+            opening
               ? {
                   key: 'total',
                   label: t('stockShort.count.openingTotal'),
@@ -1184,8 +1168,9 @@ export function ShortCountFields({
                   label: t('stockShort.count.net'),
                   value: `${signed(totals.net, money)} ${currency}`,
                 }
-        }
-      />
+          }
+        />
+      ) : null}
       {fetching ? (
         <FetchDialog
           open

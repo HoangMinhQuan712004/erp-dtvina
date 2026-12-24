@@ -38,7 +38,7 @@ export function ItemShortDialog({
   onSubmit,
   picker,
   foot,
-  className = 'sm:max-w-[74rem]',
+  className = 'sm:max-w-[min(74rem,calc(100vw-3rem))]',
   children,
 }: {
   readonly config: CatalogConfig;

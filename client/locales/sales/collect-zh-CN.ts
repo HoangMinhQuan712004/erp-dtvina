@@ -30,10 +30,11 @@ export const salesCollect = {
   nothingOwedAhead:
     '客户没有未付发票。该款项记为预收款。如要关联订单，请选择“按订单预收”。',
   prepayByOrder: '按订单预收',
-  listFoot: '共 {{total}} 张，显示 {{shown}} 张，草稿在前',
   freesOrders: '收款后，因超信用额度等待的 {{numbers}} 可以确认。',
   nothingOwed: '客户没有欠款，也没有可预收的订单。',
   nothingToRefund: '客户没有需要退款的退货发票。',
+  changedSince:
+    '{{numbers}} 在保存草稿后已变化：单据已按当前欠款更新。请核对金额。',
   loadFailed: '无法读取数据，请重试。',
   payWhich: '收取',
   overdue: '逾期',
@@ -127,6 +128,7 @@ export const salesCollect = {
   tabOrders: '已预收订单',
   tabReturns: '已退款的退货发票',
   required: {
+    referenceNo: '还缺少银行交易号。',
     customer: '请选择客户。',
     source: '请选择收款去向。',
     amount: '请输入金额。',

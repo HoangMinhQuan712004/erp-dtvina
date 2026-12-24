@@ -65,7 +65,7 @@ export const messages = {
       'Số dư đầu kỳ, số phát sinh trong kỳ và số dư cuối kỳ của từng tài khoản. Tổng bên Nợ phải bằng tổng bên Có; lệch nghĩa là sổ có chỗ chưa đúng.',
   },
   agingReceivable: {
-    title: 'Công nợ phải thu',
+    title: 'Tuổi nợ phải thu',
     description:
       'Khách hàng còn nợ mình bao nhiêu và đã nợ bao lâu, chia theo số ngày trễ. Dùng để biết khoản nào cần đòi trước.',
   },
@@ -390,7 +390,7 @@ export const messages = {
     saveReport: 'Lưu báo cáo',
     saveTitle: 'Lưu báo cáo',
     name: 'Tên báo cáo',
-    cancel: 'Huỷ',
+    cancel: 'Thôi',
     save: 'Lưu',
     saved: 'Đã lưu {{name}}',
     updated: 'Đã cập nhật báo cáo',

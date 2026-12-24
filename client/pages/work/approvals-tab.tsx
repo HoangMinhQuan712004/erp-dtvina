@@ -4,6 +4,7 @@
  */
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { cn } from 'cn';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import {
@@ -27,7 +28,7 @@ import {
   type TaskItem,
   type TaskPage,
 } from '#components/approval/model';
-import { formatMoney } from '#components/approval/money';
+import { formatAmount, formatMoney } from '#components/approval/money';
 import { useWorkLinks } from '#components/assignment/use-work-links';
 import { documentTypeTone } from '#components/command-palette-model';
 import {
@@ -218,8 +219,9 @@ export function ApprovalsTab({
     }
   };
 
-  const documentCell = (row: Row) => (
+  const documentCell = (row: Row, wrap = false) => (
     <TaskCell
+      wrap={wrap}
       look={{
         icon: ICONS[record(row).type] ?? FileText,
         tone: documentTypeTone(record(row).type, null),
@@ -318,14 +320,17 @@ export function ApprovalsTab({
     </span>
   );
 
-  const decisionCell = (row: Row) => (
+  const decisionCell = (row: Row, equal = false) => (
     <span
       className='flex gap-2'
       onClick={(event) => event.stopPropagation()}
     >
       <Button
         variant='outline'
-        className='min-h-9 flex-none px-5 font-semibold pointer-coarse:min-h-11 max-lg:px-3'
+        className={cn(
+          'min-h-9 px-5 font-semibold pointer-coarse:min-h-11 max-lg:px-3',
+          equal ? 'flex-1' : 'flex-none',
+        )}
         nativeButton={false}
         render={<Link to={openPath(row)} />}
       >
@@ -412,7 +417,13 @@ export function ApprovalsTab({
             t('workPage.columns.amount'),
             150,
             (row) => row.task?.amount ?? 0,
-            (row) => <span className='font-semibold tabular-nums'>{amountOf(row)}</span>,
+            (row) => (
+              <span className='font-semibold tabular-nums'>
+                {row.task?.amount === null || row.task?.amount === undefined
+                  ? ''
+                  : formatAmount(row.task.amount, i18n.language)}
+              </span>
+            ),
             { align: 'end' },
           ),
         ]
@@ -484,10 +495,10 @@ export function ApprovalsTab({
   ): ReactElement => {
     const held = row.original;
     return (
-      <div className='grid gap-2.5'>
+      <div className='grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2.5 rounded-xl border bg-card p-4'>
         <div className='flex items-start gap-2'>
           {parts.select}
-          <div className='min-w-0 flex-1'>{documentCell(held)}</div>
+          <div className='min-w-0 flex-1'>{documentCell(held, true)}</div>
           {parts.actions}
         </div>
         <div className='flex items-center justify-between gap-3'>
@@ -495,7 +506,7 @@ export function ApprovalsTab({
           {ageCell(held)}
         </div>
         {pathCell(held)}
-        {view === 'waiting' ? decisionCell(held) : statusCell(held)}
+        {view === 'waiting' ? decisionCell(held, true) : statusCell(held)}
       </div>
     );
   };

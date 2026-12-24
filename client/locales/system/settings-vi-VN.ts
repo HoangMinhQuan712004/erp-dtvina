@@ -173,7 +173,7 @@ const settings = {
   searchRoles: 'Tìm vai trò',
   noRolesFound: 'Không tìm thấy vai trò.',
   save: 'Lưu',
-  cancel: 'Huỷ',
+  cancel: 'Thôi',
   saving: 'Đang lưu…',
   confirm: 'Xác nhận',
   enable: 'Kích hoạt',
@@ -262,7 +262,7 @@ const settings = {
     false: 'Không',
     add: 'Thêm điều kiện',
     remove: 'Gỡ',
-    cancel: 'Huỷ',
+    cancel: 'Thôi',
     apply: 'Áp dụng',
     invalid:
       'Chọn trường hợp lệ và điền đủ giá trị. Cần ít nhất một điều kiện.',

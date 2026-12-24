@@ -147,6 +147,14 @@ export function WorkDialog({
       title={title}
       cancelLabel={String(t('shortForms.dismiss'))}
       busy={busy}
+      // Why the button is grey, beside it.
+      note={
+        ending && work === 'stop' && !allAllowed
+          ? t_('notAllowed')
+          : ending && !reason.trim()
+            ? t_('reasonNeeded', { action: primary })
+            : undefined
+      }
       primary={{
         label: primary,
         onSelect: () =>
@@ -233,25 +241,25 @@ export function WorkDialog({
                   aria-hidden
                 >
                   <span
-                    className='bg-success'
+                    className='bg-tone-green'
                     style={{ width: `${(made / scale) * 100}%` }}
                   />
                   {!ending ? (
                     <span
-                      className='bg-info/50'
+                      className='bg-tone-blue/45'
                       style={{ width: `${(still / scale) * 100}%` }}
                     />
                   ) : null}
                   {more ? (
                     <span
-                      className='bg-warning'
+                      className='bg-tone-amber/70'
                       style={{ width: `${(rest / scale) * 100}%` }}
                     />
                   ) : null}
                 </div>
                 <div className='flex flex-wrap gap-x-5 text-12 text-muted-foreground'>
                   <span>
-                    {t_('made')} <b className='text-success'>{n(made)}</b>
+                    {t_('made')} <b className='text-tone-green-foreground'>{n(made)}</b>
                   </span>
                   <span>
                     {t_(ending ? 'notMade' : more ? 'making' : 'stillToMake')}{' '}
@@ -399,9 +407,12 @@ export function WorkDialog({
         ))}
         {ending ? (
           <label className='grid gap-1 text-12 text-muted-foreground'>
-            {t_('reason')}
+            <span>
+              {t_('reason')} <b className='text-destructive'>*</b>
+            </span>
             <Textarea
               value={reason}
+              required
               maxLength={500}
               onChange={(event) => setReason(event.target.value)}
               className='text-13 text-foreground'

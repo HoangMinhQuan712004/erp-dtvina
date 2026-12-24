@@ -64,7 +64,9 @@ export const draftKey = (
 ): string => `${row.item}:${row.uom}:${side}`;
 
 /** The price a draft means; `undefined` while it does not read as one. */
-export function priceOfDraft(value: number | string): number | null | undefined {
+export function priceOfDraft(
+  value: number | string,
+): number | null | undefined {
   if (value === '') return null;
   return typeof value === 'number' && value >= 0
     ? Math.round(value * 100) / 100

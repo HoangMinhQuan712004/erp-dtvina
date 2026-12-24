@@ -1,0 +1,96 @@
+/*
+ * The boxes of a record's left column drawn as rows of label and value, edited where they stand (mocks `xem-kho`,
+ * `xem-lo`): a box shows its border only under the pointer or with the focus.
+ */
+.catalog-rows {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  padding: 0 14px;
+}
+.catalog-rows [data-slot='catalog-record'] {
+  min-height: 0 !important;
+}
+.catalog-rows [data-slot='catalog-grid'] {
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 0;
+}
+.catalog-rows [data-slot='catalog-grid'] > * {
+  display: grid;
+  grid-column: 1 / -1 !important;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  align-items: center;
+  column-gap: 8px;
+  min-height: 48px;
+}
+.catalog-rows [data-slot='catalog-grid'] > * + * {
+  border-top: 1px solid var(--border);
+}
+.catalog-rows [data-slot='label'] {
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+.catalog-rows
+  [data-slot='catalog-grid']
+  :is(
+    input:not([type='checkbox']),
+    textarea,
+    [data-slot='catalog-picker'],
+    [data-slot='input-group'],
+    [data-slot='popover-trigger']
+  ) {
+  border-color: transparent;
+  background-color: transparent;
+  box-shadow: none;
+  font-weight: 600;
+}
+.catalog-rows
+  [data-slot='catalog-grid']
+  :is(
+    input:not([type='checkbox']),
+    textarea,
+    [data-slot='catalog-picker'],
+    [data-slot='input-group'],
+    [data-slot='popover-trigger']
+  ):is(:hover, :focus-visible, :focus-within) {
+  border-color: var(--input);
+}
+.catalog-rows [data-slot='catalog-grid'] :is(input, textarea) {
+  padding-inline: 6px;
+}
+.catalog-rows [data-slot='catalog-grid'] [data-slot='catalog-picker'] {
+  padding-left: 6px;
+}
+
+/* A switch is a row like the others: its words in the label's column, the switch under the values. */
+.catalog-rows [data-field='isGroup'] {
+  padding-top: 0;
+}
+.catalog-rows [data-slot='switch-cell'] {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  justify-items: start;
+  column-gap: 8px;
+  border: 0;
+  padding: 0;
+  color: var(--muted-foreground);
+}
+.catalog-rows [data-slot='switch-cell'] > [data-slot='switch'] {
+  justify-self: start;
+}
+
+/* A shortage line with its choices: on one line where there is room (mock `mau-phieu-giao`). */
+.short-stock-entry [data-slot='stock-short'] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+/* The station's last box (its equipment) is not a row: it keeps clear of the card's edge. */
+.catalog-rows-shop {
+  padding-bottom: 10px;
+}

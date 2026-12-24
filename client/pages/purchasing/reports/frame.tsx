@@ -159,7 +159,65 @@ export function ReportFrame({
         icon={icon}
         tone='blue'
         compact
-        actions={actions}
+        // Beside the title, not at the end of the filter row: a full row of filters pushed them onto a line of their own.
+        actions={
+          <>
+            {actions}
+            {offered ? (
+              <Button
+                type='button'
+                variant='secondary'
+                size='sm'
+                disabled={busy}
+                data-slot='purchasing-report-excel'
+                className='max-sm:hidden'
+                onClick={runExport}
+              >
+                <FileSpreadsheet aria-hidden />
+                {t('purchasingReports.common.excel')}
+              </Button>
+            ) : null}
+            {onRefresh || offered ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      type='button'
+                      variant='secondary'
+                      size='icon-sm'
+                      data-slot='purchasing-report-menu'
+                      aria-label={t('listToolbar.more')}
+                      className='shrink-0 pointer-coarse:size-11'
+                    />
+                  }
+                >
+                  <Ellipsis aria-hidden />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align='end' className='w-auto min-w-48'>
+                  {onRefresh ? (
+                    <DropdownMenuItem
+                      className='pointer-coarse:min-h-11'
+                      onClick={onRefresh}
+                    >
+                      <RefreshCw aria-hidden />
+                      {t('purchasingReports.common.refresh')}
+                    </DropdownMenuItem>
+                  ) : null}
+                  {offered ? (
+                    <DropdownMenuItem
+                      className='pointer-coarse:min-h-11 sm:hidden'
+                      disabled={busy}
+                      onClick={runExport}
+                    >
+                      <FileSpreadsheet aria-hidden />
+                      {t('purchasingReports.common.excel')}
+                    </DropdownMenuItem>
+                  ) : null}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
+          </>
+        }
       />
       <div
         data-slot='purchasing-report-filters'
@@ -196,60 +254,6 @@ export function ReportFrame({
           </Popover>
         ) : null}
         {inline}
-        <span className='flex-1' aria-hidden />
-        {offered ? (
-          <Button
-            type='button'
-            variant='secondary'
-            size='sm'
-            disabled={busy}
-            data-slot='purchasing-report-excel'
-            className='max-sm:hidden'
-            onClick={runExport}
-          >
-            <FileSpreadsheet aria-hidden />
-            {t('purchasingReports.common.excel')}
-          </Button>
-        ) : null}
-        {onRefresh || offered ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  type='button'
-                  variant='secondary'
-                  size='icon-sm'
-                  data-slot='purchasing-report-menu'
-                  aria-label={t('listToolbar.more')}
-                  className='shrink-0 pointer-coarse:size-11'
-                />
-              }
-            >
-              <Ellipsis aria-hidden />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align='end' className='w-auto min-w-48'>
-              {onRefresh ? (
-                <DropdownMenuItem
-                  className='pointer-coarse:min-h-11'
-                  onClick={onRefresh}
-                >
-                  <RefreshCw aria-hidden />
-                  {t('purchasingReports.common.refresh')}
-                </DropdownMenuItem>
-              ) : null}
-              {offered ? (
-                <DropdownMenuItem
-                  className='pointer-coarse:min-h-11 sm:hidden'
-                  disabled={busy}
-                  onClick={runExport}
-                >
-                  <FileSpreadsheet aria-hidden />
-                  {t('purchasingReports.common.excel')}
-                </DropdownMenuItem>
-              ) : null}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : null}
       </div>
       {strip}
       {children}

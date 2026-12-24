@@ -89,7 +89,7 @@ export function ShortMovementFields(props: ScreenFieldsProps): ReactElement {
     ...new Set(
       rows
         .flatMap((row) => [row.values.sourceLocation, row.values._loc])
-        .filter((id): id is string => Boolean(id) && !placeName(id!)),
+        .filter((id): id is string => Boolean(id) && !placeName(id)),
     ),
   ].join(',');
   useEffect(() => {
@@ -121,7 +121,7 @@ export function ShortMovementFields(props: ScreenFieldsProps): ReactElement {
         .flatMap((row) => [row.values.fromEmployee, row.values._holder])
         .filter(
           (id): id is string =>
-            Boolean(id) && id !== NOBODY && !names[id!],
+            Boolean(id) && id !== NOBODY && !names[id],
         ),
     ),
   ].join(',');
@@ -172,12 +172,8 @@ export function ShortMovementFields(props: ScreenFieldsProps): ReactElement {
     if (!found.length) return;
     const held = new Set(rows.map((row) => row.values.asset));
     setSeen((before) => ({
-      users: Object.assign({}, before.users, ...found.map((one) => one.names.users)),
-      places: Object.assign(
-        {},
-        before.places,
-        ...found.map((one) => one.names.location),
-      ),
+      users: found.reduce((all, one) => ({ ...all, ...one.names.users }), before.users),
+      places: found.reduce((all, one) => ({ ...all, ...one.names.location }), before.places),
     }));
     commit([
       ...rows.filter((row) => row.values.asset),
@@ -248,7 +244,12 @@ export function ShortMovementFields(props: ScreenFieldsProps): ReactElement {
       {control}
     </div>
   );
-  const renderCell = (row: Row, column: DocLineColumn): ReactNode => {
+  const renderCell = (
+    row: Row,
+    column: DocLineColumn,
+    _index?: number,
+    context?: string,
+  ): ReactNode => {
     const id = `${idPrefix}-${row.key}-${column.key}`;
     const move = moveOf(row);
     if (column.key === 'asset') {
@@ -257,9 +258,17 @@ export function ShortMovementFields(props: ScreenFieldsProps): ReactElement {
       return (
         <span className='flex min-w-0 flex-col'>
           <b className='break-words'>{row.values.assetName}</b>
-          {row.values._serial ? (
+          {row.values._serial || row.values._number ? (
             <span className='text-12 text-muted-foreground'>
-              {row.values._serial}
+              {row.values._serial || row.values._number}
+            </span>
+          ) : null}
+          {/* A phone's card folds the two cells away: it still says from where to where. */}
+          {context === 'card' && placeName(move.from) ? (
+            <span className='text-13 font-normal break-words text-muted-foreground'>
+              {move.placeChanged
+                ? `${placeName(move.from)} → ${placeName(row.values._loc ?? '')}`
+                : t('stockShort.move.kept', { name: placeName(move.from) })}
             </span>
           ) : null}
         </span>
@@ -519,7 +528,7 @@ export function ShortMovementFields(props: ScreenFieldsProps): ReactElement {
         title={t('stockShort.move.lines')}
         count={t('stockShort.move.count', { count: assets.length })}
       >
-        <div className='min-w-0 flex-1 basis-64 max-sm:[&_button]:h-11 max-sm:[&_button]:rounded-lg max-sm:[&_button]:border max-sm:[&_button]:border-input max-sm:[&_button]:bg-card'>
+        <div className='min-w-0 flex-1 basis-64 max-sm:[&_button]:h-11 max-sm:[&_button]:rounded-lg max-sm:[&_button]:border max-sm:[&_button]:border-input! max-sm:[&_button]:bg-card! max-sm:[&_button]:px-3!'>
           <AssetPicker
             id={`${idPrefix}-find`}
             label={t('stockShort.move.find')}

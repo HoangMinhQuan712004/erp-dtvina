@@ -21,6 +21,7 @@ import {
   rounded,
   toNumber,
 } from './rounding.ts';
+import { rateDecimals } from './number-format.ts';
 import {
   AccountingCalcError,
   type ApplyDiscountOn,
@@ -82,6 +83,7 @@ interface Tax {
   category: TaxCategory | null;
   addDeductTax: 'add' | 'deduct' | null;
   setByItemTaxTemplate: boolean;
+  keepsRate: boolean;
   taxAmount: number;
   baseTaxAmount: number;
   taxAmountAfterDiscountAmount: number;
@@ -184,7 +186,7 @@ class Calculator {
   private grandTotalForDistributingDiscount: number | undefined;
   private actualTaxDistribution = new Map<
     number,
-    { netTotal: number; lastIdx: number }
+    { netTotal: number; weightTotal: number; lastIdx: number }
   >();
 
   constructor(input: InvoiceInput, options: CalcOptions) {
@@ -240,6 +242,10 @@ class Calculator {
   private cb(value: number): number {
     return rounded(value, this.precision.base ?? this.precision.currency, this.method);
   }
+  /** A unit price: `rateDecimals`, never fewer than two, so it is not the rounding of an amount. */
+  private p(value: number): number {
+    return rounded(value, rateDecimals(this.precision.currency), this.method);
+  }
   private f(value: number): number {
     return rounded(value, this.precision.float, this.method);
   }
@@ -292,6 +298,7 @@ class Calculator {
       addDeductTax:
         this.input.kind === 'purchase' ? (input.addDeductTax ?? 'add') : null,
       setByItemTaxTemplate: Boolean(input.setByItemTaxTemplate),
+      keepsRate: Boolean(input.keepsRate),
       taxAmount: toNumber(input.taxAmount),
       baseTaxAmount: 0,
       taxAmountAfterDiscountAmount: 0,
@@ -387,6 +394,14 @@ class Calculator {
     );
   }
 
+  /** `setBase` for a unit price column. */
+  private setBaseRate(value: number): number {
+    return this.r(
+      this.p(value) * this.doc.conversionRate,
+      rateDecimals(this.precision.base ?? this.precision.currency),
+    );
+  }
+
   /** `calculate_item_rate` (`tt:211`) without pricing rules. */
   private calculateItemRate(item: Item): void {
     if (!item.priceListRate) {
@@ -400,12 +415,12 @@ class Calculator {
 
     item.rateWithMargin = this.rateWithMargin(item);
     if (item.discountPercentage > 0) {
-      item.discountAmount = this.c(
+      item.discountAmount = this.p(
         (item.rateWithMargin * item.discountPercentage) / 100.0,
       );
     }
 
-    const calculatedRate = this.c(item.rateWithMargin - item.discountAmount);
+    const calculatedRate = this.p(item.rateWithMargin - item.discountAmount);
 
     // Rate 0: the calculated rate is preferred.
     if (!item.rate) {
@@ -425,7 +440,7 @@ class Calculator {
       return;
     }
     item.rateWithMargin = item.priceListRate;
-    item.discountAmount = this.c(item.rateWithMargin - item.rate);
+    item.discountAmount = this.p(item.rateWithMargin - item.rate);
     item.discountPercentage = 0;
     item.marginType = null;
     item.marginRateOrAmount = 0;
@@ -435,9 +450,9 @@ class Calculator {
   private rateWithMargin(item: Item): number {
     if (!item.marginType) return item.priceListRate;
     if (item.marginType === 'percentage') {
-      return this.c(item.priceListRate * (1 + item.marginRateOrAmount / 100.0));
+      return this.p(item.priceListRate * (1 + item.marginRateOrAmount / 100.0));
     }
-    return this.c(item.priceListRate + item.marginRateOrAmount);
+    return this.p(item.priceListRate + item.marginRateOrAmount);
   }
 
   /** `calculate_item_values` (`tt:260`). */
@@ -447,11 +462,11 @@ class Calculator {
       // round_floats_in(item, except conversion_factor)
       item.qty = this.f(item.qty);
       item.rejectedQty = this.f(item.rejectedQty);
-      item.priceListRate = this.c(item.priceListRate);
+      item.priceListRate = this.p(item.priceListRate);
       item.marginRateOrAmount = this.f(item.marginRateOrAmount);
       item.discountPercentage = this.f(item.discountPercentage);
-      item.discountAmount = this.c(item.discountAmount);
-      item.rate = this.c(item.rate);
+      item.discountAmount = this.p(item.discountAmount);
+      item.rate = this.p(item.rate);
 
       this.calculateItemRate(item);
 
@@ -467,10 +482,10 @@ class Calculator {
       // Not part of ERPNext's calculation but of the controller's `set_qty_as_per_stock_uom`, which does not round.
       item.stockQty = item.qty * item.conversionFactor;
 
-      item.basePriceListRate = this.setBase(item.priceListRate);
-      item.baseRateWithMargin = this.setBase(item.rateWithMargin);
-      item.baseRate = this.setBase(item.rate);
-      item.baseNetRate = this.setBase(item.netRate);
+      item.basePriceListRate = this.setBaseRate(item.priceListRate);
+      item.baseRateWithMargin = this.setBaseRate(item.rateWithMargin);
+      item.baseRate = this.setBaseRate(item.rate);
+      item.baseNetRate = this.setBaseRate(item.netRate);
       item.baseAmount = this.setBase(item.amount);
       item.baseNetAmount = this.setBase(item.netAmount);
       item.itemTaxAmount = 0;
@@ -559,7 +574,7 @@ class Calculator {
         );
       }
     }
-    if (chargeType === 'actual') tax.rate = null;
+    if (chargeType === 'actual' && !tax.keepsRate) tax.rate = null;
   }
 
   /** svc/taxes.py `validate_inclusive_tax` (line 345). */
@@ -711,9 +726,9 @@ class Calculator {
           );
           netTotal.rounded += item.netAmount;
         }
-        item.netRate = this.c(item.netAmount / this.billedQty(item));
+        item.netRate = this.p(item.netAmount / this.billedQty(item));
         item.discountPercentage = this.f(item.discountPercentage);
-        item.baseNetRate = this.setBase(item.netRate);
+        item.baseNetRate = this.setBaseRate(item.netRate);
         item.baseNetAmount = this.setBase(item.netAmount);
       }
     }
@@ -743,16 +758,24 @@ class Calculator {
     for (const tax of this.taxes) {
       if (tax.chargeType !== 'actual') continue;
       let netTotal = 0;
+      let weightTotal = 0;
       let lastIdx: number | null = null;
       this.items.forEach((item, n) => {
-        if (this.taxRate(tax, item.itemTaxRate) !== NOT_APPLICABLE_TAX) {
+        const rate = this.taxRate(tax, item.itemTaxRate);
+        if (rate !== NOT_APPLICABLE_TAX) {
           netTotal += item.netAmount;
+          weightTotal += item.netAmount * rate;
           lastIdx = n;
         }
       });
       // No applicable item: the remainder stays on the last item.
       if (lastIdx === null) lastIdx = this.items.length - 1;
-      this.actualTaxDistribution.set(tax.idx, { netTotal, lastIdx });
+      this.actualTaxDistribution.set(tax.idx, {
+        netTotal,
+        // Zero (every item at 0%) leaves the split by net amount.
+        weightTotal: tax.keepsRate ? weightTotal : 0,
+        lastIdx,
+      });
     }
   }
 
@@ -797,7 +820,10 @@ class Calculator {
         // The fixed amount is split in proportion to the net amounts it applies to.
         const actual = this.c(tax.taxAmount);
         const distribution = this.actualTaxDistribution.get(tax.idx)!;
-        if (distribution.netTotal) {
+        if (distribution.weightTotal) {
+          currentTaxAmount =
+            (item.netAmount * rate * actual) / distribution.weightTotal;
+        } else if (distribution.netTotal) {
           currentTaxAmount = (item.netAmount * actual) / distribution.netTotal;
         } else if (itemIndex === distribution.lastIdx) {
           currentTaxAmount = actual;
@@ -1201,8 +1227,8 @@ class Calculator {
       }
 
       const billedQty = this.billedQty(item);
-      item.netRate = billedQty ? this.c(item.netAmount / billedQty) : 0;
-      item.baseNetRate = this.setBase(item.netRate);
+      item.netRate = billedQty ? this.p(item.netAmount / billedQty) : 0;
+      item.baseNetRate = this.setBaseRate(item.netRate);
       item.baseNetAmount = this.setBase(item.netAmount);
     }
     this.discountAmountApplied = true;

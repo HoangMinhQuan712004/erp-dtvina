@@ -208,8 +208,9 @@ const storedUoms = (tx: DatabaseConnection, id: string) =>
     .execute<Record<string, unknown>>();
 
 /**
- * A machine (de-bai-noi-phan-he.md B1): the form sends the flag only. It is kept out of stock, and with Kế toán off the
- * receipt makes its cards by itself, the switch for that being hidden with the books.
+ * A machine (de-bai-noi-phan-he.md B1): the short form sends the flag only. It is kept out of stock, and with Kế toán off the
+ * receipt makes its cards by itself, the switch for that being hidden with the books. The full form keeps item.py's rule: it
+ * locks the flag on goods, and a request that asks for both is refused.
  */
 function asMachine(
   values: Record<string, unknown>,
@@ -225,6 +226,9 @@ function asMachine(
 
 export function itemRules(
   booksOff: (tx: DatabaseConnection) => Promise<boolean> = async () => false,
+  shortForms: (
+    tx: DatabaseConnection,
+  ) => Promise<boolean> = async () => false,
 ): DocumentRules {
   return {
     afterCreate: ({ tx }, { id }) => addItemPrice(tx, id),
@@ -232,7 +236,8 @@ export function itemRules(
       // item.json `is_stock_item`: a service is never kept in stock (D3); goods start kept unless the form says otherwise.
       if (values.itemType === 'service') values.isStockItem = false;
       const off = await booksOff(context.tx);
-      if (flag(values.isFixedAsset)) asMachine(values, true, off);
+      if (flag(values.isFixedAsset) && (off || (await shortForms(context.tx))))
+        asMachine(values, true, off);
       await checkFixedAsset(context.tx, undefined, values, off);
       await checkStockItem(context.tx, undefined, values);
       // K57a: a template or a variant is "by attribute" (the only kind made).
@@ -248,7 +253,8 @@ export function itemRules(
         flag(change.values.isFixedAsset) !== flag(change.before?.isFixedAsset)
       ) {
         const on = flag(change.values.isFixedAsset);
-        asMachine(change.values, on, off);
+        if (!on || off || (await shortForms(context.tx)))
+          asMachine(change.values, on, off);
         if (!on && change.values.itemType === 'goods')
           change.values.isStockItem = true;
         Object.assign(merged, change.values);

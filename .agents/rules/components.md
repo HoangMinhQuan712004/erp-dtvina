@@ -115,6 +115,8 @@ wrap a list in a card.
   actions most frequent first; return only the actions the viewer may run; `destructive` ones ask first, and under ⋯
   come last after a line. The bar is the one place the count shows: the footer's "n of m selected" is off for a table
   with bulk actions. A table without bulk actions has no checkboxes. A new page or a new query clears the selection.
+- `bulkDocked` keeps the header row while rows are selected and docks the bulk bar at the bottom of the window, for a
+  screen whose mock draws it there (Người dùng, `mo-chon-nhieu`).
 - Do not mount a dnd-kit `DndContext` around a table: it adds a live region (`role=status`) to every list and breaks
   the list's own loading announcements. The dialog uses dnd-kit only while it is open.
 - Phones keep the cards; none of the column interactions apply there.
@@ -832,8 +834,8 @@ Components, in `client/components/`:
 
 - `IconTile` (`#components/icon-tile`): 24 in a row or block title, 32 in a stat tile, 40 in a page header, 48 in an
   empty state; `variant='strong'` for at most one thing per screen.
-- `PersonAvatar` and `AvatarStack` (`#components/person-avatar`): photo or Vietnamese initials (`initialsOf`: 24px the
-  last word's letter, from 32px first and last word), tone hashed from the user id; `decorative` when the name is
+- `PersonAvatar` and `AvatarStack` (`#components/person-avatar`): photo or Vietnamese initials (`initialsOf`: the first
+  letters of the last two words, the same at every size), tone hashed from the user id; `decorative` when the name is
   written beside it; a stack shows four then "+N".
 - `ToneChip` and `ToneChipList` (`#components/tone-chip`): a unit, role or scope; a table cell shows the first chip and
   "+N", which opens all of them on hover, tap or Enter (`OverflowPopover`).

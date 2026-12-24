@@ -17,6 +17,7 @@ const messages = {
   pdfPreviewMarkup: 'El archivo URL devolvió HTML o XML en lugar de un PDF.',
   previewFailed: 'No se puede cargar la vista previa del archivo.',
   'files.empty': 'Sin archivos.',
+  'files.openTab': 'Abrir en una pestaña nueva',
   'files.preview': 'Vista previa',
   'files.download': 'Descargar',
   'files.remove': 'Quitar',

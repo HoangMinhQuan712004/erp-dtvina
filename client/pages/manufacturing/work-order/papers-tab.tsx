@@ -7,7 +7,10 @@ import type { ReactElement } from 'react';
 
 import type { RecordPageBundle } from '#components/record-page/model';
 
-import { LinkedDocuments, linkedRows } from '../../catalogs/linked-documents.js';
+import {
+  LinkedDocuments,
+  linkedRows,
+} from '../../catalogs/linked-documents.js';
 import { relatedDocuments } from '../../purchasing/model.js';
 
 const PATHS: Readonly<Record<string, string>> = {
@@ -21,7 +24,11 @@ const PATHS: Readonly<Record<string, string>> = {
   purchaseReceipt: '/purchasing/purchase-receipts',
 };
 
-export function PapersTab({ bundle }: { readonly bundle: RecordPageBundle }): ReactElement {
+export function PapersTab({
+  bundle,
+}: {
+  readonly bundle: RecordPageBundle;
+}): ReactElement {
   const { t } = useTranslation();
   return (
     <LinkedDocuments

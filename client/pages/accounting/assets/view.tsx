@@ -10,7 +10,7 @@ import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import type { DocLineColumn } from '#components/document-form';
 import type { DocumentTypeDescription } from '#components/document-list';
 import type { RecordPageContextValue } from '#components/record-page/context';
-import { ShortFacts } from '#components/short-form';
+import { ShortFacts, ShortMore } from '#components/short-form';
 import { ViewFact } from '#components/short-form/view';
 import { dayText } from '#lib/day-text';
 
@@ -20,11 +20,16 @@ import { askedOf, moveOf } from './movement-model.js';
 import { MOVEMENT_LINES } from './model.js';
 import { ReceiptLink } from './receipt-link.js';
 import { AssetStationFact } from '../../manufacturing/short/machine.js';
+import { AssetStatusBadge } from './status.js';
+import './view.css';
 
 const PEOPLE_SOURCE = 'documents/assetMovement/options/assets.toEmployee';
 
-const nameIn = (page: RecordPageContextValue, type: string, id: string): string =>
-  textOf(page.bundle.refs?.catalogs?.[type]?.[id]?.name);
+const nameIn = (
+  page: RecordPageContextValue,
+  type: string,
+  id: string,
+): string => textOf(page.bundle.refs?.catalogs?.[type]?.[id]?.name);
 
 export function AssetViewLeft({
   page,
@@ -39,43 +44,60 @@ export function AssetViewLeft({
   const receipt = textOf(record.purchaseReceipt);
   return (
     <>
-      <div className='flex h-44 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted text-muted-foreground'>
-        {image ? (
-          <img
-            src={image}
-            alt={textOf(record.assetName)}
-            className='size-full object-contain'
-          />
-        ) : (
-          <Factory aria-hidden className='size-12' />
-        )}
+      {/* The large picture only beside the tabs: over them (phone, tablet) a small one, with the card's code and state. */}
+      <div data-asset-face className='flex shrink-0 items-center gap-3'>
+        <div className='flex size-[88px] shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted text-muted-foreground @min-[73.75rem]/record:h-44 @min-[73.75rem]/record:w-full'>
+          {image ? (
+            <img
+              src={image}
+              alt={textOf(record.assetName)}
+              className='size-full object-contain'
+            />
+          ) : (
+            <Factory aria-hidden className='size-10' />
+          )}
+        </div>
+        <div className='grid min-w-0 justify-items-start gap-1.5 @min-[73.75rem]/record:hidden [&>[data-slot=badge]]:rounded-[6px]! [&>[data-slot=badge]]:before:hidden!'>
+          <b className='text-base break-words'>{textOf(record.number)}</b>
+          <AssetStatusBadge status={textOf(record.assetStatus)} size='sm' />
+        </div>
       </div>
-      <ShortFacts>
-        <AssetStationFact assetId={textOf(record.id)} />
-        <ViewFact label={t('stockShort.view.place')}>
-          {nameIn(page, 'location', textOf(record.location))}
-        </ViewFact>
-        <ViewFact
-          label={t('stockShort.move.holder')}
-          empty={t('stockShort.view.nobody')}
-        >
-          {page.bundle.refs?.users?.[holder]}
-        </ViewFact>
-        <ViewFact label={t('stockShort.view.unit')} empty={t('stockShort.view.none')}>
-          {page.bundle.refs?.units?.[unit]}
-        </ViewFact>
-        <ViewFact label={t('stockShort.view.serial')} empty={t('stockShort.view.none')}>
-          {textOf(record.serialNumber)}
-        </ViewFact>
-        <ViewFact label={t('stockShort.view.ready')}>
-          {dayText(textOf(record.availableForUseDate))}
-        </ViewFact>
-        {receipt ? (
-          <ViewFact label={t('stockShort.view.fromReceipt')}>
-            <ReceiptLink id={receipt} />
+      {/* Two columns on a tablet; "Thông tin khác" only folds the rows on a phone, wider it would open nothing. */}
+      <div className='sm:@max-[73.75rem]/record:[&>[data-short-facts]]:grid! sm:@max-[73.75rem]/record:[&>[data-short-facts]]:grid-cols-2 sm:@max-[73.75rem]/record:[&>[data-short-facts]>[data-short-fact]:nth-child(2)]:border-t-0 sm:[&>[data-short-facts]>[data-short-more]]:hidden!'>
+        <ShortFacts>
+          <AssetStationFact assetId={textOf(record.id)} />
+          <ViewFact label={t('stockShort.view.place')}>
+            {nameIn(page, 'location', textOf(record.location))}
           </ViewFact>
-        ) : null}
-      </ShortFacts>
+          <ViewFact
+            label={t('stockShort.move.holder')}
+            empty={t('stockShort.view.nobody')}
+          >
+            {page.bundle.refs?.users?.[holder]}
+          </ViewFact>
+          <ViewFact
+            label={t('stockShort.view.unit')}
+            empty={t('stockShort.view.none')}
+          >
+            {page.bundle.refs?.units?.[unit]}
+          </ViewFact>
+          <ViewFact
+            label={t('stockShort.view.serial')}
+            empty={t('stockShort.view.none')}
+          >
+            {textOf(record.serialNumber)}
+          </ViewFact>
+          <ViewFact label={t('stockShort.view.ready')}>
+            {dayText(textOf(record.availableForUseDate))}
+          </ViewFact>
+          {receipt ? (
+            <ViewFact label={t('stockShort.view.fromReceipt')}>
+              <ReceiptLink id={receipt} />
+            </ViewFact>
+          ) : null}
+          <ShortMore />
+        </ShortFacts>
+      </div>
     </>
   );
 }
@@ -84,9 +106,9 @@ const rowsOfMovement = (
   page: RecordPageContextValue,
   description: DocumentTypeDescription,
 ): readonly LineDraft[] =>
-  (
-    draftOf(description, page.bundle.record).lines[MOVEMENT_LINES] ?? []
-  ).map((row) => askedOf(row, textOf(page.bundle.record.purpose)));
+  (draftOf(description, page.bundle.record).lines[MOVEMENT_LINES] ?? []).map(
+    (row) => askedOf(row, textOf(page.bundle.record.purpose)),
+  );
 
 /** The names of the people the lines name, asked once where the page does not carry them. */
 function usePeople(
@@ -188,8 +210,10 @@ export function MovementViewLeft({
   );
 }
 
-/** The serial numbers of the machines the lines name: two machines of one name are told apart by them. */
-function useSerials(rows: readonly LineDraft[]): Readonly<Record<string, string>> {
+/** The serial number of each machine the lines name, or its card number: two machines of one name are told apart by it. */
+function useSerials(
+  rows: readonly LineDraft[],
+): Readonly<Record<string, string>> {
   const api = useApiClient();
   const [found, setFound] = useState<Readonly<Record<string, string>>>({});
   const ids = [
@@ -202,10 +226,15 @@ function useSerials(rows: readonly LineDraft[]): Readonly<Record<string, string>
     void Promise.all(
       ids.split(',').map((id) =>
         api
-          .request<{ data: { serialNumber?: string | null } }>({
+          .request<{
+            data: { serialNumber?: string | null; number?: string | null };
+          }>({
             path: `documents/asset/records/${encodeURIComponent(id)}`,
           })
-          .then(({ data }) => [id, data.serialNumber ?? ''] as const)
+          // Two cards may bear one name: with no serial number, the card's own number tells them apart.
+          .then(
+            ({ data }) => [id, data.serialNumber || data.number || ''] as const,
+          )
           // A person who may not read the card sees the name alone.
           .catch(() => [id, ''] as const),
       ),
@@ -247,7 +276,11 @@ export function MovementViewMain({
       width: '260px',
     },
   ];
-  const change = (before: string, after: string, changed: boolean): ReactNode =>
+  const change = (
+    before: string,
+    after: string,
+    changed: boolean,
+  ): ReactNode =>
     changed ? (
       <span className='flex min-w-0 flex-wrap items-center gap-2'>
         <span className='text-muted-foreground'>{before}</span>

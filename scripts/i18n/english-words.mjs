@@ -23,6 +23,15 @@ export function isEnglish(w) {
 
 // Product, format and file names that are English by nature; removed before the words are checked.
 const NAMES = [
+  // Barcode standards are names, and '02/TNDN', '06-VT' are the circulars' own form numbers.
+  'GS1',
+  'GTIN',
+  'ISBN',
+  'ISSN',
+  'JAN',
+  'PZN',
+  '02/TNDN',
+  '06-VT',
   'Superbase',
   'Superb ERP',
   'NocoBase Core',

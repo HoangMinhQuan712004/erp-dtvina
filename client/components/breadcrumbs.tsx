@@ -59,6 +59,15 @@ const pathOf = (to: unknown): string =>
     ? to
     : ((to as { pathname?: string } | undefined)?.pathname ?? '')
   ).replace(/\/+$/u, '');
+/** The subsystem homes that are an overview: their trail says so (mocks `tq-cuoi-*`). */
+const OVERVIEW_ROUTES: ReadonlySet<string> = new Set([
+  'purchasing',
+  'sales',
+  'stock',
+  'manufacturing',
+  'fixedAssetsHome',
+]);
+
 export interface BreadcrumbsProps {
   readonly className?: string;
   /** Route keys the viewer may not open (`useRouteNavigation`): the trail names none of them. */
@@ -217,7 +226,7 @@ export function Breadcrumbs({
           if (first.length && entry.route.name !== ALL_REPORTS_ROUTE)
             // The purchasing and sales homes name themselves: "Mua hàng > Tổng quan", "Bán hàng > Tổng quan", as the approved designs (trang-chu) draw them.
             // The menu's groups share the home's path and follow it in the trail; they are not pages.
-            return (entry.route.name === 'purchasing' || entry.route.name === 'sales') &&
+            return OVERVIEW_ROUTES.has(entry.route.name) &&
               trail.slice(1).every((next) => !next.route.componentLoader)
               ? [...first, { label: t('moduleMap.overview') }]
               : first;

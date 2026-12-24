@@ -6,15 +6,12 @@ import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement, ReactNode } from 'react';
 import { useState } from 'react';
 import { cn } from 'cn';
+import { Mail, Phone } from 'lucide-react';
 import { Link } from 'react-router';
 
 import { DocLines, type DocLineColumn } from '#components/document-form';
 import { ItemThumb } from '#components/item-photo';
-import {
-  ShortFacts,
-  ShortParty,
-  ShortTable,
-} from '#components/short-form';
+import { ShortFacts, ShortParty, ShortTable } from '#components/short-form';
 import { ViewFact } from '#components/short-form/view';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
@@ -327,7 +324,6 @@ export function CustomerOverview({
 /** The column beside the tabs: whom to call, what is still to collect against the limit, then what the record declares. */
 export function CustomerViewLeft({
   customerId,
-  name,
   record,
   group,
   owner,
@@ -367,42 +363,54 @@ export function CustomerViewLeft({
   );
   const limit = line?.creditLimit ?? status.data?.data.limit ?? 0;
   const total = line?.own.total ?? 0;
+  const contactRows = (
+    <>
+      {phone ? (
+        <div data-short-link>
+          <span>{t('shortForms.view.phone')}</span>
+          <a
+            href={`tel:${phone.replace(/\s+/gu, '')}`}
+            className='font-bold text-primary pointer-coarse:py-3'
+          >
+            {phone}
+          </a>
+        </div>
+      ) : null}
+      {email ? (
+        <div data-short-link>
+          <span>{t('shortForms.view.mail')}</span>
+          <a
+            href={`mailto:${email}`}
+            className='min-w-0 truncate font-bold text-primary pointer-coarse:py-3'
+          >
+            {email}
+          </a>
+        </div>
+      ) : null}
+    </>
+  );
   return (
     <>
-      <ShortParty
-        label={t(
-          contact ? 'shortForms.view.contact' : 'sales.screens.customer',
-        )}
-        id={customerId}
-        name={contact || name}
-      >
-        {phone || email ? (
-          <div className='mr-2 grid gap-1'>
-            {phone ? (
-              <div data-short-link>
-                <span>{t('shortForms.view.phone')}</span>
-                <a
-                  href={`tel:${phone.replace(/\s+/gu, '')}`}
-                  className='font-bold text-primary pointer-coarse:py-3'
-                >
-                  {phone}
-                </a>
-              </div>
-            ) : null}
-            {email ? (
-              <div data-short-link>
-                <span>{t('shortForms.view.mail')}</span>
-                <a
-                  href={`mailto:${email}`}
-                  className='min-w-0 truncate font-bold text-primary pointer-coarse:py-3'
-                >
-                  {email}
-                </a>
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-      </ShortParty>
+      {contact || phone || email ? (
+        <div data-view-wide>
+          {/* A card of a person only when a person is named: a lone number is not somebody's name. */}
+          {contact ? (
+            <ShortParty
+              label={t('shortForms.view.contact')}
+              id={customerId}
+              name={contact}
+            >
+              {phone || email ? (
+                <div className='mr-2 grid gap-1'>{contactRows}</div>
+              ) : null}
+            </ShortParty>
+          ) : (
+            <div data-short-facts className='grid gap-1 px-3.5 py-3'>
+              {contactRows}
+            </div>
+          )}
+        </div>
+      ) : null}
       {data ? (
         <PartyDebtCard
           label={t('shortForms.view.toCollect')}
@@ -415,22 +423,35 @@ export function CustomerViewLeft({
                 data-short-meter
                 role='progressbar'
                 aria-label={t('shortForms.view.creditLimit')}
-                aria-valuenow={Math.round(Math.min(100, Math.max(0, (total / limit) * 100)))}
+                aria-valuenow={Math.round(
+                  Math.min(100, Math.max(0, (total / limit) * 100)),
+                )}
                 aria-valuemin={0}
                 aria-valuemax={100}
               >
-                <i style={{ width: `${Math.min(100, Math.max(0, (total / limit) * 100))}%` }} />
+                <i
+                  data-adds
+                  style={{
+                    width: `${Math.min(100, Math.max(0, (total / limit) * 100))}%`,
+                  }}
+                />
               </div>
-              <div data-short-link className='flex-wrap gap-x-2'>
+              <div data-short-link className='flex-wrap gap-x-1.5!'>
                 <span>{`${t('shortForms.view.creditLimit')} ${number(limit)}`}</span>
                 {/* Limit less what is owed, as the order and the invoice say it. */}
-                <b>{`${t('shortForms.frame.creditLeft')} ${number(Math.max(0, limit - total))}`}</b>
+                <b className='ml-auto'>
+                  {t('shortForms.view.limitLeft', {
+                    amount: number(Math.max(0, limit - total)),
+                  })}
+                </b>
               </div>
             </>
           ) : null}
           <div data-short-link className='border-t pt-2'>
             <span>{t('shortForms.view.overdue')}</span>
-            <b className={cn((line?.own.overdue ?? 0) > 0 && 'text-destructive')}>
+            <b
+              className={cn((line?.own.overdue ?? 0) > 0 && 'text-destructive')}
+            >
               {number(line?.own.overdue ?? 0)}
             </b>
           </div>
@@ -442,19 +463,49 @@ export function CustomerViewLeft({
           ) : null}
         </PartyDebtCard>
       ) : null}
-      <ShortFacts>
-        <ViewFact label={t('shortForms.view.partyKind')}>
-          {kind ? t(`catalogs.options.customerType.${kind}`) : ''}
-        </ViewFact>
-        <ViewFact label={t('shortForms.view.partyGroup')}>{group}</ViewFact>
-        <ViewFact label={t('shortForms.view.taxId')}>
-          {text(record.taxId)}
-        </ViewFact>
-        <ViewFact label={t('shortForms.view.partyAddress')}>
-          {text(record.address)}
-        </ViewFact>
-        <ViewFact label={t('shortForms.view.assignee')}>{owner}</ViewFact>
-      </ShortFacts>
+      {phone || email ? (
+        <div data-view-narrow>
+          <div className='grid auto-cols-fr grid-flow-col gap-2.5'>
+            {phone ? (
+              <Button
+                variant='outline'
+                className='min-h-12'
+                render={<a href={`tel:${phone.replace(/\s+/gu, '')}`} />}
+                nativeButton={false}
+              >
+                <Phone aria-hidden />
+                {t('shortForms.view.call')}
+              </Button>
+            ) : null}
+            {email ? (
+              <Button
+                variant='outline'
+                className='min-h-12'
+                render={<a href={`mailto:${email}`} />}
+                nativeButton={false}
+              >
+                <Mail aria-hidden />
+                {t('shortForms.view.mail')}
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+      <div data-view-wide>
+        <ShortFacts>
+          <ViewFact label={t('shortForms.view.partyKind')}>
+            {kind ? t(`catalogs.options.customerType.${kind}`) : ''}
+          </ViewFact>
+          <ViewFact label={t('shortForms.view.partyGroup')}>{group}</ViewFact>
+          <ViewFact label={t('shortForms.view.taxId')}>
+            {text(record.taxId)}
+          </ViewFact>
+          <ViewFact label={t('shortForms.view.partyAddress')}>
+            {text(record.address)}
+          </ViewFact>
+          <ViewFact label={t('shortForms.view.assignee')}>{owner}</ViewFact>
+        </ShortFacts>
+      </div>
     </>
   );
 }

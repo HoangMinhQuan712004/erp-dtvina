@@ -294,6 +294,26 @@ export interface ItemPanel {
   }[];
 }
 
+/** What is on hand of each item named, over every warehouse, by item id; an item with no bin is not listed. */
+export async function onHandOf(
+  connection: DatabaseConnection,
+  itemCodes: readonly string[],
+): Promise<Record<string, number>> {
+  if (!itemCodes.length) return {};
+  const knex = await connection.client<Knex>();
+  const rows = await knex(BINS)
+    .whereIn('item_code', itemCodes as string[])
+    .groupBy('item_code')
+    .select('item_code')
+    .sum({ qty: 'actual_qty' });
+  return Object.fromEntries(
+    (rows as unknown as readonly { item_code: string; qty: unknown }[]).map((row) => [
+      String(row.item_code),
+      numberOf(row.qty),
+    ]),
+  );
+}
+
 export async function itemPanel(
   connection: DatabaseConnection,
   itemCode: string,

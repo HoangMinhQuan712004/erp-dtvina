@@ -95,8 +95,8 @@ export function WorkOrderOverviewTab({
     formatAmount(String(Math.round(value * 1e6) / 1e6), i18n.language);
   const view = read.data?.data;
   const operations =
-    ((record.lines as Record<string, readonly Row[]> | undefined)
-      ?.operations) ?? [];
+    (record.lines as Record<string, readonly Row[]> | undefined)?.operations ??
+    [];
   const done = operations.filter((row) => textOf(row.status) === 'completed');
   const unit = uoms.name(textOf(record.uomId));
 
@@ -110,12 +110,14 @@ export function WorkOrderOverviewTab({
           row,
           left:
             Math.round(
-              (row.transferred - (row.returned ?? 0) - (row.consumed ?? 0)) * 1e6,
+              (row.transferred - (row.returned ?? 0) - (row.consumed ?? 0)) *
+                1e6,
             ) / 1e6,
         }))
         .filter((one) => one.left > 0)
     : [];
-  const open = view !== undefined && view.materials.some((row) => row.pending > 0);
+  const open =
+    view !== undefined && view.materials.some((row) => row.pending > 0);
   return (
     <div
       data-slot='work-order-overview'

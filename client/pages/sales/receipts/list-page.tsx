@@ -410,6 +410,16 @@ export function PaymentListPage(): ReactElement {
       {t('salesCollect.exportExcel')}
     </Button>
   ) : null;
+  // In a phone's "⋯" menu the export is a row like the others, not a button inside the menu.
+  const exportItem = !canExport ? null : (
+    <DropdownMenuItem
+      disabled={!found?.total}
+      onClick={() => void exportAll()}
+    >
+      <FileSpreadsheet aria-hidden />
+      {t('salesCollect.exportExcel')}
+    </DropdownMenuItem>
+  );
 
   return (
     <PageContainer className='grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 space-y-0 sm:space-y-0'>
@@ -439,7 +449,6 @@ export function PaymentListPage(): ReactElement {
             ? {
                 label: t('salesCollect.pay'),
                 icon: Plus,
-                labelOnPhone: true,
                 render: (
                   <Link to={{ pathname: `${PAYMENT_PATH}/new`, search }} />
                 ),
@@ -537,7 +546,7 @@ export function PaymentListPage(): ReactElement {
                     {t('salesCollect.refund')}
                   </DropdownMenuItem>
                 ) : null}
-                {exportButton}
+                {exportItem}
               </>
             )}
             bulkActions={
@@ -564,17 +573,6 @@ export function PaymentListPage(): ReactElement {
               />
             }
           />
-          {found?.total ? (
-            <p
-              data-slot='receipts-foot'
-              className='text-13 text-muted-foreground'
-            >
-              {t('salesCollect.listFoot', {
-                shown: found.rows.length,
-                total: found.total,
-              })}
-            </p>
-          ) : null}
         </>
       )}
       {excel.dialog}

@@ -1,7 +1,23 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Bell, BellRing, Inbox, Mail, Workflow } from 'lucide-react';
+import {
+  Bell,
+  BellRing,
+  Calculator,
+  ClipboardList,
+  Factory,
+  FileSpreadsheet,
+  Inbox,
+  Layers,
+  ListTodo,
+  Mail,
+  MessageSquare,
+  Settings,
+  ShieldCheck,
+  UserRound,
+  type LucideIcon,
+} from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -406,6 +422,32 @@ const CHANNEL_ICON: Record<ChannelKey, typeof Inbox> = {
   email: Mail,
 };
 
+/**
+ * Each group has its own picture, by the first word of its category's key: the server's `group` puts manufacturing with
+ * work assignment and comments with hand-made assignments, which would draw two groups alike.
+ */
+const GROUP_ICONS: Readonly<Record<string, LucideIcon>> = {
+  meNotices: UserRound,
+  notificationSettings: UserRound,
+  approval: ShieldCheck,
+  assignment: ClipboardList,
+  manufacturingShort: Factory,
+  recordComments: MessageSquare,
+  todo: ListTodo,
+  submissionQueue: Layers,
+  excel: FileSpreadsheet,
+  systemStatus: Settings,
+  accounting: Calculator,
+};
+
+function groupIcon(kind: Kind | undefined): LucideIcon {
+  const category = kind?.category;
+  if (!category || typeof category === 'string') return Bell;
+  if (category.key.startsWith('notificationSettings.pushReminder'))
+    return Settings;
+  return GROUP_ICONS[category.key.split('.')[0] ?? ''] ?? Bell;
+}
+
 /** One group on a line: its name, how many kinds, the state of each channel, a forecast and the button to the table. */
 function GroupRow({
   group,
@@ -423,7 +465,11 @@ function GroupRow({
       data-testid='notification-group'
       className='flex flex-wrap items-center gap-x-4 gap-y-3 border-b px-3 py-3 last:border-b-0'
     >
-      <IconTile icon={Workflow} tone={toneOf(group.label)} size={32} />
+      <IconTile
+        icon={groupIcon(group.kinds[0])}
+        tone={toneOf(group.label)}
+        size={32}
+      />
       <div className='flex min-w-0 flex-1 basis-56 flex-col gap-1.5'>
         <span className='text-14 flex flex-wrap items-baseline gap-x-2 font-semibold'>
           {group.label}

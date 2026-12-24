@@ -222,6 +222,8 @@ export function OverlayFooter({
           className={cn(
             // `transition-none`: enabling the button is instant, not a 150ms fade that a quick glance reads as locked.
             'min-w-22 transition-none',
+            // A phone button with a long name ("Trả lại cho <tên>") takes a second line instead of being cut.
+            'max-sm:h-auto max-sm:min-w-0 max-sm:py-1.5 max-sm:whitespace-normal',
             primary.destructive &&
               'bg-destructive-solid text-destructive-solid-foreground hover:bg-destructive-solid/90 focus-visible:border-destructive focus-visible:ring-destructive/40',
             hideCancel && 'max-sm:col-span-full',

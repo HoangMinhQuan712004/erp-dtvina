@@ -87,6 +87,11 @@ export interface InvoiceTaxInput {
   readonly rate?: number | null;
   /** The fixed amount of an `actual` row. */
   readonly taxAmount?: number;
+  /**
+   * An `actual` row that is the amount written on the supplier's paper for a tax of `rate`: the rate is kept (the reports
+   * group by it) and the amount is split over the items by what each owes at its own rate, not by net amount alone.
+   */
+  readonly keepsRate?: boolean;
   /** Purchase only. Default `total`. */
   readonly category?: TaxCategory;
   /** Purchase only. Default `add`. */

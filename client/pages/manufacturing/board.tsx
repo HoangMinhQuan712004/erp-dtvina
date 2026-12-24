@@ -34,7 +34,12 @@ const STEPS: Readonly<Record<string, StepView>> = {
     due: true,
     dateTitle: 'doneBy',
     columns: ['date', 'item', 'qty', 'uom', 'received', 'reason'],
-    titles: { item: 'product', qty: 'toMake', received: 'made', reason: 'materials' },
+    titles: {
+      item: 'product',
+      qty: 'toMake',
+      received: 'made',
+      reason: 'materials',
+    },
     openWords: 'openOrders',
     leftWords: true,
   },

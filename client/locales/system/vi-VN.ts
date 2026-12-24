@@ -400,7 +400,7 @@ const systemViVN: SystemResource = {
   actions: {
     close: 'Đóng',
     save: 'Lưu',
-    cancel: 'Huỷ',
+    cancel: 'Thôi',
     confirm: 'Xác nhận',
     language: 'Ngôn ngữ',
   },

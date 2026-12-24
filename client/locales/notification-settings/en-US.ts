@@ -228,6 +228,7 @@ const notificationSettings = {
     configNote:
       "Mail servers, push keys and senders are set in the server's configuration file, not on this page.",
   },
+  invitationCategory: 'Account',
   pushReminder: {
     send: 'Send reminder',
     done: 'Reminded today',

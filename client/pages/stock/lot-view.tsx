@@ -79,12 +79,12 @@ export function LotViewLeft({
   const amount = (value: number): string => `${text.qty(value)} ${unit}`;
   return (
     <>
-      <div className='grid gap-3'>
-        <div className='flex h-44 items-center justify-center rounded-xl bg-muted/60'>
+      <div className='flex items-center gap-3 @min-[73.75rem]/record:grid'>
+        <div className='flex size-[88px] shrink-0 items-center justify-center rounded-xl bg-muted/60 @min-[73.75rem]/record:h-44 @min-[73.75rem]/record:w-full'>
           <ItemThumb
             fileId={typeof picture === 'string' ? picture : undefined}
             itemId={itemCode}
-            size={96}
+            size={88}
           />
         </div>
         <div className='min-w-0'>
@@ -220,7 +220,8 @@ export function LotViewMain({
           />
         ) : null}
       </section>
-      <section className='flex flex-col gap-2'>
+      {/* Six columns on a tablet: the voucher gives up room before the figures leave the frame. */}
+      <section className='flex flex-col gap-2 [&_[data-short-table]]:[--short-name:9rem]!'>
         <Heading
           title={t('stockShort.view.lotMoves')}
           note={
@@ -239,11 +240,21 @@ export function LotViewMain({
             rows={moveRows}
             columns={[
               column('number', t('stockShort.view.voucherColumn'), 'name'),
-              column('date', t('stockShort.date'), 'text'),
-              column('warehouse', t('stockShort.view.warehouse'), 'text'),
-              column('in', t('stockShort.view.in'), 'quantity'),
-              column('out', t('stockShort.view.out'), 'quantity'),
-              column('left', t('stockShort.view.lotLeft'), 'quantity'),
+              column('date', t('stockShort.date'), 'text', '7.5rem'),
+              column(
+                'warehouse',
+                t('stockShort.view.warehouse'),
+                'text',
+                'minmax(8rem,1fr)',
+              ),
+              column('in', t('stockShort.view.in'), 'quantity', '4rem'),
+              column('out', t('stockShort.view.out'), 'quantity', '4rem'),
+              column(
+                'left',
+                t('stockShort.view.lotLeft'),
+                'quantity',
+                '6.5rem',
+              ),
             ]}
             nameOf={(row) => row.values.number ?? ''}
             cell={(row, key) => {

@@ -18,6 +18,7 @@ const messages = {
   pdfPreviewMarkup: 'O arquivo URL retornou HTML ou XML em vez de PDF.',
   previewFailed: 'Não foi possível carregar a visualização do arquivo.',
   'files.empty': 'Nenhum arquivo.',
+  'files.openTab': 'Abrir em nova aba',
   'files.preview': 'Visualização',
   'files.download': 'Baixar',
   'files.remove': 'Remover',

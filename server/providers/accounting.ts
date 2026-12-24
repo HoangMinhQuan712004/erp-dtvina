@@ -699,7 +699,13 @@ export default class AccountingProvider extends ServiceProvider<Application> {
       documents.useRules('customerGroup', partyRules('customerGroup')),
       documents.useRules('priceList', priceListRules()),
       // The Stock catalogs' accounting rules (items and item groups).
-      documents.useRules('item', itemRules(booksSwitch(container).booksOff)),
+      documents.useRules(
+        'item',
+        itemRules(
+          booksSwitch(container).booksOff,
+          booksSwitch(container).shortForms,
+        ),
+      ),
       documents.useRules('itemGroup', itemGroupRules()),
       documents.useRules('uom', uomRules()),
     );

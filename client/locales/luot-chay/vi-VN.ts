@@ -137,7 +137,7 @@ const luotChay = {
     peersFirst: 'Xếp đầu: người đang duyệt cùng loại.',
     theNew: 'người thay',
     note: 'Mỗi luồng bị đổi lưu thành một bản mới và ghi vào Nhật ký của nó.',
-    cancel: 'Huỷ',
+    cancel: 'Thôi',
     submit: 'Thay ở {{steps}} bước, chuyển {{tasks}} việc',
     done: 'Đã thay {{from}} bằng {{to}}: {{steps}} bước, {{moved}} việc đã chuyển.',
     failed: 'Không thay được. Thử lại.',
