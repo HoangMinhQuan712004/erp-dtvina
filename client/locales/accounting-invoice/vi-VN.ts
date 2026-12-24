@@ -242,6 +242,8 @@ export const messages = {
   credit: {
     title: 'Hạn mức công nợ',
     refusedTitle: 'Không duyệt được vì công nợ',
+    ACCOUNTING_CREDIT_LIMIT_EXCEEDED_manager:
+      'Khách sẽ nợ {{outstanding}}, vượt hạn mức {{limit}} một khoản {{excess}}. Cần người có mức Quản lý ở Bán hàng xác nhận, hoặc nâng hạn mức.',
     ACCOUNTING_CREDIT_LIMIT_EXCEEDED:
       'Khách sẽ nợ {{outstanding}}, vượt hạn mức {{limit}} một khoản {{excess}}. Nhờ người kiểm soát công nợ duyệt, hoặc nâng hạn mức.',
     ACCOUNTING_OVERDUE_LIMIT_EXCEEDED:

@@ -381,6 +381,35 @@ test('finished goods: an order that is not open, an empty entry and a loss that 
       connectionOf(app).transaction((tx) => entryVoucher(tx, early)),
     ),
   ).toBe('ACCOUNTING_MFG_PAPER_OPERATIONS_NOT_DONE');
+  // One lost at the first operation and 9 made by both: the whole 10 are handled, the second never had the lost one.
+  await connectionOf(app).transaction(async (tx) => {
+    await tx.query
+      .updateTable('workOrderOperations')
+      .set({ sequence: 1, completedQty: 9, processLossQty: 1 })
+      .where('documentId', '=', s.order)
+      .execute();
+    await insert(tx, 'workOrderOperations', {
+      documentId: s.order,
+      sort: 2,
+      sequence: 2,
+      completedQty: 9,
+      processLossQty: 0,
+      status: 'completed',
+    });
+  });
+  await connectionOf(app).transaction((tx) => entryVoucher(tx, early));
+  await connectionOf(app).transaction(async (tx) => {
+    await tx.query
+      .deleteFrom('workOrderOperations')
+      .where('documentId', '=', s.order)
+      .where('sort', '=', 2)
+      .execute();
+    await tx.query
+      .updateTable('workOrderOperations')
+      .set({ processLossQty: 0 })
+      .where('documentId', '=', s.order)
+      .execute();
+  });
   // The operation made 10: it goes through.
   await connectionOf(app).transaction((tx) =>
     tx.query

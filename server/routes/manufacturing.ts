@@ -34,6 +34,7 @@ import {
   makeWorkOrders,
   workItemsOf,
 } from '../manufacturing/work-order-sales.js';
+import { takeRest } from '../manufacturing/job-card-rest.js';
 import {
   makeWorkOrderRequest,
   toBuyOf,
@@ -400,6 +401,53 @@ export const manufacturingRoutes: AppApiRouteContribution<Application> =
       await documents().get(caller, WORK_ORDER, orderId);
       await need(caller, MATERIAL_REQUEST, 'create');
     };
+
+    router.post(
+      '/manufacturing/workOrders/:id/operations/:rowId/rest',
+      describeRoute({
+        tags,
+        summary: 'Carry on with, or give up, what an operation still lacks',
+        description:
+          'For an operation whose confirmed cards made less than the order asks. Gives the card that takes the rest, made if there is none, so a second press gives the same one. With `giveUp` the rest is written as loss and confirmed. Needs view on the work order and create (and, to give up, submit) on job cards.',
+        operationId: 'takeWorkOrderOperationRest',
+        responses: {
+          '200': dataResponse(z.object({ cardId: z.string().nullable() })),
+          ...errors,
+        },
+      }),
+      apiValidator(
+        'param',
+        Params.extend({ rowId: z.string().min(1).max(64) }),
+      ),
+      apiValidator('json', z.object({ giveUp: z.boolean() }).strict()),
+      async (context) => {
+        const { id: orderId, rowId } = context.req.valid('param');
+        const body = context.req.valid('json');
+        const caller = callerOf(context);
+        const receipt = operationReceipt(
+          context,
+          app.appName,
+          principalOf(context),
+        );
+        const data = await translate(async () => {
+          await need(caller, JOB_CARD, 'create');
+          return receipted(
+            database(),
+            receipt,
+            `manufacturing.workOrder.operationRest:${orderId}:${rowId}`,
+            body,
+            (tx) =>
+              takeRest(tx, documents(), caller, {
+                orderId,
+                rowId,
+                giveUp: body.giveUp,
+              }),
+          );
+        });
+        markReplayed(context, receipt);
+        return context.json({ data });
+      },
+    );
 
     router.get(
       '/manufacturing/workOrders/:id/toBuy',

@@ -880,15 +880,15 @@ const ROWS: readonly Row[] = [
   ],
   [
     'manufacturingScreens.jobCard.run.pending',
-    'Còn lại cho thẻ khác',
-    'Left for another card',
-    '留给其他作业卡',
+    'Còn lại làm sau',
+    'Left to make later',
+    '剩余稍后完成',
   ],
   [
     'manufacturingScreens.jobCard.run.afterRun',
-    'Sau lượt này để lại {{left}} trên {{qty}} {{uom}} cho thẻ khác',
-    'After this run {{left}} of {{qty}} {{uom}} are left for another card',
-    '本次后 {{left}} / {{qty}} {{uom}} 留给其他作业卡',
+    'Sau lượt này còn {{left}} trên {{qty}} {{uom}} chưa làm',
+    'After this run {{left}} of {{qty}} {{uom}} are still to make',
+    '本次后还剩 {{left}} / {{qty}} {{uom}} 未做',
   ],
   ['manufacturingScreens.jobCard.run.record', 'Ghi lượt', 'Write run', '记录'],
   [

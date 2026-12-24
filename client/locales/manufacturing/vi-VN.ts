@@ -30,26 +30,26 @@ const core = {
     operation: {
       title: 'Công đoạn',
       description: 'Các bước làm ra sản phẩm, mỗi bước có một trạm mặc định.',
-      new: 'Tạo công đoạn',
+      new: 'Thêm công đoạn',
       newTitle: 'Công đoạn mới',
       emptyTitle: 'Chưa có công đoạn nào',
-      emptyText: 'Thêm công đoạn như In, Cán màng, Bế để đưa vào định mức.',
+      emptyText: 'Thêm công đoạn như Cắt, Ép, Lắp ráp để đưa vào định mức.',
     },
     routing: {
       title: 'Quy trình công đoạn',
       description:
         'Một dãy công đoạn và trạm mẫu; định mức chọn quy trình để lấy sẵn các công đoạn.',
-      new: 'Tạo quy trình',
+      new: 'Thêm quy trình',
       newTitle: 'Quy trình mới',
       emptyTitle: 'Chưa có quy trình nào',
       emptyText:
-        'Thêm quy trình như In, Cán màng, Bế, Dán để định mức dùng lại.',
+        'Thêm quy trình như Trộn, Ép, Cắt bavia để định mức dùng lại.',
       operationsTab: 'Công đoạn',
     },
     workstation: {
       title: 'Trạm sản xuất',
       description: 'Máy hoặc tổ làm một công đoạn, kèm giá mỗi giờ.',
-      new: 'Tạo trạm',
+      new: 'Thêm trạm',
       newTitle: 'Trạm mới',
       emptyTitle: 'Chưa có trạm nào',
       emptyText: 'Thêm trạm như Máy in, Máy cán màng để gắn vào công đoạn.',
@@ -234,8 +234,8 @@ const core = {
         hint: 'Cho phép định mức có công đoạn. Lệnh sản xuất lập phiếu công đoạn cho các công đoạn này. Định mức đã có công đoạn thì vẫn giữ khi tắt.',
       },
       transferExtraMaterialsPercentage: {
-        label: '% được xuất thêm so với số cần của lệnh',
-        hint: 'Vượt mức này thì dùng Xuất thêm trên lệnh. Không kiểm khi tiêu hao theo số đã xuất.',
+        label: 'Cho xuất thêm so với số cần của lệnh',
+        hint: 'Dùng khi xưởng hao nhiều hơn định mức. 0 là khoá Xuất thêm trên lệnh.',
       },
       backflushRawMaterialsBasedOn: {
         label: 'Khi nhập thành phẩm, nguyên liệu dùng điền theo',
@@ -255,7 +255,7 @@ const core = {
       },
       overproductionPercentageForWorkOrder: {
         label: 'Cho làm vượt số của lệnh',
-        hint: 'Ví dụ lệnh 20.000 tờ, {{percent}} % cho nhập tới {{limit}}.',
+        hint: 'Ví dụ lệnh 20.000 cái, {{percent}} % cho nhập tới {{limit}}.',
       },
       defaultWipWarehouseId: {
         label: 'Kho xưởng',

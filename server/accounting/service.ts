@@ -13,6 +13,8 @@ import type { NumberingService } from '../numbering/service.js';
 import { companyToday } from './company-today.js';
 import type { OrganizationService } from '../organization/service.js';
 import { roleHolders } from '../approval/sources.js';
+import { closedNow } from '../features/short-entry.js';
+import { creditRoleOf, salesManagers } from '../sales/credit-override.js';
 import {
   receiptCall,
   replayReceipt,
@@ -242,14 +244,30 @@ export class AccountingService {
 
   /** The people who hold the role (the notice of a depreciation that could not be booked goes to them). */
   async holdersOf(role: string): Promise<string[]> {
-    const snapshot = await this.deps.organization().snapshot();
-    return [...(await roleHolders(this.deps.authz(), snapshot, role))];
+    return [...(await this.peopleOf(role))];
   }
 
   /** Whether the person holds the role (the posting path asks it for the role allowed to write frozen entries). */
   async holdsRole(userId: string, role: string): Promise<boolean> {
+    return (await this.peopleOf(role)).has(userId);
+  }
+
+  /** A role's holders; for a `creditKey`, whoever may confirm past a credit limit (sales/credit-override.ts). */
+  private async peopleOf(role: string): Promise<ReadonlySet<string>> {
     const snapshot = await this.deps.organization().snapshot();
-    return (await roleHolders(this.deps.authz(), snapshot, role)).has(userId);
+    const credit = creditRoleOf(role);
+    if (credit === undefined)
+      return roleHolders(this.deps.authz(), snapshot, role);
+    const closed = await closedNow(this.connection);
+    if (closed?.has('fullEntry'))
+      return salesManagers(
+        this.deps.authz(),
+        snapshot,
+        this.deps.registry.list().filter((type) => !closed.types.has(type.key)),
+      );
+    return credit
+      ? roleHolders(this.deps.authz(), snapshot, credit)
+      : new Set();
   }
 
   /**

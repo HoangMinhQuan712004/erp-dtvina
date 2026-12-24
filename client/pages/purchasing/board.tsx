@@ -143,12 +143,14 @@ function useStartSteps(): (done: ReadonlySet<string>) => readonly StartItem[] {
 
 export function PurchasingBoard(): ReactElement {
   const start = useStartSteps();
+  const canOrder = useDocumentCan(ORDER_KEY, 'create').can;
   return (
     <ModuleBoard
       module='purchasing'
       steps={STEPS}
       art={BUY_ART}
       createStep='orders'
+      canCreate={canOrder}
       createPath={`${ORDER_PATH}/new`}
       scopes={SCOPES}
       fallback={<PurchasingHome />}

@@ -4,6 +4,7 @@ import { diffFields } from '../audit/service.js';
 import type { AuditService } from '../audit/service.js';
 import { AccountingError } from './errors.js';
 import { asString, flag, text } from './records.js';
+import { isShortEntry } from '../features/short-entry.js';
 
 /**
  * Accounts Settings (accounts/doctype/accounts_settings/accounts_settings.py, the first-stage fields of
@@ -227,7 +228,11 @@ export async function readSettings(
     .select(['roundingMethod'])
     .where('id', '=', 'main')
     .executeTakeFirst<{ roundingMethod: string | null }>();
-  return settingsView({ ...row, roundingMethod: system?.roundingMethod });
+  const view = settingsView({ ...row, roundingMethod: system?.roundingMethod });
+  // The short forms have no box for this check: it is always on (.agents/rules/features.md).
+  return (await isShortEntry(connection))
+    ? { ...view, checkSupplierInvoiceUniqueness: true }
+    : view;
 }
 
 export interface SettingsContext {

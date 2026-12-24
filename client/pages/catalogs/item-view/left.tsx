@@ -26,7 +26,7 @@ function Row({
   readonly children: ReactNode;
 }): ReactElement {
   return (
-    <div className='grid min-h-[50px] grid-cols-[122px_minmax(0,1fr)] items-center border-t px-[13px] first:border-t-0 [&_[data-slot=catalog-picker]]:w-full [&_[data-slot=catalog-picker]]:border-0 [&_[data-slot=catalog-picker]]:px-0! [&_[data-slot=catalog-picker]]:font-semibold [&_[data-slot=catalog-picker]]:shadow-none [&_input]:border-0 [&_input]:px-0 [&_input]:text-left [&_input]:shadow-none [&_input::placeholder]:font-normal'>
+    <div className='grid min-h-[50px] grid-cols-[122px_minmax(0,1fr)] items-center border-t px-[13px] first:border-t-0 [&_[data-slot=catalog-picker]]:w-full [&_[data-slot=catalog-picker]]:border-0 [&_[data-slot=catalog-picker]]:pl-0! [&_[data-slot=catalog-picker]]:font-semibold [&_[data-slot=catalog-picker]]:shadow-none [&_input]:border-0 [&_input]:px-0 [&_input]:text-left [&_input]:shadow-none [&_input::placeholder]:font-normal'>
       <span className='truncate text-muted-foreground'>{label}</span>
       <span className='grid min-w-0 font-semibold'>{children}</span>
     </div>
@@ -194,6 +194,8 @@ export function ItemKeyFields({
         name={shown}
         className='w-full'
         clearable={name === 'defaultWarehouse'}
+        // A name longer than the narrow column goes on a second line rather than being cut.
+        clamp={2}
         onChange={(next) => onValue(name, next)}
       />
     ) : (

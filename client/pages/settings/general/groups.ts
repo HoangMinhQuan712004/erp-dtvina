@@ -6,6 +6,7 @@ import {
   MessageSquareQuote,
   PackageCheck,
   Printer,
+  ReceiptText,
   ShieldAlert,
   ShoppingBasket,
   Store,
@@ -230,7 +231,13 @@ export const SETTING_GROUPS: readonly SettingGroupDefinition[] = [
         key: 'required',
         icon: ShoppingBasket,
         tone: 'blue',
-        rows: ['poRequired', 'prRequired', 'checkSupplierInvoiceUniqueness'],
+        rows: ['poRequired', 'prRequired'],
+      },
+      {
+        key: 'invoice',
+        icon: ReceiptText,
+        tone: 'teal',
+        rows: ['checkSupplierInvoiceUniqueness'],
       },
       {
         key: 'price',

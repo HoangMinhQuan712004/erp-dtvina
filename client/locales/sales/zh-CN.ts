@@ -50,6 +50,10 @@ export const sales = {
     ...selling.errors,
     ...invoice.errors,
     ...salesCollectErrors,
+    SALES_CREDIT_LIMIT_EXCEEDED_manager:
+      '客户 {{customerName}} 超出信用额度（{{outstanding}}/{{limit}}）。需要销售模块“管理”级别的人员确认。',
+    SALES_CREDIT_LIMIT_BLOCKED_manager:
+      '客户 {{customerName}} 超出信用额度。需要销售模块“管理”级别的人员确认。',
     SALES_CREDIT_LIMIT_EXCEEDED:
       '客户 {{customerName}} 超出信用额度（{{outstanding}}/{{limit}}）。需信用控制人确认。',
     SALES_CREDIT_LIMIT_BLOCKED:

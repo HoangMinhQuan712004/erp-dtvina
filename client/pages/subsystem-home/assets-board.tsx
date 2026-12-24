@@ -129,6 +129,8 @@ export function AssetsBoard(): ReactElement {
     },
   );
   const canAdd = useDocumentCan('asset', 'create').can;
+  const canUse = useDocumentCan('asset', 'submit').can;
+  const canConfirm = useDocumentCan('assetMovement', 'submit').can;
   const board = read.data?.data;
   if (!board && read.error)
     return (
@@ -176,17 +178,17 @@ export function AssetsBoard(): ReactElement {
         className='size-12 shrink-0 sm:size-16 @min-[56rem]/board:size-24'
       />
       <span className='grid min-w-0 sm:gap-2'>
-      <span className='text-14 font-semibold sm:text-16'>
-        {t(`stockShort.board.${step}.name`)}
-      </span>
-      <span className='flex items-baseline gap-2 text-13 text-muted-foreground sm:text-sm'>
-        <b className='text-2xl text-foreground tabular-nums'>{count}</b>
-        {t(
-          step === 'drafts' && board?.bought
-            ? 'stockShort.board.toUse'
-            : 'stockShort.board.unconfirmed',
-        )}
-      </span>
+        <span className='text-14 font-semibold sm:text-16'>
+          {t(`stockShort.board.${step}.name`)}
+        </span>
+        <span className='flex items-baseline gap-2 text-13 text-muted-foreground sm:text-sm'>
+          <b className='text-2xl text-foreground tabular-nums'>{count}</b>
+          {t(
+            step === 'drafts' && board?.bought
+              ? 'stockShort.board.toUse'
+              : 'stockShort.board.unconfirmed',
+          )}
+        </span>
       </span>
     </button>
   );
@@ -249,25 +251,35 @@ export function AssetsBoard(): ReactElement {
         </div>
 
         {board ? (
-          <div className='mb-4 grid grid-cols-2 items-center gap-3 @min-[56rem]/board:grid-cols-[minmax(0,13rem)_5rem_minmax(0,1fr)_5rem_minmax(0,13rem)]'>
+          <div className='mb-4 grid grid-cols-2 items-center gap-3 @min-[56rem]/board:flex'>
             {board.drafts === undefined ? null : (
-              <div className='order-2 grid @min-[56rem]/board:order-none @min-[56rem]/board:col-start-1 @min-[56rem]/board:row-start-1'>
+              <div
+                className={cn(
+                  'order-2 grid @min-[56rem]/board:order-none',
+                  board.inService
+                    ? '@min-[56rem]/board:w-52 @min-[56rem]/board:shrink-0'
+                    : '@min-[56rem]/board:flex-1',
+                  board.movements === undefined && 'col-span-2',
+                )}
+              >
                 {side('drafts', board.drafts)}
               </div>
             )}
-            <span
-              aria-hidden
-              className='col-start-2 row-start-1 hidden @min-[56rem]/board:flex items-center text-(--mb-line)'
-            >
-              <span className='h-0.5 flex-1 bg-current' />
-              <ChevronRight className='-ml-2.5 size-5' />
-            </span>
+            {board.drafts === undefined || !board.inService ? null : (
+              <span
+                aria-hidden
+                className='hidden w-20 shrink-0 items-center text-(--mb-line) @min-[56rem]/board:flex'
+              >
+                <span className='h-0.5 flex-1 bg-current' />
+                <ChevronRight className='-ml-2.5 size-5' />
+              </span>
+            )}
             {board.inService ? (
               <button
                 type='button'
                 aria-pressed={open === 'places'}
                 onClick={() => pick('places')}
-                className='order-1 col-span-2 flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-card shadow-sm aria-pressed:border-primary aria-pressed:ring-4 aria-pressed:ring-primary/15 @min-[56rem]/board:order-none @min-[56rem]/board:col-span-1 @min-[56rem]/board:col-start-3 @min-[56rem]/board:row-start-1'
+                className='order-1 col-span-2 flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-card shadow-sm aria-pressed:border-primary aria-pressed:ring-4 aria-pressed:ring-primary/15 @min-[56rem]/board:order-none @min-[56rem]/board:flex-1'
               >
                 <Art
                   svg={ASSET_ART.places}
@@ -288,16 +300,26 @@ export function AssetsBoard(): ReactElement {
                 </span>
               </button>
             ) : null}
-            <span
-              aria-hidden
-              className='col-start-4 row-start-1 hidden @min-[56rem]/board:flex items-center text-(--mb-line)'
-            >
-              <ChevronLeft className='-mr-2.5 size-5' />
-              <span className='h-0.5 flex-1 bg-current' />
-              <ChevronRight className='-ml-2.5 size-5' />
-            </span>
+            {board.movements === undefined || !board.inService ? null : (
+              <span
+                aria-hidden
+                className='hidden w-20 shrink-0 items-center text-(--mb-line) @min-[56rem]/board:flex'
+              >
+                <ChevronLeft className='-mr-2.5 size-5' />
+                <span className='h-0.5 flex-1 bg-current' />
+                <ChevronRight className='-ml-2.5 size-5' />
+              </span>
+            )}
             {board.movements === undefined ? null : (
-              <div className='order-3 grid @min-[56rem]/board:order-none @min-[56rem]/board:col-start-5 @min-[56rem]/board:row-start-1'>
+              <div
+                className={cn(
+                  'order-3 grid @min-[56rem]/board:order-none',
+                  board.inService
+                    ? '@min-[56rem]/board:w-52 @min-[56rem]/board:shrink-0'
+                    : '@min-[56rem]/board:flex-1',
+                  board.drafts === undefined && 'col-span-2',
+                )}
+              >
                 {side('movements', board.movements)}
               </div>
             )}
@@ -530,9 +552,11 @@ export function AssetsBoard(): ReactElement {
                       }
                     >
                       {t(
-                        row.bought
-                          ? 'stockShort.board.use'
-                          : 'stockShort.board.confirm',
+                        !(open === 'drafts' ? canUse : canConfirm)
+                          ? 'stockShort.board.see'
+                          : row.bought
+                            ? 'stockShort.board.use'
+                            : 'stockShort.board.confirm',
                       )}
                     </Button>
                   </li>

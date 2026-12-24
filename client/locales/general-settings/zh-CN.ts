@@ -6,6 +6,95 @@ export const generalSettings = {
   off: '关',
   unset: '未设置',
   digitsEmpty: '未设置（由数字格式决定）',
+  short: {
+    reset: '恢复默认',
+    changed: '已修改 {{count}} 处',
+    saved: '从现在起对单据生效。',
+    less: '减少',
+    more: '增加',
+    days: '天',
+    noRoom: '不允许超出',
+    selling: {
+      overDeliveryAllowance: {
+        title: '超出客户订购数量发货',
+        line: '在此比例内发货单可以确认，超出则拒绝',
+        base: '订购 {{amount}}',
+        reach: '最多发 {{amount}}',
+      },
+      validateSellingPrice: {
+        title: '低于成本价销售',
+        first: {
+          word: '提醒',
+          line: '亏本行在报价单和订单上显示红字，仍可确认',
+        },
+        second: {
+          word: '禁止',
+          line: '有亏本行时无法保存报价单、订单和发票',
+        },
+      },
+    },
+    buying: {
+      overReceiptAllowance: {
+        title: '超出订购数量收货',
+        line: '在此比例内直接入库，超出时选择退回或一并购买',
+        base: '订购 {{amount}}',
+        reach: '最多收 {{amount}}',
+      },
+      autoFillLastRate: {
+        title: '自动填入上次采购价',
+        line: '价格表中没有的物料，采购订单取最近一次采购价',
+      },
+    },
+    stock: {
+      autoReorder: {
+        title: '库存不足时自动生成采购申请',
+        line: '每天早上 6 点，低于最低库存的物料补购到最高库存',
+      },
+      allowNegativeStock: {
+        title: '库存不足时出库',
+        first: {
+          word: '禁止',
+          line: '出库数量超过库存时无法确认',
+        },
+        second: {
+          word: '允许',
+          line: '单据仍可确认，库存记为负数',
+        },
+      },
+      batchExpiryAlertDays: {
+        title: '批次到期提前提醒',
+        line: '今天提醒到 {{date}} 为止到期的批次',
+      },
+      stockFrozenUpto: {
+        title: '库存账锁定至',
+        line: '该日及之前的单据不能再修改',
+        empty: '未锁定',
+      },
+    },
+    manufacturing: {
+      warehouseNoun: '仓库',
+      overproductionPercentageForWorkOrder: {
+        title: '超出工单数量生产',
+        line: '在此比例内多做的部分仍可入库',
+        base: '工单 {{amount}}',
+        reach: '最多入 {{amount}}',
+      },
+      transferExtraMaterialsPercentage: {
+        title: '损耗时追加领料',
+        line: '车间用量超过定额时，在此比例内可追加领用',
+        base: '需要 {{amount}}',
+        reach: '最多领 {{amount}}',
+      },
+      defaultWipWarehouseId: {
+        title: '车间仓库',
+        line: '为工单发出的原料在用完前存放于此',
+      },
+      defaultFgWarehouseId: {
+        title: '成品入库仓库',
+        line: '新建工单时自动填入，每张工单可修改',
+      },
+    },
+  },
   system: {
     tab: '系统',
     title: '数字格式',
@@ -82,7 +171,7 @@ export const generalSettings = {
       required: '必须先有的单据',
       price: '销售价格',
       quote: '报价单',
-      over: '超出订购数量的发货和开票',
+      over: '超出订购数量',
       credit: '信用额度',
       customer: '新客户',
       print: '打印',
@@ -176,7 +265,8 @@ export const generalSettings = {
     sections: {
       required: '必须先有的单据',
       price: '采购价格',
-      over: '超订单收货与开票',
+      invoice: '供应商发票',
+      over: '超出订购数量',
       supplier: '新供应商',
     },
     poRequired: {

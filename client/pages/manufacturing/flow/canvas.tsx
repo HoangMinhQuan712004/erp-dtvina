@@ -31,6 +31,12 @@ import {
 import { indexedSteps, mayJoin, placeSteps, type FlowStep } from './model.js';
 import { FlowPhoneList } from './phone-list.js';
 
+/** A name inside a sentence: "Cắt phôi" reads "cắt phôi", a code such as "CNC" or "KQ" keeps its capitals. */
+const inSentence = (name: string): string =>
+  /^\p{Lu}\p{Ll}/u.test(name) || /^\p{Lu}\s/u.test(name)
+    ? name.charAt(0).toLocaleLowerCase('vi') + name.slice(1)
+    : name;
+
 export interface FlowSizes {
   readonly width: number;
   readonly height: number;
@@ -266,7 +272,7 @@ export function FlowCanvas({
                         <span className='block font-medium'>{text(key)}</span>
                         <span className='block text-12 text-muted-foreground'>
                           {text(`${key}Hint`, {
-                            operation: nameOf(step).toLowerCase(),
+                            operation: inSentence(nameOf(step)),
                           })}
                         </span>
                       </span>
@@ -428,7 +434,7 @@ export function FlowCanvas({
                               </span>
                               <span className='block text-12 text-muted-foreground'>
                                 {text(`${key}Hint`, {
-                                  operation: nameOf(step).toLowerCase(),
+                                  operation: inSentence(nameOf(step)),
                                 })}
                               </span>
                             </span>

@@ -34,6 +34,7 @@ import {
 } from './model.js';
 import { JobCardPhoneRun } from './phone-run.js';
 import { JobCardRunPanel } from './run-panel.js';
+import { RestChip } from './short-end.js';
 import { WorkChip } from './status.js';
 import { JobCardViewLeft } from './view.js';
 import { useDurationWords } from '../flow/words.js';
@@ -344,7 +345,15 @@ function JobCardRecord({ id }: { readonly id: string }): ReactElement {
           {['approved', 'active', 'completed'].includes(
             textOf(current.record.status),
           ) ? (
-            <WorkChip status={textOf(current.record.workStatus)} />
+            <RestChip
+              record={current.record}
+              uom={textOf(
+                current.refs?.catalogs?.uom?.[textOf(current.record.uomId)]
+                  ?.name,
+              )}
+            >
+              <WorkChip status={textOf(current.record.workStatus)} />
+            </RestChip>
           ) : short && ['draft', ''].includes(textOf(current.record.status)) ? (
             <WorkChip status={STATE_OF[workState(current.record)]} />
           ) : (

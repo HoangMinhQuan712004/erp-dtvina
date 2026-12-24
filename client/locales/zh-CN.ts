@@ -129,6 +129,10 @@ import { rebrand, rebrandZhCN } from './rebrand.js';
 import systemZhCN from './system/zh-CN.js';
 
 const zhCN: AppResource = {
+  createDenied: {
+    title: '您没有新建权限',
+    text: '您的角色只能查看此类记录。需要新建时，请联系管理员添加权限。',
+  },
   features,
   purchasing,
   sales,
@@ -269,10 +273,8 @@ const zhCN: AppResource = {
   },
   // 承载轻提示的区域：Base UI 自带英文标签，因此由组件传入此文案。
   rightRefusal: {
-    named:
-      '您没有“{{right}}”权限，无法执行此操作。管理员可以执行。',
-    unnamed:
-      '您正在授予本人没有的权限。管理员可以执行。',
+    named: '您没有“{{right}}”权限，无法执行此操作。管理员可以执行。',
+    unnamed: '您正在授予本人没有的权限。管理员可以执行。',
     administrator: '只有管理员可以执行此操作。',
     level: { view: '查看', edit: '编辑' },
   },

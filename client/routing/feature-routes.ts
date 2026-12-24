@@ -113,8 +113,7 @@ function shortNamed(
     const at = shaped[part] as { readonly title?: unknown } | undefined;
     const title =
       typeof at?.title === 'string' ? SHORT_MENU[at.title] : undefined;
-    if (title)
-      shaped = { ...shaped, [part]: { ...at, title } };
+    if (title) shaped = { ...shaped, [part]: { ...at, title } };
   }
   return shaped;
 }

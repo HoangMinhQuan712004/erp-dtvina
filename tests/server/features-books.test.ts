@@ -407,14 +407,19 @@ async function buyer(
       ].map((type) => ({
         resource: { type: 'composite', id: `doc.${type}` },
         // A catalog has no approval.
-        actions: ([
-          'purchaseInvoice',
-          'paymentEntry',
-          'paymentRequest',
-        ].includes(type)
-          ? full
-          : full.slice(0, 4)
-        ).map((action) => ({ action })),
+        actions: [
+          ...(['purchaseInvoice', 'paymentEntry', 'paymentRequest'].includes(
+            type,
+          )
+            ? full
+            : full.slice(0, 4)),
+          // Paying suppliers is a right of its own, apart from collecting from customers.
+          ...(type === 'paymentEntry' ? ['pay'] : []),
+          // A buyer works with money: without these the invoice keeps no rate and cannot be confirmed.
+          ...(type === 'purchaseInvoice'
+            ? ['group.cost.view', 'group.cost.edit']
+            : []),
+        ].map((action) => ({ action })),
       })),
       {
         resource: { type: 'settings', id: 'purchasing.reports' },
@@ -558,17 +563,18 @@ async function buying(
   await invoiceOf(`${lastYear}-12-20`);
 
   // Money to or from a supplier or a customer only (a customer pays Bán hàng).
-  for (const values of [
-    { paymentType: 'internalTransfer', paidAmount: 10 },
-    { paymentType: 'pay', paidAmount: 10 },
-  ]) {
+  // A transfer between accounts moves both sides, and a buyer has no right to the collecting one.
+  for (const [paymentType, status, reason] of [
+    ['internalTransfer', 403, 'ACTION_DENIED'],
+    ['pay', 400, 'PURCHASING_PAYMENT_KIND'],
+  ] as const) {
     const refused = await ask(
       '/documents/paymentEntry/records',
-      send({ values: { postingDate: today, ...values } }),
+      send({ values: { postingDate: today, paymentType, paidAmount: 10 } }),
     );
     expect([refused.status, refused.body.error?.reason]).toEqual([
-      400,
-      'PURCHASING_PAYMENT_KIND',
+      status,
+      reason,
     ]);
   }
   // A cash payment: the account follows the kind of the mode of payment.

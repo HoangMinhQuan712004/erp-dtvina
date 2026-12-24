@@ -68,7 +68,11 @@ export function inRun(record: Row): boolean {
 
 /** Everything the card is for has been written. */
 export function allMade(record: Row): boolean {
-  return leftOf(record) <= 0 && Number(record.totalCompletedQty ?? 0) > 0;
+  return (
+    leftOf(record) <= 0 &&
+    Number(record.totalCompletedQty ?? 0) + Number(record.processLossQty ?? 0) >
+      0
+  );
 }
 
 /** What the head of a card not yet confirmed says, from the work written on it. */
@@ -81,13 +85,17 @@ export function workState(
   return allMade(record) ? 'done' : 'running';
 }
 
-/** What is left to make on the card: what it is for, less what was made and what is already counted as loss. */
+/**
+ * What is left to make on the card: what it is for, less what was made and what is already counted as loss. A card still open
+ * makes its "pending" quantity itself in a later run (ERPNext `complete_job_card`: "a later cycle or another job card"); only a
+ * closed card has handed it on.
+ */
 export function leftOf(record: Row): number {
   const left =
     Number(record.forQuantity ?? 0) -
     Number(record.totalCompletedQty ?? 0) -
     Number(record.processLossQty ?? 0) -
-    Number(record.pendingQty ?? 0);
+    (takesRuns(record) ? 0 : Number(record.pendingQty ?? 0));
   return Math.max(0, Math.round(left * 1e6) / 1e6);
 }
 

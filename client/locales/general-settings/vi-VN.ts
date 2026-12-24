@@ -6,6 +6,95 @@ export const generalSettings = {
   off: 'Tắt',
   unset: 'Chưa đặt',
   digitsEmpty: 'Để trống (theo định dạng số)',
+  short: {
+    reset: 'Về mặc định',
+    changed: 'Đã đổi {{count}} chỗ',
+    saved: 'Áp dụng cho các phiếu từ bây giờ.',
+    less: 'Bớt',
+    more: 'Thêm',
+    days: 'ngày',
+    noRoom: 'không cho vượt',
+    selling: {
+      overDeliveryAllowance: {
+        title: 'Giao vượt số khách đặt',
+        line: 'Trong mức này phiếu giao xác nhận được, quá thì máy chặn',
+        base: 'Đặt {{amount}}',
+        reach: 'giao tới {{amount}}',
+      },
+      validateSellingPrice: {
+        title: 'Bán dưới giá vốn',
+        first: {
+          word: 'Cảnh báo',
+          line: 'Dòng bán lỗ hiện chữ đỏ trên báo giá và đơn, vẫn xác nhận được',
+        },
+        second: {
+          word: 'Chặn',
+          line: 'Dòng bán lỗ thì không lưu được báo giá, đơn và hoá đơn',
+        },
+      },
+    },
+    buying: {
+      overReceiptAllowance: {
+        title: 'Nhận vượt số đã đặt',
+        line: 'Trong mức này nhận thẳng vào kho, quá thì máy hỏi trả lại hay mua luôn',
+        base: 'Đặt {{amount}}',
+        reach: 'nhận tới {{amount}}',
+      },
+      autoFillLastRate: {
+        title: 'Điền sẵn giá mua lần trước',
+        line: 'Hàng chưa có trong bảng giá thì đơn mua lấy giá đã mua gần nhất',
+      },
+    },
+    stock: {
+      autoReorder: {
+        title: 'Tự lập yêu cầu mua khi hàng sắp hết',
+        line: '6 giờ sáng mỗi ngày, hàng dưới tồn tối thiểu được mua bù lên tồn tối đa',
+      },
+      allowNegativeStock: {
+        title: 'Xuất khi kho không đủ hàng',
+        first: {
+          word: 'Chặn',
+          line: 'Phiếu xuất nhiều hơn số tồn không xác nhận được',
+        },
+        second: {
+          word: 'Cho xuất',
+          line: 'Phiếu vẫn xác nhận được, tồn kho ghi số âm',
+        },
+      },
+      batchExpiryAlertDays: {
+        title: 'Báo lô sắp hết hạn trước',
+        line: 'Hôm nay báo các lô hết hạn đến {{date}}',
+      },
+      stockFrozenUpto: {
+        title: 'Khoá sổ kho đến hết ngày',
+        line: 'Phiếu từ ngày này về trước không sửa được nữa',
+        empty: 'Chưa khoá',
+      },
+    },
+    manufacturing: {
+      warehouseNoun: 'kho',
+      overproductionPercentageForWorkOrder: {
+        title: 'Làm vượt số của lệnh',
+        line: 'Ép hay pha dư trong mức này vẫn nhập kho được',
+        base: 'Lệnh {{amount}}',
+        reach: 'nhập tới {{amount}}',
+      },
+      transferExtraMaterialsPercentage: {
+        title: 'Xuất thêm nguyên liệu khi hao',
+        line: 'Xưởng dùng quá định mức thì lĩnh thêm được trong mức này',
+        base: 'Cần {{amount}}',
+        reach: 'xuất tới {{amount}}',
+      },
+      defaultWipWarehouseId: {
+        title: 'Kho xưởng',
+        line: 'Nguyên liệu xuất cho lệnh nằm ở đây cho tới khi dùng',
+      },
+      defaultFgWarehouseId: {
+        title: 'Kho nhập thành phẩm',
+        line: 'Điền sẵn khi lập lệnh, sửa được trên từng lệnh',
+      },
+    },
+  },
   system: {
     tab: 'Hệ thống',
     title: 'Định dạng số',
@@ -84,7 +173,7 @@ export const generalSettings = {
       required: 'Chứng từ phải có trước',
       price: 'Giá bán',
       quote: 'Báo giá',
-      over: 'Giao và lập hoá đơn vượt số đặt',
+      over: 'Vượt số đặt',
       credit: 'Hạn mức nợ',
       customer: 'Khách hàng mới',
       print: 'In',
@@ -154,7 +243,7 @@ export const generalSettings = {
     },
     creditController: {
       label: 'Vai trò được xác nhận khi vượt hạn mức',
-      hint: 'Nợ tính gồm hoá đơn còn nợ, đơn đã xác nhận chưa lập hoá đơn và phiếu giao chưa lập hoá đơn. Hạn mức đặt ở hồ sơ từng khách.',
+      hint: 'Nợ tính gồm hoá đơn còn nợ, đơn đã xác nhận chưa lập hoá đơn và phiếu giao chưa lập hoá đơn. Hạn mức đặt ở hồ sơ từng khách. Chưa chọn vai trò thì không ai xác nhận được.',
     },
     customerGroup: {
       label: 'Nhóm khách mặc định',
@@ -179,7 +268,8 @@ export const generalSettings = {
     sections: {
       required: 'Chứng từ phải có trước',
       price: 'Giá mua',
-      over: 'Nhận và lập hoá đơn vượt số đặt',
+      invoice: 'Hoá đơn nhà cung cấp',
+      over: 'Vượt số đặt',
       supplier: 'Nhà cung cấp mới',
     },
     poRequired: {
@@ -209,7 +299,7 @@ export const generalSettings = {
     },
     overReceiptAllowance: {
       label: 'Cho nhận vượt',
-      hint: 'So với số lượng của từng dòng đơn mua. 0 là không cho vượt.',
+      hint: 'So với số lượng của từng dòng đơn mua. Quá mức này, máy hỏi cách xử lý hàng thừa.',
     },
     overReceiptRole: {
       label: 'Vai trò được nhận quá số',

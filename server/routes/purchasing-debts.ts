@@ -797,6 +797,7 @@ export const purchasingDebtRoutes: AppApiRouteContribution<Application> =
               action: {
                 key: 'takeBack',
                 to: `/purchasing/returns/${row.type}/${row.id}`,
+                needs: 'paymentEntry',
               },
             })),
           });

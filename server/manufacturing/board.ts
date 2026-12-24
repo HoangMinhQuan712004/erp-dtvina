@@ -8,7 +8,9 @@ import type { DatabaseConnection } from '@nocobase/db';
 import type { DocumentRegistry } from '../documents/registry.js';
 import type { DocumentCaller, DocumentService } from '../documents/service.js';
 import { DocumentError } from '../documents/values.js';
-import type { ExtraStep, StepRow } from '../home-board/board.js';
+import { viewable, type ExtraStep, type StepRow } from '../home-board/board.js';
+import { previousRows } from './job-card.js';
+import { numberOf } from './material-common.js';
 import { readManufacturingSettings } from './settings.js';
 import { materialsOfOrders } from './work-order-papers.js';
 import { workItemsOf } from './work-order-sales.js';
@@ -71,7 +73,11 @@ interface Draft {
   readonly place?: string;
   readonly received?: { readonly done: number; readonly of: number };
   readonly to: string;
-  readonly action: { readonly key: string; readonly to: string } | null;
+  readonly action: {
+    readonly key: string;
+    readonly to: string;
+    readonly needs?: string;
+  } | null;
 }
 
 async function rowsOf(
@@ -129,6 +135,69 @@ async function rowsOf(
   });
 }
 
+/**
+ * The operations some of which is confirmed with no card being worked, that may be carried on with now: the confirmed card that
+ * left some stands for each, its page has the button.
+ */
+async function restOfOperations(
+  { connection, documents }: ManufacturingBoardDeps,
+  caller: DocumentCaller,
+  orders: readonly Row[],
+): Promise<Row[]> {
+  if (!orders.length) return [];
+  const cards = await connection.query
+    .selectFrom('jobCards')
+    .select([
+      'id',
+      'number',
+      'status',
+      'workOrderId',
+      'workOrderOperationId',
+      'operationId',
+      'workstationId',
+      'pendingQty',
+    ])
+    .where(
+      'workOrderId',
+      'in',
+      orders.map((order) => String(order.id)),
+    )
+    .where('status', '!=', 'cancelled')
+    .execute<Row>();
+  const left = orders.flatMap((order) => {
+    const lines = order.lines as Record<string, Row[]> | undefined;
+    const rows = lines?.operations ?? [];
+    return rows.flatMap((row) => {
+      const mine = cards.filter(
+        (card) => text(card.workOrderOperationId) === text(row.id),
+      );
+      const from = mine.find((card) => numberOf(card.pendingQty) > 0);
+      if (
+        !from ||
+        text(row.status) === 'completed' ||
+        mine.some((card) => text(card.status) !== 'approved')
+      )
+        return [];
+      const previous = previousRows(
+        { operations: rows },
+        row.sequence === null ? null : numberOf(row.sequence),
+      );
+      const handed = previous.length
+        ? Math.min(...previous.map((one) => numberOf(one.completedQty)))
+        : numberOf(order.qty);
+      return handed > numberOf(row.completedQty) + numberOf(row.processLossQty)
+        ? [from]
+        : [];
+    });
+  });
+  const seen = await documents.viewable(
+    caller,
+    'jobCard',
+    left.map((card) => String(card.id)),
+  );
+  return left.filter((card) => seen.has(String(card.id)));
+}
+
 export async function manufacturingExtras(
   deps: ManufacturingBoardDeps,
   caller: DocumentCaller,
@@ -153,6 +222,7 @@ export async function manufacturingExtras(
     filter: readonly object[],
     read = true,
   ): Promise<{ total: number; records: Row[] } | null> => {
+    if (!(await viewable(deps, caller, type))) return null;
     try {
       const page = await documents.list(caller, type, {
         filter: [...filter] as never,
@@ -393,22 +463,23 @@ export async function manufacturingExtras(
       { field: 'workStatus', op: 'in', value: ['open', 'onHold'] },
     ]);
     if (cards) {
+      const rest = await restOfOperations(deps, caller, running?.records ?? []);
       const operations = await names(
         connection,
         'operations',
-        cards.records.map((row) => row.operationId),
+        [...rest, ...cards.records].map((row) => row.operationId),
       );
       const stations = await names(
         connection,
         'workstations',
-        cards.records.map((row) => row.workstationId),
+        [...rest, ...cards.records].map((row) => row.workstationId),
       );
       const orderOf = new Map(
         (running?.records ?? []).map((order) => [String(order.id), order]),
       );
       await add(
         'jobCards',
-        cards.records.map((card) => {
+        [...rest, ...cards.records].map((card) => {
           const id = String(card.id);
           const order = orderOf.get(text(card.workOrderId));
           return {
@@ -419,11 +490,23 @@ export async function manufacturingExtras(
             party: text(operations.get(text(card.operationId))?.name) || null,
             place: text(stations.get(text(card.workstationId))?.name),
             to: `/manufacturing/job-cards/${id}`,
-            action: { key: 'start', to: `/manufacturing/job-cards/${id}` },
+            // A confirmed card stands here for what it left to be made.
+            action:
+              text(card.status) === 'approved'
+                ? {
+                    key: 'carryOn',
+                    to: `/manufacturing/job-cards/${id}`,
+                    needs: 'jobCard:create',
+                  }
+                : {
+                    key: 'start',
+                    to: `/manufacturing/job-cards/${id}`,
+                    needs: 'jobCard:update',
+                  },
           };
         }),
         '/manufacturing/job-cards?tab=open',
-        { count: cards.total },
+        { count: cards.total + rest.length },
       );
     }
   }
@@ -449,7 +532,11 @@ export async function manufacturingExtras(
           qty: num(entry.fgCompletedQty),
           uomId: text(line?.uom),
           to: `/manufacturing/entries/${id}`,
-          action: { key: 'confirm', to: `/manufacturing/entries/${id}` },
+          action: {
+            key: 'confirm',
+            to: `/manufacturing/entries/${id}`,
+            needs: 'manufactureEntry:submit',
+          },
         };
       }),
       listTo('/manufacturing/entries', status(['draft', 'returned'])),

@@ -33,7 +33,10 @@ export interface StepDef {
   /** How much of a line still waits, where it is not `qty` less `done`. */
   readonly pending?: (line: Record<string, unknown>) => number;
   /** The button of a row: its words' key and the address of the form it opens (`{id}` is the record). */
-  /** `needs`: the type the person must be able to create for the button to be offered. */
+  /**
+   * `needs`: what the person must be allowed for the button to be offered, a type (to create one) or `type:action`
+   * (`salesInvoice:submit`). Left out: the button only opens the record.
+   */
   readonly action: {
     readonly key: string;
     readonly to: string;
@@ -80,7 +83,12 @@ export interface StepRow {
   /** The rows of a step that say which part of it they are in, under a line each. */
   readonly group?: string;
   readonly to: string;
-  readonly action: { readonly key: string; readonly to: string } | null;
+  /** `needs` as in {@link StepDef}: {@link buildBoard} checks it and takes it off. */
+  readonly action: {
+    readonly key: string;
+    readonly to: string;
+    readonly needs?: string;
+  } | null;
 }
 
 /** A step no document list answers, such as the returns a supplier still owes for. */
@@ -150,12 +158,26 @@ const lateFilter = (def: StepDef, today: string): Condition[] => [
   { field: def.due!, op: 'lt', value: today },
 ];
 
+/** A list read by someone who may not view its type answers empty, so a board asks first: such a step is not drawn. */
+export async function viewable(
+  deps: Pick<BoardDeps, 'documents' | 'registry'>,
+  caller: DocumentCaller,
+  type: string,
+): Promise<boolean> {
+  const target = deps.registry.get(type);
+  return (
+    !!target &&
+    (await deps.documents.roleScope(caller, target, 'view')) !== false
+  );
+}
+
 async function readStep(
   deps: BoardDeps,
   caller: DocumentCaller,
   def: StepDef,
   today: string,
 ): Promise<Read | null> {
+  if (!(await viewable(deps, caller, def.type))) return null;
   try {
     const all = await deps.documents.list(caller, def.type, {
       filter: [...def.filter],
@@ -207,13 +229,6 @@ async function rowsOf(
   filter: readonly Condition[],
   today: string,
 ): Promise<StepRow[]> {
-  const target = def.action.needs
-    ? deps.registry.get(def.action.needs)
-    : undefined;
-  const mayAct =
-    !def.action.needs ||
-    (!!target &&
-      (await deps.documents.roleScope(caller, target, 'create')) !== false);
   const sort = def.due ?? def.date;
   const page = await deps.documents.list(caller, def.type, {
     filter: [...filter],
@@ -305,9 +320,39 @@ async function rowsOf(
       ...(place ? { warehouse: String(place.name) } : {}),
       ...def.more?.(record, line),
       to: fill(def.record),
-      action: mayAct ? { key: def.action.key, to: fill(def.action.to) } : null,
+      action: { ...def.action, to: fill(def.action.to) },
     };
   });
+}
+
+/** The rows without the buttons this person may not take: the one place a board's buttons are checked. */
+async function allowedRows(
+  deps: BoardDeps,
+  caller: DocumentCaller,
+  rows: readonly StepRow[],
+): Promise<StepRow[]> {
+  const answers = new Map<string, boolean>();
+  const may = async (needs: string): Promise<boolean> => {
+    let answer = answers.get(needs);
+    if (answer === undefined) {
+      const [type, action = 'create'] = needs.split(':');
+      const target = deps.registry.get(type);
+      answer =
+        !!target &&
+        (await deps.documents.roleScope(caller, target, action)) !== false;
+      answers.set(needs, answer);
+    }
+    return answer;
+  };
+  const out: StepRow[] = [];
+  for (const row of rows) {
+    if (!row.action?.needs) out.push(row);
+    else {
+      const { needs, ...action } = row.action;
+      out.push({ ...row, action: (await may(needs)) ? action : null });
+    }
+  }
+  return out;
 }
 
 /** `step`: a step's key, `late`, or nothing (the server picks the one to open). `null`: the person sees no step. */
@@ -403,6 +448,6 @@ export async function buildBoard(
     late,
     steps,
     open,
-    rows,
+    rows: await allowedRows(deps, caller, rows),
   };
 }

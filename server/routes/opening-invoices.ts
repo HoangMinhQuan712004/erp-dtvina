@@ -1,4 +1,6 @@
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import { isShortEntry } from '../features/short-entry.js';
+import { creditKey } from '../sales/credit-override.js';
 import {
   authorizationToken,
   type AuthorizationContext,
@@ -360,11 +362,9 @@ export const openingInvoiceRoutes: AppApiRouteContribution<Application> =
             !flag(invoice.isReturn) &&
             !flag(invoice.isOpening)
           ) {
-            const controller = settings.creditController
-              ? await app.container
-                  .resolve(accountingServiceToken)
-                  .holdsRole(caller.userId, settings.creditController)
-              : false;
+            const controller = await app.container
+              .resolve(accountingServiceToken)
+              .holdsRole(caller.userId, creditKey(settings.creditController));
             if (!controller) {
               const company = await readCompany(connection);
               const crossing = await creditCrossing(
@@ -377,6 +377,7 @@ export const openingInvoiceRoutes: AppApiRouteContribution<Application> =
                 const error = creditLimitError(
                   text(invoice.customerName) ?? customer,
                   crossing,
+                  await isShortEntry(connection),
                 );
                 warnings.push({
                   reason: error.reason,
@@ -473,7 +474,9 @@ export const openingInvoiceRoutes: AppApiRouteContribution<Application> =
           data: {
             frozenTillDate: company.accountsFrozenTillDate ?? null,
             mayWriteFrozen: await holds(company.roleAllowedForFrozenEntries),
-            isCreditController: await holds(settings.creditController),
+            isCreditController: await holds(
+              creditKey(settings.creditController),
+            ),
           },
         });
       },

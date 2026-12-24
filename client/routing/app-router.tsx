@@ -17,6 +17,7 @@ import { renderRouteTree } from './route-tree.js';
 import { StandalonePageLayout } from './standalone-page-layout.js';
 import { SessionPreparation } from './session-preparation.js';
 import { SettingsRedirect } from './settings-redirect.js';
+import { withCreateAccess } from './create-access.js';
 import { openRoutes } from './feature-routes.js';
 import { FeaturesProvider } from './features-provider.js';
 import { useFeatures } from '#lib/features';
@@ -75,7 +76,7 @@ function AppRoutes({ clientRoutes }: AppRouterProps): ReactElement {
   );
   const routeGroups = useMemo(() => {
     // Settings pages render in the same shell, under the application's own Settings group.
-    const routes = withSettingsShell(offered);
+    const routes = withSettingsShell(withCreateAccess(offered));
     const required = filterRouteTree(
       routes,
       (route) => route.auth === 'required',

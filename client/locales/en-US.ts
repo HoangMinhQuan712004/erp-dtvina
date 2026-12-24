@@ -130,6 +130,10 @@ import { rebrand, rebrandEnUS } from './rebrand.js';
 import systemEnUS from './system/en-US.js';
 
 const enUS = {
+  createDenied: {
+    title: 'You may not make this',
+    text: 'Your role only views this kind of record. Ask an administrator for the right to make one.',
+  },
   features,
   purchasing,
   sales,
@@ -2342,7 +2346,8 @@ const enUS = {
         "This device's clock differs from the server's. Turn on automatic date and time in its settings, then save again.",
       WORK_NOT_ASSIGNED: 'This work is assigned to someone else.',
       WORK_NOT_ASSIGNED_held: 'This work is assigned to {{holder}}.',
-      WORK_NOT_ASSIGNED_waiting: 'Waiting for the head of the unit to give this work out.',
+      WORK_NOT_ASSIGNED_waiting:
+        'Waiting for the head of the unit to give this work out.',
       REF_NOT_FOUND: 'The chosen record no longer exists.',
       REF_INACTIVE: 'The chosen record is no longer in use.',
       DUPLICATE_LINE: 'This value is already on a line above.',

@@ -1,7 +1,9 @@
 // @vitest-environment node
+import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { expect } from 'vitest';
 
+import { documentRegistryToken } from '../../server/documents/registry.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import { call } from './accounting-fx-world.js';
 import {
@@ -77,6 +79,39 @@ test('counts equal the lists, and a stranger sees nothing', async ({
       `"total":${step.count}`,
     );
   }
+
+  // Who may only look at orders: that step alone, and no button on its rows.
+  const looker = await strangerOf(testApp, w);
+  const registry = app.container.resolve(documentRegistryToken);
+  const authz = app.container.resolve(authorizationToken);
+  await authz.permissionSets.create({
+    key: 'xemdonmua',
+    grants: [
+      {
+        resource: {
+          type: 'composite',
+          id: registry.get('purchaseOrder')!.compositeId,
+        },
+        actions: [
+          {
+            action: 'view',
+            policy: { type: 'composite', scopes: { records: 'erp.all' } },
+          },
+        ],
+      },
+    ],
+  } as never);
+  await authz.permissionSets.assign({
+    permissionSet: 'xemdonmua',
+    subject: { type: 'user', id: looker.userId },
+  });
+  const seen = (await call(looker, '/purchasing/home/board?step=orders')).body
+    .data as unknown as Board;
+  expect(
+    seen.steps.map((step) => step.key).filter((key) => TYPES[key]),
+  ).toEqual(['orders']);
+  expect(seen.rows.length).toBeGreaterThan(0);
+  expect(seen.rows.map((row) => row.action)).toEqual(seen.rows.map(() => null));
 
   const stranger = await strangerOf(testApp, w);
   expect((await call(stranger, '/purchasing/home/board')).status).toBe(403);

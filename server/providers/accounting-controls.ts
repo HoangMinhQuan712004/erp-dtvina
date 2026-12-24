@@ -1,4 +1,5 @@
 import { creditLimitApplies } from '../sales/invoice-chain.js';
+import { isShortEntry } from '../features/short-entry.js';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import type { Application } from '@nocobase/app-server/application';
 import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
@@ -153,7 +154,8 @@ export default class AccountingControlsProvider extends ServiceProvider<Applicat
               customer,
               precisionOf(company.defaultCurrency),
             );
-            if (crossing) throw creditLimitError(name, crossing);
+            if (crossing)
+              throw creditLimitError(name, crossing, await isShortEntry(tx));
           }
           if (!plan?.bypassOverdue) {
             const crossing = await overdueCrossing(

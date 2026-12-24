@@ -508,48 +508,53 @@ function CreateForm({
   );
   const guard = () => (dirtyRef.current && dirty) || Boolean(photo.file);
 
-  if (shortEntry && isSmallCatalog(config.key)) {
-    const box = description ? (
-      <SmallDialog
-        config={config}
-        tone={tone}
-        description={description}
-        onClose={() =>
-          void navigate({ pathname: listPath, search }, { replace: true })
-        }
-      />
-    ) : (
-      <span hidden />
-    );
-    // A route that opens as a drawer (the lot, for the full edition) has its panel there already: it is kept out of sight
-    // and the box opens over it.
-    return config.createAs === 'drawer' ? (
-      <RouteDrawer
+  // The route has a panel of its own already (a drawer or a dialog, `createAs`): a small box of a short project keeps
+  // that panel out of sight and opens over the list alone.
+  const underHidden = (box: ReactElement) => {
+    const Panel = config.createAs === 'drawer' ? RouteDrawer : RouteDialog;
+    return (
+      <Panel
         title={t(`catalogs.${config.key}.new`)}
         bare
         className='pointer-events-none opacity-0'
       >
         {box}
-      </RouteDrawer>
-    ) : (
-      box
+      </Panel>
     );
-  }
+  };
+
+  if (shortEntry && isSmallCatalog(config.key))
+    return underHidden(
+      description ? (
+        <SmallDialog
+          config={config}
+          tone={tone}
+          description={description}
+          onClose={() =>
+            void navigate({ pathname: listPath, search }, { replace: true })
+          }
+        />
+      ) : (
+        <span hidden />
+      ),
+    );
 
   // A group of a short project has a box of its own (`group-dialog/`).
   if (shortEntry && isBoxCatalog(config.key))
-    return description ? (
-      <GroupDialog
-        config={config}
-        tone={tone}
-        description={description}
-        initialParent={under ?? undefined}
-        onClose={() =>
-          void navigate({ pathname: listPath, search }, { replace: true })
-        }
-      />
-    ) : (
-      <span hidden />
+    return underHidden(
+      description ? (
+        <GroupDialog
+          config={config}
+          tone={tone}
+          description={description}
+          initialParent={under ?? undefined}
+          onClose={() =>
+            void navigate({ pathname: listPath, search }, { replace: true })
+          }
+        />
+      ) : (
+        <span hidden />
+      ),
     );
 
   const kindField = shortCustomer ? 'customerType' : 'supplierType';

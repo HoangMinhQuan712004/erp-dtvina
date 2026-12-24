@@ -91,7 +91,12 @@ function JobCardCreate(): ReactElement {
                 card.status !== 'cancelled',
             )
             .reduce(
-              (sum, card) => sum + numberOf(textOf(card.forQuantity)),
+              (sum, card) =>
+                sum +
+                numberOf(textOf(card.forQuantity)) -
+                (card.status === 'approved'
+                  ? numberOf(textOf(card.pendingQty))
+                  : 0),
               0,
             )) *
           1000,

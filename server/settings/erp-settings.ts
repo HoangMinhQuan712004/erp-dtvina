@@ -7,6 +7,7 @@ import {
 } from '../accounting/posting-math.js';
 import { dateText } from '../accounting/records.js';
 import { writeDefaultMethod } from '../stock/context.js';
+import { isShortEntry } from '../features/short-entry.js';
 import { assertPeriodValuationOpen } from '../stock/period-gate.js';
 import { stockError } from '../stock/errors.js';
 import { SUPPORTED_METHODS, VALUATION_METHODS } from '../stock/methods.js';
@@ -321,7 +322,31 @@ export async function readSettingsGroup(
   const row = { ...(await readRow(table)) };
   for (const [name, field] of Object.entries(fields))
     if (field.storedIn) row[name] = (await readRow(field.storedIn))[name];
-  return viewOf(group, row);
+  const view = viewOf(group, row);
+  if (group !== 'system' && (await isShortEntry(connection)))
+    Object.assign(view, shortValues(group, view));
+  return view;
+}
+
+/**
+ * What the short forms take for the settings their pages no longer have. A bill may go as far past the order as the goods
+ * may, or a delivery inside its allowance could not be billed.
+ */
+function shortValues(
+  group: SettingGroup,
+  view: SettingsValues,
+): SettingsValues {
+  if (group === 'selling')
+    return { overBillingAllowance: view.overDeliveryAllowance };
+  if (group === 'buying')
+    return {
+      overBillingAllowance: view.overReceiptAllowance,
+      checkSupplierInvoiceUniqueness: true,
+    };
+  if (group === 'stock')
+    return { showBarcodeField: true, autoCreateBatch: true };
+  if (group === 'manufacturing') return { materialConsumption: true };
+  return {};
 }
 
 /** `get_field_precision` and the rounding of the books read these. */

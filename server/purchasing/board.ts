@@ -85,7 +85,11 @@ export function purchasingSteps(today: string): StepDef[] {
       filter: [unconfirmed, notReturn],
       date: 'postingDate',
       amount: 'grandTotal',
-      action: { key: 'confirm', to: '/purchasing/purchase-invoices/{id}' },
+      action: {
+        key: 'confirm',
+        to: '/purchasing/purchase-invoices/{id}',
+        needs: 'purchaseInvoice:submit',
+      },
       record: '/purchasing/purchase-invoices/{id}',
     },
     {
@@ -149,7 +153,11 @@ export function purchasingSteps(today: string): StepDef[] {
         { field: 'returnPending', op: 'eq', value: true },
       ],
       date: 'postingDate',
-      action: { key: 'giveBack', to: '/purchasing/purchase-receipts/{id}' },
+      action: {
+        key: 'giveBack',
+        to: '/purchasing/purchase-receipts/{id}',
+        needs: 'purchaseReceipt',
+      },
       record: '/purchasing/purchase-receipts/{id}',
       pending: pendingReturn,
       more: (_record, line) =>

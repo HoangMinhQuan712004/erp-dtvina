@@ -332,6 +332,7 @@ export const messages = {
     receiveMade: '成品入库',
     request: '请购',
     start: '开始',
+    carryOn: '继续做',
     returnLeft: '退料',
     order: '下订单',
     deliver: '开交货单',

@@ -4,7 +4,7 @@
  */
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 
 import type { RecordPageContextValue } from '#components/record-page/context';
 import { ShortFacts, ShortMore } from '#components/short-form';
@@ -16,7 +16,8 @@ import { numberOf } from '../../purchasing/model.js';
 import { useCatalogRows } from '../../stock/catalog-rows.js';
 import { MadeHead } from '../short/parts.js';
 import { WORK_ORDER_PATH } from '../work-order/model.js';
-import { durationText } from './model.js';
+import { durationText, JOB_CARD_PATH } from './model.js';
+import { RestOfCard } from './short-end.js';
 import { useDurationWords } from '../flow/words.js';
 
 export function JobCardViewLeft({
@@ -27,6 +28,7 @@ export function JobCardViewLeft({
   const { t, i18n } = useTranslation();
   const long = useDurationWords();
   const record = page.bundle.record;
+  const navigate = useNavigate();
   const uoms = useCatalogRows('uom');
   const operations = useCatalogRows('operation');
   const stations = useCatalogRows('workstation');
@@ -84,7 +86,15 @@ export function JobCardViewLeft({
               ['good', record.totalCompletedQty],
               ['spoiled', record.processLossQty],
               ...(numberOf(record.pendingQty) > 0
-                ? [['pending', record.pendingQty] as const]
+                ? [
+                    // A confirmed card no longer makes them: another card carries on, or the rest was given up.
+                    [
+                      textOf(record.status) === 'approved'
+                        ? 'notHere'
+                        : 'pending',
+                      record.pendingQty,
+                    ] as const,
+                  ]
                 : []),
             ] as const
           ).map(([key, value]) => (
@@ -94,6 +104,16 @@ export function JobCardViewLeft({
             </div>
           ))}
         </dl>
+      </div>
+      <div className='w-full empty:hidden'>
+        <RestOfCard
+          record={record}
+          uom={named('uom', record.uomId, uoms.name)}
+          onStarted={(cardId) =>
+            void navigate(`${JOB_CARD_PATH}/${encodeURIComponent(cardId)}`)
+          }
+          onChanged={page.reload}
+        />
       </div>
       <ShortFacts>
         {orderNumber ? (

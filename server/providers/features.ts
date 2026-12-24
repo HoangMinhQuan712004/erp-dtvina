@@ -14,6 +14,7 @@ import {
   featuresServiceToken,
   FeaturesService,
 } from '../features/service.js';
+import { useClosedReader } from '../features/short-entry.js';
 import { updateSettingsGroup } from '../settings/erp-settings.js';
 
 import { documentRegistryToken } from '../documents/registry.js';
@@ -36,6 +37,7 @@ export default class FeaturesProvider extends ServiceProvider<Application> {
   readonly name = 'erp2/features';
   private release: (() => void) | undefined;
   private releaseInbox: (() => void) | undefined;
+  private releaseReader: (() => void) | undefined;
 
   override register(): void {
     const container = this.app.container;
@@ -78,6 +80,9 @@ export default class FeaturesProvider extends ServiceProvider<Application> {
   }
 
   override boot(): Promise<void> {
+    this.releaseReader = useClosedReader((connection) =>
+      this.app.container.resolve(featuresServiceToken).closed(connection),
+    );
     const container = this.app.container;
     // The writers of the valuation method and of the VAT method ask whether a part is off (server/features/off-gate.ts).
     setFeatureGate(async (tx, key) =>
@@ -126,6 +131,7 @@ export default class FeaturesProvider extends ServiceProvider<Application> {
     setFeatureGate(undefined);
     this.release?.();
     this.releaseInbox?.();
+    this.releaseReader?.();
     return Promise.resolve();
   }
 }

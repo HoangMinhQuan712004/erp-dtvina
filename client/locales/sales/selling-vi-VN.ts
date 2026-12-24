@@ -330,6 +330,8 @@ export const selling = {
     credit: {
       title: 'Hạn mức nợ của khách',
       over: 'Vượt hạn mức nợ {{amount}}. Đơn chưa xác nhận được.',
+      overController_manager:
+        'Vượt hạn mức nợ {{amount}}. Bạn có mức Quản lý ở Bán hàng, có thể vẫn xác nhận.',
       overController:
         'Vượt hạn mức nợ {{amount}}. Bạn là người kiểm soát hạn mức nợ, có thể vẫn xác nhận.',
       using: 'Đang dùng',
@@ -345,6 +347,8 @@ export const selling = {
       overdue: '{{customer}} có {{count}} hoá đơn quá hạn, cộng {{amount}}.',
       overdueBack:
         '{{customer}} có {{count}} hoá đơn quá hạn, cộng {{amount}}. Thu được số này thì đơn qua hạn mức.',
+      controllerNamed_manager:
+        'Người có mức Quản lý ở Bán hàng vẫn xác nhận được: {{names}}.',
       controllerNamed:
         'Người có vai trò Kiểm soát hạn mức nợ vẫn xác nhận được: {{names}}.',
       collect: 'Thu tiền {{customer}}',
@@ -352,7 +356,11 @@ export const selling = {
       limit: 'Hạn mức',
       owed: 'Đang nợ',
       adds: 'Đơn này thêm',
+      controller_manager:
+        'Bạn có mức Quản lý ở Bán hàng: có thể vẫn xác nhận.',
       controller: 'Bạn là người kiểm soát hạn mức nợ: có thể vẫn xác nhận.',
+      askController_manager:
+        'Cần người có mức Quản lý ở Bán hàng xác nhận.',
       askController: 'Nhờ người kiểm soát hạn mức nợ xác nhận đơn này.',
     },
     quotation: {

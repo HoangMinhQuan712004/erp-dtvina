@@ -198,6 +198,8 @@ export function InvoiceShortSale(props: InvoiceShortSaleProps): ReactElement {
   const customer = values.customer ?? '';
   const common = values.setWarehouse ?? '';
   const noStock = useFeatureOff('stock');
+  // With the short forms the level "Quản lý" of Bán hàng confirms, not a role: the words `…_manager`.
+  const managed = useFeatureOff('fullEntry') ? { context: 'manager' } : {};
   const stocked = takesStock && values.updateStock === 'true';
   const has = (name: string): boolean => Boolean(kit.lineField('items', name));
   const title = (name: string): string => {
@@ -1197,7 +1199,7 @@ export function InvoiceShortSale(props: InvoiceShortSaleProps): ReactElement {
                 slot: 'credit-box',
                 title: t(
                   `saleInvoiceShort.${status?.controller ? 'overController' : 'overTitle'}`,
-                  { amount: money(owes + adds - limit) },
+                  { amount: money(owes + adds - limit), ...managed },
                 ),
                 // A desktop says who can lift it, in one line: the sums are on the customer's card.
                 text: (
@@ -1212,7 +1214,7 @@ export function InvoiceShortSale(props: InvoiceShortSaleProps): ReactElement {
                     </span>
                     {status?.controller ? null : (
                       <span data-credit-short>
-                        {t('saleInvoiceShort.askController')}
+                        {t('saleInvoiceShort.askController', managed)}
                       </span>
                     )}
                   </>

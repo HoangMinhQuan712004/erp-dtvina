@@ -1,4 +1,5 @@
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import { creditKey } from '../sales/credit-override.js';
 import type { Knex } from 'knex';
 import {
   authorizationToken,
@@ -821,9 +822,10 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
             })
           ).reduce((sum, entry) => sum + entry.outstandingBase, 0);
           // The lines of the box, and who may still confirm: the people who hold the credit controller role.
-          const role = (await readSettings(connection)).creditController;
-          const holders =
-            role && sales.holders ? await sales.holders(role) : [];
+          const role = creditKey(
+            (await readSettings(connection)).creditController,
+          );
+          const holders = sales.holders ? await sales.holders(role) : [];
           const detail = await creditDetail(
             connection,
             query.customer,

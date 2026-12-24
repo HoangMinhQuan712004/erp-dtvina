@@ -214,7 +214,7 @@ const core = {
       },
       overproductionPercentageForWorkOrder: {
         label: '允许超出工单数量生产',
-        hint: '例如工单 20,000 张，{{percent}} % 允许入库至 {{limit}}。',
+        hint: '例如工单 20,000 件，{{percent}} % 允许入库至 {{limit}}。',
       },
       defaultWipWarehouseId: {
         label: '车间仓库',

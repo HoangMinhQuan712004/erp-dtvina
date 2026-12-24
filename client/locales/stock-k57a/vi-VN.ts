@@ -34,7 +34,7 @@ export const common = {
 export const catalogs = {
   itemAttribute: {
     title: 'Thuộc tính mặt hàng',
-    description: 'Màu, cỡ, độ rang…: những chiều khác nhau giữa các biến thể của một mặt hàng.',
+    description: 'Màu, cỡ, dung tích: những điểm khác nhau giữa các biến thể của một mặt hàng.',
     new: 'Thêm thuộc tính',
     newTitle: 'Thuộc tính mới',
     emptyTitle: 'Chưa có thuộc tính nào',

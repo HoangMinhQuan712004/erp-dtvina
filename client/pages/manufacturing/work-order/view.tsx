@@ -31,6 +31,7 @@ import { formatAmount, textOf } from '../../catalogs/form-model.js';
 import { numberOf } from '../../purchasing/model.js';
 import { useCatalogRows } from '../../stock/catalog-rows.js';
 import { WorkerView } from './worker.js';
+import { progressOf } from '../job-card/progress.js';
 import { FlowCanvas, RUN_SIZES } from '../flow/canvas.js';
 import {
   durationText,
@@ -314,18 +315,34 @@ export function WorkOrderViewMain({
       (one) =>
         one.workOrderOperationId === step.key && one.status !== 'cancelled',
     );
-    const open = mine.find((one) => one.status !== 'approved') ?? mine[0];
+    // The card being worked; else the confirmed one that left some (its page carries on with it), else any.
+    const open =
+      mine.find((one) => one.status !== 'approved') ??
+      mine.find((one) => numberOf(one.pendingQty) > 0) ??
+      mine[0];
+    const progress = progressOf(
+      step.previous.map((key) => byId.get(key)),
+      row,
+      numberOf(record.qty),
+    );
     // The row says "in progress" only once a run has ended; the card with a run open or paused says it at once.
     const stored = stateOf(row);
     const state =
       stored === 'pending' &&
-      ['inProgress', 'onHold'].includes(textOf(open?.workStatus))
+      (['inProgress', 'onHold'].includes(textOf(open?.workStatus)) ||
+        progress.done + progress.lost > 0)
         ? 'inProgress'
         : stored;
-    const waiting = step.previous.filter(
-      (key) => stateOf(byId.get(key)) !== 'completed',
-    );
+    // Waits only while the operations before have handed nothing over.
+    const waiting =
+      progress.available > 0
+        ? []
+        : step.previous.filter((key) => stateOf(byId.get(key)) !== 'completed');
     const ready = state === 'pending' && waiting.length === 0 && running;
+    // Under way with no card being worked: what is left.
+    const lacks =
+      state === 'inProgress' &&
+      !['inProgress', 'onHold'].includes(textOf(open?.workStatus));
     const to = open
       ? `${JOB_CARD_PATH}/${encodeURIComponent(textOf(open.id))}`
       : canCards
@@ -367,10 +384,29 @@ export function WorkOrderViewMain({
                 planned: boxTime(planned),
               })}
             </span>
+          ) : lacks && progress.remaining > 0 ? (
+            <b className='text-(--status-warning)'>
+              {progress.available > 0
+                ? t('manufacturingShort.worker.restQty', {
+                    qty: figure(progress.remaining),
+                    uom: uoms.name(textOf(record.uomId)),
+                  })
+                : t('manufacturingShort.worker.waitsBefore', {
+                    qty: figure(progress.remaining),
+                    uom: uoms.name(textOf(record.uomId)),
+                    operation: waiting
+                      .map((key) =>
+                        operationsRead.name(byId.get(key)?.operationId),
+                      )
+                      .join(', '),
+                  })}
+            </b>
           ) : state === 'inProgress' ? (
             <span data-mfg-run>
               <span className='flex flex-wrap justify-between gap-x-2'>
-                <b className='whitespace-nowrap'>{text('running')}</b>
+                <b className='whitespace-nowrap'>
+                  {text(open?.workStatus === 'onHold' ? 'paused' : 'running')}
+                </b>
                 <span className='whitespace-nowrap text-muted-foreground tabular-nums'>
                   {`${boxTime(spent)} / ${boxTime(planned)}`}
                 </span>
@@ -635,6 +671,8 @@ export function WorkOrderViewMain({
   if (!phone || !worksOnPhone(record, operations.length)) return whole;
   return (
     <WorkerView
+      orderId={id}
+      orderQty={numberOf(record.qty)}
       orderNumber={textOf(record.number)}
       orderUom={uoms.name(textOf(record.uomId))}
       steps={steps}

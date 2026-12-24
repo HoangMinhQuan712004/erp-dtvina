@@ -1,5 +1,6 @@
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 
+import { creditKey } from '../sales/credit-override.js';
 import type {
   DocumentFieldDefinition,
   DocumentType,
@@ -167,10 +168,12 @@ export function invoiceRules(
       return {
         company: await readCompany(connection),
         settings,
-        creditController:
-          settings.creditController && caller.userId
-            ? await deps.holdsRole(caller.userId, settings.creditController)
-            : false,
+        creditController: caller.userId
+          ? await deps.holdsRole(
+              caller.userId,
+              creditKey(settings.creditController),
+            )
+          : false,
         booksOff: (await deps.booksOff?.()) ?? false,
         rights: goods ? await invoiceRights(goods, caller) : null,
         overrideRate:

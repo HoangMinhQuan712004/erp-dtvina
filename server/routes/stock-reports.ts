@@ -35,7 +35,12 @@ import {
 } from '../stock/reports-books.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { buildBoard } from '../home-board/board.js';
-import { stockExtras, stockSteps, storeStart, withStoreHas } from '../stock/board.js';
+import {
+  stockExtras,
+  stockSteps,
+  storeStart,
+  withStoreHas,
+} from '../stock/board.js';
 import { stockHome } from '../stock/reports-home.js';
 import { reachFor } from '../stock/reports-reach.js';
 import { withoutCost } from '../stock/voucher-figures.js';
@@ -422,9 +427,9 @@ export const stockReportRoutes: AppApiRouteContribution<Application> =
         const closed = await app.container
           .resolve(featuresServiceToken)
           .closed();
-        const reach = (await may(context, 'stock.ledger'))
-          ? await reachOf(context)
-          : null;
+        // What is in the store is for whoever may view the items and the stores; the books are a right of their own.
+        const books = await may(context, 'stock.ledger');
+        const reach = (await reachFor(documents(), caller)) ?? null;
         const deps = {
           documents: documents(),
           registry: app.container.resolve(documentRegistryToken),
@@ -447,7 +452,15 @@ export const stockReportRoutes: AppApiRouteContribution<Application> =
             ),
             today,
             context.req.valid('query').step,
-            await stockExtras(deps, caller, reach, closed, today, namesOf),
+            await stockExtras(
+              deps,
+              caller,
+              reach,
+              closed,
+              today,
+              namesOf,
+              books,
+            ),
           ),
         );
         if (!board)

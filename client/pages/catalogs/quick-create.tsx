@@ -1,5 +1,6 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { cn } from 'cn';
 import { ChevronDown, CircleAlert } from 'lucide-react';
 import {
   useRef,
@@ -40,6 +41,7 @@ import { isBoxCatalog, isSmallCatalog } from './group-dialog/model.js';
 import { SmallDialog } from './small-dialog.js';
 import { CatalogFields } from './fields.js';
 import { Footer, ShortHead } from './item-short-dialog.js';
+import { ItemKindPicker, ItemShortForm } from './item-short.js';
 import { CustomerShortForm } from './customer-short.js';
 import { PartyKindPicker } from './party-short.js';
 import { SupplierShortForm } from './supplier-short.js';
@@ -47,6 +49,7 @@ import {
   createBody,
   draftOf,
   formFields,
+  isBlankLine,
   problemsOf,
   untouchedProblems,
   type CatalogDraft,
@@ -115,9 +118,12 @@ export default function QuickCreateDialog({
       : target === 'supplier'
         ? SupplierShortForm
         : undefined;
+  // The item asked from a quotation is the same two-column form as "Thêm mặt hàng" of the list (owner 2026-12-24).
+  const shortItem = shortEntry && target === 'item';
+  const shortForm = shortItem || PartyForm !== undefined;
   const [full, setFull] = useState(!config.quick);
   const only =
-    full || PartyForm
+    full || shortForm
       ? undefined
       : [
           ...new Set([
@@ -143,7 +149,15 @@ export default function QuickCreateDialog({
       (field) =>
         (draft.values[field.name] ?? '') !== (initial.values[field.name] ?? ''),
     )
-    .map((field) => t(field.title));
+    .map((field) => t(field.title))
+    // A line table with something typed in it counts as one changed field, named by its heading.
+    .concat(
+      (description.lines ?? [])
+        .filter((line) =>
+          (draft.lines[line.key] ?? []).some((row) => !isBlankLine(row)),
+        )
+        .map((line) => t(line.title)),
+    );
 
   async function submit(): Promise<void> {
     if (busy) return;
@@ -218,7 +232,7 @@ export default function QuickCreateDialog({
     if (event.key !== 'Enter') return;
     event.stopPropagation();
     // The short form's foot is its own, so `Ctrl Enter` is bound here.
-    if (PartyForm && (event.ctrlKey || event.metaKey)) {
+    if (shortForm && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();
       void submit();
       return;
@@ -244,6 +258,9 @@ export default function QuickCreateDialog({
     setDraft(next);
     setProblems((held) => untouchedProblems(held, draft, next));
   };
+  const kind = shortItem
+    ? formFields(description).find((field) => field.name === 'itemType')
+    : undefined;
   const undo = (): void => {
     setDraft(initial);
     setProblems({});
@@ -282,15 +299,33 @@ export default function QuickCreateDialog({
       />
     );
 
-  if (PartyForm)
+  const fields = {
+    place: { module, key: target, name: target, path: '' },
+    config,
+    description,
+    draft,
+    onChange: change,
+    problems,
+    mode: 'create',
+    idPrefix: `catalog-quick-${target}`,
+    autoFocus: touch ? undefined : firstEmpty,
+    kindInHead: true,
+  } as const;
+
+  if (shortForm)
     return (
       <FormDialog
         open
         onClose={onClose}
         size='lg'
         // 87.5% on a low laptop window, as the form it opens from (.agents/rules/components.md).
-        className='laptop-zoom sm:max-w-[min(62.5rem,calc(100vw-3rem))]'
-        dirty={changed.length > 0}
+        className={cn(
+          'laptop-zoom',
+          shortItem
+            ? 'sm:max-w-[min(74rem,calc(100vw-3rem))]'
+            : 'sm:max-w-[min(62.5rem,calc(100vw-3rem))]',
+        )}
+        dirty={changed.length > 0 || !!photo.file}
         busy={busy}
         header={
           <ShortHead config={config} tone={tone}>
@@ -303,6 +338,15 @@ export default function QuickCreateDialog({
                     ...draft,
                     values: { ...draft.values, [kindField]: next },
                   })
+                }
+              />
+            ) : null}
+            {kind && draft.values.isFixedAsset !== 'true' ? (
+              <ItemKindPicker
+                field={kind}
+                value={draft.values.itemType ?? ''}
+                onChange={(itemType) =>
+                  change({ ...draft, values: { ...draft.values, itemType } })
                 }
               />
             ) : null}
@@ -340,18 +384,11 @@ export default function QuickCreateDialog({
           className='-mx-4 -my-5 min-w-0 sm:-mx-(--overlay-pad)'
         >
           {alert ? <div className='px-4 pt-4 sm:px-6'>{alert}</div> : null}
-          <PartyForm
-            place={{ module, key: target, name: target, path: '' }}
-            config={config}
-            description={description}
-            draft={draft}
-            onChange={change}
-            problems={problems}
-            mode='create'
-            idPrefix={`catalog-quick-${target}`}
-            autoFocus={touch ? undefined : firstEmpty}
-            kindInHead
-          />
+          {PartyForm ? (
+            <PartyForm {...fields} />
+          ) : (
+            <ItemShortForm {...fields} photo={photo.box()} />
+          )}
         </fieldset>
       </FormDialog>
     );
@@ -366,20 +403,11 @@ export default function QuickCreateDialog({
       dirty={changed.length > 0 || !!photo.file}
       busy={busy}
       header={
-        shortEntry && target === 'item' ? (
-          // One head for "Thêm khách, nhà cung cấp, mặt hàng": the same words at the same size.
-          <ShortHead config={config} tone={tone}>
-            {null}
-          </ShortHead>
-        ) : (
-          <OverlayHeader
-            lead={<TileLead icon={CATALOG_ICONS[target]} tone={tone} />}
-            eyebrow={t(`catalogs.${target}.new`)}
-            title={
-              draft.values.name?.trim() || t(`catalogs.${target}.newTitle`)
-            }
-          />
-        )
+        <OverlayHeader
+          lead={<TileLead icon={CATALOG_ICONS[target]} tone={tone} />}
+          eyebrow={t(`catalogs.${target}.new`)}
+          title={draft.values.name?.trim() || t(`catalogs.${target}.newTitle`)}
+        />
       }
       footer={
         <OverlayFooter

@@ -3,7 +3,6 @@
  * row, and "Làm được bao nhiêu?" with its own number pad. The worker's screen of a work order and the job card opened on a phone
  * both draw it.
  */
-import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   ArrowRight,
@@ -27,15 +26,12 @@ import { cn } from 'cn';
 
 import { Button } from '#components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '#components/ui/dialog';
-import { announceDataChange } from '#hooks/use-data-changes';
-import { settleSubmission } from '#hooks/use-submissions';
 
 import { formatAmount, textOf } from '../../catalogs/form-model.js';
 import { numberOf, plain } from '../../purchasing/model.js';
 import { durationText } from '../flow/model.js';
 import { useDurationWords } from '../flow/words.js';
 import {
-  JOB_CARD_KEY,
   leftOf,
   logsBody,
   logsOf,
@@ -44,6 +40,13 @@ import {
   takesRuns,
 } from './model.js';
 import { useSaveRun } from './run-panel.js';
+import {
+  RestOfCard,
+  ShortChoice,
+  cardAfter,
+  useCardTarget,
+  useConfirmCard,
+} from './short-end.js';
 import { newRun, useMyName } from './use-start-run.js';
 
 type Row = Readonly<Record<string, unknown>>;
@@ -96,59 +99,12 @@ export function useNow(running: boolean): number {
   return now;
 }
 
-/**
- * A card with nothing left to make is confirmed with its result: the operation is done only then, and what waits for it may start.
- * Who may not confirm leaves the card for someone who may.
- */
-function useConfirmCard(cardId: string, onConfirmed: () => void) {
-  const api = useApiClient();
-  const submission = useSubmission();
-  const toaster = useToaster();
-  const { text } = useWorkerWords();
-  return async (): Promise<void> => {
-    const base = `documents/${JOB_CARD_KEY}/records/${encodeURIComponent(cardId)}`;
-    try {
-      const view = await api.request<{
-        data: {
-          version: number;
-          transitions: readonly { name: string; allowed: boolean }[];
-        };
-      }>({ path: `${base}/process` });
-      if (
-        !view.data.transitions.some(
-          (one) => one.name === 'submit' && one.allowed,
-        )
-      ) {
-        toaster.show({ type: 'info', title: text('waitsConfirm') });
-        return;
-      }
-      const path = `${base}/transitions/submit`;
-      const json = { expectVersion: view.data.version };
-      await submission.run({ path, json }, (key, signal) =>
-        api
-          .request({
-            path,
-            method: 'POST',
-            json,
-            headers: { 'Idempotency-Key': key },
-            signal,
-          })
-          .then(() => true),
-      );
-      announceDataChange({ scopes: [`documents/${JOB_CARD_KEY}`] });
-      onConfirmed();
-    } catch (error) {
-      settleSubmission(submission, error);
-      toaster.show({ type: 'info', title: text('waitsConfirm') });
-    }
-  };
-}
-
 const PAD = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'];
 
 /** "Làm được bao nhiêu?": how many are good and how many bad, typed on the screen's own pad (the machine's keyboard stays shut). */
 function ResultPad({
   record,
+  target,
   name,
   orderNumber,
   uom,
@@ -158,6 +114,8 @@ function ResultPad({
   onRecord,
 }: {
   readonly record: Row;
+  /** What the card is for in fact (the operation before may have made less). */
+  readonly target: number;
   readonly name: string;
   readonly orderNumber: string;
   readonly uom: string;
@@ -165,16 +123,37 @@ function ResultPad({
   /** Why the last press was not written: the figures stay, the same press writes them once. */
   readonly failed: string;
   readonly onBack: () => void;
-  readonly onRecord: (good: number, rest: number) => void;
+  readonly onRecord: (
+    good: number,
+    bad: number,
+    rest: number,
+    giveUp: boolean,
+  ) => void;
 }): ReactElement {
   const { text, language } = useWorkerWords();
-  const [good, setGood] = useState(() => plain(leftOf(record)));
+  // What is left is filled in until a key is pressed. It follows the target,
+  // which may still be on its way when the pad opens.
+  const [typed, setTyped] = useState<string>();
+  const good =
+    typed ??
+    plain(
+      Math.max(
+        0,
+        Math.round(
+          (target -
+            numberOf(record.totalCompletedQty) -
+            numberOf(record.processLossQty)) *
+            1e6,
+        ) / 1e6,
+      ),
+    );
+  const [giveUp, setGiveUp] = useState(false);
   const [bad, setBad] = useState('0');
   /** The box the pad types into; its first key replaces what was filled in. */
   const [typing, setTyping] = useState<'good' | 'bad'>('good');
   const [fresh, setFresh] = useState(true);
   const press = (key: string): void => {
-    const [value, set] = typing === 'good' ? [good, setGood] : [bad, setBad];
+    const [value, set] = typing === 'good' ? [good, setTyped] : [bad, setBad];
     const before = fresh || value === '0' ? '' : value;
     setFresh(false);
     if (key === 'del') set((fresh ? '' : value).slice(0, -1) || '0');
@@ -184,8 +163,9 @@ function ResultPad({
   };
   const rest =
     Math.round(
-      (numberOf(record.forQuantity) -
+      (target -
         numberOf(record.totalCompletedQty) -
+        numberOf(record.processLossQty) -
         numberOf(good) -
         numberOf(bad)) *
         1e6,
@@ -271,19 +251,27 @@ function ResultPad({
         </div>
         {field('good', good, 'border-(--status-success)')}
         {field('bad', bad, 'border-destructive')}
-        <p
-          role='status'
-          className={cn(
-            'text-center text-sm',
-            rest < 0 ? 'text-destructive' : 'text-muted-foreground',
-          )}
-        >
-          {rest < 0
-            ? text('tooMany', { qty: figure(-rest) })
-            : rest === 0
+        {rest > 0 ? (
+          <ShortChoice
+            lacking={text('lacking', { qty: figure(rest), uom })}
+            giveUp={giveUp}
+            onChange={setGiveUp}
+          />
+        ) : (
+          <p
+            role='status'
+            className={cn(
+              'text-center text-sm',
+              rest < 0 ? 'text-destructive' : 'text-muted-foreground',
+            )}
+          >
+            {rest >= 0
               ? text('full')
-              : text('rest', { qty: figure(rest), uom })}
-        </p>
+              : target < numberOf(record.forQuantity)
+                ? text('handed', { qty: figure(target), uom })
+                : text('tooMany', { qty: figure(-rest) })}
+          </p>
+        )}
         <div className='grid shrink-0 grid-cols-3 gap-2.5'>
           {PAD.map((key) => (
             <button
@@ -319,9 +307,11 @@ function ResultPad({
             !failed && 'mt-auto',
           )}
           disabled={busy || rest < 0}
-          onClick={() => onRecord(numberOf(good), rest)}
+          onClick={() =>
+            onRecord(numberOf(good), numberOf(bad), rest, rest > 0 && giveUp)
+          }
         >
-          {text('record')}
+          {text(rest > 0 ? (giveUp ? 'recordEnd' : 'recordLater') : 'record')}
         </Button>
       </DialogContent>
     </Dialog>
@@ -339,6 +329,10 @@ export interface JobRunProps {
   readonly uom: string;
   /** The card was confirmed: nothing is left to do here. */
   readonly onConfirmed?: () => void;
+  /** Goes to the next operation, given only when it can be opened. */
+  readonly onNext?: () => void;
+  /** The card that takes the rest of a confirmed one has begun. */
+  readonly onStarted?: (cardId: string) => void;
   /** Where the buttons stand: the foot of the page. Without it they end this block. */
   readonly foot?: HTMLElement | null;
 }
@@ -353,6 +347,8 @@ export function JobRun({
   planned,
   uom,
   onConfirmed,
+  onNext,
+  onStarted,
   foot,
 }: JobRunProps): ReactElement {
   const { text, hours, language } = useWorkerWords();
@@ -373,8 +369,24 @@ export function JobRun({
   const last = logsOf(record).at(-1);
   const who = textOf((run ?? last)?.employeeName);
   const open = takesRuns(record);
+  const made = numberOf(record.totalCompletedQty);
+  const lost = numberOf(record.processLossQty);
+  const { target, waits } = useCardTarget(record);
+  const left = open
+    ? Math.max(0, Math.round((target - made - lost) * 1e6) / 1e6)
+    : leftOf(record);
+  // Made, not confirmed: nothing left to make, or what is left was handed to a later card and the confirmation did not go.
   const allWritten =
-    !run && numberOf(record.totalCompletedQty) > 0 && leftOf(record) <= 0;
+    !run && made + lost > 0 && (left <= 0 || numberOf(record.pendingQty) > 0);
+  /** Good made and confirmed or waiting, of what was asked. */
+  const figure = (value: number): string =>
+    formatAmount(plain(value), language);
+  const figures = {
+    done: figure(made),
+    qty: figure(open ? target : numberOf(record.forQuantity)),
+    loss: figure(lost),
+    uom,
+  };
 
   // The card and the moment of the first press: a press again after a lost answer sends the very same write.
   const attempt = useRef<{ readonly base: Row; readonly at: string }>(null);
@@ -386,7 +398,12 @@ export function JobRun({
     setFailed('');
     setEnding(false);
   };
-  const finish = async (good: number, rest: number): Promise<void> => {
+  const finish = async (
+    good: number,
+    bad: number,
+    rest: number,
+    giveUp: boolean,
+  ): Promise<void> => {
     attempt.current ??= { base: record, at: stamp() };
     const { base, at } = attempt.current;
     // A paused card has no run open: what was made is written on the last one.
@@ -399,15 +416,14 @@ export function JobRun({
     if (!openLog(base) && tail)
       tail.values.completedQty = numberOf(tail.values.completedQty) + good;
     setFailed('');
-    const saved = await save(
-      { isPaused: false, pendingQty: Math.max(0, rest) },
-      logs,
-      (refusal) => setFailed(refusal ?? text('notSaved')),
+    const after = cardAfter(base, { good, bad, rest, giveUp, waits });
+    const saved = await save(after.values, logs, (refusal) =>
+      setFailed(refusal ?? text('notSaved')),
     );
     if (!saved) return;
     attempt.current = null;
     setEnding(false);
-    if (rest <= 0) await confirm();
+    if (after.confirm) await confirm();
   };
   const pause = (): void =>
     void save(
@@ -432,9 +448,33 @@ export function JobRun({
   const green =
     'h-16 bg-(--status-success) text-lg text-white hover:bg-(--status-success)/90';
   const buttons = !open ? (
-    <p role='status' className='w-full text-center text-muted-foreground'>
-      {text('finished')}
-    </p>
+    <div className='flex w-full flex-col gap-2'>
+      <p role='status' className='text-center text-muted-foreground'>
+        {numberOf(record.pendingQty) > 0 ? null : text('finished')}
+        {made + lost > 0 ? (
+          <b className='block text-base text-foreground'>
+            {text(lost > 0 ? 'madeLost' : 'madeOf', figures)}
+          </b>
+        ) : null}
+      </p>
+      <RestOfCard
+        record={record}
+        uom={uom}
+        onStarted={(cardId) => onStarted?.(cardId)}
+        onChanged={reload}
+      />
+      {onNext ? (
+        <Button
+          type='button'
+          variant='outline'
+          className='h-14 text-base'
+          onClick={onNext}
+        >
+          <ArrowRight data-icon='inline-start' />
+          {text('goNext', { name: nextName })}
+        </Button>
+      ) : null}
+    </div>
   ) : (
     <div data-worker-buttons className='flex w-full flex-col gap-2'>
       {allWritten ? (
@@ -552,6 +592,11 @@ export function JobRun({
           </span>
         </span>
       </div>
+      {open && target < numberOf(record.forQuantity) ? (
+        <p className='shrink-0 text-center text-sm text-muted-foreground'>
+          {text('handed', figures)}
+        </p>
+      ) : null}
       <div className='shrink-0 divide-y rounded-2xl border bg-card'>
         {row(<Factory className='size-5' />, station, text('station'))}
         {last
@@ -565,7 +610,7 @@ export function JobRun({
                       minute: '2-digit',
                     }),
                   })
-                : text('paused'),
+                : text(open ? (paused ? 'paused' : 'unfinished') : 'done'),
             )
           : null}
         {nextName
@@ -580,13 +625,16 @@ export function JobRun({
       {ending ? (
         <ResultPad
           record={record}
+          target={target}
           name={name}
           orderNumber={orderNumber}
           uom={uom}
           busy={busy}
           failed={failed}
           onBack={closePad}
-          onRecord={(good, rest) => void finish(good, rest)}
+          onRecord={(good, bad, rest, giveUp) =>
+            void finish(good, bad, rest, giveUp)
+          }
         />
       ) : null}
     </>

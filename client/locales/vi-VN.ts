@@ -133,6 +133,10 @@ import agentsViPlugin from './agents-vi-plugin.js';
 import * as pluginsVi from './plugins-vi.js';
 
 const viVN: AppResource = {
+  createDenied: {
+    title: 'Bạn không có quyền lập',
+    text: 'Vai trò của bạn chỉ được xem loại này. Cần lập thì nhờ người quản trị thêm quyền.',
+  },
   features,
   purchasing,
   sales,
@@ -1304,7 +1308,7 @@ const viVN: AppResource = {
     uom: {
       title: 'Đơn vị tính',
       description:
-        'Cách đếm hàng như Cái, Hộp, kg; mỗi mặt hàng dùng một đơn vị.',
+        'Cách đếm hàng như Cái, Thùng, kg. Một mặt hàng dùng được nhiều đơn vị.',
       new: 'Thêm đơn vị tính',
       newTitle: 'Đơn vị tính mới',
       emptyTitle: 'Chưa có đơn vị tính nào',
@@ -1446,7 +1450,7 @@ const viVN: AppResource = {
     },
     supplierGroup: {
       title: 'Nhóm nhà cung cấp',
-      description: 'Xếp nhà cung cấp theo nhóm, theo cây.',
+      description: 'Chia nhà cung cấp thành nhóm như Nguyên vật liệu, Dịch vụ.',
       new: 'Thêm nhóm nhà cung cấp',
       newTitle: 'Nhóm nhà cung cấp mới',
       emptyTitle: 'Chưa có nhóm nhà cung cấp',

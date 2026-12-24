@@ -315,6 +315,8 @@ export const selling = {
     credit: {
       title: '客户信用额度',
       over: '超出信用额度 {{amount}}。订单暂不能确认。',
+      overController_manager:
+        '超出信用额度 {{amount}}。您在销售模块有“管理”级别，仍可确认。',
       overController: '超出信用额度 {{amount}}。您是信用额度控制人，仍可确认。',
       using: '已使用',
       left: '剩余可欠',
@@ -329,13 +331,19 @@ export const selling = {
       overdue: '{{customer}} 有 {{count}} 张逾期发票，合计 {{amount}}。',
       overdueBack:
         '{{customer}} 有 {{count}} 张逾期发票，合计 {{amount}}。收回这笔款，订单即在额度内。',
+      controllerNamed_manager:
+        '销售模块“管理”级别的人员仍可确认：{{names}}。',
       controllerNamed: '担任信用额度控制角色的人仍可确认：{{names}}。',
       collect: '向 {{customer}} 收款',
       collectShort: '收款',
       limit: '额度',
       owed: '当前欠款',
       adds: '本订单新增',
+      controller_manager:
+        '您在销售模块有“管理”级别：仍可确认。',
       controller: '您是信用额度控制人：仍可确认。',
+      askController_manager:
+        '需要销售模块“管理”级别的人员确认。',
       askController: '请信用额度控制人确认此订单。',
     },
     quotation: {

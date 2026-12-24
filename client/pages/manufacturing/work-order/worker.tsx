@@ -11,10 +11,10 @@ import { Button } from '#components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '#components/ui/dialog';
 import { useListData } from '#hooks/use-list-data';
 
-import { textOf } from '../../catalogs/form-model.js';
-import { numberOf } from '../../purchasing/model.js';
+import { formatAmount, textOf } from '../../catalogs/form-model.js';
+import { numberOf, plain } from '../../purchasing/model.js';
 import type { FlowStep } from '../flow/model.js';
-import { JOB_CARD_KEY, logsOf, openLog } from '../job-card/model.js';
+import { JOB_CARD_KEY, leftOf, logsOf, openLog } from '../job-card/model.js';
 import {
   JobRun,
   clockText,
@@ -22,6 +22,8 @@ import {
   useWorkerWords,
   workedMinutes,
 } from '../job-card/run-screen.js';
+import { progressOf, type Progress } from '../job-card/progress.js';
+import { RestButtons, useCardTarget } from '../job-card/short-end.js';
 import { useMyName, useStartRun } from '../job-card/use-start-run.js';
 
 type Row = Readonly<Record<string, unknown>>;
@@ -43,15 +45,17 @@ function RunningCard({
   name,
   station,
   planned,
+  uom,
   onOpen,
 }: {
   readonly cardId: string;
   readonly name: string;
   readonly station: string;
   readonly planned: number;
+  readonly uom: string;
   readonly onOpen: () => void;
 }): ReactElement {
-  const { text, time } = useWorkerWords();
+  const { text, time, language } = useWorkerWords();
   const record = useCard(cardId);
   const me = useMyName();
   const running = record ? openLog(record) !== undefined : false;
@@ -60,6 +64,17 @@ function RunningCard({
     : false;
   const now = useNow(running);
   const worked = record ? workedMinutes(record, now) : 0;
+  const made = numberOf(record?.totalCompletedQty);
+  const { target } = useCardTarget(record ?? {});
+  const state = running
+    ? 'running'
+    : !record || record.isPaused === true
+      ? 'paused'
+      : made > 0 && (leftOf(record) <= 0 || made >= target)
+        ? 'toConfirm'
+        : logsOf(record).length === 0
+          ? 'notStarted'
+          : 'unfinished';
   return (
     <section
       data-worker-running
@@ -70,10 +85,19 @@ function RunningCard({
       )}
     >
       <p className='flex justify-between gap-3 text-13 font-semibold opacity-80'>
-        <span>{running ? text('running') : text('paused')}</span>
+        <span>{record ? text(state) : null}</span>
         <span className='truncate'>{station}</span>
       </p>
       <b className='text-xl'>{name}</b>
+      {record && made > 0 ? (
+        <p className='text-sm font-semibold'>
+          {text('madeOf', {
+            done: formatAmount(plain(made), language),
+            qty: formatAmount(plain(target), language),
+            uom,
+          })}
+        </p>
+      ) : null}
       <p className='flex items-baseline gap-2'>
         <b className='text-3xl tabular-nums'>{clockText(worked)}</b>
         {planned > 0 ? (
@@ -105,6 +129,64 @@ function RunningCard({
   );
 }
 
+/** An operation short of its quantity with no card being worked: what it has made, and what becomes of the rest. */
+function ShortStep({
+  orderId,
+  rowId,
+  name,
+  station,
+  progress,
+  running,
+  waitsFor,
+  uom,
+  onStarted,
+  onChanged,
+}: {
+  readonly orderId: string;
+  readonly rowId: string;
+  readonly name: string;
+  readonly station: string;
+  readonly progress: Progress;
+  readonly running: boolean;
+  readonly waitsFor: string;
+  readonly uom: string;
+  readonly onStarted: (cardId: string) => void;
+  readonly onChanged: () => void;
+}): ReactElement {
+  const { text, language } = useWorkerWords();
+  const figure = (value: number): string =>
+    formatAmount(plain(value), language);
+  return (
+    <section
+      data-worker-rest
+      className='grid gap-2 rounded-2xl border-2 border-primary bg-card p-4'
+    >
+      <p className='flex justify-between gap-3 text-13 font-semibold text-muted-foreground'>
+        <span>{text('restQty', { qty: figure(progress.remaining), uom })}</span>
+        <span className='truncate'>{station}</span>
+      </p>
+      <b className='text-xl'>{name}</b>
+      <p className='text-base font-semibold'>
+        {text('madeOf', {
+          done: figure(progress.done),
+          qty: figure(progress.total),
+          uom,
+        })}
+      </p>
+      <RestButtons
+        orderId={orderId}
+        rowId={rowId}
+        progress={progress}
+        running={running}
+        waitsFor={waitsFor}
+        uom={uom}
+        onStarted={onStarted}
+        onChanged={onChanged}
+      />
+    </section>
+  );
+}
+
 function JobScreen({
   cardId,
   orderNumber,
@@ -113,9 +195,13 @@ function JobScreen({
   nextName,
   planned,
   uom,
+  onNext,
+  onStarted,
   onClose,
   onChanged,
 }: {
+  readonly onNext?: () => void;
+  readonly onStarted: (cardId: string) => void;
   readonly cardId: string;
   readonly orderNumber: string;
   readonly name: string;
@@ -159,13 +245,15 @@ function JobScreen({
           <JobRun
             record={record}
             reload={onChanged}
+            onConfirmed={onChanged}
             name={name}
             orderNumber={orderNumber}
             station={station}
             nextName={nextName}
             planned={planned}
             uom={uom}
-            onConfirmed={onClose}
+            onNext={onNext}
+            onStarted={onStarted}
           />
         ) : null}
       </DialogContent>
@@ -174,6 +262,8 @@ function JobScreen({
 }
 
 export function WorkerView({
+  orderId,
+  orderQty,
   orderNumber,
   orderUom,
   steps,
@@ -184,6 +274,8 @@ export function WorkerView({
   whole,
   onChanged,
 }: {
+  readonly orderId: string;
+  readonly orderQty: number;
   readonly orderNumber: string;
   readonly orderUom: string;
   readonly steps: readonly FlowStep[];
@@ -200,6 +292,8 @@ export function WorkerView({
   const [tab, setTab] = useState<'todo' | 'all'>('todo');
   const [job, setJob] = useState<{ key: string; card: string }>();
   const starter = useStartRun();
+  const begin = (cardId: string): void =>
+    void starter.start(cardId).then((started) => started && onChanged());
   const cardOf = (key: string): Row | undefined => {
     const mine = (cards ?? []).filter(
       (one) => one.workOrderOperationId === key && one.status !== 'cancelled',
@@ -216,26 +310,43 @@ export function WorkerView({
       ? 'inProgress'
       : state;
   };
+  const progress = (step: FlowStep): Progress =>
+    progressOf(
+      step.previous.map((key) => rows.get(key)),
+      rows.get(step.key),
+      orderQty,
+    );
+  /** The operations before that have not finished. */
   const waitingFor = (step: FlowStep): string[] =>
     step.previous.filter((key) => stateOf(key) !== 'completed');
-  const going = steps.filter((step) => stateOf(step.key) === 'inProgress');
+  /** Under way: a card being worked, or some confirmed and not all. */
+  const underWayNow = (step: FlowStep): boolean => {
+    const { done, lost } = progress(step);
+    return (
+      stateOf(step.key) !== 'completed' &&
+      (stateOf(step.key) === 'inProgress' || done + lost > 0)
+    );
+  };
+  /** May start: what is before it has handed something over, or there is nothing before it. */
+  const startable = (step: FlowStep): boolean =>
+    waitingFor(step).length === 0 || progress(step).available > 0;
+  const going = steps.filter(underWayNow);
   const ready = steps.filter(
     (step) =>
       running &&
       stateOf(step.key) !== 'completed' &&
-      stateOf(step.key) !== 'inProgress' &&
-      waitingFor(step).length === 0,
+      !underWayNow(step) &&
+      startable(step),
   );
   const readyKeys = new Set(ready.map((step) => step.key));
+  const goingKeys = new Set(going.map((step) => step.key));
   const soon = steps.filter((step) => {
     const waiting = waitingFor(step);
     return (
       stateOf(step.key) !== 'completed' &&
-      stateOf(step.key) !== 'inProgress' &&
-      waiting.length > 0 &&
-      waiting.every(
-        (key) => readyKeys.has(key) || stateOf(key) === 'inProgress',
-      )
+      !underWayNow(step) &&
+      !startable(step) &&
+      waiting.every((key) => readyKeys.has(key) || goingKeys.has(key))
     );
   });
   const nameOf = (step: FlowStep): string =>
@@ -253,6 +364,54 @@ export function WorkerView({
   const after = job
     ? steps.find((step) => step.previous.includes(job.key))
     : undefined;
+
+  const opens = (step: FlowStep | undefined): (() => void) | undefined => {
+    const card = step ? cardOf(step.key) : undefined;
+    return step &&
+      card &&
+      card.workStatus !== 'completed' &&
+      running &&
+      stateOf(step.key) !== 'completed' &&
+      startable(step)
+      ? () => setJob({ key: step.key, card: textOf(card.id) })
+      : undefined;
+  };
+
+  /** A step under way: the card being worked, or what is left of it when none is. */
+  const underWay = (step: FlowStep): ReactElement | null => {
+    if (!cards) return null;
+    const card = cardOf(step.key);
+    // A card with a run (or on hold) is the one being worked; else the operation says what it lacks.
+    if (!card || ['open', 'completed'].includes(textOf(card.workStatus)))
+      return (
+        <ShortStep
+          key={step.key}
+          orderId={orderId}
+          rowId={step.key}
+          name={nameOf(step)}
+          station={names.station(step.values.workstationId)}
+          progress={progress(step)}
+          running={running}
+          waitsFor={waitingFor(step)
+            .map((key) => names.operation(rows.get(key)?.operationId))
+            .join(', ')}
+          uom={orderUom}
+          onStarted={(cardId) => setJob({ key: step.key, card: cardId })}
+          onChanged={onChanged}
+        />
+      );
+    return (
+      <RunningCard
+        key={step.key}
+        cardId={textOf(card.id)}
+        name={nameOf(step)}
+        station={names.station(step.values.workstationId)}
+        planned={numberOf(rows.get(step.key)?.timeInMins)}
+        uom={orderUom}
+        onOpen={() => setJob({ key: step.key, card: textOf(card.id) })}
+      />
+    );
+  };
 
   const list = (title: string, entries: ReactElement[]): ReactElement | null =>
     entries.length ? (
@@ -296,18 +455,7 @@ export function WorkerView({
               going.length === 0 && 'hidden',
             )}
           >
-            {going.map((step) => (
-              <RunningCard
-                key={step.key}
-                cardId={textOf(cardOf(step.key)?.id)}
-                name={nameOf(step)}
-                station={names.station(step.values.workstationId)}
-                planned={numberOf(rows.get(step.key)?.timeInMins)}
-                onOpen={() =>
-                  setJob({ key: step.key, card: textOf(cardOf(step.key)?.id) })
-                }
-              />
-            ))}
+            {going.map(underWay)}
           </div>
           {list(
             text('now'),
@@ -329,11 +477,7 @@ export function WorkerView({
                       type='button'
                       className='h-11 bg-(--status-success) px-4 text-white hover:bg-(--status-success)/90'
                       disabled={starter.busy !== ''}
-                      onClick={() =>
-                        void starter
-                          .start(textOf(card.id))
-                          .then((started) => started && onChanged())
-                      }
+                      onClick={() => begin(textOf(card.id))}
                     >
                       {text('start')}
                     </Button>
@@ -381,6 +525,8 @@ export function WorkerView({
           nextName={after ? nameOf(after) : ''}
           planned={numberOf(rows.get(job.key)?.timeInMins)}
           uom={orderUom}
+          onNext={opens(after)}
+          onStarted={(cardId) => setJob({ key: job.key, card: cardId })}
           onClose={() => setJob(undefined)}
           onChanged={onChanged}
         />

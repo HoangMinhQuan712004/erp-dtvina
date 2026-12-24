@@ -38,7 +38,7 @@ export function SettingsGroup({
     >
       <header className='flex items-start gap-3 px-4 py-3'>
         <IconTile icon={icon} tone={tone} size={32} />
-        <div className='flex min-w-0 flex-col gap-0.5'>
+        <div className='flex min-h-8 min-w-0 flex-col justify-center gap-0.5'>
           <h2
             id={headingId}
             className='text-[0.9375rem] leading-snug font-semibold'

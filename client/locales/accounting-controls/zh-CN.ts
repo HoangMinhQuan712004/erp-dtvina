@@ -6,6 +6,8 @@ export const errors = {
     '账簿已冻结至该日期，不能新增或修改该日期及以前的分录。',
   ACCOUNTING_FROZEN_CANCEL: '账簿已冻结至该日期，不能作废该日期及以前的分录。',
   ACCOUNTING_FROZEN_UNRECONCILE: '账簿已冻结至该凭证的日期，不能取消核销。',
+  ACCOUNTING_CREDIT_LIMIT_EXCEEDED_manager:
+    '该客户的欠款将超出信用额度。需要销售模块“管理”级别的人员确认，或提高额度。',
   ACCOUNTING_CREDIT_LIMIT_EXCEEDED:
     '该客户的欠款将超过信用额度。请信用控制人批准，或提高额度。',
   ACCOUNTING_CREDIT_LIMIT_BELOW_OUTSTANDING: '信用额度不能低于客户现有的欠款。',

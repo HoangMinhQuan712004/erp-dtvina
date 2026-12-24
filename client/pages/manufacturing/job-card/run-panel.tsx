@@ -26,6 +26,12 @@ import {
   takesRuns,
 } from './model.js';
 import { newRun, useMyName } from './use-start-run.js';
+import {
+  ShortChoice,
+  cardAfter,
+  useCardTarget,
+  useConfirmCard,
+} from './short-end.js';
 import { useDurationWords } from '../flow/words.js';
 
 /** The clock moment as `hh:mm` in the reader's language. */
@@ -125,7 +131,9 @@ export function JobCardRunPanel({
   const [ending, setEnding] = useState(false);
   const [good, setGood] = useState('');
   const [loss, setLoss] = useState('');
-  const [pending, setPending] = useState('');
+  const [giveUp, setGiveUp] = useState(false);
+  const { target, waits } = useCardTarget(record);
+  const confirm = useConfirmCard(textOf(record.id), () => page.reload());
   const [now, setNow] = useState(() => Date.now());
   const foot = useContext(ViewSlotsContext)?.buttons;
   const me = useMyName();
@@ -143,30 +151,19 @@ export function JobCardRunPanel({
   const unit =
     textOf(page.bundle.refs?.catalogs?.uom?.[textOf(record.uomId)]?.name) ||
     uoms.name(textOf(record.uomId));
-  const forQty = numberOf(record.forQuantity);
-  // What was made on the card counting this run; the loss and the quantity left for another card are the two halves of what is
-  // neither made nor kept for this card, and each is worked out from the other (ERPNext `complete_job_card` dialog, job_card.js).
   const madeBefore = numberOf(record.totalCompletedQty);
-  const rest = (goodText: string): number =>
-    Math.max(
-      0,
-      Math.round((forQty - madeBefore - numberOf(goodText)) * 1e6) / 1e6,
-    );
-  // ERPNext `complete_job_card` (job_card.js:490-512): changing the quantity made moves what is left of the cycle into "pending" (left for
-  // another card or a later cycle); the loss stays what the person typed. Nothing is written off as loss unless it is typed.
-  const changeGood = (next: string): void => {
-    setGood(next);
-    setPending(plain(Math.max(0, rest(next) - numberOf(loss))));
-  };
-  const changeLoss = (next: string): void => {
-    setLoss(next);
-    setPending(plain(Math.max(0, rest(good) - numberOf(next))));
-  };
-  const changePending = (next: string): void => {
-    setPending(next);
-    setLoss(plain(Math.max(0, rest(good) - numberOf(next))));
-  };
-  const left = leftOf(record);
+  const lostBefore = numberOf(record.processLossQty);
+  const round = (value: number): number =>
+    Math.max(0, Math.round(value * 1e6) / 1e6);
+  // What is still to make once this run's good and spoiled are written.
+  const rest = round(
+    target - madeBefore - lostBefore - numberOf(good) - numberOf(loss),
+  );
+  const left = takesRuns(record)
+    ? round(target - madeBefore - lostBefore)
+    : leftOf(record);
+  const figure = (value: number): string =>
+    formatAmount(plain(value), i18n.language);
   const stamp = (): string => new Date().toISOString();
   const start = (): Promise<boolean> =>
     save({ isPaused: false }, logsBody(record, undefined, [newRun(me)]));
@@ -176,8 +173,16 @@ export function JobCardRunPanel({
       logsBody(record, (log) => ({ ...log, toTime: stamp() })),
     );
   const end = async (): Promise<void> => {
-    await save(
-      { isPaused: false, pendingQty: numberOf(pending) },
+    // As the phone writes it (`run-screen.tsx`).
+    const after = cardAfter(record, {
+      good: numberOf(good),
+      bad: numberOf(loss),
+      rest,
+      giveUp: rest > 0 && giveUp,
+      waits,
+    });
+    const saved = await save(
+      after.values,
       logsBody(record, (log) => ({
         ...log,
         toTime: stamp(),
@@ -185,6 +190,9 @@ export function JobCardRunPanel({
       })),
     );
     setEnding(false);
+    // A card that leaves some or gives it up is confirmed here; a full one waits for "Xác nhận" as before.
+    if (saved && after.confirm && (after.values.pendingQty !== 0 || giveUp))
+      await confirm();
   };
   const from = open ? textOf(open.fromTime) : '';
   const minutes = from ? minutesBetween(from, new Date(now).toISOString()) : 0;
@@ -192,19 +200,20 @@ export function JobCardRunPanel({
     (record.lines as Record<string, readonly unknown[]> | undefined)?.timeLogs
       ?.length ?? 0;
 
-  const allDone = left <= 0 && numberOf(record.totalCompletedQty) > 0;
+  const allDone =
+    madeBefore + lostBefore > 0 &&
+    (left <= 0 || (!open && numberOf(record.pendingQty) > 0));
   const askEnd = (): void => {
-    const first = plain(left);
-    setGood(first);
+    setGood(plain(left));
     setLoss('0');
-    setPending(plain(rest(first)));
+    setGiveUp(false);
     setEnding(true);
   };
   const endDialog = (
     <DocDialog
       open={ending}
       onClose={() => setEnding(false)}
-      size='sm'
+      size='md'
       title={text('endTitle', { number: count })}
       note={
         open
@@ -222,7 +231,12 @@ export function JobCardRunPanel({
       }
       busy={busy}
       primary={{
-        label: text('record'),
+        label:
+          rest > 0
+            ? t(
+                `manufacturingShort.worker.${giveUp ? 'recordEnd' : 'recordLater'}`,
+              )
+            : text('record'),
         onSelect: () => void end(),
         disabled: busy,
       }}
@@ -235,7 +249,7 @@ export function JobCardRunPanel({
           <NumberCell
             id='job-card-good'
             value={good}
-            onChange={changeGood}
+            onChange={setGood}
             unit='number'
             label={text('good')}
             className='w-full min-w-0 text-lg pointer-coarse:h-14'
@@ -249,34 +263,23 @@ export function JobCardRunPanel({
           <NumberCell
             id='job-card-loss'
             value={loss}
-            onChange={changeLoss}
+            onChange={setLoss}
             unit='number'
             label={text('loss')}
             className='w-full min-w-0 pointer-coarse:h-12'
           />
           <span className='shrink-0 text-sm text-muted-foreground'>{unit}</span>
         </span>
-        <label htmlFor='job-card-pending' className='text-sm font-medium'>
-          {text('pending')}
-        </label>
-        <span className='flex items-center gap-2'>
-          <NumberCell
-            id='job-card-pending'
-            value={pending}
-            onChange={changePending}
-            unit='number'
-            label={text('pending')}
-            className='w-full min-w-0 pointer-coarse:h-12'
+        {rest > 0 ? (
+          <ShortChoice
+            lacking={t('manufacturingShort.worker.lacking', {
+              qty: figure(rest),
+              uom: unit,
+            })}
+            giveUp={giveUp}
+            onChange={setGiveUp}
           />
-          <span className='shrink-0 text-sm text-muted-foreground'>{unit}</span>
-        </span>
-        <p className='text-13 text-muted-foreground'>
-          {text('afterRun', {
-            left: formatAmount(plain(numberOf(pending)), i18n.language),
-            qty: formatAmount(plain(forQty), i18n.language),
-            uom: unit,
-          })}
-        </p>
+        ) : null}
       </div>
     </DocDialog>
   );
@@ -352,7 +355,9 @@ export function JobCardRunPanel({
                   ? short('running')
                   : paused
                     ? short('paused')
-                    : short('notStarted')}
+                    : madeBefore > 0
+                      ? short('unfinished')
+                      : short('notStarted')}
             </b>
             {planned > 0 ? (
               <span className='text-muted-foreground'>
@@ -453,7 +458,7 @@ export function JobCardRunPanel({
             </p>
           </div>
         </div>
-      ) : left <= 0 && numberOf(record.totalCompletedQty) > 0 ? null : (
+      ) : allDone ? null : (
         <p className='text-13 text-muted-foreground'>
           {paused ? text('pausedHint') : text('startHint')}
         </p>
@@ -481,7 +486,7 @@ export function JobCardRunPanel({
               {text('end')}
             </Button>
           </>
-        ) : left <= 0 && numberOf(record.totalCompletedQty) > 0 ? (
+        ) : allDone ? (
           // Everything the card is for is made (or counted as loss or left for another card): there is nothing to start.
           <p
             className='text-13 text-muted-foreground'

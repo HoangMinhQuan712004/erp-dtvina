@@ -1,4 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { useFeatureOff } from '#lib/features';
 import { CircleAlert, Banknote } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { Link } from 'react-router';
@@ -92,6 +93,8 @@ export function CreditOverBox({
   readonly customerId: string;
 }): ReactElement | null {
   const { t } = useTranslation();
+  // With the short forms the level "Quản lý" of Bán hàng confirms, not a role: the words `…_manager`.
+  const managed = useFeatureOff('fullEntry') ? { context: 'manager' } : {};
   const limit = numberOf(status.limit);
   const total = numberOf(status.outstanding) + adds;
   if (total <= limit) return null;
@@ -145,6 +148,7 @@ export function CreditOverBox({
             : 'sales.screens.credit.over',
           {
             amount: money(over),
+            ...managed,
           },
         )}
       </p>
@@ -221,8 +225,9 @@ export function CreditOverBox({
             {status.controllers && status.controllers.length > 0
               ? t('sales.screens.credit.controllerNamed', {
                   names: status.controllers.join(', '),
+                  ...managed,
                 })
-              : t('sales.screens.credit.askController')}
+              : t('sales.screens.credit.askController', managed)}
           </p>
           <div>
             <Button

@@ -596,7 +596,7 @@ export function EntryShortForm({
         <DocLines<LineDraft & { readonly id: string }>
           mode='edit'
           short
-          shortCardColumns={['qty', 'uom', 'standard']}
+          shortCardColumns={['qty', 'uom', 'standard', 'batch']}
           tableId={`documents.${type}.items`}
           rows={rows.map((row) => ({ ...row, id: row.key }))}
           columns={columns}

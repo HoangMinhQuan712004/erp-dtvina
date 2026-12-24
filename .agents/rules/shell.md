@@ -414,3 +414,7 @@ Bản chuẩn: `storage/ui-workflow/vong-3/trang-chu/p2/*.png` và `ghi-chu.md`.
 ### Workspace pages: no second column (đợt 2 of the approval flow, 2026-12-13)
 
 `WORKSPACE_PAGES` in `client/layouts/app-layout.tsx` lists route names (now only `processDefinition`, the flow diagram) whose page needs the full width: the System settings column is not shown and the module element is not mounted, so the canvas and its side panel get the whole content area. The built-in mechanism (a settings page with the column) cannot give a 1440px canvas plus a 360px panel. The breadcrumb still starts at "Cài đặt hệ thống", so the way back is one click. On a template upgrade, keep this set when reconciling `app-layout.tsx`.
+
+## Entry forms are closed to who may not make the record
+
+`client/routing/create-access.ts` marks the `new` child of every `doc.<type>` list route with `createOf`, and `ClientRoute` refuses it (title `createDenied.*`) unless the person may create that type. The template checks only the parent's `view`, so a typed address showed the whole form. A form opened by either of two rights (returns) is listed in `EITHER` there.

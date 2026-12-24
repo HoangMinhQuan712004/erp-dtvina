@@ -1824,7 +1824,10 @@ export class DocumentService {
         `Customer ${name} is over the credit limit. A credit controller has to confirm.`,
         error.field,
         undefined,
-        { customerName: name },
+        {
+          customerName: name,
+          ...(error.metadata?.context ? { context: 'manager' } : {}),
+        },
       );
     }
   }

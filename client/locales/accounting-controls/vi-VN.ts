@@ -9,6 +9,8 @@ export const errors = {
     'Sổ đã khoá đến ngày này. Bạn không được huỷ bút toán có ngày từ ngày đó trở về trước.',
   ACCOUNTING_FROZEN_UNRECONCILE:
     'Sổ đã khoá đến ngày của chứng từ này nên không bỏ đối chiếu được.',
+  ACCOUNTING_CREDIT_LIMIT_EXCEEDED_manager:
+    'Khách này sẽ nợ vượt hạn mức công nợ. Cần người có mức Quản lý ở Bán hàng xác nhận, hoặc nâng hạn mức.',
   ACCOUNTING_CREDIT_LIMIT_EXCEEDED:
     'Khách này sẽ nợ vượt hạn mức công nợ. Nhờ người kiểm soát công nợ duyệt, hoặc nâng hạn mức.',
   ACCOUNTING_CREDIT_LIMIT_BELOW_OUTSTANDING:

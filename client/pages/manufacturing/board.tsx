@@ -129,6 +129,7 @@ export function ManufacturingBoard(): ReactElement {
       steps={STEPS}
       art={MANUFACTURING_ART}
       createStep='orders'
+      canCreate={canOrder}
       createPath={`${WORK_ORDER_PATH}/new`}
       scopes={SCOPES}
       fallback={<ManufacturingHome />}

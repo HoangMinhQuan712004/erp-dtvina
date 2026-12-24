@@ -242,6 +242,8 @@ export const messages = {
   credit: {
     title: 'Credit limit',
     refusedTitle: 'Not approved because of the credit limit',
+    ACCOUNTING_CREDIT_LIMIT_EXCEEDED_manager:
+      'The customer would owe {{outstanding}}, {{excess}} over the limit of {{limit}}. Someone with the Manage level in Sales has to confirm, or raise the limit.',
     ACCOUNTING_CREDIT_LIMIT_EXCEEDED:
       'The customer would owe {{outstanding}}, over the limit of {{limit}} by {{excess}}. Ask the credit controller to approve it, or raise the limit.',
     ACCOUNTING_OVERDUE_LIMIT_EXCEEDED:

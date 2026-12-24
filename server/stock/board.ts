@@ -10,11 +10,12 @@ import { numberOf, roundTo } from '../accounting/posting-math.js';
 import { dateText, text } from '../accounting/records.js';
 import type { DocumentCaller } from '../documents/service.js';
 import { DocumentError } from '../documents/values.js';
-import type {
-  BoardDeps,
-  ExtraStep,
-  StepDef,
-  StepRow,
+import {
+  viewable,
+  type BoardDeps,
+  type ExtraStep,
+  type StepDef,
+  type StepRow,
 } from '../home-board/board.js';
 import { manufacturingExtras } from '../manufacturing/board.js';
 import { purchasingSteps } from '../purchasing/board.js';
@@ -105,6 +106,7 @@ async function listed(
   type: string,
   filter: readonly object[],
 ): Promise<{ total: number; records: Row[] } | null> {
+  if (!(await viewable(deps, caller, type))) return null;
   try {
     const page = await deps.documents.list(caller, type, {
       filter: [...filter] as never,
@@ -212,8 +214,16 @@ async function transferStep(
         note: owners.get(String(record.ownerId)) ?? '',
         to: `/stock/entries/${id}`,
         action: moving
-          ? { key: 'receive', to: `/stock/entries/new?receive=${id}` }
-          : { key: 'confirm', to: `/stock/entries/${id}` },
+          ? {
+              key: 'receive',
+              to: `/stock/entries/new?receive=${id}`,
+              needs: 'stockEntry',
+            }
+          : {
+              key: 'confirm',
+              to: `/stock/entries/${id}`,
+              needs: 'stockEntry:submit',
+            },
       };
     }),
   };
@@ -266,7 +276,11 @@ async function countStep(
           ) ?? '',
         received: { done, of: lines.length },
         to: `/stock/counts/${id}`,
-        action: { key: 'countOn', to: `/stock/counts/${id}` },
+        action: {
+          key: 'countOn',
+          to: `/stock/counts/${id}`,
+          needs: 'stockReconciliation:update',
+        },
       };
     }),
   };
@@ -291,6 +305,8 @@ async function levelStep(
   reach: Reach,
   today: string,
   closed: StoreClosed,
+  /** Without the stock ledger the books do not open: the links lead to the item and the lot themselves. */
+  books: boolean,
 ): Promise<ExtraStep & { readonly extra: number }> {
   const connection = deps.connection;
   const sees = (item: unknown, warehouse: unknown): boolean =>
@@ -389,12 +405,15 @@ async function levelStep(
         warehouse: text(places.get(String(line.warehouse))?.name) ?? '',
         total: numberOf(line.qty),
         note: `low:${numberOf(line.reorderLevel)}:${have}:${Math.max(coming, 0)}`,
-        to: `/stock/balance?${new URLSearchParams({
-          search: text(items.get(itemId)?.name) ?? '',
-        }).toString()}`,
+        to: books
+          ? `/stock/balance?${new URLSearchParams({
+              search: text(items.get(itemId)?.name) ?? '',
+            }).toString()}`
+          : `/stock/items/${itemId}`,
         action: transfer
           ? {
               key: 'move',
+              needs: 'stockEntry',
               to: `/stock/entries/new?${new URLSearchParams({
                 item: itemId,
                 qty: String(numberOf(line.qty)),
@@ -403,6 +422,7 @@ async function levelStep(
             }
           : {
               key: 'request',
+              needs: 'materialRequest',
               to: `/purchasing/material-requests/new?${new URLSearchParams({
                 item: itemId,
                 qty: String(numberOf(line.qty)),
@@ -419,7 +439,9 @@ async function levelStep(
       );
       const to = found
         ? `/stock/batches/${String(found.id)}`
-        : '/stock/batch-expiry';
+        : books
+          ? '/stock/batch-expiry'
+          : '/stock/batches';
       return {
         step: 'stockLevel',
         id: `lot:${String(lot.itemCode)}:${String(lot.batchNo)}`,
@@ -443,19 +465,28 @@ async function levelStep(
     extra: lots.length,
     late: lots.filter((lot) => numberOf(lot.daysLeft) < 0).length,
     // The lists open already narrowed: to what runs short, and to the lots inside the days set.
-    ...(low.length
-      ? {
-          list: '/stock/balance?tile=low',
-          ...(lots.length ? { extraList: `/stock/batch-expiry?to=${to}` } : {}),
-        }
-      : {
-          list: lots.length ? `/stock/batch-expiry?to=${to}` : '/stock/balance',
-        }),
+    ...(!books
+      ? { list: '/stock/items' }
+      : low.length
+        ? {
+            list: '/stock/balance?tile=low',
+            ...(lots.length
+              ? { extraList: `/stock/batch-expiry?to=${to}` }
+              : {}),
+          }
+        : {
+            list: lots.length
+              ? `/stock/batch-expiry?to=${to}`
+              : '/stock/balance',
+          }),
     rows,
   };
 }
 
-/** `reach`: what the person may open of the stock ledger; `null`: they may not read it, so the store says nothing. */
+/**
+ * `reach`: the items and stores the person may view; `null`: not both, so the store says nothing. It holds quantities
+ * only. `books`: they also read the stock ledger.
+ */
 export async function stockExtras(
   deps: BoardDeps,
   caller: DocumentCaller,
@@ -463,9 +494,10 @@ export async function stockExtras(
   closed: StoreClosed,
   today: string = companyToday(),
   namesOf: NamesOf = () => Promise.resolve(new Map()),
+  books = true,
 ): Promise<ExtraStep[]> {
   const extras: ExtraStep[] = [];
-  if (reach) extras.push(await levelStep(deps, reach, today, closed));
+  if (reach) extras.push(await levelStep(deps, reach, today, closed, books));
   if (!closed.has('manufacturing')) {
     const made = await manufacturingExtras(deps, caller, today, closed, true);
     const issue = made.find((step) => step.key === 'issue');

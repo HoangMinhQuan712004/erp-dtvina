@@ -115,6 +115,7 @@ export function SalesBoard(): ReactElement {
       steps={STEPS}
       art={SALES_ART}
       createStep='orders'
+      canCreate={canOrder}
       createPath={`${ORDER_PATH}/new`}
       scopes={SCOPES}
       fallback={<SalesHome />}
