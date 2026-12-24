@@ -11,6 +11,12 @@ import {
 } from './buying-reports.js';
 
 /** "Xuất Excel" of a buying report: every row up to the cap, in the person's own view scope and price level. */
+const TOTAL_WORD = {
+  'vi-VN': 'Cộng',
+  'en-US': 'Total',
+  'zh-CN': '合计',
+} as const;
+
 export interface PurchaseReportExportRequest {
   readonly report: ReportKey;
   readonly filters: ReportFilters;
@@ -97,6 +103,22 @@ export async function purchaseReportWorkbook(
     ]);
     columns.forEach((column, at) => {
       if (column.kind === 'money') made.getCell(at + 1).numFmt = money;
+    });
+  }
+  // The total line of the analysis, as the screen shows it under the table.
+  if (request.report === 'analysis' && result.rows.length) {
+    const totals = result.totals;
+    const last = sheet.addRow([
+      ...columns.map((column, at) =>
+        at === 0 ? TOTAL_WORD[language] : (totals[column.key] ?? null),
+      ),
+      ...(seesPrices || request.filters.measure === 'qty'
+        ? periods.map((period) => totals[period] ?? null)
+        : []),
+    ]);
+    last.font = { bold: true };
+    columns.forEach((column, at) => {
+      if (column.kind === 'money') last.getCell(at + 1).numFmt = money;
     });
   }
   return {

@@ -64,6 +64,7 @@ export function useAgingScreen(kind: AgingKind) {
   const dimensionKey = useDimensionFilterKey();
   const filters = useMemo(
     () => readAgingFilters(new URLSearchParams(search), kind),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the dimension names are read inside readAgingFilters
     [search, kind, dimensionKey],
   );
   const { page, pageSize } = useMemo(
@@ -203,6 +204,8 @@ export function useAgingScreen(kind: AgingKind) {
     summaryRows,
     /** The whole report's totals (an age range does not change them: the tabs keep their figures). */
     totals: first?.totals as AgingTotals | undefined,
+    /** Of the rows on the chosen age range: what the total row adds up. */
+    shownTotals: first?.shownTotals,
     sliceTotals: first?.sliceTotals ?? [],
     groups: first?.groups ?? [],
     /** How many rows the report has in the chosen range. */

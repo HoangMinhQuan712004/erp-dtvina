@@ -101,6 +101,9 @@ interface AgingPageBase {
   /** How many rows the whole report has (a page holds some of them). */
   readonly total: number;
   readonly totals: AgingTotals;
+  /** Of the rows the chosen age range keeps: the total row under the table. */
+  readonly shownTotals: AgingTotals;
+  readonly allRows: number;
   /** Of the whole result (before an age range cuts it): the amount and rows of each range, for the tabs. */
   readonly sliceTotals: readonly {
     readonly slice: 'notDue' | number;

@@ -395,6 +395,8 @@ export function SellingViewMain({
   ).data?.data.delay;
   const lines = linesOf(page);
   const related = relatedDocuments(page.bundle).filter((item) => !item.forbidden);
+  const kept = (type: string): boolean =>
+    relatedDocuments(page.bundle).some((item) => item.forbidden && item.type === type);
   const workOrders = related.filter(
     (item) => item.type === 'workOrder' && item.status !== 'cancelled',
   );
@@ -541,7 +543,9 @@ export function SellingViewMain({
                 ? `${DELIVERY_PATH}/${encodeURIComponent(notes[0].id)}`
                 : `?detailTab=links`,
           }
-        : { text: t('shortForms.view.none'), tone: 'plain' },
+        : percent > 0 || kept('deliveryNote')
+          ? undefined
+          : { text: t('shortForms.view.none'), tone: 'plain' },
       title: lineWords(t, {
         done: whole,
         total: lines.length,
@@ -567,7 +571,7 @@ export function SellingViewMain({
             text: t('shortForms.view.invoices', { count: figures.invoices }),
             to: `?detailTab=links`,
           }
-        : none
+        : none && !kept('salesInvoice')
           ? { text: t('shortForms.view.none'), tone: 'plain' }
           : undefined,
       title: none

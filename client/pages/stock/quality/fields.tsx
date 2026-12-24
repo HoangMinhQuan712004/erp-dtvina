@@ -43,7 +43,7 @@ import { UserPicker } from '../../settings/organization/user-picker.js';
 import { fieldId } from '../../catalogs/noun.js';
 import type { CatalogDraft, LineDraft } from '../../catalogs/form-model.js';
 import { useCatalogRows } from '../catalog-rows.js';
-import { voucherPath } from '../reports/model.js';
+import { useVoucherPath } from '../reports/model.js';
 import { INSPECTED_VOUCHERS, QUALITY_KEY } from './config.js';
 import { outOfRange, sampleColumns, standardText } from './model.js';
 import { ResultText } from './result-text.js';
@@ -89,6 +89,7 @@ export function QualityFields({
   facts,
   cancelledNote,
 }: QualityFieldsProps): ReactElement {
+  const pathOf = useVoucherPath();
   const { t } = useTranslation();
   const values = draft.values;
   const rows = useMemo(() => draft.lines.readings ?? [], [draft.lines]);
@@ -545,7 +546,7 @@ export function QualityFields({
     ) : values.inspectionStatus ? (
       <ResultText value={values.inspectionStatus} />
     ) : null;
-  const voucherLink = voucherPath(
+  const voucherLink = pathOf(
     values.referenceType ?? '',
     values.referenceName ?? '',
   );

@@ -106,7 +106,7 @@ export const stockReports = {
     tilePairs: 'Kho có tồn',
     tileProvisional: 'Mặt hàng giá tạm',
     name: 'Tên',
-    uom: 'Đơn vị',
+    uom: 'ĐVT',
     group: 'Nhóm hàng',
     qty: 'Tồn',
     value: 'Giá trị',

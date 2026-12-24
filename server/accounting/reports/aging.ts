@@ -206,6 +206,10 @@ export interface AgingDetail {
   readonly total: number;
   /** Of the whole result, before the range cuts it, so the tabs keep their figures when one is chosen. */
   readonly totals: AgingTotals;
+  /** Of the rows the chosen age range keeps (the whole result when none is chosen): the total row under the table. */
+  readonly shownTotals: AgingTotals;
+  /** How many rows the whole result has, whatever range is chosen. */
+  readonly allRows: number;
   readonly sliceTotals: readonly AgingSliceTotal[];
   readonly page: number;
   readonly pageCount: number;
@@ -251,6 +255,10 @@ export interface AgingSummary {
   readonly ranges: readonly number[];
   readonly total: number;
   readonly totals: AgingTotals;
+  /** Of the rows the chosen age range keeps (the whole result when none is chosen): the total row under the table. */
+  readonly shownTotals: AgingTotals;
+  /** How many rows the whole result has, whatever range is chosen. */
+  readonly allRows: number;
   readonly sliceTotals: readonly AgingSliceTotal[];
   readonly page: number;
   readonly pageCount: number;
@@ -778,6 +786,8 @@ function paged<
 ): {
   total: number;
   totals: AgingTotals;
+  shownTotals: AgingTotals;
+  allRows: number;
   sliceTotals: AgingSliceTotal[];
   page: number;
   pageCount: number;
@@ -801,10 +811,14 @@ function paged<
     page.slice === undefined
       ? rows
       : rows.filter((row) => inSlice(row, page.slice!));
+  const shownTotals = shown === rows ? totals : totalsOf(plan, shown);
+  const allRows = rows.length;
   if (page.unlimited)
     return {
       total: shown.length,
       totals,
+      shownTotals,
+      allRows,
       sliceTotals,
       page: 1,
       pageCount: 1,
@@ -837,6 +851,8 @@ function paged<
   return {
     total: shown.length,
     totals,
+    shownTotals,
+    allRows,
     sliceTotals,
     page: cut.page,
     pageCount: cut.pageCount,

@@ -235,14 +235,16 @@ export function ItemPurchasesDrawer(): ReactElement {
         key: 'qty',
         header: t('purchasingReports.itemHistory.detail.qty'),
         align: 'end',
-        cell: (row) => (
-          <span>
-            {figure(Number(row.qty ?? 0), language, 4)}
-            {row.uomName ? ` ${String(row.uomName)}` : ''}
-          </span>
-        ),
-        fit: 130,
-        min: 100,
+        cell: (row) => figure(Number(row.qty ?? 0), language, 4),
+        fit: 110,
+        min: 90,
+      },
+      {
+        key: 'uomName',
+        header: t('purchasingReports.itemHistory.detail.uom'),
+        cell: (row) => String(row.uomName ?? ''),
+        fit: 80,
+        min: 64,
       },
       {
         key: 'amount',

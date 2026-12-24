@@ -34,6 +34,7 @@ import {
   valueComparison,
 } from '../stock/reports-books.js';
 import { documentRegistryToken } from '../documents/registry.js';
+import { workGateToken } from '../process/work.js';
 import { buildBoard } from '../home-board/board.js';
 import { registerBoardReader } from '../home-board/readers.js';
 import type { BoardOptions } from '../home-board/board.js';
@@ -412,6 +413,9 @@ export const stockReportRoutes: AppApiRouteContribution<Application> =
         documents: documents(),
         registry: app.container.resolve(documentRegistryToken),
         connection: database(),
+        ...(app.container.has(workGateToken)
+          ? { work: app.container.resolve(workGateToken) }
+          : {}),
       };
       const namesOf = async (ids: readonly string[]) => {
         if (!ids.length || !app.container.has(userAdministrationServiceToken))

@@ -38,6 +38,8 @@ import {
   PAYMENT_ROUTE_NAME,
   PAYMENT_TYPE,
 } from '../accounting/payments/kinds.js';
+import { useRouteAccess } from '../../routing/route-context.js';
+import { useSubsystemMenu } from '../subsystem-home/menu.js';
 import { Overview } from '../subsystem-home/overview.js';
 import { useCatalogLinks } from './links.js';
 import { CARD, ModuleAttention } from './module-home.js';
@@ -322,7 +324,38 @@ export function CatalogModulePage({
   const atHome = useMatch(`/${module}`) !== null;
   const child = useOutlet();
   const short = useFeatureOff('fullEntry');
+  const { t } = useTranslation();
+  const { loading } = useRouteAccess();
+  const menu = useSubsystemMenu();
   if (!atHome) return <>{child}</>;
+  // Someone whose roles open nothing of the module is told so, never shown an overview that cannot fill.
+  if (
+    (module === 'stock' ||
+      module === 'purchasing' ||
+      module === 'sales' ||
+      module === 'manufacturing') &&
+    !loading &&
+    !menu(module)
+  ) {
+    const { icon, tone } = catalogModule(module);
+    const title = t(`catalogs.modules.${module}.title`);
+    return (
+      <PageContainer>
+        <PageHeader
+          title={title}
+          description={t(`catalogs.modules.${module}.description`)}
+          icon={icon}
+          tone={tone}
+        />
+        <EmptyState
+          icon={icon}
+          tone={tone}
+          title={t('catalogs.home.noAccess', { module: title })}
+          description={t('catalogs.home.noAccessText')}
+        />
+      </PageContainer>
+    );
+  }
   // The Kế toán module has a home of its own (figures of the books, documents, tools, reports): `accounting/home`.
   if (module === 'stock')
     return short ? (

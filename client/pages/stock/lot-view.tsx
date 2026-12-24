@@ -11,7 +11,7 @@ import { dayText } from '#lib/day-text';
 
 import { textOf, type LineDraft } from '../catalogs/form-model.js';
 import { useCatalogRows } from './catalog-rows.js';
-import { voucherPath } from './reports/model.js';
+import { useVoucherPath } from './reports/model.js';
 import { useViewText, ViewLines } from './view-parts.js';
 
 interface Move {
@@ -134,6 +134,7 @@ export function LotViewMain({
   readonly page: RecordPageContextValue;
 }): ReactElement {
   const { t } = useTranslation();
+  const pathOf = useVoucherPath();
   const text = useViewText();
   const record = page.bundle.record;
   const itemCode = textOf(record.itemCode);
@@ -259,7 +260,7 @@ export function LotViewMain({
             nameOf={(row) => row.values.number ?? ''}
             cell={(row, key) => {
               if (key === 'number') {
-                const path = voucherPath(
+                const path = pathOf(
                   row.values.type ?? '',
                   row.values.id ?? '',
                 );

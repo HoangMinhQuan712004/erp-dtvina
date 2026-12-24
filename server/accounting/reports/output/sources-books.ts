@@ -366,7 +366,7 @@ export async function agingSource(
                 : {}),
             },
           };
-        const totals = result.totals;
+        const totals = result.shownTotals;
         // accounts_receivable.py:105: amounts of several currencies are not added up, so no total row unless one party is picked.
         if (!mixedCurrencies(filters)) {
           yield {
@@ -434,7 +434,7 @@ export async function agingSource(
               : {}),
           },
         };
-      const totals = result.totals;
+      const totals = result.shownTotals;
       if (!mixedCurrencies(filters)) {
         yield {
           kind: 'total',

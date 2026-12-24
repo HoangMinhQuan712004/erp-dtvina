@@ -33,7 +33,7 @@ import {
   today,
   useReportParams,
   useStockReport,
-  voucherPath,
+  useVoucherPath,
 } from './model.js';
 import { useFeatureOff } from '#lib/features';
 
@@ -107,6 +107,7 @@ export function StockLedgerPage(): ReactElement {
   const noAccounting = useFeatureOff('accounting');
   const noPeriods = useFeatureOff('periodValuation');
   const navigate = useNavigate();
+  const pathOf = useVoucherPath();
   const language = i18n.language;
   const defaults = useMemo(
     () => ({
@@ -213,7 +214,7 @@ export function StockLedgerPage(): ReactElement {
         },
         cell: ({ row }) => {
           const original = row.original;
-          const path = voucherPath(original.voucherType, original.voucherNo);
+          const path = pathOf(original.voucherType, original.voucherNo);
           const number = original.voucherNumber ?? original.voucherNo;
           const note = [kindText(original.kind), original.remark]
             .filter(Boolean)
@@ -329,7 +330,7 @@ export function StockLedgerPage(): ReactElement {
           (column) =>
             !['rate', 'valueChange', 'valueAfter'].includes(column.id ?? ''),
         );
-  }, [t, language, card, data?.rows, unit, kindText, costed]);
+  }, [t, language, card, data?.rows, unit, kindText, costed, pathOf]);
 
   const renderCard = useCallback(
     (tableRow: TableRow<Row>) => {
@@ -380,11 +381,11 @@ export function StockLedgerPage(): ReactElement {
           aside={dayText(row.date)}
           note={card ? undefined : `${row.itemName}, ${row.warehouseName}`}
           fields={fields}
-          to={voucherPath(row.voucherType, row.voucherNo)}
+          to={pathOf(row.voucherType, row.voucherNo)}
         />
       );
     },
-    [t, language, card, costed],
+    [t, language, card, costed, pathOf],
   );
 
   const quantity = (value: number, with_: string | null): ReactNode => (
@@ -697,11 +698,11 @@ export function StockLedgerPage(): ReactElement {
             cardsBelow='xl'
             actionsColumnId={null}
             rowClickable={(row) =>
-              voucherPath(row.original.voucherType, row.original.voucherNo) !==
+              pathOf(row.original.voucherType, row.original.voucherNo) !==
               undefined
             }
             onRowClick={(row) => {
-              const path = voucherPath(
+              const path = pathOf(
                 row.original.voucherType,
                 row.original.voucherNo,
               );

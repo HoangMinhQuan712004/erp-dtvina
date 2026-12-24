@@ -37,9 +37,7 @@ function AgingScreen({ kind }: { readonly kind: AgingKind }): ReactElement {
   );
   const ranges = first?.ranges ?? filters.ranges;
   const labels = rangeLabels(ranges);
-  const wholeRows = screen.sliceTotals.length
-    ? screen.sliceTotals.reduce((max, tab) => Math.max(max, tab.rows), 0)
-    : screen.all;
+  const wholeRows = first?.allRows ?? screen.all;
   const empty =
     read.status === 'ready' && screen.all === 0 && filters.slice === null;
   const sliceLabel = (slice: 'notDue' | number): string =>
@@ -54,7 +52,7 @@ function AgingScreen({ kind }: { readonly kind: AgingKind }): ReactElement {
     ranges,
     slice: filters.slice,
     groupByParty: filters.groupByParty,
-    totals: mixed ? undefined : screen.totals,
+    totals: mixed ? undefined : screen.shownTotals,
     showRemarks: filters.showRemarks,
     showGlBalance: filters.showGlBalance,
     showFuturePayments: filters.showFuturePayments,

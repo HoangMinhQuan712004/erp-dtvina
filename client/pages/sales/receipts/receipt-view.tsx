@@ -242,7 +242,15 @@ export function ReceiptViewMain({
             label: t('shortForms.view.lessReturns'),
             value: `−${number(taken)}`,
           },
-          { key: 'owed', label: t('shortForms.view.customerOwes'), value: debt(detail.owed) },
+          // Today's debt; said only when it is not what the table above already leaves.
+          Math.round(
+            (detail.owed -
+              rows.reduce(
+                (sum, row) => sum + (Number.isFinite(row.left) ? row.left : 0),
+                0,
+              )) *
+              100,
+          ) !== 0 && { key: 'owed', label: t('shortForms.view.customerOwesNow'), value: debt(detail.owed) },
         ]}
         total={{
           key: 'amount',

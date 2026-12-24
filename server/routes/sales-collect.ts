@@ -42,7 +42,12 @@ import {
   type OpenOrder,
   type OpenReturn,
 } from '../sales/collect.js';
-import { paidThrough, pendingOn, stillFree } from '../purchasing/pay.js';
+import {
+  owedWhenPaid,
+  paidThrough,
+  pendingOn,
+  stillFree,
+} from '../purchasing/pay.js';
 import { receivableBucket } from '../sales/receivables.js';
 import { refuseReceipt } from '../sales/receipt-errors.js';
 import {
@@ -1317,6 +1322,13 @@ export const salesCollectRoutes: AppApiRouteContribution<Application> =
             .filter((row) => row.referenceDoctype === 'salesInvoice')
             .map((row) => [String(row.referenceName), numberOf(row.outstandingAmount)]),
         );
+        if (!draft)
+          for (const [debtId, owed] of await owedWhenPaid(
+            connection(),
+            paymentId,
+            [...owedBefore.keys()],
+          ))
+            owedBefore.set(debtId, owed);
         // A row below zero on an invoice is a return: taken off a receipt, or paid back by a refund.
         const onInvoiceRows = paid('salesInvoice');
         const onInvoices = new Map(

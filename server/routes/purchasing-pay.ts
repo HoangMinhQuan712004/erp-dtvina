@@ -34,6 +34,7 @@ import {
   listPayments,
   openInvoices,
   openOrders,
+  owedWhenPaid,
   paidThrough,
   paySources,
   pendingOn,
@@ -971,6 +972,13 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
             numberOf(row.outstandingAmount),
           ]),
         );
+        if (!draft)
+          for (const [debtId, owed] of await owedWhenPaid(
+            connection(),
+            id,
+            [...owedBefore.keys()],
+          ))
+            owedBefore.set(debtId, owed);
         const onInvoices = new Map(
           [...onReferences].filter(([, amount]) => amount >= 0),
         );
@@ -1023,7 +1031,10 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
             dueDate: due,
             outstanding: numberOf(row.outstandingAmount),
             amount: onInvoices.get(String(row.id)) ?? 0,
-            before: draft ? null : (owedBefore.get(String(row.id)) ?? null),
+            // Not in force yet: the three figures are about today's debt.
+            before: draft
+              ? numberOf(row.outstandingAmount)
+              : (owedBefore.get(String(row.id)) ?? null),
             bucket: due ? bucketOf(due, found.today) : null,
             overdueDays: left !== null && left < 0 ? -left : 0,
             daysLeft: left !== null && left >= 0 ? left : null,
@@ -1053,7 +1064,7 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
             dueDate: debt.dueDate,
             outstanding: debt.outstanding,
             amount: onInvoices.get(debt.id) ?? 0,
-            before: draft ? null : (owedBefore.get(debt.id) ?? null),
+            before: draft ? debt.outstanding : (owedBefore.get(debt.id) ?? null),
             bucket: debt.dueDate ? bucketOf(debt.dueDate, found.today) : null,
             overdueDays: left !== null && left < 0 ? -left : 0,
             daysLeft: left !== null && left >= 0 ? left : null,

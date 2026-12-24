@@ -1,13 +1,21 @@
-import { usePageBreadcrumb } from '@nocobase/app-client';
+import { useApiClient, usePageBreadcrumb } from '@nocobase/app-client';
+import {
+  useAuthorizationClient,
+  useAuthorizationRevision,
+} from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
-import { useDocumentCan } from '../../../routing/document-view-access.js';
+import {
+  canAccess,
+  useDocumentCan,
+} from '../../../routing/document-view-access.js';
 import { useExcelExport } from '#components/excel/use-excel-export';
 import { useListData } from '#hooks/use-list-data';
 import { companyToday } from '#lib/company-day';
 
+import { PAPER_PATH, type PaperType } from '../../manufacturing/paper/model.js';
 import { COUNT_PATH, ENTRY_PATH } from '../voucher-config.js';
 
 /**
@@ -103,7 +111,48 @@ export function voucherPath(type: string, id: string): string | undefined {
     return `/purchasing/purchase-invoices/${encodeURIComponent(id)}`;
   if (type === 'purchaseReceipt')
     return `/purchasing/purchase-receipts/${encodeURIComponent(id)}`;
+  // Xuất nguyên liệu, trả lại, nhập thành phẩm của lệnh sản xuất.
+  if (Object.hasOwn(PAPER_PATH, type))
+    return `${PAPER_PATH[type as PaperType]}/${encodeURIComponent(id)}`;
   return undefined;
+}
+
+const VOUCHER_TYPES = [
+  'stockEntry',
+  'stockReconciliation',
+  'deliveryNote',
+  'salesInvoice',
+  'purchaseInvoice',
+  'purchaseReceipt',
+  ...Object.keys(PAPER_PATH),
+];
+
+/** {@link voucherPath} for the person looking: a voucher of a type their roles do not let them view stays plain words. */
+export function useVoucherPath(): typeof voucherPath {
+  const api = useApiClient();
+  const client = useAuthorizationClient();
+  const revision = useAuthorizationRevision();
+  const [allowed, setAllowed] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    let current = true;
+    void Promise.all(
+      VOUCHER_TYPES.map(async (type) => {
+        const can = await canAccess(api, client, {
+          resource: { type: 'composite', id: `doc.${type}` },
+          action: 'view',
+        }).catch(() => false);
+        return can ? type : '';
+      }),
+    ).then((types) => current && setAllowed(new Set(types)));
+    return () => {
+      current = false;
+    };
+  }, [api, client, revision]);
+  return useCallback(
+    (type: string, id: string) =>
+      allowed.has(type) ? voucherPath(type, id) : undefined,
+    [allowed],
+  );
 }
 
 /**

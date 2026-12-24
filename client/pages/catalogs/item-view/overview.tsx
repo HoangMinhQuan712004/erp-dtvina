@@ -13,7 +13,7 @@ import { dayText } from '#lib/day-text';
 import { useMoneyUnit } from '../../../hooks/use-money-unit.js';
 import { numberText } from '../../stock/data.js';
 import { Layers, Rates } from '../../stock/item-stock-tab.js';
-import { voucherPath } from '../../stock/reports/model.js';
+import { useVoucherPath } from '../../stock/reports/model.js';
 import { VariantSiblings } from '../../stock/variants/siblings.js';
 
 import type { Overview, OverviewMovement, OverviewWarehouse } from './data.js';
@@ -35,7 +35,8 @@ function Voucher({
   readonly kind?: string | null;
 }): ReactElement {
   const { t } = useTranslation();
-  const path = voucherPath(type, no);
+  const pathOf = useVoucherPath();
+  const path = pathOf(type, no);
   return (
     <span className='flex min-w-0 flex-wrap items-baseline gap-x-2'>
       {path ? (

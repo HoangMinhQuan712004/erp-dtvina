@@ -382,8 +382,20 @@ export function PurchaseViewMain({
     count: (amount: number) => string,
   ): ViewStep['link'] => {
     const found = of(type);
+    // Nothing to show is "none" only when nothing was made and nothing is kept from this reader.
+    const made =
+      type === 'purchaseInvoice'
+        ? numberOf(record.progressInvoiced)
+        : type === 'purchaseReceipt'
+          ? numberOf(record.progressReceived)
+          : 0;
     if (!found.length)
-      return { text: t('shortForms.view.none'), tone: 'plain' };
+      return made > 0 ||
+        relatedDocuments(page.bundle).some(
+          (item) => item.forbidden && item.type === type,
+        )
+        ? undefined
+        : { text: t('shortForms.view.none'), tone: 'plain' };
     const only = found.length === 1 ? found[0] : undefined;
     return only?.id
       ? {

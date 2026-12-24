@@ -115,7 +115,7 @@ export function ReportRange({
   const presets = usePeriodPresets({ periodGroups: ['past', 'current'] });
   return (
     <DateRangeField
-      className='w-full sm:w-64'
+      className='w-full sm:w-72 max-sm:[&_button>svg:first-child]:hidden'
       label={t('stockReports.common.range')}
       from={from}
       to={to}

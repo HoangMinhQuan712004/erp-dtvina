@@ -96,6 +96,10 @@ export default function AnalysisPage(): ReactElement {
         },
         sort: (row) =>
           (row.amounts as Record<string, number> | null)?.[period] ?? null,
+        total:
+          data?.totals[period] === null || data?.totals[period] === undefined
+            ? undefined
+            : figure(Number(data.totals[period]), language, digits),
         fit: 130,
         min: 110,
       })),
@@ -105,6 +109,11 @@ export default function AnalysisPage(): ReactElement {
         align: 'end',
         cell: (row) => figure(Number(row.documents ?? 0), language),
         sort: (row) => Number(row.documents ?? 0),
+        total:
+          data?.totals.documents === null ||
+          data?.totals.documents === undefined
+            ? undefined
+            : figure(Number(data.totals.documents), language),
         fit: 110,
         min: 90,
       },

@@ -157,6 +157,7 @@ export const purchasingReports = {
       noneCheaper: '无',
     },
     detail: {
+      uom: '单位',
       title: '每次采购',
       date: '日期',
       number: '单据号',
