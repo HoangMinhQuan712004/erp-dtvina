@@ -1239,7 +1239,14 @@ export class DocumentService {
     if (group)
       return (await this.groupLevels(caller, type)).get(group) !== 'hidden';
     const side = pricedSide(typeKey);
-    return side ? this.seesMoney(caller, side) : true;
+    if (side) return this.seesMoney(caller, side);
+    // The total is in no group of its own (a landed cost voucher): the type's money group decides.
+    const money = type.fieldGroups.find(
+      ({ key }) => key === 'cost' || key === 'price',
+    );
+    return money
+      ? (await this.groupLevels(caller, type)).get(money.key) !== 'hidden'
+      : true;
   }
 
   /** Units whose unfinished work the person coordinates: head and deputy by default (assignment.md). */

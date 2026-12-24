@@ -360,7 +360,18 @@ export const processRoutes: AppApiRouteContribution<Application> =
                 title: part.title,
               })),
               parameterCount: Object.keys(type.processModel.parameters).length,
-              flow: flow ?? null,
+              flow: flow
+                ? {
+                    ...flow,
+                    summary: {
+                      ...flow.summary,
+                      // The page says the field by its name, never its code.
+                      fieldTitle: flow.summary.field
+                        ? (type.fields[flow.summary.field]?.title ?? null)
+                        : null,
+                    },
+                  }
+                : null,
             };
           }),
         });

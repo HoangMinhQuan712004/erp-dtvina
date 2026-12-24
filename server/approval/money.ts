@@ -11,6 +11,8 @@ export const MONEY_FIELD_NAMES = [
   'grandTotal',
   'total',
   'netTotal',
+  // A payment voucher: what was paid, in the company's currency. Last, so an invoice still says its grand total.
+  'basePaidAmount',
 ] as const;
 
 export function moneyFieldOf(type: DocumentType): string | null {

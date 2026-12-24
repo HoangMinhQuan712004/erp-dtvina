@@ -13,7 +13,7 @@ import {
 } from '#components/approval/road-model';
 import { afterWords } from './after-words.js';
 import { RoadStrip } from '#components/approval/road-view';
-import { formatAmount, formatMoney, isMoneyField } from '#components/approval/money';
+import { formatAmount, formatMoney, isMoneyField, moneyFieldAmong } from '#components/approval/money';
 import {
   formatValue,
   personName,
@@ -264,10 +264,8 @@ function Loaded({
   const { road } = useDocumentRoad(task.type, task.recordId, pane);
   const withRoad = pane && asksApproval(road?.rounds[0]);
 
-  const money = (task.fields ?? []).find(
-    (field) =>
-      isMoneyField(field) &&
-      Number.isFinite(Number(task.document?.[field.name])),
+  const money = moneyFieldAmong(task.fields ?? [], (name) =>
+    Number.isFinite(Number(task.document?.[name])),
   );
   const amount = money
     ? Number(task.document?.[money.name])

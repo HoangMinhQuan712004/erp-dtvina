@@ -74,23 +74,61 @@ export async function earliestDue(
   return earliest;
 }
 
+/** Where a document type keeps what it is worth in the company's currency: its table and the sum over it. */
+const WORTH: Readonly<Record<string, readonly [table: string, sum: string]>> = {
+  quotation: ['quotations', 'base_grand_total'],
+  salesOrder: ['sales_orders', 'base_grand_total'],
+  deliveryNote: ['delivery_notes', 'base_grand_total'],
+  salesInvoice: ['sales_invoices', 'base_grand_total'],
+  supplierQuotation: ['supplier_quotations', 'base_grand_total'],
+  purchaseOrder: ['purchase_orders', 'base_grand_total'],
+  purchaseReceipt: ['purchase_receipts', 'base_grand_total'],
+  purchaseInvoice: ['purchase_invoices', 'base_grand_total'],
+  paymentEntry: ['payment_entries', 'base_paid_amount'],
+  paymentRequest: ['payment_requests', 'grand_total'],
+  journalEntry: ['journal_entries', 'total_debit'],
+  dunning: ['dunnings', 'grand_total * COALESCE(conversion_rate, 1)'],
+  bankGuarantee: ['bank_guarantees', 'amount'],
+  landedCostVoucher: ['landed_cost_vouchers', 'total_charges'],
+  stockEntry: ['stock_entries', 'total_amount'],
+  manufactureTransfer: ['manufacture_transfers', 'total_amount'],
+  manufactureConsumption: ['manufacture_consumptions', 'total_amount'],
+  manufactureEntry: ['manufacture_entries', 'total_amount'],
+  asset: ['assets', 'purchase_amount'],
+  assetRepair: ['asset_repairs', 'total_repair_cost'],
+  assetValueAdjustment: ['asset_value_adjustments', 'ABS(difference_amount)'],
+  assetCapitalization: ['asset_capitalizations', 'total_value'],
+};
+
+/** Whether documents of a type are worth money (a material request or a work order is not). */
+export const hasWorth = (type: string): boolean => Object.hasOwn(WORTH, type);
+
 /**
- * What documents are worth in the company's currency, whatever their state: an invoice's grand total and a payment's paid
- * amount, each in the base (company) currency the document keeps. For "chờ bạn duyệt", the documents sent back and the work
- * given to a person, which are not about what is still owed.
+ * What documents are worth in the company's currency, whatever their state. For "chờ bạn duyệt", the documents sent back
+ * and the work given to a person, which are not about what is still owed. Undefined when it cannot be said: a payment
+ * request keeps no exchange rate, so one in a foreign currency cannot be added.
  */
 export async function companyTotal(
   knex: Knex,
-  type: HomeAmountType,
+  type: string,
   ids: readonly string[],
-): Promise<number> {
-  const column =
-    type === 'paymentEntry' ? 'base_paid_amount' : 'base_grand_total';
+  currency: string,
+): Promise<number | undefined> {
+  const [table, worth] = WORTH[type];
   let total = 0;
   for (let at = 0; at < ids.length; at += CHUNK) {
-    const [row] = (await knex(TABLES[type])
-      .sum({ total: column })
-      .whereIn('id', ids.slice(at, at + CHUNK))) as { total?: unknown }[];
+    const chunk = ids.slice(at, at + CHUNK);
+    if (type === 'paymentRequest') {
+      const [foreign] = (await knex(table)
+        .select('id')
+        .whereIn('id', chunk)
+        .whereNot('currency', currency)
+        .limit(1)) as unknown[];
+      if (foreign) return undefined;
+    }
+    const [row] = (await knex(table)
+      .select(knex.raw(`SUM(${worth}) as total`))
+      .whereIn('id', chunk)) as { total?: unknown }[];
     total += Number(row?.total ?? 0);
   }
   return money(total);

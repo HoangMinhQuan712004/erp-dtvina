@@ -7,7 +7,7 @@ import type {
 } from '../documents/service.js';
 import { DocumentError } from '../documents/values.js';
 import { companyToday } from './company-today.js';
-import { companyTotal, type HomeAmountType } from './home-amounts.js';
+import { companyTotal, hasWorth } from './home-amounts.js';
 import { money } from './reports/shared.js';
 
 /**
@@ -138,12 +138,6 @@ export interface QueueDeps {
   readonly today: string;
 }
 
-const TOTAL_TYPES: readonly string[] = [
-  'salesInvoice',
-  'purchaseInvoice',
-  'paymentEntry',
-];
-
 /** A figure that spans modules: how many of it each module holds. */
 export interface Spread {
   readonly count: number;
@@ -181,9 +175,9 @@ async function may(deps: QueueDeps, type: string): Promise<boolean> {
 }
 
 /**
- * The total in the company's currency of documents of the three money types; undefined for any other type, and a type
- * whose money the person may not see is left out of the sum. `asApprover`: somebody asked to approve a document sees
- * its amount whatever their price rights.
+ * The total in the company's currency of the documents that are worth money, of every type; a type whose money the person
+ * may not see is left out of the sum, and there is no total when one of them cannot be added up. `asApprover`: somebody
+ * asked to approve a document sees its amount whatever their price rights.
  */
 async function totalOf(
   deps: QueueDeps,
@@ -193,11 +187,13 @@ async function totalOf(
   let total = 0;
   let any = false;
   for (const [type, ids] of amounts) {
-    if (!TOTAL_TYPES.includes(type)) continue;
+    if (!hasWorth(type)) continue;
     if (!asApprover && !(await deps.documents.seesTotal(deps.caller, type)))
       continue;
+    const worth = await companyTotal(deps.knex, type, ids, deps.currency);
+    if (worth === undefined) return undefined;
     any = true;
-    total += await companyTotal(deps.knex, type as HomeAmountType, ids);
+    total += worth;
   }
   return any ? money(total) : undefined;
 }
@@ -476,7 +472,6 @@ export async function approvalFigure(
       { submitter_id: string; since: unknown }[]
     >,
     pending()
-      .whereIn('t.type', TOTAL_TYPES)
       .select('t.type', 't.record_id')
       .limit(CAP) as Promise<{ type: string; record_id: string }[]>,
   ]);

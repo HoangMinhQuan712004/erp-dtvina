@@ -105,6 +105,7 @@ import { useProposalOnPage } from './proposal.js';
 import { TryPanel } from './try-panel.js';
 import { EMPTY_TRY, pathOf, type TryState } from './try-model.js';
 import { useDescribe } from './use-describe.js';
+import { fieldLabel } from '#components/approval/field-label';
 
 /**
  * The flow of one document type (docs/design/luong-duyet-dag.md, 5; mock-v2): the diagram, the panel of the node
@@ -309,7 +310,7 @@ function Editor({
   const fieldTitle = useCallback(
     (name: string): string => {
       const field = env.fields.find((item) => item.name === name);
-      return field ? t(field.title, { defaultValue: name }) : name;
+      return field ? fieldLabel(field, t) : name;
     },
     [env.fields, t],
   );

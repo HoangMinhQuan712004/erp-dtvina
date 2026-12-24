@@ -14,6 +14,7 @@ import { approverShort } from '../approver-model.js';
 import type { FlowField } from '../flow-model.js';
 import type { FlowNames, FlowSource } from '../flow-model.js';
 import type { RoleHolders } from './data.js';
+import { fieldLabel } from '#components/approval/field-label';
 
 const text = (value: unknown): string =>
   typeof value === 'string' ? value : '';
@@ -31,7 +32,7 @@ export function useDescribe(
   const fieldTitle = useCallback(
     (name: string): string => {
       const field = fields.find((item) => item.name === name);
-      return field ? t(field.title, { defaultValue: name }) : name;
+      return field ? fieldLabel(field, t) : name;
     },
     [fields, t],
   );
@@ -148,6 +149,8 @@ export function useDescribe(
         cancelled: t('luongDuyet.cancelled'),
         add: t('luongDuyet.add.title'),
         off: t('luongDuyet.branch.off'),
+        noApproval: t('luongDuyet.branch.noApproval'),
+        noStep: t('luongDuyet.branch.noStep'),
       },
     }),
     [fields, t, names, rejectLine, fieldTitle, number, scopeOf],

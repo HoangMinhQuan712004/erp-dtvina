@@ -69,7 +69,6 @@ function amountOf(
     label: fieldLabel(
       {
         name: detail.amount.field,
-        type: 'decimal',
         title: detail.amount.title,
       },
       t,

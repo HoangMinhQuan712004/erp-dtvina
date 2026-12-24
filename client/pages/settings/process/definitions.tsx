@@ -21,6 +21,7 @@ import { SettingsError } from '../shared.js';
 import { typeLook } from './design-icons.js';
 import { PROCESS_TONE } from './data.js';
 import { useFlowRows, type FlowRow } from './flow/data.js';
+import { fieldLabel } from '#components/approval/field-label';
 
 /**
  * Tab "Luồng duyệt" (docs/design/luong-duyet-dag.md, 5.1; mock-v2 01 to 03): every document type in one table grouped by
@@ -74,7 +75,13 @@ export default function ProcessDefinitionsPage(): ReactElement {
     if (flow.summary.kind === 'branched')
       return t('luongDuyet.list.branched', {
         field: flow.summary.field
-          ? t(`${flow.summary.field}`, { defaultValue: flow.summary.field })
+          ? fieldLabel(
+              {
+                name: flow.summary.field,
+                title: flow.summary.fieldTitle ?? flow.summary.field,
+              },
+              t,
+            )
           : t('luongDuyet.list.conditionWord'),
         n: flow.summary.branches,
       });

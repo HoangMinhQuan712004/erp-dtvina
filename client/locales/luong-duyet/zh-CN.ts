@@ -223,6 +223,8 @@ const luongDuyet = {
   branch: {
     number: '分支 {{n}}',
     otherwise: '其余情况',
+    noApproval: '无需审批',
+    noStep: '无额外审批步骤',
     otherwiseHint: '接收上面分支都不适用的单据。',
     off: '已关闭',
     active: '启用此分支',

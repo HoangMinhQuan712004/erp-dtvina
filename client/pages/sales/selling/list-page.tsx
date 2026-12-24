@@ -460,16 +460,16 @@ function SellingListPage({ kind }: { readonly kind: Kind }): ReactElement {
               </span>
               <span className='relative z-10'>{card.actions}</span>
             </div>
-            <div className='flex flex-wrap justify-between gap-x-3 pr-2'>
-              <span className='min-w-0 break-words'>{customerName(context, record)}</span>
+            <div className='flex items-start justify-between gap-x-3 pr-2'>
+              <span className='min-w-0 flex-1 break-words'>{customerName(context, record)}</span>
               {kind === 'delivery' ? (
                 record.netTotal !== undefined ? (
-                  <span className='font-medium tabular-nums'>
+                  <span className='shrink-0 font-medium whitespace-nowrap tabular-nums'>
                     {formatAmount(textOf(record.netTotal), i18n.language)}
                   </span>
                 ) : null
               ) : record.grandTotal !== undefined ? (
-                <span className='font-medium tabular-nums'>{total(record)}</span>
+                <span className='shrink-0 font-medium whitespace-nowrap tabular-nums'>{total(record)}</span>
               ) : null}
             </div>
             <div

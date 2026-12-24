@@ -5,7 +5,7 @@ import type { DocumentFieldInfo } from './model.js';
  * show raw: the field's common names read in words, anything else as its name spaced out ("deliveryDate" as "Delivery date").
  */
 export function fieldLabel(
-  field: DocumentFieldInfo,
+  field: Pick<DocumentFieldInfo, 'name' | 'title'>,
   t: (key: string, options?: Record<string, unknown>) => string,
 ): string {
   const label = t(field.title, { defaultValue: '' });

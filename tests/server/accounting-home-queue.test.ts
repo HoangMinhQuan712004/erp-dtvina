@@ -316,7 +316,8 @@ test('three profiles see their own keys and only the records in their scope', as
     dueToday: 1,
     overdue: 0,
   });
-  expect(keeperAssigned.amount).toBeGreaterThan(0);
+  // The keeper's roles do not show the selling price, so the work is counted without its money.
+  expect(keeperAssigned).not.toHaveProperty('amount');
   const chiefAssigned = (
     await data<Row>(chief, '/accounting/homeSummary?detail=true')
   ).assigned;

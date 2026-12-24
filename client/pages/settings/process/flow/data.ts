@@ -34,6 +34,7 @@ export interface FlowRow {
       readonly kind: 'none' | 'chain' | 'branched';
       readonly titles: readonly string[];
       readonly field: string | null;
+      readonly fieldTitle?: string | null;
       readonly branches: number;
     };
     readonly issues: { readonly errors: number; readonly warnings: number };

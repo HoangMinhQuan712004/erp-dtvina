@@ -22,7 +22,7 @@ import { Button } from '#components/ui/button';
 import { cx } from './cx.js';
 
 import type { Describe } from './canvas.js';
-import { issuesAt } from './model.js';
+import { emptyBranch, issuesAt } from './model.js';
 
 /**
  * The flow on a phone (docs/design/luong-duyet-dag.md, 5.2, "Điện thoại"): a vertical list in the order the steps run.
@@ -210,6 +210,16 @@ export function PhoneList({
                   </button>
                 )}
                 <div className='grid gap-2 border-s border-border ps-3'>
+                  {node.kind === 'condition' &&
+                  !run?.dimBranches.has(`${node.id}:${branch.key}`) &&
+                  emptyBranch(graph, node, branch) ? (
+                    <span
+                      data-empty-branch=''
+                      className='justify-self-center rounded-md border border-dashed px-2.5 py-1 text-12 text-muted-foreground'
+                    >
+                      {describe.words[emptyBranch(graph, node, branch)!]}
+                    </span>
+                  ) : null}
                   {sequence(branch.next, node.join, {
                     from: node.id,
                     branch: branch.key,
