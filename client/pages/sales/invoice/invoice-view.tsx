@@ -6,6 +6,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { Banknote, ClipboardList, Receipt, Truck } from 'lucide-react';
 import type { ReactElement } from 'react';
 
+import { documentDiscount } from '#components/short-form/document-discount';
 import { DocLines, type DocLineColumn } from '#components/document-form';
 import type { RecordPageContextValue } from '#components/record-page/context';
 import { RecordPeopleGroup } from '#components/record-page/record-people';
@@ -187,6 +188,14 @@ export function InvoiceViewMain({
   const prices = lines.some((line) => line.rate !== undefined);
   const grand = numberOf(record.roundedTotal || record.grandTotal);
   const net = numberOf(record.netTotal);
+  const discount = documentDiscount({
+    total: record.total,
+    netTotal: net,
+    discountAmount: record.discountAmount,
+    percent: record.additionalDiscountPercentage,
+    taxes: (record.lines as { taxes?: { includedInPrintRate?: unknown }[] })
+      ?.taxes,
+  });
   const due = numberOf(record.outstandingAmount);
   const collected = Math.max(grand - due, 0);
   const returned = record.isReturn === true;
@@ -396,7 +405,18 @@ export function InvoiceViewMain({
       {prices ? (
         <ShortTotals
           cells={[
-            { key: 'net', label: t('shortForms.view.net'), value: number(net) },
+            {
+                key: 'net',
+                label: t('shortForms.view.net'),
+                value: number(discount ? discount.goods : net),
+              },
+              discount && {
+                key: 'discount',
+                label: discount.percent
+                  ? `${t('shortForms.frame.docDiscount')} ${discount.percent.toLocaleString('vi-VN')}%`
+                  : t('shortForms.frame.docDiscount'),
+                value: number(-discount.off),
+              },
             { key: 'tax', label: t('doc.vat'), value: number(grand - net) },
             !returned &&
               !cancelled && {

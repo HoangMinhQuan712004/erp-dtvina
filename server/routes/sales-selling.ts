@@ -74,6 +74,7 @@ import {
   sendQuotation,
   type QuotationSendDeps,
 } from '../sales/quotation-send.js';
+import { accountingServiceToken } from '../accounting/service.js';
 import { deliveryLedger } from '../sales/delivery.js';
 import { deliveryContext, deliveryLots } from '../sales/delivery-context.js';
 import { setLineLoaded, setLineSerials } from '../sales/delivery-load.js';
@@ -742,7 +743,11 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
             (await deps.documents().roleScope(caller, type, 'view')) === false
           )
             throw forbidden();
-          return deliveryContext(database(), body);
+          return deliveryContext(database(), body, (role) =>
+            app.container
+              .resolve(accountingServiceToken)
+              .holdsRole(caller.userId, role),
+          );
         });
         return context.json({ data });
       },

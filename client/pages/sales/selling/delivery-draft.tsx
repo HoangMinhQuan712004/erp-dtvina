@@ -252,6 +252,8 @@ export function SerialDialog({
  * and the rest later, take the rest from another warehouse (the row splits in two), or take it all from the other warehouse.
  */
 export function ShortagePanel({
+  over,
+  onCap,
   row,
   figure,
   onLater,
@@ -259,6 +261,17 @@ export function ShortagePanel({
   onMove,
   framed = false,
 }: {
+  /** A line that takes more than its order still waits for: said first, and nothing is split until it is put right. */
+  readonly over?: {
+    readonly key: string;
+    readonly name: string;
+    readonly unit: string;
+    readonly qty: number;
+    readonly left: number;
+    /** With the over-delivery allowance. */
+    readonly max: number;
+  };
+  readonly onCap: (key: string, left: number) => void;
   /** The box for notices of a short form: the three ways out as buttons under the sentence. */
   readonly framed?: boolean;
   readonly row: ShortRow | undefined;
@@ -268,6 +281,56 @@ export function ShortagePanel({
   readonly onMove: (row: ShortRow) => void;
 }): ReactElement | null {
   const { t } = useTranslation();
+  if (over) {
+    const said = (key: string): string =>
+      t(`sales.screens.delivery.draft.over.${key}`, {
+        name: over.name,
+        unit: over.unit,
+        qty: figure(over.qty),
+        left: figure(over.left),
+        max: figure(over.max),
+      });
+    const head =
+      over.max > over.left ? `${said('head')} ${said('allow')}` : said('head');
+    const cap =
+      over.left > 0 ? (
+        <Button
+          type='button'
+          variant='outline'
+          size='sm'
+          className='min-h-8 justify-self-start pointer-coarse:min-h-11'
+          onClick={() => onCap(over.key, over.left)}
+        >
+          {said('cap')}
+        </Button>
+      ) : null;
+    if (framed)
+      return (
+        <ShortNotices
+          items={[
+            {
+              key: 'over',
+              slot: 'over-panel',
+              tone: 'danger',
+              title: head,
+              actions: cap,
+            },
+          ]}
+        />
+      );
+    return (
+      <div
+        data-slot='over-panel'
+        className='grid gap-3 rounded-lg border border-tone-rose-border bg-tone-rose-surface px-4 py-3 text-13'
+      >
+        <p className='flex items-start gap-2 font-semibold text-tone-rose-foreground'>
+          <PackageX aria-hidden className='mt-0.5 size-4 shrink-0' />
+          {head}
+        </p>
+        {cap}
+      </div>
+    );
+  }
   if (!row) return null;
   const covers = row.other && row.other.qty >= row.short;
   // "Giao cả N từ kho khác" only when that warehouse holds the whole line, not only what is missing.

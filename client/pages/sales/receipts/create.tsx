@@ -100,6 +100,8 @@ function CreateDrawer({ preset }: { readonly preset: Preset }): ReactElement {
   const navigate = useNavigate();
   const location = useLocation();
   const [params] = useSearchParams();
+  // Worked out once, when the drawer opens.
+  // eslint-disable-next-line react/hook-use-state
   const [search] = useState(() => {
     const kept = new URLSearchParams(params);
     for (const name of ['customer', 'invoice', 'order', 'refund', AMEND_PARAM])
@@ -162,6 +164,7 @@ function CreateDrawer({ preset }: { readonly preset: Preset }): ReactElement {
   }
   if (
     !preset.amend &&
+    data.fresh &&
     data.open &&
     form.customer &&
     ready !== form.customer &&

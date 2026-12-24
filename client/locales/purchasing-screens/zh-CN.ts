@@ -341,6 +341,7 @@ export const purchasingScreens = {
     full: '已齐',
     late: '逾期 {{count}} 天',
     notAwaited: '不再等待',
+    goodsBeforeDiscount: '折扣前金额',
     net: '货款',
     total: '合计',
     receive: '收货',

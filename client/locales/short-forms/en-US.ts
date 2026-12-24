@@ -868,6 +868,7 @@ export const messages = {
     taxLine: 'Tax code {{taxId}}',
     priceUp: 'up {{amount}}',
     priceDown: 'down {{amount}}',
+    docDiscount: 'Discount',
     taxWhole: '{{rate}} whole order',
     scanShort: 'Scan or type a code',
     scanHint: 'Scan or type a barcode, item code, lot',

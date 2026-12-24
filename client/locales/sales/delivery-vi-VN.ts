@@ -88,6 +88,11 @@ export const delivery = {
         serialLeft: 'Còn {{count}} sê-ri',
         serialType: 'Không quét được thì gõ sê-ri',
         scanOrType: 'Quét mã hoặc gõ sê-ri rồi Enter',
+        over: {
+          head: '{{name}}: đơn chỉ còn chờ giao {{left}} {{unit}}, dòng này ghi {{qty}} {{unit}}.',
+          allow: 'Được giao dư tối đa đến {{max}} {{unit}}.',
+          cap: 'Giao {{left}} {{unit}}',
+        },
         short: {
           cell: 'thiếu {{qty}}',
           head: '{{name}} thiếu {{short}} {{unit}} ở {{from}}. {{other}} còn {{otherQty}} {{unit}}.',

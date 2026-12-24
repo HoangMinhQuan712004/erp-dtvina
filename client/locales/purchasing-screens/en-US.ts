@@ -349,6 +349,7 @@ export const purchasingScreens = {
     full: 'Complete',
     late: '{{count}} days late',
     notAwaited: 'No longer awaited',
+    goodsBeforeDiscount: 'Goods before discount',
     net: 'Goods value',
     total: 'Total',
     receive: 'Receive goods',

@@ -859,6 +859,7 @@ export const messages = {
     taxLine: '税号 {{taxId}}',
     priceUp: '上涨 {{amount}}',
     priceDown: '下降 {{amount}}',
+    docDiscount: '整单折扣',
     taxWhole: '整单 {{rate}}',
     scanShort: '扫描或输入编码',
     scanHint: '扫描或输入条码、编码、批号',

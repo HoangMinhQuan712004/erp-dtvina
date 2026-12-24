@@ -9,6 +9,8 @@ export interface DeliveryRowContext extends RowContext {
   /** What the order line still owes, in the unit of the order line. */
   readonly remaining: number | null;
   readonly remainingUom: string | null;
+  /** The most the line may still take (allowance counted); null when this person has no limit. */
+  readonly deliverable?: number | null;
   readonly hasSerialNo: boolean;
   readonly hasBatchNo: boolean;
   readonly batchExpiry: string | null;

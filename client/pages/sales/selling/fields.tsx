@@ -1,6 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   useEffect,
+  type ComponentProps,
   useMemo,
   useRef,
   useState,
@@ -8,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 
+import { documentDiscount } from '#components/short-form/document-discount';
 import { useMediaQuery } from '#components/list-detail/layout';
 import { useSendEstimate } from '#components/approval/send-preview';
 import { cn } from 'cn';
@@ -1820,6 +1822,16 @@ export function SellingFields({
   // ---- Right column ------------------------------------------------------------------------------------------------
   const net = figures ? figures.netTotal : numberOf(values.netTotal);
   const grand = figures ? figures.grandTotal : numberOf(values.grandTotal);
+  const discount = documentDiscount({
+    total: figures ? figures.total : values.total,
+    netTotal: net,
+    discountAmount: figures ? figures.discountAmount : values.discountAmount,
+    percent: values.additionalDiscountPercentage,
+    taxes: (draft.lines.taxes ?? []).map((row) => row.values),
+  });
+  const discountLabel = discount?.percent
+    ? `${t('shortForms.frame.docDiscount')} ${figure(String(discount.percent))}%`
+    : t('shortForms.frame.docDiscount');
   const taxRows = (draft.lines.taxes ?? []).map((row, index) => ({
     key: row.key,
     name: row.values.description || t('sales.screens.tax'),
@@ -1905,6 +1917,20 @@ export function SellingFields({
     <>
       {prices ? (
         <PropertyGroup title={t('sales.screens.groups.money')}>
+          {discount ? (
+            <>
+              <FigureRow
+                name='goods'
+                label={t('sales.screens.goodsBeforeDiscount')}
+                value={money(discount.goods)}
+              />
+              <FigureRow
+                name='discount'
+                label={discountLabel}
+                value={money(-discount.off)}
+              />
+            </>
+          ) : null}
           {taxRows.length > 0 || money(net) !== money(grand) ? (
             <FigureRow
               name='net'
@@ -2194,8 +2220,44 @@ export function SellingFields({
         held.key === row.key ? change(held) : [held],
       ),
     );
+  // More than the order still waits for (lines of one order line add up): the server refuses it at "Xác nhận".
+  const over = ((): ComponentProps<typeof ShortagePanel>['over'] => {
+    if (!delivering) return undefined;
+    const taken = new Map<string, number>();
+    for (const row of items) {
+      const limit = context.get(row.key)?.deliverable;
+      const detail = row.values.soDetail;
+      if (!detail || limit === null || limit === undefined) continue;
+      const before = taken.get(detail) ?? 0;
+      const qty = numberOf(row.values.qty);
+      taken.set(detail, before + qty);
+      const owed = context.get(row.key)?.remaining ?? 0;
+      const rest = (value: number) =>
+        Math.max(Math.round((value - before) * 1e6) / 1e6, 0);
+      if (before + qty > limit + 1e-6)
+        return {
+          key: row.key,
+          name: itemName(row),
+          unit: unitName(row),
+          qty,
+          left: rest(owed),
+          max: rest(limit),
+        };
+    }
+    return undefined;
+  })();
   const shortage = (
     <ShortagePanel
+      over={over}
+      onCap={(key, left) =>
+        writeRows(
+          rowsNow().map((held) =>
+            held.key === key
+              ? { ...held, values: { ...held.values, qty: String(left) } }
+              : held,
+          ),
+        )
+      }
       row={shortRows[0]}
       figure={figure}
       // Deliver what is here now; the rest stays on the order for a later note.
@@ -2847,7 +2909,12 @@ export function SellingFields({
                 {
                   key: 'net',
                   label: t('sales.screens.net'),
-                  value: plainMoney(net),
+                  value: plainMoney(discount ? discount.goods : net),
+                },
+                discount && {
+                  key: 'discount',
+                  label: discountLabel,
+                  value: plainMoney(-discount.off),
                 },
                 {
                   key: 'tax',

@@ -4,6 +4,7 @@ import type { Knex } from 'knex';
 import { companyToday } from '../accounting/company-today.js';
 import { numberOf } from '../accounting/posting-math.js';
 import { dateText } from '../accounting/records.js';
+import { readSettingsGroup } from '../settings/erp-settings.js';
 import { entryContext, type ContextView } from '../stock/voucher-figures.js';
 
 /** One row of a delivery note draft as the screen asks about it. `qty` is in the stock unit. */
@@ -22,6 +23,8 @@ export interface DeliveryContextView extends ContextView {
   readonly remaining: number | null;
   /** The unit of the order line, for the same figure. */
   readonly remainingUom: string | null;
+  /** The most the note may still take of that line (the over-delivery allowance counted); null: no limit for this person. */
+  readonly deliverable: number | null;
   readonly hasSerialNo: boolean;
   readonly hasBatchNo: boolean;
   /** The expiry day (yyyy-mm-dd) of the lot the row names. */
@@ -39,6 +42,8 @@ export async function deliveryContext(
     readonly lines: readonly DeliveryContextLine[];
     readonly excludeId?: string | null;
   },
+  /** Whoever holds the over-delivery role of the selling settings has no limit (`server/sales/delivery.ts`). */
+  holdsRole?: (role: string) => Promise<boolean>,
 ): Promise<{ readonly lines: readonly DeliveryContextView[] }> {
   if (!input.lines.length) return { lines: [] };
   const knex = await connection.client<Knex>();
@@ -57,7 +62,10 @@ export async function deliveryContext(
         .filter((id): id is string => !!id),
     ),
   ];
-  const owed = new Map<string, { remaining: number; uom: string | null }>();
+  const owed = new Map<
+    string,
+    { remaining: number; deliverable: number; uom: string | null }
+  >();
   if (details.length) {
     const rows: {
       id: string;
@@ -67,9 +75,16 @@ export async function deliveryContext(
     }[] = await knex('sales_order_items')
       .whereIn('id', details)
       .select('id', 'qty', 'delivered_qty', 'uom');
+    const allowance = numberOf(
+      (await readSettingsGroup(connection, 'selling')).overDeliveryAllowance,
+    );
     for (const row of rows)
       owed.set(String(row.id), {
         remaining: Math.max(numberOf(row.qty) - numberOf(row.delivered_qty), 0),
+        deliverable: Math.max(
+          numberOf(row.qty) * (1 + allowance / 100) - numberOf(row.delivered_qty),
+          0,
+        ),
         uom: row.uom ?? null,
       });
   }
@@ -98,6 +113,10 @@ export async function deliveryContext(
           : null,
       );
   }
+  const role = String(
+    (await readSettingsGroup(connection, 'selling')).overDeliveryRole ?? '',
+  );
+  const exempt = role && holdsRole ? await holdsRole(role) : false;
   const on = (value: unknown): boolean => value === true || value === 1;
   return {
     lines: stock.lines.map((view, index) => {
@@ -109,6 +128,7 @@ export async function deliveryContext(
         ...view,
         remaining: left?.remaining ?? null,
         remainingUom: left?.uom ?? null,
+        deliverable: exempt ? null : (left?.deliverable ?? null),
         hasSerialNo: on(flag?.has_serial_no),
         hasBatchNo: on(flag?.has_batch_no),
         batchExpiry: line?.batchNo

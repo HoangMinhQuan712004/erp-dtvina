@@ -240,7 +240,9 @@ export function OwedParties<Raw>({
       : []),
   ];
   const renderCard = useCallback(
-    (row: Row<PartyRow>): ReactNode => {
+    (row: Row<PartyRow>, slots: { readonly actions: unknown }): ReactNode => {
+      // The framed list's empty last column only carries the column settings: read, so the card keeps no room for it.
+      void slots.actions;
       const one = row.original;
       const money = (value: number): string =>
         one.currency === companyCurrency || !value

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import type { ReactElement } from 'react';
 
+import { documentDiscount } from '#components/short-form/document-discount';
 import { DocLines, type DocLineColumn } from '#components/document-form';
 import type { RecordPageContextValue } from '#components/record-page/context';
 import {
@@ -357,6 +358,14 @@ export function PurchaseViewMain({
     );
   const grand = numberOf(record.roundedTotal || record.grandTotal);
   const net = numberOf(record.netTotal);
+  const discount = documentDiscount({
+    total: record.total,
+    netTotal: net,
+    discountAmount: record.discountAmount,
+    percent: record.additionalDiscountPercentage,
+    taxes: (record.lines as { taxes?: { includedInPrintRate?: unknown }[] })
+      ?.taxes,
+  });
   const due = numberOf(record.outstandingAmount);
   const paid = Math.max(grand - due, 0);
   // A cancelled invoice owes nothing and nothing was paid on it: its total stands alone.
@@ -849,7 +858,18 @@ export function PurchaseViewMain({
       {prices && kind !== 'receipt' ? (
         <ShortTotals
           cells={[
-            { key: 'net', label: t('shortForms.view.net'), value: number(net) },
+            {
+                key: 'net',
+                label: t('shortForms.view.net'),
+                value: number(discount ? discount.goods : net),
+              },
+              discount && {
+                key: 'discount',
+                label: discount.percent
+                  ? `${t('shortForms.frame.docDiscount')} ${discount.percent.toLocaleString('vi-VN')}%`
+                  : t('shortForms.frame.docDiscount'),
+                value: number(-discount.off),
+              },
             {
               key: 'tax',
               label:

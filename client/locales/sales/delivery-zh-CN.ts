@@ -88,6 +88,11 @@ export const delivery = {
         serialLeft: '还差 {{count}} 个',
         serialType: '扫不出来就手输序列号',
         scanOrType: '扫码或输入序列号后按回车',
+        over: {
+          head: '{{name}}：订单仅剩 {{left}} {{unit}} 待发货，本行填了 {{qty}} {{unit}}。',
+          allow: '最多可超发至 {{max}} {{unit}}。',
+          cap: '发货 {{left}} {{unit}}',
+        },
         short: {
           cell: '缺 {{qty}}',
           head: '{{name}} 在 {{from}} 缺 {{short}} {{unit}}。{{other}} 有 {{otherQty}} {{unit}}。',

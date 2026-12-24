@@ -88,6 +88,11 @@ export const delivery = {
         serialLeft: '{{count}} serials left',
         serialType: 'Type a serial that will not scan',
         scanOrType: 'Scan a code or type a serial, then Enter',
+        over: {
+          head: '{{name}}: the order waits for only {{left}} {{unit}}, this line says {{qty}} {{unit}}.',
+          allow: 'Over-delivery is allowed up to {{max}} {{unit}}.',
+          cap: 'Deliver {{left}} {{unit}}',
+        },
         short: {
           cell: 'short {{qty}}',
           head: '{{name}} is short by {{short}} {{unit}} in {{from}}. {{other}} holds {{otherQty}} {{unit}}.',
