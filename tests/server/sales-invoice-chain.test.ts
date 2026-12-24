@@ -13,7 +13,7 @@ import {
   writeSalesInvoiced,
 } from '../../server/sales/invoice-progress.js';
 import { createStandaloneServer } from '../../server/standalone.js';
-import { connectionOf, rowOf, type Row } from './accounting-fx-world.js';
+import { connectionOf, create, rowOf, type Row } from './accounting-fx-world.js';
 import { approve, buildWorld, type World } from './purchasing-cases.js';
 import {
   cancel,
@@ -271,4 +271,47 @@ test('the credit limit is asked only of an invoice with a free line (sales_invoi
   expect(
     await creditLimitApplies(connection, customer, [{ salesOrder: 'a' }, {}]),
   ).toBe(true);
+});
+
+test('a price per box that does not divide by its pieces still makes an invoice', async ({
+  app,
+  testApp,
+}) => {
+  const w = await worldOf(app, testApp);
+  const customer = await customerOf(w);
+  const mark = Math.random().toString(36).slice(2, 8);
+  const box = await create(w.admin, 'uom', { name: `Box ${mark}` });
+  const item = await create(
+    w.admin,
+    'item',
+    { name: `Tin ${mark}`, uom: w.uom, itemGroup: w.itemGroup },
+    { lines: { uoms: [{ values: { uom: box, conversionFactor: 18 } }] } },
+  );
+  const invoice = await create(
+    w.admin,
+    'salesInvoice',
+    { customer, postingDate: today, dueDate: today },
+    {
+      lines: {
+        items: [
+          {
+            values: {
+              itemCode: item,
+              qty: 1,
+              uom: box,
+              conversionFactor: 18,
+              rate: 960_000,
+            },
+          },
+        ],
+        taxes: [],
+      },
+    },
+  );
+  const [line] = await connectionOf(app)
+    .query.selectFrom('salesInvoiceItems')
+    .select(['stockUomRate'])
+    .where('documentId', '=', invoice)
+    .execute<Row>();
+  expect(Number(line.stockUomRate)).toBeCloseTo(960_000 / 18, 8);
 });

@@ -179,10 +179,9 @@ test('the routes of the order ask for a session (401) and for the right (403)', 
     expect([path, reply.status]).not.toEqual([path, 200]);
     expect([403, 404]).toContain(reply.status);
   }
-  // The home answers anyone signed in, with the figures of what the person may see (nothing for a member).
+  // The home is for whoever works in Bán hàng: a member who views none of its records is refused.
   expect((await anonymous(testApp, '/sales/home')).status).toBe(401);
-  const home = await call(one, '/sales/home');
-  expect(home.status).toBe(200);
+  expect((await call(one, '/sales/home')).status).toBe(403);
   expect((await call(w.admin, '/sales/home')).status).toBe(200);
   expect((await call(w.admin, '/sales/settingsFigures')).status).toBe(200);
 });

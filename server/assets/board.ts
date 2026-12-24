@@ -83,7 +83,7 @@ const unlessDenied = async <T>(
 
 async function namesOf(
   connection: DatabaseConnection,
-  table: 'locations' | 'users' | 'assetCategories',
+  table: 'locations' | 'user' | 'assetCategories',
   ids: readonly string[],
 ): Promise<Map<string, string>> {
   const wanted = [...new Set(ids.filter(Boolean))];
@@ -277,7 +277,7 @@ export async function assetsBoard(
       ),
     ),
   ]);
-  const people = await namesOf(connection, 'users', [
+  const people = await namesOf(connection, 'user', [
     ...top.flatMap(([, held]) => [...held.keys()]),
     ...drawn.map((row) => text(row.custodian)),
     ...moves.flatMap((move) =>

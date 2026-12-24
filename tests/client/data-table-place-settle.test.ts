@@ -3,7 +3,7 @@
 // then keeps the narrower width so the loop ends.
 import { describe, expect, it } from 'vitest';
 
-import { settlePlace } from '../../client/components/data-table/data-table.js';
+import { settlePlace } from '../../client/components/data-table/table-place.js';
 
 describe('settlePlace', () => {
   it('follows a real change at once and ignores a change of one pixel', () => {

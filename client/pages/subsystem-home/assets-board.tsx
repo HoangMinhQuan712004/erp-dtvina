@@ -41,7 +41,6 @@ import { useListData } from '#hooks/use-list-data';
 import { dayText } from '#lib/day-text';
 
 import { useDocumentCan } from '../../routing/document-view-access.js';
-import { SubsystemHomePage } from './home.js';
 
 type Step = 'places' | 'drafts' | 'movements';
 
@@ -131,7 +130,27 @@ export function AssetsBoard(): ReactElement {
   );
   const canAdd = useDocumentCan('asset', 'create').can;
   const board = read.data?.data;
-  if (!board && read.error) return <SubsystemHomePage />;
+  if (!board && read.error)
+    return (
+      <div className='module-board' data-module='assets'>
+        <div className='mb-inner'>
+          <div
+            role='alert'
+            className='flex flex-wrap items-center gap-2 text-sm text-muted-foreground'
+          >
+            {t('accountingReports.home.failed')}
+            <Button
+              type='button'
+              variant='outline'
+              className='pointer-coarse:min-h-11'
+              onClick={read.reload}
+            >
+              {t('accountingReports.states.retry')}
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
   const open: Step = board?.open ?? 'places';
   const pick = (step: Step): void =>
     setParams(

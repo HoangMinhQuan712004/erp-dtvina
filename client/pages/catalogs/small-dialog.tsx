@@ -236,6 +236,8 @@ export function SmallDialog({
       open
       onClose={onClose}
       size='sm'
+      // Opened from a picker's form, which is drawn at 87.5% on a low window (styles.css, `laptop-zoom`).
+      className={once ? 'laptop-zoom' : undefined}
       dirty={changed > 0}
       busy={busy}
       header={

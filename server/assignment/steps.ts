@@ -357,11 +357,13 @@ export const WORK_STEPS: readonly WorkStepDeclaration[] = [
           .filter((row) => !flag(heads.get(String(row.documentId))?.isReturn))
           .map((row) => {
             const factor = numberOf(row.conversionFactor) || 1;
-            const left =
+            const left = roundTo(
               countedAfterReturns(
                 countedQty(row) * factor,
                 returnedOf(returned, String(row.id)),
-              ) / factor;
+              ) / factor,
+              9,
+            );
             return tagged(
               row,
               line(row, left, numberOf(row.invoicedQty), row.uomId ?? row.uom),

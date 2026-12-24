@@ -208,6 +208,7 @@ async function transferStep(
         ),
         qty: line ? numberOf(line.qty) : null,
         uom: text(uoms.get(String(line?.uom))?.name),
+        factor: numberOf(line?.conversionFactor) || 1,
         note: owners.get(String(record.ownerId)) ?? '',
         to: `/stock/entries/${id}`,
         action: moving
@@ -510,7 +511,7 @@ export async function storeStart(
 
 /**
  * A goods-out row says whether the store has it (mock `tq-cuoi-dien-thoai-kho`): what is on hand of the first item over the
- * stores the person may see. Only a line in the item's own unit is compared, the row carries no conversion factor.
+ * stores the person may see, in the row's unit. A row in another unit with no factor is left without the answer.
  */
 export async function withStoreHas(
   connection: DatabaseConnection,
@@ -546,7 +547,9 @@ export async function withStoreHas(
     if (row.step !== step || !row.item || !wanted.includes(row.item.id))
       return row;
     const unit = items.find((item) => String(item.id) === row.item!.id)?.uom;
-    if (text(uoms.get(String(unit))?.name) !== row.uom) return row;
+    const factor =
+      text(uoms.get(String(unit))?.name) === row.uom ? 1 : row.factor;
+    if (!factor) return row;
     const have = bins
       .filter(
         (bin) =>
@@ -554,6 +557,6 @@ export async function withStoreHas(
           (!reach.warehouses || reach.warehouses.has(String(bin.warehouse))),
       )
       .reduce((sum, bin) => sum + numberOf(bin.actualQty), 0);
-    return { ...row, have: roundTo(have, 3) };
+    return { ...row, have: roundTo(have / factor, 3) };
   });
 }

@@ -276,7 +276,7 @@ describe('a resizable drawer', () => {
       }),
     );
     fireEvent.doubleClick(handle());
-    // The default is no setting, and 
+    // The default is no setting, and
   });
 
   it('has no edge to drag on a phone', async () => {
@@ -328,6 +328,15 @@ describe("a record's drawer", () => {
     expect(panel).not.toHaveAttribute('data-expanded');
     expect(panel.style.left).toBe('');
     expect(handle()).toBeInTheDocument();
+  });
+
+  it('never narrows a drawer that is wider than the room beside the sidebar', async () => {
+    DEFAULT = 1280;
+    setViewport(1300);
+    const { user, panel } = await openDrawer('Open record', 'Record body');
+    await user.click(screen.getByRole('button', { name: enUS.drawer.expand }));
+    // It stood at 1172px (the window less 128px), so its left edge stays at 128px, not at the sidebar's 280px.
+    expect(panel.style.left).toBe('128px');
   });
 
   it('has no full-page button on a phone', async () => {

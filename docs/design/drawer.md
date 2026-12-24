@@ -183,8 +183,10 @@ Chỗ lệch và việc còn lại:
 - Lớp mờ: quy tắc chung trong `client/styles.css` đặt `backdrop-filter: blur(4px)` cho mọi lớp phủ và thắng mọi class,
   nên lần sửa đầu bằng class không có tác dụng. Nay lớp phủ của ngăn mang `data-presentation="drawer"` và có quy tắc riêng
   `backdrop-filter: none` (đo trên site: `none`).
-- Hết cỡ (làm lại 2026-11-24 theo chủ dự án): ngăn vẫn modal, có lớp mờ, cao hết cửa sổ; chỉ mép trái đặt bằng mép trái
-  của vùng nội dung (`[data-slot="app-content"]`, tức mép phải thanh bên đang hiện), mép phải giữ ở cạnh cửa sổ. Cách
+- Hết cỡ (làm lại 2026-11-24 theo chủ dự án): ngăn vẫn modal, có lớp mờ, cao hết cửa sổ; chỉ mép trái đặt bằng mép phải
+  của thanh phân hệ (`[data-slot="app-rail"]`, phủ cả cột phân hệ; khung không có thanh này thì dùng mép trái vùng nội
+  dung), và không bao giờ nằm bên phải vị trí đang đứng, nên mở rộng không làm ngăn hẹp đi (24/12; trước đó dừng ở mép
+  phải thanh bên). Mép phải giữ ở cạnh cửa sổ. Cách
   2026-11-22 (ngăn phủ đúng vùng nội dung dưới thanh trên, không lớp mờ, không modal) đã bỏ. Ảnh ở
   `storage/ui-workflow/fixes-1124/drawer-expand/`.
 - Nút phóng và mép kéo, đo trên site (Loại thông báo và hồ sơ người dùng): ở 1440 và 1024 nút 28px tại góc trái trên, ở

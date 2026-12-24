@@ -63,7 +63,7 @@ import {
 } from 'react';
 
 import { SortIndicator } from './column-header.js';
-import { TablePlaceContext } from './table-place.js';
+import { TablePlaceContext, settlePlace } from './table-place.js';
 import {
   ListToolbarApplied,
   ListToolbarReset,
@@ -594,26 +594,6 @@ function placeOf(wrapper: HTMLElement): number {
     '[data-slot="table-container"]',
   );
   return (box ?? wrapper).clientWidth;
-}
-
-/**
- * The place the columns share is measured after every layout, and the columns it chooses change the layout: a row that wraps
- * differently moves the page's height across the window's, the page scrollbar (or the dialog's scroll lock) comes or goes, the
- * place is 15px narrower or wider, and the columns are chosen again. At some widths that never settles: React stops it with
- * error #185 (found by the audit on the payment list, 1440 → 1024 → 1440, then the column-settings dialog opening).
- * `recent` holds the times of the latest changes: while more than four fall in 400 ms the place can only get narrower, never
- * wider again, so the loop ends on the narrower of the two states (the columns fit in both). After a quiet moment it is free.
- */
-export function settlePlace(
-  recent: number[],
-  now: number,
-  old: number,
-  next: number,
-): number {
-  if (Math.abs(old - next) <= 1) return old;
-  while (recent.length > 0 && now - (recent[0] ?? now) > 400) recent.shift();
-  recent.push(now);
-  return recent.length > 4 ? Math.min(old, next) : next;
 }
 
 export function DataTable<TData, TValue = unknown>({
@@ -2430,8 +2410,9 @@ export function DataTable<TData, TValue = unknown>({
                       .getHeaderGroups()
                       .map((headerGroup, groupIndex, all) => (
                         <TableRow key={headerGroup.id}>
-                          {headerGroup.headers.map((header) => {
+                          {headerGroup.headers.map((header, at) => {
                             const id = header.column.id;
+                            const left = headerGroup.headers[at - 1]?.column;
                             const isLeafColumn =
                               header.column.columns.length === 0;
                             // Under a two-tier head (a group of columns over others) a column without a group stands
@@ -2471,6 +2452,11 @@ export function DataTable<TData, TValue = unknown>({
                                   headRow={groupIndex}
                                   grouped={!isLeafColumn}
                                   configurable={configurable}
+                                  resizeBefore={
+                                    left !== undefined &&
+                                    left.columns.length === 0 &&
+                                    declared.includes(left.id)
+                                  }
                                   width={widthOf(id)}
                                   pinned={pinnedOf(id)}
                                   style={pinnedStyle(id)}
@@ -3244,6 +3230,7 @@ function HeaderCell<TData>({
   headRow,
   grouped,
   configurable,
+  resizeBefore,
   width,
   pinned,
   style,
@@ -3266,6 +3253,8 @@ function HeaderCell<TData>({
   /** A group of columns over others: its name centred over them, not sortable or movable. */
   readonly grouped: boolean;
   readonly configurable: boolean;
+  /** The column on the left can be resized: this cell takes the other half of that edge. */
+  readonly resizeBefore: boolean;
   readonly width: number | undefined;
   readonly pinned: Pinned | undefined;
   readonly style: CSSProperties | undefined;
@@ -3420,6 +3409,26 @@ function HeaderCell<TData>({
         >
           {overlay}
         </span>
+      ) : null}
+      {resizeBefore ? (
+        // Head cells are stacked in order, so this one covers the half of the left column's handle that sticks out of it.
+        // A press here is passed to that handle.
+        <span
+          aria-hidden
+          title={t('dataTable.columns.resize')}
+          data-slot='data-table-resize-before'
+          className='absolute inset-y-1 left-0 z-10 w-1 cursor-col-resize touch-none'
+          onPointerDown={(event) => {
+            event.stopPropagation();
+            event.preventDefault();
+            cellRef.current?.previousElementSibling
+              ?.querySelector('[data-slot=data-table-resize]')
+              ?.dispatchEvent(
+                new PointerEvent('pointerdown', event.nativeEvent),
+              );
+          }}
+          onClick={(event) => event.stopPropagation()}
+        />
       ) : null}
       {configurable ? (
         // Pointer only and hidden from assistive technology, so the header's name stays the column's name; the

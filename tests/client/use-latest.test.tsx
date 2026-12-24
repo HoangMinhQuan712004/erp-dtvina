@@ -32,9 +32,7 @@ let shown: readonly Line[] = [];
 function Form(): ReactElement {
   const [lines, setLines] = useState<readonly Line[]>([{ item: '' }]);
   const latest = useLatest(lines);
-  const [add] = useState(
-    () => () => setLines([...latest(), { item: '' }]),
-  );
+  const [add] = useState(() => () => setLines([...latest(), { item: '' }]));
   useEffect(() => {
     pick = (item) => setLines([{ item }]);
     shown = lines;

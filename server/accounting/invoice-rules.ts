@@ -1900,8 +1900,9 @@ function itemRowOf(
     baseNetRate: calc.baseNetRate,
     baseNetAmount: calc.baseNetAmount,
     distributedDiscountAmount: calc.distributedDiscountAmount,
+    // A rate per box of 18 has no exact rate per piece; a stored figure keeps 9 decimals.
     stockUomRate: calc.conversionFactor
-      ? calc.rate / calc.conversionFactor
+      ? roundTo(calc.rate / calc.conversionFactor, 9)
       : calc.rate,
     itemTaxTemplate: calc.itemTaxTemplate,
     itemTaxRate: JSON.stringify(calc.itemTaxRate),

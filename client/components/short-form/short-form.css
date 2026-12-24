@@ -1465,7 +1465,7 @@
 @container doc (max-width: 639px) {
   [data-short-table]
     [data-short-card]
-    [data-short-card-value][data-doc-cell][data-doc-cell]
+    [data-short-card-value][data-doc-cell][data-doc-cell][data-doc-cell]
     :is(input, [role='combobox'], button[aria-haspopup]) {
     height: 44px !important;
     padding-inline: 12px;

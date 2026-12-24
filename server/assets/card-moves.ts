@@ -30,7 +30,7 @@ const text = (value: unknown): string =>
 
 async function names(
   connection: DatabaseConnection,
-  table: 'locations' | 'users',
+  table: 'locations' | 'user',
   ids: readonly string[],
 ): Promise<Map<string, string>> {
   const wanted = [...new Set(ids.filter(Boolean))];
@@ -88,7 +88,7 @@ export async function cardMoves(
   );
   const people = await names(
     connection,
-    'users',
+    'user',
     lines.flatMap((line) => [text(line.fromEmployee), text(line.toEmployee)]),
   );
   return moves.map((move) => {

@@ -67,6 +67,8 @@ export interface StepRow {
   } | null;
   readonly qty: number | null;
   readonly uom: string | null;
+  /** Stock units in one `uom` of the row's line. */
+  readonly factor?: number;
   readonly amount?: number;
   readonly total?: number;
   readonly paid?: number;
@@ -294,6 +296,9 @@ async function rowsOf(
       uom: line
         ? ((uoms.get(String(line.uom))?.name as string | undefined) ?? null)
         : null,
+      ...(Number(line?.conversionFactor) > 0
+        ? { factor: Number(line?.conversionFactor) }
+        : {}),
       ...(amount === undefined || amount === null
         ? {}
         : { amount: Number(amount) }),

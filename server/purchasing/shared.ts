@@ -3,7 +3,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 import { readCompany } from '../accounting/company.js';
 import type { AuditService } from '../audit/service.js';
 import { getExchangeRate } from '../accounting/fx.js';
-import { numberOf } from '../accounting/posting-math.js';
+import { numberOf, roundTo } from '../accounting/posting-math.js';
 import { dateText, flag, text } from '../accounting/records.js';
 import type { DocumentCaller } from '../documents/service.js';
 import { DocumentError } from '../documents/values.js';
@@ -222,7 +222,9 @@ export async function lastBaseRate(
     .executeTakeFirst<Row>();
   if (!row) return null;
   const rate = numberOf(row.baseRate);
-  return rate > 0 ? rate / (numberOf(row.conversionFactor) || 1) : null;
+  return rate > 0
+    ? roundTo(rate / (numberOf(row.conversionFactor) || 1), 9)
+    : null;
 }
 
 /** {@link lastBaseRate} of many items in one read, by item; an item never received is left out. */
@@ -256,7 +258,8 @@ export async function lastBaseRates(
     if (seen.has(item)) continue;
     seen.add(item);
     const rate = numberOf(row.baseRate);
-    if (rate > 0) out.set(item, rate / (numberOf(row.conversionFactor) || 1));
+    if (rate > 0)
+      out.set(item, roundTo(rate / (numberOf(row.conversionFactor) || 1), 9));
   }
   return out;
 }

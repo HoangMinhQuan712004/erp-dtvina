@@ -1,7 +1,8 @@
 import databaseExplorer from '../../pages/settings/database-explorer/zh-CN.js';
 import settings from './settings-zh-CN.js';
 import type { SystemResource } from './en-US.js';
-import deviceApprovalZhCN from '#extensions/nocobase-device-approval/locales/zh-CN';
+// Relative, not `#extensions`: the server loads these words for notices, and a built app has no such imports.
+import deviceApprovalZhCN from '../../extensions/nocobase-device-approval/locales/zh-CN.js';
 
 /** The Chinese copy of what the template ships; see `./en-US.ts`. */
 const systemZhCN: SystemResource = {
