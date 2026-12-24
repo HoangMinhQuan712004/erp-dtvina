@@ -945,6 +945,12 @@ function LoadedRecordPage({
     setRefreshKey((key) => key + 1);
   }, [reloadBundle]);
   useDataChange(watch, reload);
+  // A decision or a queued step ran: views that read this document by their own path (the figures of a short view:
+  // what is still owed) and the list behind the drawer read it again too, not only the record page.
+  const changed = useCallback(() => {
+    announceDataChange({ scopes: [`documents/${type}`] });
+    reload();
+  }, [reload, type]);
 
   // Where the one foot of a saved draft is drawn.
   const [footNode, setFootNode] = useState<HTMLDivElement | null>(null);
@@ -1518,7 +1524,7 @@ function LoadedRecordPage({
           // On a phone's view screen the two buttons are the foot of the page (dv-q4).
           variant={phone ? 'foot' : 'compact'}
           direct={shortView}
-          onDecided={reload}
+          onDecided={changed}
         />
       );
   else if (saveInHeader && editable && dirty && onSave)
@@ -2459,7 +2465,7 @@ function LoadedRecordPage({
                                   <SubmissionQueueBanner
                                     type={type}
                                     recordId={recordId}
-                                    onEnded={reload}
+                                    onEnded={changed}
                                   />
                                 </div>
                               ) : null}
@@ -2484,7 +2490,7 @@ function LoadedRecordPage({
                                   key={taskDetail.taskId}
                                   task={taskDetail}
                                   sticky
-                                  onDecided={reload}
+                                  onDecided={changed}
                                 />
                               ) : null}
                               {road && activeTab === tabs[0]?.value ? (

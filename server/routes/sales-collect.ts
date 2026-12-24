@@ -42,6 +42,7 @@ import {
   type OpenOrder,
   type OpenReturn,
 } from '../sales/collect.js';
+import { paidThrough, pendingOn, stillFree } from '../purchasing/pay.js';
 import { receivableBucket } from '../sales/receivables.js';
 import { refuseReceipt } from '../sales/receipt-errors.js';
 import {
@@ -252,6 +253,22 @@ export const salesCollectRoutes: AppApiRouteContribution<Application> =
         });
     }
 
+    async function withPending(
+      customer: string,
+      invoices: readonly OpenInvoice[],
+    ): Promise<OpenInvoice[]> {
+      const pending = await pendingOn(
+        connection(),
+        'customer',
+        customer,
+        'receive',
+      );
+      return invoices.map((one) => ({
+        ...one,
+        pending: pending.get(one.id) ?? 0,
+      }));
+    }
+
     async function open(context: Context, customer: string) {
       const company = (await readCompany(connection())).defaultCurrency;
       const today = todayOf();
@@ -269,6 +286,7 @@ export const salesCollectRoutes: AppApiRouteContribution<Application> =
         company,
         today,
         ...found,
+        invoices: await withPending(customer, found.invoices),
         orders:
           orderScope === false
             ? ([] as OpenOrder[])
@@ -380,9 +398,11 @@ export const salesCollectRoutes: AppApiRouteContribution<Application> =
         }
         return { allocations: [...input.allocations], rest: 0 };
       }
+      // A choice fills what nothing else holds; a typed amount is the person's own and spreads over all that is owed.
+      const open = input.amount === undefined ? stillFree(invoices) : invoices;
       const picked = input.select
-        ? chosen(invoices, input.select, input.today)
-        : invoices;
+        ? chosen(open, input.select, input.today)
+        : open;
       const amount =
         input.amount ??
         picked.reduce((sum, invoice) => sum + invoice.outstanding, 0);
@@ -456,7 +476,7 @@ export const salesCollectRoutes: AppApiRouteContribution<Application> =
         await need(context, 'create');
         const { customer } = context.req.valid('query');
         const found = await open(context, customer);
-        const due = chosen(found.invoices, 'week', found.today).filter(
+        const due = chosen(stillFree(found.invoices), 'week', found.today).filter(
           (invoice) => invoice.currency === found.company,
         );
         return context.json({
@@ -1386,14 +1406,18 @@ export const salesCollectRoutes: AppApiRouteContribution<Application> =
               .execute<Record<string, unknown>>()
           : [];
         const sources = await paymentSources(connection(), found.company);
-        // With Kế toán off no account is resolved, so the choice the person made says it (`paymentSource`).
-        const cash =
-          record.paymentSource === 'cash' ||
-          (refund ? record.paidFromAccountType : record.paidToAccountType) ===
-            'cash';
-        const source = sources.find((one) =>
-          cash ? one.id === 'cash' : one.id === record.bankAccount,
+        const through = paidThrough(
+          record,
+          refund ? record.paidFromAccountType : record.paidToAccountType,
         );
+        if (!through)
+          throw new ApiError({
+            status: 'FAILED_PRECONDITION',
+            reason: 'SALES_COLLECT_SOURCE',
+            domain: DOMAIN,
+            message: 'This receipt does not say whether cash or a bank took it.',
+          });
+        const source = sources.find((one) => one.id === through.id);
         const owed = roundTo(
           found.invoices
             .filter((one) => one.currency === currency)
@@ -1419,8 +1443,8 @@ export const salesCollectRoutes: AppApiRouteContribution<Application> =
               name: text(record.partyName) ?? customer,
             },
             source: {
-              kind: cash ? 'cash' : 'bank',
-              id: cash ? 'cash' : text(record.bankAccount),
+              kind: through.kind,
+              id: through.id,
               name: source?.name ?? null,
               accountNo: source?.accountNo ?? null,
             },

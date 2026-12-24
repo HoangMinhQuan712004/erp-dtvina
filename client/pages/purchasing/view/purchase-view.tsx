@@ -35,7 +35,6 @@ import {
   ViewFact,
   ViewProgress,
   billedWords,
-  lineWords,
   type ViewStep,
 } from '#components/short-form/view';
 import { useListData } from '#hooks/use-list-data';
@@ -47,6 +46,7 @@ import { useCatalogRows } from '../../stock/catalog-rows.js';
 import { RECEIPT_PATH, ORDER_PATH } from '../config.js';
 import { useOrderLines } from '../receipt/use-order-lines.js';
 import { ReceiptStrip } from './receipt-strip.js';
+import { receivedWords, type ReceivedRow } from './received-words.js';
 import { INVOICE_PATH } from '../invoice/goods-model.js';
 import { numberOf, relatedDocuments } from '../model.js';
 import { REQUEST_PATH } from '../request/model.js';
@@ -321,7 +321,7 @@ export function PurchaseViewMain({
   // What a receipt's order still waits for (mock xem-phieu-nhan).
   const orderLines = useOrderLines(
     lines.map((line) => textOf(line.purchaseOrder)),
-    kind === 'receipt',
+    kind !== 'order',
   );
   const fromOrder = lines.some((line) => textOf(line.purchaseOrderItem));
   const rejected = lines.filter((line) => numberOf(line.rejectedQty) > 0);
@@ -424,24 +424,27 @@ export function PurchaseViewMain({
           linked('materialRequest', REQUEST_PATH, documents),
         ),
       );
-    const received = Math.round(numberOf(record.progressReceived));
-    steps.push(
-      step(
+    const got = receivedWords(
+      t,
+      number,
+      uoms.name,
+      lines.map((line) => ({
+        qty: numberOf(line.qty),
+        received: numberOf(line.receivedQty),
+        uom: textOf(line.uom),
+      })),
+    );
+    steps.push({
+      ...step(
         'receive',
         <PackageCheck aria-hidden />,
         t('shortForms.purchaseView.receive'),
-        received,
-        lineWords(t, {
-          done: lines.filter(
-            (line) => numberOf(line.receivedQty) >= numberOf(line.qty),
-          ).length,
-          total: lines.length,
-          percent: received,
-          nothing: 'received',
-        }),
+        got.percent,
+        got.title,
         linked('purchaseReceipt', RECEIPT_PATH, documents),
       ),
-    );
+      aside: got.rest,
+    });
   }
   if (kind !== 'order' && of('purchaseOrder').length)
     steps.push(
@@ -454,17 +457,38 @@ export function PurchaseViewMain({
         linked('purchaseOrder', ORDER_PATH, documents),
       ),
     );
-  if (kind === 'invoice' && of('purchaseReceipt').length)
-    steps.push(
-      step(
+  if (kind === 'invoice' && of('purchaseReceipt').length) {
+    // What the orders behind this invoice have received; a receipt with no order has brought all it lists.
+    const ordered = new Map<string, ReceivedRow>();
+    for (const line of lines) {
+      const key = textOf(line.purchaseOrderItem);
+      const order = orderLines.get(key);
+      if (order)
+        ordered.set(key, {
+          qty: order.qty,
+          received: order.received,
+          uom: textOf(line.uom),
+        });
+    }
+    const got = ordered.size
+      ? receivedWords(t, number, uoms.name, [...ordered.values()])
+      : {
+          title: t('shortForms.view.wholeItems', { count: lines.length }),
+          rest: undefined,
+          percent: 100,
+        };
+    steps.push({
+      ...step(
         'receive',
         <PackageCheck aria-hidden />,
         t('shortForms.purchaseView.receive'),
-        100,
-        t('shortForms.view.wholeItems', { count: lines.length }),
+        got.percent,
+        got.title,
         linked('purchaseReceipt', RECEIPT_PATH, documents),
       ),
-    );
+      aside: got.rest,
+    });
+  }
   if (kind !== 'invoice') {
     const billed = Math.round(numberOf(record.progressInvoiced));
     steps.push(
@@ -750,7 +774,12 @@ export function PurchaseViewMain({
         );
       }
       case 'rate':
-        return number(numberOf(line.priceListRate) || numberOf(line.rate));
+        // The price before the discount only beside its "CK (%)"; else the price really paid, so that it multiplies out.
+        return number(
+          numberOf(line.discountPercentage) > 0
+            ? numberOf(line.priceListRate) || numberOf(line.rate)
+            : numberOf(line.rate),
+        );
       case 'discount':
         return numberOf(line.discountPercentage) > 0
           ? number(line.discountPercentage)

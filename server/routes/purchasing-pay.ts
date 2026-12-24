@@ -34,7 +34,10 @@ import {
   listPayments,
   openInvoices,
   openOrders,
+  paidThrough,
   paySources,
+  pendingOn,
+  stillFree,
   spread,
   type Allocation,
   type OpenInvoice,
@@ -320,15 +323,18 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
       const credits = prepaid.filter(
         (entry) => entry.voucherType === 'purchaseInvoice',
       );
+      const pending = await pendingOn(connection(), 'supplier', supplier, 'pay');
       return {
         company,
         today,
-        invoices: await openInvoices(connection(), {
-          supplier,
-          today,
-          companyCurrency: company,
-          visible,
-        }),
+        invoices: (
+          await openInvoices(connection(), {
+            supplier,
+            today,
+            companyCurrency: company,
+            visible,
+          })
+        ).map((one) => ({ ...one, pending: pending.get(one.id) ?? 0 })),
         orders:
           orderScope === false
             ? []
@@ -473,7 +479,7 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
         await need(context, 'create');
         const { supplier } = context.req.valid('query');
         const found = await open(context, supplier);
-        const due = chosen(found.invoices, 'week', found.today);
+        const due = chosen(stillFree(found.invoices), 'week', found.today);
         return context.json({
           data: {
             asOf: found.today,
@@ -548,9 +554,11 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
         }
         return { allocations: [...input.allocations], rest: 0 };
       }
+      // A choice fills what nothing else holds; a typed amount is the person's own and spreads over all that is owed.
+      const open = input.amount === undefined ? stillFree(invoices) : invoices;
       const picked = input.select
-        ? chosen(invoices, input.select, input.today)
-        : invoices;
+        ? chosen(open, input.select, input.today)
+        : open;
       const amount =
         input.amount ??
         picked.reduce((sum, invoice) => sum + invoice.outstanding, 0);
@@ -1073,10 +1081,15 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
               .execute<Record<string, unknown>>()
           : [];
         const sources = await paySources(connection(), found.company);
-        const cash = record.paidFromAccountType === 'cash';
-        const source = sources.find((one) =>
-          cash ? one.id === 'cash' : one.id === record.bankAccount,
-        );
+        const through = paidThrough(record, record.paidFromAccountType);
+        if (!through)
+          throw new ApiError({
+            status: 'FAILED_PRECONDITION',
+            reason: 'PURCHASING_PAY_SOURCE',
+            domain: DOMAIN,
+            message: 'This payment does not say whether cash or a bank paid it.',
+          });
+        const source = sources.find((one) => one.id === through.id);
         const owed = roundTo(
           found.invoices
             .filter((one) => one.currency === currency)
@@ -1108,8 +1121,8 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
                 supplier,
             },
             source: {
-              kind: cash ? 'cash' : 'bank',
-              id: cash ? 'cash' : text(record.bankAccount),
+              kind: through.kind,
+              id: through.id,
               name: source?.name ?? null,
               accountNo: source?.accountNo ?? null,
             },
@@ -1141,7 +1154,7 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
             of: rows.length,
             advances: found.advances.filter((entry) => entry.paymentId !== id),
             cashWarning:
-              cash && draft
+              through.kind === 'cash' && draft
                 ? await warningOf(
                     supplier,
                     refs.flatMap((row) => {
