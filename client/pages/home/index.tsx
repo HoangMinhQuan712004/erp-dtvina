@@ -154,7 +154,7 @@ function HomeFrame({
   }).format(now);
 
   return (
-    <PageContainer className='space-y-5'>
+    <PageContainer className='laptop-zoom space-y-5'>
       {plain ? null : (
         <header className='flex flex-wrap items-baseline gap-x-3 gap-y-0.5'>
           <h1 className='font-heading text-xl font-semibold tracking-tight'>

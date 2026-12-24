@@ -1423,7 +1423,7 @@ function InboxContent({
   );
 
   return (
-    <div className='flex h-full min-h-0 flex-col'>
+    <div className='laptop-zoom flex h-full min-h-0 flex-col'>
       <div className='flex min-h-0 flex-1'>
         <div
           data-testid='inbox-list-column'
