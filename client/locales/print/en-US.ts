@@ -89,7 +89,7 @@ export const print = {
       'Choose a template, look at the print, then print or download it.',
     template: 'Print template',
     language: 'Print language',
-    auto: 'Default template',
+    auto: 'Choose for each document',
     letterhead: 'Print the company header',
     frameTitle: 'Print',
     preparing: 'Preparing the print',

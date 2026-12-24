@@ -14,6 +14,13 @@ import {
 } from '#components/ui/dialog';
 import { Input } from '#components/ui/input';
 import { useListData } from '#hooks/use-list-data';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '#components/ui/select';
 
 import type { LineDraft } from '../pages/catalogs/form-model.js';
 import { useCatalogRows } from '../pages/stock/catalog-rows.js';
@@ -252,24 +259,35 @@ export function ScanScreen({
                   <Plus aria-hidden />
                 </Button>
                 {units.length > 1 && onUnit ? (
-                  <select
-                    className='h-11 min-w-0 rounded-md border bg-background px-2 text-base'
-                    aria-label={t('catalogs.fields.uom')}
+                  <Select
+                    items={units.map((one) => ({
+                      value: one,
+                      label: uoms.name(one),
+                    }))}
                     value={current.values[fields.uom] || units[0]}
-                    onChange={(event) =>
-                      onUnit(
-                        current.key,
-                        event.target.value,
-                        factorOf(event.target.value),
-                      )
-                    }
+                    onValueChange={(value) => {
+                      const unit = String(value);
+                      onUnit(current.key, unit, factorOf(unit));
+                    }}
                   >
-                    {units.map((one) => (
-                      <option key={one} value={one}>
-                        {uoms.name(one)}
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger
+                      aria-label={t('catalogs.fields.uom')}
+                      className='min-w-0 text-base data-[size=default]:h-11'
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className='w-max min-w-(--anchor-width)'>
+                      {units.map((one) => (
+                        <SelectItem
+                          key={one}
+                          value={one}
+                          className='pointer-coarse:min-h-11'
+                        >
+                          {uoms.name(one)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 ) : (
                   <span className='text-muted-foreground'>
                     {unitOf(current)}

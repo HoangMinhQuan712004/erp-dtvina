@@ -122,7 +122,7 @@ Theo Frappe: `printing/page/print/print.js` `set_default_print_language` (dòng 
 dùng tạo hay sửa (`standard = "No"`, app không đụng tới).
 
 **Ngôn ngữ.** Ba ngôn ngữ có chữ: `en-US`, `vi-VN`, `zh-CN` (`server/print/language.ts`; mã của bản ghi Ngôn ngữ như `en`, `vi`,
-`language-zh` đọc qua `printLanguage`, `zh-TW` và ngôn ngữ khác không có chữ nên bỏ qua). Màn hình in có ô "Ngôn ngữ in", mặc định:
+`language-zh` đọc qua `printLanguage`, `zh-TW` và ngôn ngữ khác không có chữ nên bỏ qua). Màn hình in có ô "Ngôn ngữ in" (chỉ với mẫu theo ngôn ngữ, xem dưới), mặc định:
 `language` của chứng từ, rồi `defaultPrintLanguage` của mẫu sẽ in nó, rồi ngôn ngữ giao diện của người in, rồi tiếng Việt.
 `GET /api/print/documents/:type/language?id=&templateId=` trả hai bậc đầu (`PrintService.startLanguage`); bậc ba chỉ trình duyệt
 biết. Mẫu có cột `defaultPrintLanguage` (sửa ở ngăn kéo của mẫu trong Mẫu in, `PATCH /api/print/templates/:id`). Yêu cầu in mang
@@ -131,6 +131,15 @@ của nó. Lượt in nền lưu `language` trong `request`. Nhãn lựa chọn 
 ngôn ngữ in chứ không theo giao diện (`t(key, { lng })`). Số vẫn viết theo kiểu Việt Nam (`1.234,5`) ở mọi ngôn ngữ, như Frappe
 theo định dạng số của hệ thống chứ không theo ngôn ngữ. Số tiền bằng chữ (`...Words`): tiếng Việt, tiếng Anh (`VND One million ... only`,
 dạng `money_in_words`), tiếng Trung để trống và mẫu giấu dòng đó (`{d.x:ifEM():hideBegin}`).
+
+**Mẫu không theo ngôn ngữ và ô chọn (24/12/2026).** Mỗi mẫu trả `followsLanguage`: mẫu app cấp chưa ai sửa mà tệp
+không có `{t(` (mẫu của Thông tư) là `false`; mẫu tự tải hay đã sửa luôn `true`. Đọc tệp một lần cho mỗi bản sửa. `false`
+thì máy chủ in tiếng Việt dù được hỏi gì (cả số bằng chữ), hộp In và ngăn mẫu không hiện ô ngôn ngữ. Số tiền bằng chữ lưu
+trên chứng từ (`inWords`) được viết lại theo ngôn ngữ in (`documentData`); ngôn ngữ chưa có chữ thì để trống.
+`GET .../language` trả thêm `templateId` là mẫu sẽ in: hộp In chọn sẵn đúng mẫu đó và chỉ in sau khi biết mẫu và ngôn ngữ.
+Không có mục "Mẫu mặc định"; in nhiều phiếu của loại có mẫu theo điều kiện mới có "Tự chọn theo từng phiếu". Một mẫu thì
+không hiện ô chọn. Tên mẫu hiện hai dòng (`templateNameLines`: ngoặc cuối "Mẫu số…" hay "mẫu in chuẩn" xuống dòng nhỏ),
+tên lưu không đổi.
 
 **Nhãn trong mẫu.** Mẫu do app cấp viết nhãn bằng khoá locale, không bằng chữ: `scripts/print/words.ts` đổi khoá `print.sheet.number`
 (hay tiêu đề trường của loại chứng từ) thành dấu của bộ máy `{t(print.sheet.number)}` trong mẫu theo ngôn ngữ in, hoặc thành chữ

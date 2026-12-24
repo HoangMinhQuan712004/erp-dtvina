@@ -137,16 +137,21 @@ function RoleBars({
 }): ReactElement {
   const { t } = useTranslation();
   return (
-    <span className={cn('flex', small ? 'gap-1' : 'gap-1.5')}>
+    <span className='flex gap-1'>
       {columns.map((column) => {
         const bars = barsOf(column);
         return (
-          <span key={column} className='flex min-w-0 flex-1 flex-col gap-1'>
+          <span key={column} className={cn(
+              'flex min-w-0 flex-1 flex-col',
+              small ? 'gap-1' : 'gap-0.5',
+            )}
+          >
             {[3, 2, 1].map((step) => (
               <span
                 key={step}
                 className={cn(
-                  'h-3 rounded-sm',
+                  'rounded-sm',
+                  small ? 'h-3' : 'h-2',
                   step <= bars ? COLOR[column] : 'bg-muted',
                 )}
               />
@@ -155,7 +160,7 @@ function RoleBars({
               className={cn(
                 'text-center whitespace-nowrap',
                 // The dialog's cards are narrow: "Xưởng" and "Máy" must not touch.
-                small ? 'text-[0.625rem]' : 'text-11 xl:text-12',
+                small ? 'text-[0.625rem]' : 'mt-0.5 text-12',
                 bars ? 'font-semibold' : 'text-muted-foreground',
               )}
             >
@@ -190,7 +195,7 @@ function Faces({
     <span aria-hidden className='flex shrink-0 items-center gap-1'>
       <AvatarStack
         label=''
-        size={32}
+        size={24}
         people={shown.map((one) => ({ id: one.userId, name: one.name }))}
       />
       {total > shown.length ? (
@@ -360,8 +365,8 @@ export default function RoleCards(): ReactElement {
     ).length ?? 0;
 
   return (
-    <div className='relative flex h-full min-h-0 flex-col gap-4 p-4 sm:p-6'>
-      <header className='flex flex-wrap items-center justify-between gap-2'>
+    <div className='laptop-zoom relative flex min-h-full flex-col gap-3 p-4 md:px-5'>
+      <header className='flex flex-wrap items-center justify-between gap-2 max-md:min-h-11'>
         <h1 className='text-20 font-semibold'>
           {word('title')}{' '}
           <span className='text-14 font-normal text-muted-foreground'>
@@ -395,27 +400,27 @@ export default function RoleCards(): ReactElement {
           />
         </label>
       ) : null}
-      <ul className='grid gap-3 sm:grid-cols-2 xl:grid-cols-3'>
+      <ul className='grid gap-3 md:grid-cols-[repeat(auto-fill,minmax(18.5rem,1fr))]'>
         {shown.map((role) => (
           <li key={role.key}>
             <Link
               to={`?role=${encodeURIComponent(role.key)}`}
               className={cn(
-                'flex h-full flex-col gap-3 rounded-xl border p-4',
+                'flex h-full flex-col gap-3 rounded-xl border p-4 md:gap-2.5 md:p-3',
                 role.unrestricted ? 'bg-muted/40' : 'bg-card',
               )}
             >
-              <span className='flex items-center gap-3'>
+              <span className='flex items-center gap-3 md:gap-2.5'>
                 <IconTile
                   icon={look(role)[0]}
                   tone={look(role)[1]}
-                  size={48}
+                  size={phone ? 48 : 32}
                 />
                 <span className='min-w-0 flex-1'>
-                  <span className='block text-16 font-semibold'>
+                  <span className='block text-16 leading-tight font-semibold md:text-14'>
                     {title(role.title, role.key)}
                   </span>
-                  <span className='text-13 text-muted-foreground'>
+                  <span className='text-13 text-muted-foreground md:text-12'>
                     {word('people', { count: role.recipientCount })}
                   </span>
                 </span>
@@ -437,7 +442,7 @@ export default function RoleCards(): ReactElement {
                   barsOf={(column) => barsOf(role, column)}
                 />
               )}
-              <span className='mt-auto flex justify-between gap-2 border-t pt-3 text-13 max-md:hidden'>
+              <span className='mt-auto flex justify-between gap-2 border-t pt-2 text-12 max-md:hidden'>
                 {role.unrestricted ? (
                   <span className='flex items-center gap-1.5 text-muted-foreground'>
                     <Lock aria-hidden className='size-4' />

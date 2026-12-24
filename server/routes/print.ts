@@ -439,7 +439,7 @@ export const printRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'The language a print of a record starts in',
         description:
-          "Frappe's order up to the person's own language: the record's `language`, else the default print language of the template that would print it (`templateId` names one). `language` is `null` when neither names one of `en-US`, `vi-VN`, `zh-CN`. Needs `erp.print` `print`, or `manage` with `preview`; the record is read as the caller.",
+          "Frappe's order up to the person's own language: the record's `language`, else the default print language of the template that would print it (`templateId` names one). `templateId` in the answer is the template that would print it. `language` is `null` when neither names one of `en-US`, `vi-VN`, `zh-CN`. Needs `erp.print` `print`, or `manage` with `preview`; the record is read as the caller.",
         operationId: 'getPrintStartLanguage',
         responses: { '200': dataResponse(anyData), ...errors },
       }),

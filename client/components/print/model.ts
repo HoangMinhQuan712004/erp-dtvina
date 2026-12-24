@@ -53,6 +53,8 @@ export interface PrintTemplate {
   readonly edited: boolean;
   /** The language a print starts in when the document names none; empty means the person's own. */
   readonly defaultPrintLanguage: PrintLanguage | null;
+  /** `false`: the print is in Vietnamese in every language, so there is no language to choose. */
+  readonly followsLanguage: boolean;
   readonly revision: number;
   readonly revisionId: string | null;
   readonly fileName: string | null;
@@ -72,6 +74,20 @@ export interface PrintRun {
   readonly message: string | null;
   readonly createdAt: string;
   readonly finishedAt: string | null;
+}
+
+/**
+ * A shipped template's name in two lines: the form's number (or "mẫu in chuẩn") in the last brackets is the small one.
+ * How it is shown only; the stored name is unchanged.
+ */
+export function templateNameLines(name: string): {
+  title: string;
+  note: string | undefined;
+} {
+  const found = /^(.*\S)\s*\(((?:Mẫu số|mẫu in chuẩn)[^()]*)\)\s*$/u.exec(name);
+  return found
+    ? { title: found[1], note: found[2] }
+    : { title: name, note: undefined };
 }
 
 /** What a print is for: records of a document type, or one report as the screen shows it. */
@@ -228,14 +244,18 @@ export function usePrintLabels(
 
 /**
  * The language a print of a record starts in, Frappe's order up to the person's own: the record's `language`, else the default of the
- * template that will print it (`GET /api/print/documents/:type/language`). `undefined` while it loads, `null` when none names one.
+ * template that will print it (`GET /api/print/documents/:type/language`), and that template. `language` is `undefined` while it
+ * loads, `null` when none names one.
  */
 export function usePrintStartLanguage(
   target: { readonly type: string; readonly id: string } | undefined,
   templateId: string | undefined,
   preview: boolean,
   enabled: boolean,
-): { language: PrintLanguage | null | undefined } {
+): {
+  language: PrintLanguage | null | undefined;
+  templateId: string | undefined;
+} {
   const api = useApiClient();
   const query = useQuery({
     queryKey: [
@@ -247,9 +267,13 @@ export function usePrintStartLanguage(
     ],
     enabled: enabled && !!target,
     staleTime: 0,
+    // Each opening waits for a fresh answer: a kept one would print once from it and again from the new one.
+    gcTime: 0,
     queryFn: async ({ signal }) =>
       (
-        await api.request<{ data: { language: PrintLanguage | null } }>({
+        await api.request<{
+          data: { language: PrintLanguage | null; templateId: string | null };
+        }>({
           path: `print/documents/${encodeURIComponent(target!.type)}/language`,
           query: {
             id: target!.id,
@@ -258,11 +282,14 @@ export function usePrintStartLanguage(
           },
           signal,
         })
-      ).data.language,
+      ).data,
   });
   // A failed read must not hold the print back: the person's own language is used.
-  if (query.isError) return { language: null };
-  return { language: query.data };
+  if (query.isError) return { language: null, templateId: undefined };
+  return {
+    language: query.data?.language,
+    templateId: query.data?.templateId ?? undefined,
+  };
 }
 
 /** The turned-on templates of a target, for the choice in the print screen. */

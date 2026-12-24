@@ -304,8 +304,8 @@ export default function RolePage({
   });
 
   return (
-    <div className='flex h-full min-h-0 flex-col overflow-y-auto'>
-      <div className='grid gap-3 px-3 pt-4 md:px-5'>
+    <div className='laptop-zoom flex h-full min-h-0 flex-col overflow-y-auto'>
+      <div className='grid gap-2 px-3 pt-3 md:px-5'>
         <header className='flex flex-wrap items-center gap-3'>
           <Button
             variant='ghost'
@@ -318,7 +318,7 @@ export default function RolePage({
           <IconTile
             icon={look[0]}
             tone={look[1]}
-            size={48}
+            size={32}
           />
           <h1 className='min-w-0 truncate text-20 font-semibold'>{name}</h1>
           {!locked ? (

@@ -440,29 +440,54 @@ function Blocked({
   );
 }
 
+const loadLanguageList = () => import('./language-list.js');
+
 /** The language choice at the foot of the form: the app's own locale change, nothing new. Hidden with one language. */
 function LanguagePicker(): ReactElement | null {
   const { t } = useTranslation();
   const { locale, locales, switching } = useAppLocale();
   const change = useLocaleChange();
+  // Until the list is asked for, a plain button stands where its trigger will be.
+  const [loaded, setLoaded] =
+    useState<Awaited<ReturnType<typeof loadLanguageList>>['default']>();
   if (locales.length < 2) return null;
+  const List = loaded;
+  const items = locales.map((definition) => ({
+    value: definition.locale,
+    label: definition.label,
+  }));
+  const warm = (): void => void loadLanguageList();
   return (
-    <label className='login-lang'>
+    <div className='login-lang'>
       <Globe aria-hidden='true' />
-      <span className='sr-only'>{t('loginPage.language')}</span>
-      <select
-        disabled={switching}
-        onChange={(event) => change(event.target.value)}
-        value={locale}
-      >
-        {locales.map((definition) => (
-          <option key={definition.locale} value={definition.locale}>
-            {definition.label}
-          </option>
-        ))}
-      </select>
-      <ChevronDown aria-hidden='true' />
-    </label>
+      {List ? (
+        <List
+          disabled={switching}
+          items={items}
+          label={t('loginPage.language')}
+          onChange={change}
+          value={locale}
+        />
+      ) : (
+        <button
+          aria-haspopup='listbox'
+          aria-label={t('loginPage.language')}
+          className='login-lang-button'
+          disabled={switching}
+          onClick={() =>
+            void loadLanguageList().then((module) =>
+              setLoaded(() => module.default),
+            )
+          }
+          onFocus={warm}
+          onPointerEnter={warm}
+          type='button'
+        >
+          <span>{items.find((item) => item.value === locale)?.label}</span>
+          <ChevronDown aria-hidden='true' />
+        </button>
+      )}
+    </div>
   );
 }
 

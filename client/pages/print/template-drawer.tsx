@@ -231,43 +231,45 @@ function Body({
                 label={t('printRedo.activeLabel')}
               />
             )}
-            <Select
-              items={[
-                {
-                  value: NO_LANGUAGE,
-                  label: t('print.admin.defaultLanguage.none'),
-                },
-                ...PRINT_LANGUAGES.map((item) => ({
-                  value: item,
-                  label: t(`print.languages.${item}`),
-                })),
-              ]}
-              value={template.defaultPrintLanguage ?? NO_LANGUAGE}
-              disabled={busy}
-              onValueChange={(value) =>
-                void patch({
-                  defaultPrintLanguage: value === NO_LANGUAGE ? null : value,
-                })
-              }
-            >
-              <SelectTrigger
-                aria-label={t('print.admin.defaultLanguage.title')}
-                data-slot='print-default-language'
-                className='w-full'
+            {!template.followsLanguage ? null : (
+              <Select
+                items={[
+                  {
+                    value: NO_LANGUAGE,
+                    label: t('print.admin.defaultLanguage.none'),
+                  },
+                  ...PRINT_LANGUAGES.map((item) => ({
+                    value: item,
+                    label: t(`print.languages.${item}`),
+                  })),
+                ]}
+                value={template.defaultPrintLanguage ?? NO_LANGUAGE}
+                disabled={busy}
+                onValueChange={(value) =>
+                  void patch({
+                    defaultPrintLanguage: value === NO_LANGUAGE ? null : value,
+                  })
+                }
               >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NO_LANGUAGE}>
-                  {t('print.admin.defaultLanguage.none')}
-                </SelectItem>
-                {PRINT_LANGUAGES.map((item) => (
-                  <SelectItem key={item} value={item}>
-                    {t(`print.languages.${item}`)}
+                <SelectTrigger
+                  aria-label={t('print.admin.defaultLanguage.title')}
+                  data-slot='print-default-language'
+                  className='w-full'
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NO_LANGUAGE}>
+                    {t('print.admin.defaultLanguage.none')}
                   </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+                  {PRINT_LANGUAGES.map((item) => (
+                    <SelectItem key={item} value={item}>
+                      {t(`print.languages.${item}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
           </div>
 
           {stats ? (

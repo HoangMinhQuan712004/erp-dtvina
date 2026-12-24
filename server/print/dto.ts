@@ -186,6 +186,20 @@ export function documentData(source: PrintSource): Record<string, unknown> {
   const unit = text(record.unitId);
   data.unit = { id: unit, name: unit ? (source.refs.units[unit] ?? '') : '' };
   data.typeTitle = source.labels.$type?.title ?? type.key;
+  // The amount in words is written on the record when it is saved, in Vietnamese: in another language it is written again,
+  // from whichever total it names, and left empty where the words of that language are not known (the form hides the line).
+  const words = text(record.inWords);
+  if (words && source.language && source.language !== 'vi-VN') {
+    const total = [record.roundedTotal, record.grandTotal]
+      .map((value) => Math.abs(Number(value)))
+      .find(
+        (value) =>
+          Number.isFinite(value) &&
+          wordsText(value, currency, 'vi-VN') === words,
+      );
+    if (total !== undefined)
+      data.inWords = wordsText(total, currency, source.language);
+  }
   const lines = (record.lines ?? {}) as Readonly<
     Record<string, readonly Record<string, unknown>[]>
   >;
@@ -411,5 +425,13 @@ export function documentTags(type: DocumentType): TagInfo[] {
           },
         ]
       : [];
-  return [...standard, ...invoice, ...stock, ...sheet, ...card, ...header, ...lines];
+  return [
+    ...standard,
+    ...invoice,
+    ...stock,
+    ...sheet,
+    ...card,
+    ...header,
+    ...lines,
+  ];
 }

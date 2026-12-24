@@ -49,7 +49,7 @@ A list page behind a drawer reads its own address with `usePageSearchParams`, `u
 
 Cửa sổ rộng từ 1024px, cao tối đa 860px, dùng chuột: nội dung mọi `RouteDrawer` (đầu, thân, chân) vẽ ở 87,5% nhờ `[data-slot=drawer-zoom]` (`route-overlay.tsx`, `styles.css`, biến `--drawer-zoom`). Hộp thoại tạo mới (`route-overlay-content` dạng dialog) cũng thu 87,5%, chỉ một lần khi chồng trong ngăn. Tấm ngăn, tay kéo và danh sách ngoài giữ cỡ thường; hộp chọn, lịch mở qua portal cũng cỡ thường. Trong ngăn, `clientX` và `getBoundingClientRect()` là px màn hình còn `offsetWidth`, `clientWidth`, `scrollTop` và px ghi vào style là px của phần tử: trộn hai loại thì chia cho `cssZoom(element)` (`client/lib/css-zoom.ts`). Đừng đặt `zoom` lên tấm ngăn hay `html`; chữ 10, 11px trong ngăn được nâng lên 12px để không dưới 10,5px thật.
 
-Trang đầy đủ đọc quá to cạnh các danh sách cũng thu 87,5% khi cùng điều kiện: Trang chủ, Hộp thư, Công việc và trang đầu Cài đặt hệ thống (lớp `laptop-zoom`, `styles.css`), 5 trang Tổng quan phân hệ (`module-board/board.css`). Chủ dự án chốt 24/12 buổi tối: Trang chủ và Hộp thư cũng thu.
+Trang đầy đủ đọc quá to cạnh các danh sách cũng thu 87,5% khi cùng điều kiện: Trang chủ, Hộp thư, Công việc, Vai trò và trang đầu Cài đặt hệ thống (lớp `laptop-zoom`, `styles.css`), 5 trang Tổng quan phân hệ (`module-board/board.css`). Chủ dự án chốt 24/12 buổi tối: Trang chủ và Hộp thư cũng thu.
 
 ## Styling and visual consistency
 
@@ -2025,3 +2025,9 @@ Chromium screenshots miss both: the zoom happens only in Safari, and the empty f
 ## A head field is drawn once: in the facts line or in a group, never both (owner, 2026-12-21)
 
 The owner saw a buying list (Bảng kê thu mua) show the seller's address, identity number, phone and buying place twice in the facts line under the title. In `client/pages/accounting/invoices/view.tsx` the four fields were put into the facts line by hand and then came again from the type's places (`metaOf(places.head)`), because they were not in the `taken` set that the places skip. Whenever a screen lifts a field into the facts line, a summary card or any other fixed spot, add it to the skip set of the generic place loop in the same change. Check it by reading the head of the record: every label appears once.
+
+## Danh sách chọn (chủ dự án, 24/12/2026)
+
+- Không dùng danh sách gốc của trình duyệt (`<select>`): dùng `#components/ui/select` (hoặc ô tìm chọn của app). Ngón tay chạm: mỗi mục cao 44px. Trang cần nhẹ (đăng nhập) thì nạp danh sách khi trỏ hay bấm (`client/pages/auth/language-list.tsx`).
+- Mục trong danh sách đọc được trọn chữ: danh sách rộng theo chữ (`w-max`, tối đa bằng màn hình), tên dài xuống dòng hoặc tách dòng phụ, không cắt, không đè lên ô chọn (`alignItemWithTrigger={false}`).
+- Ô không có tác dụng với thứ đang mở thì không hiện (một mẫu in duy nhất; ngôn ngữ in của mẫu chỉ có tiếng Việt).

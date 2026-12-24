@@ -6,7 +6,13 @@ import {
   PrinterIcon,
   RefreshCwIcon,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactElement,
+} from 'react';
 
 import { Loading } from '#components/loading';
 import { TouchSwitch } from '#components/touch-switch';
@@ -38,9 +44,11 @@ import {
   usePrintLanguageReady,
   usePrintStartLanguage,
   usePrintTemplates,
+  templateNameLines,
   type PrintLabels,
   type PrintLanguage,
   type PrintTarget,
+  type PrintTemplate,
 } from './model.js';
 import { PdfPages } from './pdf-pages.js';
 
@@ -48,15 +56,37 @@ const AUTO = 'auto';
 const POLL_MS = 1000;
 
 type View =
-  | { readonly state: 'loading'; readonly done?: number; readonly total?: number }
+  | {
+      readonly state: 'loading';
+      readonly done?: number;
+      readonly total?: number;
+    }
   | { readonly state: 'ready'; readonly url: string; readonly blob: Blob }
   | { readonly state: 'failed'; readonly reason: string | undefined };
+
+/** The template a print without a record's own choice starts from: the default, for a report the one its method names. */
+function defaultTemplate(
+  list: readonly PrintTemplate[],
+  method: string | undefined,
+): PrintTemplate | undefined {
+  const fits = list.filter(
+    (item) =>
+      !item.whenField ||
+      (item.whenField === 'method' && item.whenValue === method),
+  );
+  return (
+    fits.find((item) => item.isDefault && item.whenField) ??
+    fits.find((item) => item.isDefault) ??
+    fits[0] ??
+    list[0]
+  );
+}
 
 const targetKey = (target: PrintTarget): string =>
   target.kind === 'document' ? target.type : target.report;
 
 /**
- * The print screen (ERPNext's print view): a dialog with the template to print from (the default is chosen), the company
+ * The print screen (ERPNext's print view): a dialog with the template to print from (the one it will use is chosen), the company
  * header on or off, the PDF as it will print, "In" (the browser's print box), "Tải PDF" and, when the template is a Word or
  * Excel file, "Tải Word" or "Tải Excel". Several records print as one PDF the server makes in the background; the screen
  * follows its progress and shows the PDF when it is done. `.agents/rules/print.md`.
@@ -84,34 +114,67 @@ export function PrintDialog({
   const toaster = useToaster();
   const key = targetKey(target);
   // A manager's preview reads the template itself, so a turned-off one can be tried; everyone else sees the turned-on ones.
-  const templates = usePrintTemplates({ kind: target.kind, key }, open, preview);
-  const [picked, setPicked] = useState(AUTO);
-  const templateId = fixedTemplate ?? picked;
+  const templates = usePrintTemplates(
+    { kind: target.kind, key },
+    open,
+    preview,
+  );
+  const [picked, setPicked] = useState<string>();
+  const list = templates.data ?? [];
+  // Several records of a type with conditional templates: the server chooses for each one, unless the person names one.
+  const perRecord =
+    target.kind === 'document' &&
+    target.ids.length > 1 &&
+    list.some((item) => item.whenField);
   // The language a print starts in, in Frappe's order (print.js `set_default_print_language`): the document's own, then the
   // template's default, then the person's. The person may change it here; the labels and the template's words follow it.
   const [pickedLanguage, setPickedLanguage] = useState<PrintLanguage>();
   const firstId = target.kind === 'document' ? target.ids[0] : undefined;
+  const asked =
+    fixedTemplate ?? (picked === AUTO ? undefined : (picked ?? undefined));
   const start = usePrintStartLanguage(
-    target.kind === 'document' && firstId ? { type: target.type, id: firstId } : undefined,
-    templateId === AUTO ? undefined : templateId,
+    target.kind === 'document' && firstId
+      ? { type: target.type, id: firstId }
+      : undefined,
+    asked,
     preview,
     open,
   );
-  const reportDefault =
-    target.kind === 'report'
-      ? (templates.data?.find((item) => item.id === templateId) ??
-          templates.data?.find((item) => item.isDefault) ??
-          templates.data?.[0])?.defaultPrintLanguage ?? null
-      : undefined;
+  const fallback = defaultTemplate(
+    list,
+    target.kind === 'report' ? target.method : undefined,
+  );
+  // The template the print is made from, named before it is asked for; none while the server chooses for each record.
+  const templateId =
+    asked ??
+    (perRecord
+      ? undefined
+      : target.kind === 'document' && target.ids.length === 1
+        ? start.language === undefined
+          ? undefined
+          : (start.templateId ?? fallback?.id)
+        : fallback?.id);
+  const chosen = list.find((item) => item.id === templateId);
   const known =
-    target.kind === 'report' ? templates.data !== undefined : start.language !== undefined;
+    templates.data !== undefined &&
+    (target.kind === 'report' || start.language !== undefined);
+  // A template without words of its own (the circulars' forms) prints in Vietnamese: there is nothing to choose.
+  const follows = chosen
+    ? chosen.followsLanguage
+    : known
+      ? list.some((item) => item.followsLanguage)
+      : undefined;
   const language: PrintLanguage | undefined =
-    pickedLanguage ??
-    (known
-      ? ((target.kind === 'report' ? reportDefault : start.language) ??
-        toPrintLanguage(i18n.language) ??
-        'vi-VN')
-      : undefined);
+    follows === false
+      ? 'vi-VN'
+      : (pickedLanguage ??
+        (known
+          ? ((target.kind === 'report'
+              ? chosen?.defaultPrintLanguage
+              : start.language) ??
+            toPrintLanguage(i18n.language) ??
+            'vi-VN')
+          : undefined));
   const languageReady = usePrintLanguageReady(language);
   const documentLabels = usePrintLabels(
     target.kind === 'document' ? target.type : undefined,
@@ -121,7 +184,10 @@ export function PrintDialog({
   const [letterhead, setLetterhead] = useState(true);
   // What the screen shows is kept with the request it answers: a changed request shows "loading" at once, without the
   // effect having to set state before it starts.
-  const [stored, setStored] = useState<{ readonly forKey: string; readonly view: View }>();
+  const [stored, setStored] = useState<{
+    readonly forKey: string;
+    readonly view: View;
+  }>();
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
 
@@ -146,9 +212,9 @@ export function PrintDialog({
     [labelsText],
   );
   const ids = target.kind === 'document' ? target.ids.join(',') : '';
-  const filters = target.kind === 'report' ? JSON.stringify(target.filters) : '';
+  const filters =
+    target.kind === 'report' ? JSON.stringify(target.filters) : '';
   const method = target.kind === 'report' ? (target.method ?? '') : '';
-  const chosen = templates.data?.find((item) => item.id === templateId);
   const runKey = JSON.stringify([
     templateId,
     letterhead,
@@ -175,9 +241,10 @@ export function PrintDialog({
     if (templates.data.length === 0) return undefined;
     const abort = new AbortController();
     let revoke: string | undefined;
-    const show = (next: View): void => setStored({ forKey: runKey, view: next });
+    const show = (next: View): void =>
+      setStored({ forKey: runKey, view: next });
     const request = {
-      ...(templateId === AUTO ? {} : { templateId }),
+      ...(templateId ? { templateId } : {}),
       output: 'pdf' as const,
       letterhead,
       labels,
@@ -257,7 +324,21 @@ export function PrintDialog({
     };
     // The target is read by the strings that stand for it: the same records and filters print the same way.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, templates.data, labels, language, templateId, letterhead, ids, filters, method, key, attempt, preview, runKey]);
+  }, [
+    open,
+    templates.data,
+    labels,
+    language,
+    templateId,
+    letterhead,
+    ids,
+    filters,
+    method,
+    key,
+    attempt,
+    preview,
+    runKey,
+  ]);
 
   // "In" opens the PDF in a tab of its own and the browser's own viewer prints it from there. Printing a PDF held in a
   // hidden frame was tried first and left out: Chrome on Android and Safari on iOS do not print a frame's PDF, and a
@@ -305,22 +386,20 @@ export function PrintDialog({
   };
 
   const items = [
-    { value: AUTO, label: t('print.dialog.auto') },
-    ...(templates.data ?? []).map((item) => ({
+    ...(perRecord ? [{ value: AUTO, label: t('print.dialog.auto') }] : []),
+    ...list.map((item) => ({
       value: item.id,
-      label: item.name,
+      label: templateNameLines(item.name).title,
     })),
   ];
   const single = target.kind === 'report' || target.ids.length === 1;
-  // With "Mẫu mặc định" the server picks the template (by the record's condition); the button names the format of the
-  // default one, and the file is asked for without a template so the server's pick is the one downloaded.
-  const nativeFormat = (
-    chosen ??
-    templates.data?.find((item) => item.isDefault) ??
-    templates.data?.[0]
-  )?.format;
+  const nativeFormat = chosen?.format;
   const nativeLabel = nativeFormat
-    ? t(nativeFormat === 'xlsx' ? 'print.dialog.downloadExcel' : 'print.dialog.downloadWord')
+    ? t(
+        nativeFormat === 'xlsx'
+          ? 'print.dialog.downloadExcel'
+          : 'print.dialog.downloadWord',
+      )
     : '';
 
   return (
@@ -331,7 +410,9 @@ export function PrintDialog({
         className='flex h-[92dvh] max-h-[92dvh] w-[calc(100vw-1rem)] max-w-5xl flex-col gap-3 sm:max-w-5xl max-sm:inset-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-screen max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:ring-0'
       >
         <DialogHeader>
-          <DialogTitle>{t('print.dialog.titleFor', { name: title })}</DialogTitle>
+          <DialogTitle>
+            {t('print.dialog.titleFor', { name: title })}
+          </DialogTitle>
           <DialogDescription className='sr-only'>
             {t('print.dialog.description')}
           </DialogDescription>
@@ -340,50 +421,80 @@ export function PrintDialog({
           data-slot='print-options'
           className='flex flex-wrap items-center gap-x-4 gap-y-2'
         >
-          {fixedTemplate ? null : (
-          <Select
-            items={items}
-            value={templateId}
-            onValueChange={(value) => setPicked(String(value ?? AUTO))}
-          >
-            <SelectTrigger
-              aria-label={t('print.dialog.template')}
-              className='min-w-0 flex-1 basis-full sm:basis-auto sm:w-80 sm:flex-none'
+          {fixedTemplate || list.length < 2 || !(perRecord || chosen) ? null : (
+            <Select
+              items={items}
+              value={templateId ?? AUTO}
+              onValueChange={(value) => setPicked(String(value ?? AUTO))}
             >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {items.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+              <SelectTrigger
+                aria-label={t('print.dialog.template')}
+                data-slot='print-template'
+                className='min-w-0 flex-1 basis-full pointer-coarse:data-[size=default]:h-11 sm:w-80 sm:flex-none sm:basis-auto'
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent
+                align='start'
+                alignItemWithTrigger={false}
+                className='w-max min-w-(--anchor-width) max-w-[min(32rem,calc(100vw-1rem))]'
+              >
+                {items.map((item) => {
+                  const template = list.find((one) => one.id === item.value);
+                  const note = template
+                    ? templateNameLines(template.name).note
+                    : undefined;
+                  return (
+                    <SelectItem
+                      key={item.value}
+                      value={item.value}
+                      className='pointer-coarse:min-h-11 [&>div]:min-w-0 [&>div]:shrink [&>div]:whitespace-normal'
+                    >
+                      <span className='flex flex-col'>
+                        <span>{item.label}</span>
+                        {note ? (
+                          <span className='text-muted-foreground text-xs'>
+                            {note}
+                          </span>
+                        ) : null}
+                      </span>
+                    </SelectItem>
+                  );
+                })}
+              </SelectContent>
+            </Select>
           )}
-          <Select
-            items={PRINT_LANGUAGES.map((item) => ({
-              value: item,
-              label: t(`print.languages.${item}`),
-            }))}
-            value={language ?? ''}
-            onValueChange={(value) => setPickedLanguage(value as PrintLanguage)}
-          >
-            <SelectTrigger
-              aria-label={t('print.dialog.language')}
-              data-slot='print-language'
-              className='min-w-0 flex-1 sm:w-44 sm:flex-none'
+          {!follows ? null : (
+            <Select
+              items={PRINT_LANGUAGES.map((item) => ({
+                value: item,
+                label: t(`print.languages.${item}`),
+              }))}
+              value={language ?? ''}
+              onValueChange={(value) =>
+                setPickedLanguage(value as PrintLanguage)
+              }
             >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {PRINT_LANGUAGES.map((item) => (
-                <SelectItem key={item} value={item}>
-                  {t(`print.languages.${item}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+              <SelectTrigger
+                aria-label={t('print.dialog.language')}
+                data-slot='print-language'
+                className='min-w-0 flex-1 pointer-coarse:data-[size=default]:h-11 sm:w-44 sm:flex-none'
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {PRINT_LANGUAGES.map((item) => (
+                  <SelectItem
+                    key={item}
+                    value={item}
+                    className='pointer-coarse:min-h-11'
+                  >
+                    {t(`print.languages.${item}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
           <TouchSwitch
             id='print-letterhead'
             checked={letterhead}
@@ -395,9 +506,7 @@ export function PrintDialog({
           data-slot='print-view'
           className='bg-muted/40 relative min-h-0 flex-1 overflow-hidden rounded-md border'
         >
-          {view.state === 'ready' ? (
-            <PdfPages blob={view.blob} />
-          ) : null}
+          {view.state === 'ready' ? <PdfPages blob={view.blob} /> : null}
           {view.state === 'loading' ? (
             <div className='flex h-full flex-col items-center justify-center gap-2'>
               <Loading />
@@ -416,7 +525,10 @@ export function PrintDialog({
               role='alert'
               className='flex h-full flex-col items-center justify-center gap-3 p-6 text-center'
             >
-              <FileTextIcon className='text-muted-foreground size-8' aria-hidden />
+              <FileTextIcon
+                className='text-muted-foreground size-8'
+                aria-hidden
+              />
               <p className='max-w-md text-sm'>
                 {t(`print.errors.${view.reason ?? 'GENERIC'}`, {
                   defaultValue: t('print.errors.GENERIC'),

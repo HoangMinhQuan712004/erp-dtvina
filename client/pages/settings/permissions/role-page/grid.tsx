@@ -52,7 +52,7 @@ export function LevelGrid({
         )
       }>
       <div className='[--role-grid-head:0px] md:[--role-grid-head:11rem]'>
-        <div className='grid gap-1 md:gap-2' style={columnsStyle}>
+        <div className='grid gap-1 md:gap-1.5' style={columnsStyle}>
           <span />
           {columns.map((column) => {
             const look = COLUMN_LOOK[column];
@@ -62,9 +62,9 @@ export function LevelGrid({
                 type='button'
                 aria-expanded={open === column}
                 onClick={() => (wide ? onOpen(column) : setFocus(column))}
-                className='grid min-w-0 justify-items-center gap-1 rounded-lg py-1'
+                className='grid min-w-0 justify-items-center gap-1 rounded-lg py-1 lg:flex lg:items-center lg:justify-center lg:gap-2'
               >
-                <IconTile icon={look.icon} tone={look.tone} size={32} />
+                <IconTile icon={look.icon} tone={look.tone} size={wide ? 24 : 32} />
                 <span
                   className={cn(
                     'flex max-w-full items-center gap-0.5 text-12 font-semibold md:text-14',
@@ -91,10 +91,10 @@ export function LevelGrid({
           {STEPS.map((step) => (
             <div key={step} className='contents'>
               <span className='hidden content-center md:grid'>
-                <span className='text-14 font-semibold'>
+                <span className='text-14 leading-tight font-semibold'>
                   {word(`level.${step}`)}
                 </span>
-                <span className='text-12 text-muted-foreground'>
+                <span className='text-12 leading-tight text-muted-foreground'>
                   {word(`levelHint.${step}`)}
                 </span>
               </span>
@@ -117,7 +117,7 @@ export function LevelGrid({
                     aria-label={`${word(`column.${column}`)}: ${word(`level.${step}`)}`}
                     onClick={() => onPick(column, step)}
                     className={cn(
-                      'flex h-11 min-w-0 items-center justify-center gap-1 rounded-lg text-13 font-semibold md:h-14',
+                      'flex h-11 min-w-0 items-center justify-center gap-1 rounded-lg text-13 font-semibold md:h-10',
                       at
                         ? step === 'none'
                           ? 'bg-border text-muted-foreground'

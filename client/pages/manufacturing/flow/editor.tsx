@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { ChevronDown, Factory, Trash2 } from 'lucide-react';
+import { Factory, Trash2 } from 'lucide-react';
 import {
   useEffect,
   useMemo,
@@ -11,6 +11,13 @@ import {
 import { cn } from 'cn';
 
 import type { CatalogRefs, DescribedField } from '#components/document-list';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '#components/ui/select';
 
 import { DocControl } from '../../accounting/payments/doc-control.js';
 import { textOf, type LineDraft } from '../../catalogs/form-model.js';
@@ -111,24 +118,32 @@ function TimeBox({
         }}
         className='h-7 w-[50px] rounded-md border bg-background px-2 text-right text-sm font-semibold tabular-nums outline-none focus:border-primary focus:ring-2 focus:ring-primary/30 aria-invalid:border-destructive pointer-coarse:h-11 pointer-coarse:w-16'
       />
-      <span className='relative inline-flex items-center'>
-        <select
+      <Select
+        items={[
+          { value: 'h', label: t('manufacturingShort.flow.hourUnit') },
+          { value: 'm', label: t('manufacturingShort.flow.minuteUnit') },
+        ]}
+        value={unit}
+        onValueChange={(value) => {
+          setTyped(null);
+          setUnit(value === 'm' ? 'm' : 'h');
+        }}
+      >
+        <SelectTrigger
           aria-label={t('manufacturingShort.flow.unit')}
-          value={unit}
-          onChange={(event) => {
-            setTyped(null);
-            setUnit(event.target.value === 'm' ? 'm' : 'h');
-          }}
-          className='h-7 appearance-none rounded-md bg-transparent pr-5 pl-0.5 text-13 outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11'
+          className='gap-0.5 border-0 bg-transparent py-0 pr-0 pl-0.5 text-13 data-[size=default]:h-7 pointer-coarse:data-[size=default]:h-11 [&>svg]:size-3.5'
         >
-          <option value='h'>{t('manufacturingShort.flow.hourUnit')}</option>
-          <option value='m'>{t('manufacturingShort.flow.minuteUnit')}</option>
-        </select>
-        <ChevronDown
-          aria-hidden
-          className='pointer-events-none absolute right-0.5 size-3.5 text-muted-foreground'
-        />
-      </span>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent className='w-max min-w-(--anchor-width)'>
+          <SelectItem value='h' className='pointer-coarse:min-h-11'>
+            {t('manufacturingShort.flow.hourUnit')}
+          </SelectItem>
+          <SelectItem value='m' className='pointer-coarse:min-h-11'>
+            {t('manufacturingShort.flow.minuteUnit')}
+          </SelectItem>
+        </SelectContent>
+      </Select>
     </span>
   );
 }
