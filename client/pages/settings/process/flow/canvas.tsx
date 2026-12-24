@@ -36,7 +36,7 @@ import {
 import { Button } from '#components/ui/button';
 import { cx } from './cx.js';
 
-import { issuesAt } from './model.js';
+import { emptyBranch, issuesAt } from './model.js';
 import { forkHeight, SIZES, stepHeight } from './sizes.js';
 
 /**
@@ -74,6 +74,9 @@ export interface Describe {
     readonly cancelled: string;
     readonly add: string;
     readonly off: string;
+    /** In the middle of a branch with no step: nothing to approve at all, or nothing more. */
+    readonly noApproval: string;
+    readonly noStep: string;
   };
 }
 
@@ -161,8 +164,9 @@ function drawEdges(
     const y1 = from.y + from.height;
     const x2 = toNode.kind === 'join' ? (slot?.cx ?? x1) : centre(to);
     const y2 = to.y;
-    // A step goes straight down into the bar of its join.
-    const xs = fromNode.kind !== 'join' && toNode.kind === 'join' ? x1 : x2;
+    // A step goes straight down into the bar of its join; an empty branch keeps its own column.
+    const xs =
+      !isFork && fromNode.kind !== 'join' && toNode.kind === 'join' ? x1 : x2;
     const mid = isFork ? y1 + SIZES.forkGap / 2 - 6 : (y1 + y2) / 2;
     const d =
       xs === x1 ? `M${x1} ${y1}V${y2}` : `M${x1} ${y1}V${mid}H${xs}V${y2}`;
@@ -622,6 +626,32 @@ export const Canvas = memo(function Canvas(props: CanvasProps): ReactElement {
                 {name}
                 {branch.active ? '' : ` (${describe.words.off})`}
               </button>
+            );
+          })}
+          {layout.slots.map((slot) => {
+            // A Điều kiện branch with no step says so in its middle, so it does not read as a gap in the diagram.
+            const fork = byId.get(slot.fork);
+            if (fork?.kind !== 'condition') return null;
+            const branch = fork.branches.find((item) => item.key === slot.branch);
+            const join = placed.get(fork.join);
+            const empty = branch ? emptyBranch(graph, fork, branch) : null;
+            // With every branch empty there is no room between the names and the bar.
+            if (!empty || !join || join.y - slot.y < 56) return null;
+            // A run's collapsed "2 nhánh khác: không khớp" stands for several branches: it says nothing of them.
+            if (props.dimBranches?.has(`${slot.fork}:${slot.branch}`))
+              return null;
+            return (
+              <span
+                key={`empty:${slot.fork}:${slot.branch}`}
+                data-empty-branch=''
+                className={cx(
+                  'pointer-events-none absolute w-max max-w-[264px] -translate-x-1/2 -translate-y-1/2 rounded-md border border-dashed bg-background px-2.5 py-1 text-center text-12 text-muted-foreground',
+                  dim && !on(slot.fork) && 'opacity-40',
+                )}
+                style={{ left: slot.cx, top: (slot.y + join.y) / 2 - 12 }}
+              >
+                {describe.words[empty]}
+              </span>
             );
           })}
           {props.readOnly

@@ -227,6 +227,8 @@ const luongDuyet = {
   branch: {
     number: 'Nhánh {{n}}',
     otherwise: 'Còn lại',
+    noApproval: 'Không cần duyệt',
+    noStep: 'Không thêm bước duyệt',
     otherwiseHint: 'Nhận mọi chứng từ không vào nhánh nào ở trên.',
     off: 'tắt',
     active: 'Bật nhánh này',

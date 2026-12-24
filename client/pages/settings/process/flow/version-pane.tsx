@@ -29,6 +29,7 @@ import { OpMark } from './op-mark.js';
 import { stepNumbers } from './model.js';
 import { PhoneList } from './phone.js';
 import { useDescribe } from './use-describe.js';
+import { fieldLabel } from '#components/approval/field-label';
 
 const EMPTY: FlowGraph = { schema: 2, nodes: [] } as unknown as FlowGraph;
 const NONE = new Set<string>();
@@ -160,7 +161,7 @@ export function VersionPane({
 
   const fieldTitle = (name: string): string => {
     const field = fields.find((item) => item.name === name);
-    return field ? t(field.title, { defaultValue: name }) : name;
+    return field ? fieldLabel(field, t) : name;
   };
   const choices = others.filter((item) => item !== version);
   const stamp = (value: string | null): string =>

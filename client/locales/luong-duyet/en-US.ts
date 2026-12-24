@@ -227,6 +227,8 @@ const luongDuyet = {
   branch: {
     number: 'Branch {{n}}',
     otherwise: 'Everything else',
+    noApproval: 'No approval needed',
+    noStep: 'No further step',
     otherwiseHint: 'Takes every document no branch above takes.',
     off: 'off',
     active: 'Turn this branch on',

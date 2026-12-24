@@ -221,8 +221,13 @@ export function PaymentListPage(): ReactElement {
               ) : null}
               <span className='relative z-10 ml-auto'>{card.actions}</span>
             </div>
-            <span className='pr-2 break-words'>
-              {textOf(record.partyName) || t(`accountingPayment.kinds.${kind}`)}
+            <span className='flex items-start justify-between gap-x-3 pr-2'>
+              <span className='min-w-0 flex-1 break-words'>
+                {textOf(record.partyName) || t(`accountingPayment.kinds.${kind}`)}
+              </span>
+              <span className='shrink-0 font-medium whitespace-nowrap tabular-nums'>
+                {formatAmount(textOf(record.paidAmount), i18n.language)}
+              </span>
             </span>
             <span className='flex flex-wrap items-baseline gap-x-3 gap-y-0.5 pr-2 text-muted-foreground'>
               <span>
@@ -230,9 +235,6 @@ export function PaymentListPage(): ReactElement {
               </span>
               <span className='tabular-nums'>
                 {date(textOf(record.postingDate))}
-              </span>
-              <span className='ml-auto font-medium text-foreground tabular-nums'>
-                {formatAmount(textOf(record.paidAmount), i18n.language)}
               </span>
             </span>
             {free && Number(free) !== 0 && status === 'approved' ? (

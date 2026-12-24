@@ -19,6 +19,7 @@ import {
   type Trial,
   type useFlowApi,
 } from './data.js';
+import { fieldLabel } from '#components/approval/field-label';
 
 /**
  * "Thử với chứng từ" (docs/design/luong-duyet-dag.md, 5.5, 5.4b): a sample document, or the values typed for the
@@ -100,7 +101,7 @@ export function TryPanel({
   ];
   const fieldTitle = (name: string): string => {
     const field = fields.find((item) => item.name === name);
-    return field ? t(field.title, { defaultValue: name }) : name;
+    return field ? fieldLabel(field, t) : name;
   };
   return (
     <section

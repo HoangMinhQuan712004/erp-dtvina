@@ -142,9 +142,9 @@ export function PurchaseCard({
         {actions ? <span className='relative z-10'>{actions}</span> : null}
       </div>
       <div className='flex items-baseline justify-between gap-3'>
-        <span className='min-w-0 break-words'>{name}</span>
+        <span className='min-w-0 flex-1 break-words'>{name}</span>
         {total ? (
-          <span className='font-semibold tabular-nums'>
+          <span className='shrink-0 font-semibold whitespace-nowrap tabular-nums'>
             {amount(open ? owed : total)}
           </span>
         ) : null}

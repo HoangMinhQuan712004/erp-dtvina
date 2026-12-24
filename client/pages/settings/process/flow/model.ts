@@ -1,6 +1,8 @@
 import {
   indexNodes,
+  locate,
   stepsIn,
+  type ConditionNode,
   type FlowGraph,
   type FlowIssue,
   type FlowNode,
@@ -199,3 +201,24 @@ export const hasErrors = (issues: readonly FlowIssue[]): boolean =>
 /** How many steps sit in a node's branch, for "Xoá nhánh (2 bước)". */
 export const stepsOf = (graph: FlowGraph, from: string, stop: string): number =>
   stepsIn(graph, from, stop);
+
+/**
+ * What a Điều kiện branch with no step says of itself (its name in `Describe['words']`), so it does not read as a gap:
+ * nothing to approve at all, or nothing more when a step stands before or after the fork. Null for a branch that has
+ * steps or refuses Gửi duyệt.
+ */
+export function emptyBranch(
+  graph: FlowGraph,
+  fork: ConditionNode,
+  branch: ConditionNode['branches'][number],
+): 'noApproval' | 'noStep' | null {
+  if (branch.next !== fork.join || branch.end === 'refuse') return null;
+  if (locate(graph).before.get(fork.id)?.length) return 'noStep';
+  const byId = indexNodes(graph);
+  let node = byId.get(fork.join);
+  for (let guard = 0; node && node.kind !== 'end' && guard < 200; guard += 1) {
+    if (node.kind !== 'join') return 'noStep';
+    node = byId.get(node.next);
+  }
+  return 'noApproval';
+}

@@ -33,6 +33,7 @@ import { LOG_KINDS, useFlowLog, type LogLine } from './log-data.js';
 import { changeSentence } from './log-words.js';
 import { OpMark } from './op-mark.js';
 import { VersionPane } from './version-pane.js';
+import { fieldLabel } from '#components/approval/field-label';
 
 const LOG_PARAMS = [
   'from',
@@ -71,7 +72,7 @@ export function LogTab({
   const { t, i18n } = useTranslation();
   const fieldTitle = (name: string): string => {
     const field = fields.find((item) => item.name === name);
-    return field ? t(field.title, { defaultValue: name }) : name;
+    return field ? fieldLabel(field, t) : name;
   };
   const [params, setParams] = useSearchParams();
   const location = useLocation();
