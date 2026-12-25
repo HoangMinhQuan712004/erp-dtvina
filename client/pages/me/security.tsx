@@ -31,6 +31,7 @@ import { Button } from '#components/ui/button';
 import { cn } from 'cn';
 
 import { useListData } from '../../hooks/use-list-data.js';
+import { justNow } from '#extensions/nocobase-inbox/model';
 import { agoText } from '../settings/technical/format.js';
 import { useKeysApi, type PersonalKey } from './api-keys/shared.js';
 import {
@@ -169,6 +170,12 @@ export default function SecurityCheckPage(): ReactElement {
     (sum, device) => sum + device.sessions,
     0,
   );
+  const passwordChanged = (at: string): string => {
+    const ago = agoText(at, i18n.language);
+    return ago === justNow(i18n.language)
+      ? t('personal.me.check.password.changedJustNow')
+      : t('personal.me.check.password.changed', { ago });
+  };
   const when = (iso: string): string =>
     new Intl.DateTimeFormat(i18n.language, {
       day: '2-digit',
@@ -213,14 +220,11 @@ export default function SecurityCheckPage(): ReactElement {
                     { name: initial.setByName, date: when(initial.setAt) },
                   )
                 : credential
-                  ? t('personal.me.check.password.changed', {
-                      ago: agoText(
-                        typeof credential.updatedAt === 'string'
-                          ? credential.updatedAt
-                          : credential.updatedAt.toISOString(),
-                        i18n.language,
-                      ),
-                    })
+                  ? passwordChanged(
+                      typeof credential.updatedAt === 'string'
+                        ? credential.updatedAt
+                        : credential.updatedAt.toISOString(),
+                    )
                   : t('personal.security.noPassword')
             }
             action={

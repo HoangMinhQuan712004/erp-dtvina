@@ -15,6 +15,7 @@ import {
   type FlowIssue,
   type RoutePlan,
   type ApproverSource,
+  nameSteps,
 } from '@erp2/approval-graph';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import { SYSTEM_ACTOR } from '@nocobase/lifecycle';
@@ -1529,6 +1530,35 @@ export class ApprovalService implements ApprovalGate {
     };
   }
 
+  /** The diagram with its unnamed steps named after their approvers (`nameSteps`), as it is stored and shown. */
+  private async namedSteps(graph: FlowGraph): Promise<FlowGraph> {
+    const userIds: string[] = [];
+    let needsRole = false;
+    let needsUnit = false;
+    for (const node of graph.nodes)
+      if (node.kind === 'step' && (!node.title || node.autoTitle))
+        for (const source of node.who) {
+          if (source.kind === 'user') userIds.push(...source.userIds);
+          if (source.kind === 'role') needsRole = true;
+          if (source.kind === 'unitHead' || source.kind === 'unitDeputies')
+            needsUnit = true;
+        }
+    const users = await this.names(userIds);
+    const roles = new Map<string, string>();
+    if (needsRole)
+      for (const set of await this.deps.authz().permissionSets.list())
+        if (typeof set.title === 'string' && set.title)
+          roles.set(set.key, set.title);
+    const units = needsUnit
+      ? (await this.deps.organization().snapshot()).units
+      : undefined;
+    return nameSteps(graph, {
+      role: (key) => roles.get(key) ?? key,
+      user: (id) => users.get(id),
+      unit: (id) => units?.get(id)?.title,
+    });
+  }
+
   /** What a save of a diagram refuses: its shape (`normalizeGraph`), then everything `checkFlow` calls an error. */
   private async checkedGraph(
     type: DocumentType,
@@ -1536,7 +1566,7 @@ export class ApprovalService implements ApprovalGate {
   ): Promise<FlowGraph> {
     let graph: FlowGraph;
     try {
-      graph = normalizeDiagram(input, type);
+      graph = await this.namedSteps(normalizeDiagram(input, type));
     } catch (error) {
       if (error instanceof FlowDefinitionError)
         throw new ApprovalError(
@@ -1570,7 +1600,7 @@ export class ApprovalService implements ApprovalGate {
     input: unknown,
   ): Promise<{ readonly graph: FlowGraph; readonly issues: FlowIssue[] }> {
     const type = this.documentType(typeKey);
-    const graph = normalizeDiagram(input, type);
+    const graph = await this.namedSteps(normalizeDiagram(input, type));
     return {
       graph,
       issues: diagramIssues(graph, type, await this.roleFacts(graph)),
@@ -1731,7 +1761,9 @@ export class ApprovalService implements ApprovalGate {
   }> {
     const type = this.documentType(input.type);
     const connection = this.database.connection();
-    const graph = input.graph ?? (await this.getTypeFlow(type.key)).graph;
+    const graph = input.graph
+      ? await this.namedSteps(input.graph)
+      : (await this.getTypeFlow(type.key)).graph;
     const snapshot = await this.deps.organization().snapshot();
     const context = this.sourceContext(
       snapshot,

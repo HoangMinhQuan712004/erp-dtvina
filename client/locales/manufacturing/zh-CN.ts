@@ -15,6 +15,7 @@ const core = {
     modules: {
       manufacturing: {
         title: '生产',
+        titleRail: '生产',
         description: '生产工单、工序、材料与成品。',
       },
     },

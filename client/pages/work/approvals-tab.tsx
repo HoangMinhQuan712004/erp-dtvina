@@ -575,6 +575,8 @@ export function ApprovalsTab({
           pagination={false}
           getColumnLabel={(held) => held.columnDef.meta?.label ?? held.id}
           renderCard={card}
+          // The decision buttons and the pinned "…" do not fit a tablet beside the sidebar (#184).
+          cardsBelow='xl'
           onRowClick={(row) => void navigate(openPath(row.original))}
           {...(view === 'waiting'
             ? {

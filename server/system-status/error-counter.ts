@@ -1,3 +1,6 @@
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+
 import type { Application } from '@nocobase/app-server/application';
 import { defineHttpMiddleware } from '@nocobase/app-server/router';
 import { loggingToken } from '@nocobase/app-server/logging';
@@ -8,7 +11,8 @@ import { matchedRoutes } from 'hono/route';
 /**
  * Counts the requests the application answered with a 5xx code, minute by minute, for the "Lỗi máy chủ" row of Tình trạng
  * hệ thống (docs/design/tinh-trang-2.md, mục 3). With Redis every process adds to the same counters, so the number is the
- * whole application's; without it each process counts its own (a development application is one process).
+ * whole application's; without it each process counts its own (a development application is one process) and keeps them
+ * in a file, so a restart loses neither the number nor the list behind it.
  */
 
 export const MINUTE_MS = 60_000;
@@ -64,12 +68,49 @@ function minutesIn(from: number, to: number): number[] {
   return minutes;
 }
 
+/** A burst of failures is written once, this long after its first. */
+const SAVE_AFTER_MS = 1000;
+
 export class MemoryErrorCounter implements ErrorCounter {
   private readonly minutes = new Map<number, number>();
   private readonly byRoute = new Map<
     string,
     { hour: number; entry: ErrorRoute }
   >();
+  private saving: ReturnType<typeof setTimeout> | undefined;
+
+  constructor(private readonly file?: string) {
+    if (!file) return;
+    try {
+      const kept = JSON.parse(readFileSync(file, 'utf8')) as {
+        minutes: [number, number][];
+        routes: [string, { hour: number; entry: ErrorRoute }][];
+      };
+      for (const [minute, count] of kept.minutes)
+        this.minutes.set(minute, count);
+      for (const [key, route] of kept.routes) this.byRoute.set(key, route);
+    } catch {
+      // No file yet, or a broken one: counting starts from nothing.
+    }
+  }
+
+  private save(): void {
+    if (this.saving) clearTimeout(this.saving);
+    this.saving = undefined;
+    if (!this.file) return;
+    try {
+      mkdirSync(dirname(this.file), { recursive: true });
+      writeFileSync(
+        this.file,
+        JSON.stringify({
+          minutes: [...this.minutes],
+          routes: [...this.byRoute],
+        }),
+      );
+    } catch {
+      // A file that cannot be written loses the numbers at the next restart, and nothing else.
+    }
+  }
 
   hit(at = Date.now(), detail?: ErrorDetail): void {
     if (detail) {
@@ -96,6 +137,10 @@ export class MemoryErrorCounter implements ErrorCounter {
     const oldest = minute - KEEP_SECONDS / 60;
     for (const key of this.minutes.keys())
       if (key < oldest) this.minutes.delete(key);
+    if (this.file && !this.saving) {
+      this.saving = setTimeout(() => this.save(), SAVE_AFTER_MS);
+      this.saving.unref?.();
+    }
   }
 
   count(from: number, to: number): Promise<number> {
@@ -115,6 +160,7 @@ export class MemoryErrorCounter implements ErrorCounter {
   }
 
   close(): Promise<void> {
+    if (this.saving) this.save();
     return Promise.resolve();
   }
 }
@@ -303,10 +349,12 @@ export function createErrorCounter(
   jobs: unknown,
   env: Readonly<Record<string, string | undefined>>,
   onError?: (error: Error) => void,
+  file?: string,
 ): ErrorCounter {
   const redis = redisOf(jobs, env);
   // A test run never writes into a shared Redis: the number of the development application is the application's own.
-  if (!redis || env.VITEST) return new MemoryErrorCounter();
+  if (!redis || env.VITEST)
+    return new MemoryErrorCounter(env.VITEST ? undefined : file);
   const client = redis.url
     ? new Redis(redis.url, redis.options)
     : new Redis(redis.options);

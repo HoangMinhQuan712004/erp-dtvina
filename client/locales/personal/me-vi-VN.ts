@@ -108,6 +108,7 @@ const me = {
       initialBy: 'Do {{name}} đặt ngày {{date}}, bạn chưa đổi.',
       initial: 'Do quản trị đặt ngày {{date}}, bạn chưa đổi.',
       changed: 'Đổi {{ago}}',
+      changedJustNow: 'Vừa đổi xong',
     },
     method: {
       title: 'Cách đăng nhập',

@@ -2069,3 +2069,5 @@ việc, giữa chừng nút không được sáng lại. Ô thuế ở dải t�
 - Nhật ký và dải "sửa và gửi lại" bỏ trường khai `derived` (`server/documents/shown-changes.ts`); `'shortEntry'` là trường gõ tay được ở form đầy đủ.
 - Báo cáo trên điện thoại: ô đầu, "Lọc", nút sắp xếp một hàng (`PhoneReportFilters`, `SortSlotContext`).
 - Hộp chỉ có "Đóng": nút viền, không nhãn phím. Thẻ dòng trên điện thoại mở bằng nút chữ "Chi tiết".
+- A moment under a minute old reads "vừa xong" (`justNow`), never "bây giờ": after a verb it reads as an order (#175).
+- A module name wider than the rail gets a short caption in that locale (`<title>Rail`), never a cut word (#174).

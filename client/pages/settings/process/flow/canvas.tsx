@@ -729,13 +729,14 @@ interface CardBase {
 const frame = (card: CardBase): string =>
   cx(
     'absolute grid cursor-pointer content-center gap-0.5 rounded-lg border bg-card px-3 py-2 text-left leading-4 outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-ring',
-    card.changed && 'border-primary',
+    card.changed && !card.error && 'border-primary',
     card.mark === 'add' && 'border-2 border-(--status-success)',
     card.mark === 'remove' &&
       'border-2 border-dashed border-destructive line-through',
     card.mark === 'change' && 'border-2 border-(--status-warning)',
     card.error && 'border-destructive',
-    card.selected && 'border-foreground/60 shadow-sm',
+    card.selected && 'shadow-sm',
+    card.selected && !card.error && 'border-foreground/60',
     card.dimmed && 'opacity-40',
   );
 

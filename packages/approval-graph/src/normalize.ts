@@ -103,7 +103,8 @@ function normalizeStep(
     id: id(item.id, `${at}.id`),
     kind: 'step',
     next: id(item.next, `${at}.next`),
-    title: text(item.title, `${at}.title`, 200),
+    title: optionalText(item.title, `${at}.title`, 200) ?? '',
+    ...(item.autoTitle === true ? { autoTitle: true } : {}),
     who,
     decide,
     ...(decide === 'quorum'

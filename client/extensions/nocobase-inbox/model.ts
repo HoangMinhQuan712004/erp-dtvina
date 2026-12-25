@@ -413,7 +413,16 @@ const UNITS: readonly (readonly [Intl.RelativeTimeFormatUnit, number])[] = [
   ['minute', 60],
 ];
 
-/** "3 minutes ago" in `locale`; "now" under a minute. */
+/**
+ * The words for a moment under a minute old. `Intl` says "now" ("bây giờ"), which after a verb reads as an order:
+ * "Đổi bây giờ" (#175).
+ */
+export function justNow(locale: string): string {
+  if (locale.startsWith('vi')) return 'vừa xong';
+  return locale.startsWith('zh') ? '刚刚' : 'just now';
+}
+
+/** "3 minutes ago" in `locale`; "just now" under a minute. */
 export function relativeTime(
   at: string,
   locale: string,
@@ -424,5 +433,6 @@ export function relativeTime(
   for (const [unit, size] of UNITS)
     if (Math.abs(seconds) >= size)
       return format.format(Math.round(seconds / size), unit);
-  return format.format(0, 'second');
+  // A server clock a few seconds ahead still means "just now"; a time further ahead is a future one.
+  return seconds <= 5 ? justNow(locale) : format.format(seconds, 'second');
 }

@@ -103,6 +103,8 @@ export interface PanelProps {
   /** `fork:branch` when a branch's name was clicked. */
   readonly branch?: string;
   readonly issues: readonly FlowIssue[];
+  /** The box of this node the server refused at the last save, said under that box. */
+  readonly refused?: { readonly field: string; readonly why: string };
   readonly env: PanelEnv;
   readonly tab: string;
   readonly onTab: (tab: string) => void;
@@ -278,7 +280,7 @@ function NodeMenu(
 }
 
 /** What a step's pickers report as wrong: an empty role, field or list of people. */
-function problemOf(step: StepNode) {
+function problemOf(step: StepNode, t: (key: string) => string) {
   return (path: string): string | undefined => {
     const match = /^who\.(\d+)\.(\w+)$/u.exec(path);
     if (!match) return undefined;
@@ -286,14 +288,20 @@ function problemOf(step: StepNode) {
     if (!source) return undefined;
     const key = match[2];
     if (key === 'role' && source.kind === 'role' && !source.role)
-      return 'luongDuyet.need.role';
+      return t('luongDuyet.need.role');
     if (key === 'field' && source.kind === 'field' && !source.field)
-      return 'luongDuyet.need.field';
+      return t('luongDuyet.need.field');
     if (key === 'userIds' && source.kind === 'user' && !source.userIds.length)
-      return 'luongDuyet.need.people';
+      return t('luongDuyet.need.people');
     return undefined;
   };
 }
+
+const saidAt = (
+  props: PanelProps,
+  field: string,
+): { readonly error?: string } =>
+  props.refused?.field === field ? { error: props.refused.why } : {};
 
 function StepPanel(
   props: PanelProps & { readonly node: StepNode },
@@ -304,8 +312,8 @@ function StepPanel(
   const patch = (next: Partial<StepNode>) =>
     edit(patchStep(graph, node.id, next));
   const context = useMemo(
-    () => ({ ...props.env.context, readOnly, problem: problemOf(node) }),
-    [props.env.context, readOnly, node],
+    () => ({ ...props.env.context, readOnly, problem: problemOf(node, t) }),
+    [props.env.context, readOnly, node, t],
   );
   const modes: Choice[] = (['one', 'all', 'sequential', 'quorum'] as const).map(
     (mode) => ({ value: mode, label: t(`luongDuyet.decide.${mode}`) }),
@@ -405,20 +413,30 @@ function StepPanel(
             onChange={(whenEmpty) => patch({ whenEmpty })}
           />
         </FieldRow>
-        <FieldRow label={t('luongDuyet.step.title')} htmlFor={`${base}-title`}>
+        <FieldRow
+          label={t('luongDuyet.step.title')}
+          htmlFor={`${base}-title`}
+          {...saidAt(props, 'title')}
+        >
           <Input
             id={`${base}-title`}
-            value={node.title}
+            value={node.autoTitle ? '' : node.title}
             disabled={readOnly}
             maxLength={200}
             placeholder={t('luongDuyet.step.titleHint')}
-            onChange={(event) => patch({ title: event.target.value })}
+            onChange={(event) =>
+              patch({ title: event.target.value, autoTitle: undefined })
+            }
           />
         </FieldRow>
       </TabsContent>
       <TabsContent value='reject' className='mt-3 grid gap-3'>
         <RejectEditor {...props} />
-        <FieldRow label={t('luongDuyet.due.remind')} htmlFor={`${base}-r`}>
+        <FieldRow
+          label={t('luongDuyet.due.remind')}
+          htmlFor={`${base}-r`}
+          {...saidAt(props, 'remindAfterHours')}
+        >
           <OptionalNumber
             id={`${base}-r`}
             value={node.remindAfterHours}
@@ -427,7 +445,11 @@ function StepPanel(
             onChange={(remindAfterHours) => patch({ remindAfterHours })}
           />
         </FieldRow>
-        <FieldRow label={t('luongDuyet.due.due')} htmlFor={`${base}-d`}>
+        <FieldRow
+          label={t('luongDuyet.due.due')}
+          htmlFor={`${base}-d`}
+          {...saidAt(props, 'dueAfterHours')}
+        >
           <OptionalNumber
             id={`${base}-d`}
             value={node.dueAfterHours}

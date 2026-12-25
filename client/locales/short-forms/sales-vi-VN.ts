@@ -4,7 +4,7 @@ export const messages = {
   poNoHint: 'Gõ khi có',
   addressHint: 'Theo địa chỉ khách',
   remarksHint: 'Gõ ghi chú',
-  printWithoutAmount: 'In không có tiền',
+  printWithoutAmount: 'In giá vốn',
   discountOnly: 'Chỉ giảm giá',
   refundOriginalPaid: 'Hoá đơn này không còn nợ',
   refundOriginalShort: 'Khách chỉ còn nợ {{owed}}, ít hơn số trả lại',

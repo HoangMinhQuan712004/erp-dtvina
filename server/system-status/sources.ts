@@ -28,7 +28,7 @@ import {
 } from './checks.js';
 import type { ErrorCounter } from './error-counter.js';
 import type { DatabaseFacts } from './metrics.js';
-import { slotOf, type SeriesKey } from './series.js';
+import type { SeriesKey } from './series.js';
 
 /** Reads the facts of each check from the running application. Everything here only reads, except the storage probe. */
 
@@ -295,17 +295,16 @@ export function createChecks(
     },
 
     async errors() {
-      const { errors, recent } = metrics();
+      const { errors } = metrics();
       const at = now().getTime();
-      const [last, merged, partial] = await Promise.all([
+      const [last, routes] = await Promise.all([
         errors.count(at - ERRORS_DOWN_WINDOW_MS, at + 1),
-        recent('errors', at - ERRORS_WINDOW_MS, at),
-        errors.count(slotOf(at), at + 1),
+        errors.routes(at - ERRORS_WINDOW_MS, at + 1),
       ]);
       return errorsFinding({
         recent: last,
-        // The slot just ended may not be written yet: what was counted in the last ten minutes is part of the day.
-        day: Math.max(merged.reduce((sum, v) => sum + v, 0) + partial, last),
+        // The same rows the list of failing routes shows, so the number and the list never disagree.
+        day: routes.reduce((sum, route) => sum + route.count, 0),
       });
     },
   };

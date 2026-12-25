@@ -1655,6 +1655,13 @@ export class PrintService {
           template.targetKey !== 'deliveryNote' ||
           template.whenField === 'printWithoutAmount',
       );
+    // A record with "do not print money" ticked takes the form made for it, whichever template is the default: the
+    // other one shows the cost on a slip the customer signs.
+    const bare = fits.filter(
+      (template) => template.whenField === 'printWithoutAmount',
+    );
+    if (bare.length)
+      return bare.find((template) => template.isDefault) ?? bare[0];
     return (
       fits.find((template) => template.isDefault && template.whenField) ??
       fits.find((template) => template.isDefault) ??

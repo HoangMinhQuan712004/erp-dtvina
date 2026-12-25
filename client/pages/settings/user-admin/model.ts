@@ -1,5 +1,6 @@
 import { ApiClientError } from '@nocobase/app-client';
 import type { ManagedUser } from '@nocobase/app-plugin-users/client/user-client';
+import { justNow } from '#extensions/nocobase-inbox/model';
 
 /**
  * The Users administration model (redo of 2026-11-21, storage/ui-workflow/redo-users-permissions/design.md): the shapes
@@ -260,7 +261,7 @@ export function relativeTime(
   for (const [unit, size] of steps)
     if (Math.abs(seconds) >= size)
       return format.format(Math.round(seconds / size), unit);
-  return format.format(0, 'minute');
+  return justNow(language);
 }
 
 export function formatDate(

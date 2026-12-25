@@ -79,6 +79,8 @@ export interface StepNode {
   readonly kind: 'step';
   readonly next: string;
   readonly title: string;
+  /** The title was left empty and is written from the approver (`titles.ts`); typing a name drops it. */
+  readonly autoTitle?: boolean;
   readonly who: readonly ApproverSource[];
   readonly decide: DecisionMode;
   readonly quorum?: number;

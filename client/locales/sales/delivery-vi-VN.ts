@@ -23,7 +23,7 @@ export const delivery = {
         lrNo: 'Số vận đơn',
         lrDate: 'Ngày vận đơn',
         vehicleNo: 'Biển số xe',
-        printWithoutAmount: 'In không thể hiện tiền',
+        printWithoutAmount: 'In không có giá vốn',
         isReturn: 'Phiếu trả hàng',
         returnAgainst: 'Trả từ phiếu',
         returnReason: 'Lý do trả',
@@ -247,7 +247,7 @@ export const deliveryShort = {
   vehicleHint: 'Gõ biển số',
   receiverHint: 'Người bên khách',
   remarksHint: 'Dặn người giao hàng',
-  printHint: 'Bật thì bản in không có đơn giá và thành tiền.',
+  printHint: 'Bật thì bản in có đơn giá và thành tiền theo giá vốn.',
   scan: {
     notInOrder: '{{name}} không có trong đơn bán. Chưa thêm.',
     otherLot: '{{name}}: các dòng đã chọn lô khác. Chưa thêm.',

@@ -282,6 +282,9 @@ export const RailEntry = memo(function RailEntry({
   const title = item.route.navigation?.title ?? '';
   const label = t(title, { defaultValue: title });
   const target = railTarget(item);
+  // A one-word name wider than the rail is cut mid-word, so a locale may give a shorter caption (`<title>Rail`, #174);
+  // the tooltip and the accessible name keep the full one.
+  const caption = t(`${title}Rail`, { defaultValue: label });
   if (!target) return null;
   const Icon = item.route.navigation?.icon;
   return (
@@ -317,7 +320,7 @@ export const RailEntry = memo(function RailEntry({
       )}
       {item.subsystem ? (
         <span aria-hidden className='app-rail-label'>
-          {label}
+          {caption}
         </span>
       ) : null}
     </RailLink>

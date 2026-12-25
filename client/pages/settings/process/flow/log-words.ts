@@ -219,7 +219,10 @@ function stepSentence(
           : t(`luongDuyet.card.to.${String(target)}`, {
               defaultValue: String(target),
             });
-    return t(key('changeReject'), { who, to });
+    return t(key(target === 'end' ? 'changeRejectEnd' : 'changeReject'), {
+      who,
+      to,
+    });
   }
   const label = (value: unknown): string => {
     const [first, second] = pair(value);

@@ -734,7 +734,7 @@ export const messages = {
     vehicle: '车牌号',
     driver: '司机',
     lrNo: '运单号',
-    printMoney: '打印金额',
+    printMoney: '打印成本',
     yes: '是',
     no: '否',
     ordered: '已下单',

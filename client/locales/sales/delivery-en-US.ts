@@ -23,7 +23,7 @@ export const delivery = {
         lrNo: 'Waybill number',
         lrDate: 'Waybill date',
         vehicleNo: 'Vehicle plate',
-        printWithoutAmount: 'Print without amounts',
+        printWithoutAmount: 'Print without cost',
         isReturn: 'Return note',
         returnAgainst: 'Return of',
         returnReason: 'Return reason',
@@ -249,7 +249,7 @@ export const deliveryShort = {
   vehicleHint: 'Type the plate',
   receiverHint: 'Person at the customer',
   remarksHint: 'A word for the driver',
-  printHint: 'When on, the printed note has no prices and amounts.',
+  printHint: 'When on, the printed note shows rates and amounts at cost.',
   scan: {
     notInOrder: '{{name}} is not on the sales order. Not added.',
     otherLot: '{{name}}: the lines already name other lots. Not added.',

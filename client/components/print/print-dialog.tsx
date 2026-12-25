@@ -386,11 +386,19 @@ export function PrintDialog({
     }
   };
 
+  // The delivery note's amounts are the cost, not the selling price: a template that shows them says so where it is picked.
+  const shownTitle = (item: (typeof list)[number]): string => {
+    const { title: name } = templateNameLines(item.name);
+    if (item.targetKey !== 'deliveryNote' || item.whenField) return name;
+    return name.includes('(có giá)')
+      ? name.replace('(có giá)', '(có giá vốn)')
+      : `${name} (${t('print.dialog.withCost')})`;
+  };
   const items = [
     ...(perRecord ? [{ value: AUTO, label: t('print.dialog.auto') }] : []),
     ...list.map((item) => ({
       value: item.id,
-      label: templateNameLines(item.name).title,
+      label: shownTitle(item),
     })),
   ];
   const single = target.kind === 'report' || target.ids.length === 1;

@@ -15,6 +15,7 @@ const core = {
     modules: {
       manufacturing: {
         title: 'Manufacturing',
+        titleRail: 'Factory',
         description: 'Work orders, operations, materials and finished goods.',
       },
     },

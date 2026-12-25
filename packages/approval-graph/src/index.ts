@@ -45,6 +45,7 @@ export {
 } from './parts.ts';
 export { isBoardTitle } from './board.ts';
 export { normalizeGraph, type NormalizeContext } from './normalize.ts';
+export { autoStepTitle, nameSteps, type StepNames } from './titles.ts';
 export {
   chooseBranch,
   routeOf,

@@ -2112,19 +2112,19 @@ export function SellingFields({
               htmlFor={fieldId(idPrefix, 'printWithoutAmount')}
               className='text-sm text-muted-foreground'
             >
-              {label('printWithoutAmount')}
+              {t('salesShort.printWithoutAmount')}
             </label>
             <Switch
               id={fieldId(idPrefix, 'printWithoutAmount')}
-              checked={values.printWithoutAmount === 'true'}
+              checked={values.printWithoutAmount === 'false'}
               onCheckedChange={(next) =>
-                setValues({ printWithoutAmount: next ? 'true' : 'false' })
+                setValues({ printWithoutAmount: next ? 'false' : 'true' })
               }
             />
           </div>
         ) : (
-          <ReadRow label={label('printWithoutAmount')}>
-            {values.printWithoutAmount === 'true'
+          <ReadRow label={t('salesShort.printWithoutAmount')}>
+            {values.printWithoutAmount === 'false'
               ? t('sales.screens.yes')
               : t('sales.screens.no')}
           </ReadRow>
@@ -2697,10 +2697,10 @@ export function SellingFields({
                   <ShortSwitch
                     label={t('salesShort.printWithoutAmount')}
                     title={t('sales.deliveryShort.printHint')}
-                    checked={values.printWithoutAmount === 'true'}
+                    checked={values.printWithoutAmount === 'false'}
                     onCheckedChange={(next) =>
                       setValues({
-                        printWithoutAmount: next ? 'true' : 'false',
+                        printWithoutAmount: next ? 'false' : 'true',
                       })
                     }
                   />

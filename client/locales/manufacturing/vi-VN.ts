@@ -15,6 +15,7 @@ const core = {
     modules: {
       manufacturing: {
         title: 'Sản xuất',
+        titleRail: 'Sản xuất',
         description: 'Lệnh sản xuất, công đoạn, nguyên liệu và thành phẩm.',
       },
     },

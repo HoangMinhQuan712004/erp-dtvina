@@ -122,7 +122,7 @@ export function ChannelStateBadge({
 
 /**
  * The channels that do not send for anyone, said once above the matrix with a link to the Channels tab, where the
- * switch and the reason are (the column headers carry only the status pill).
+ * switch and the reason are. The column headers and the phone cards under it do not repeat the status (#168).
  */
 export function ChannelNotes({
   channels,
@@ -174,6 +174,7 @@ export function ChannelCell({
   canUpdate,
   switches,
   showLabel = false,
+  noted = false,
 }: {
   readonly scenario: Scenario;
   readonly channel: ChannelKey;
@@ -182,6 +183,8 @@ export function ChannelCell({
   readonly switches: ScenarioSwitches;
   /** The phone card and the drawer write the channel's name beside the switch. */
   readonly showLabel?: boolean;
+  /** The channel's status is already said above the list, so the cell does not repeat it. */
+  readonly noted?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const state = scenario.channels[channel];
@@ -198,7 +201,7 @@ export function ChannelCell({
       <span className='flex min-h-11 w-full items-center justify-between gap-3 md:min-h-9 pointer-coarse:min-h-11'>
         <ChannelName channel={channel} className={cn(dimmed && 'opacity-60')} />
         <span className='flex items-center gap-1'>
-          {dimmed ? <ChannelStateBadge channel={global} /> : null}
+          {dimmed && !noted ? <ChannelStateBadge channel={global} /> : null}
           {locked === 'unsupported' ? (
             <span className='text-xs text-muted-foreground'>
               {t('notificationSettings.cell.unsupportedShort')}

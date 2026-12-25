@@ -517,7 +517,8 @@
   display: flex;
   flex: none;
   align-items: stretch;
-  height: 84px;
+  /* As tall as what it holds: a tax box under a finger is 44px (#186). */
+  min-height: 84px;
   overflow-x: auto;
   border: 1px solid var(--tone-blue-border);
   border-radius: 15px;
@@ -526,12 +527,12 @@
 [data-short-total] {
   display: grid;
   flex: none;
-  grid-template-rows: 18px 38px;
+  grid-template-rows: 18px minmax(38px, auto);
   gap: 4px;
   align-content: center;
   align-items: center;
   min-width: 150px;
-  padding: 0 20px;
+  padding: 8px 20px;
 }
 [data-short-total] + [data-short-total] {
   border-left: 1px solid var(--tone-blue-border);

@@ -84,6 +84,7 @@ export const print = {
     discount: 'Discount',
   },
   dialog: {
+    withCost: 'shows cost',
     titleFor: 'Print {{name}}',
     description:
       'Choose a template, look at the print, then print or download it.',

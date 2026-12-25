@@ -109,6 +109,7 @@ const me = {
       initialBy: 'Set by {{name}} on {{date}}, not changed by you yet.',
       initial: 'Set by an administrator on {{date}}, not changed by you yet.',
       changed: 'Changed {{ago}}',
+      changedJustNow: 'Changed just now',
     },
     method: {
       title: 'How you sign in',
