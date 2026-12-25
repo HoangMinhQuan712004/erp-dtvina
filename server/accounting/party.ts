@@ -86,12 +86,29 @@ async function rowOf(
  * to the party's side (`validate_default_price_list_side`, price_list.py 152 to 158, called from customer.py 190,
  * customer_group.py 57, supplier.py 159), and a supplier's hold is tidied before saving (supplier.py 98 to 102).
  */
+/** What a telephone number is typed with; an older number that is not stays until somebody changes that box. */
+const PHONE = /^[\d\s+.\-()]*$/u;
+
+function assertPhone(
+  before: Record<string, unknown> | undefined,
+  values: Record<string, unknown>,
+): void {
+  const phone = text(values.phone);
+  if (phone && phone !== text(before?.phone) && !PHONE.test(phone))
+    throw new AccountingError(
+      'ACCOUNTING_PARTY_PHONE',
+      'A telephone number has digits, spaces and + . - ( ) only.',
+      'phone',
+    );
+}
+
 async function checkHeader(
   tx: DatabaseConnection,
   kind: PartyKind,
   before: Record<string, unknown> | undefined,
   values: Record<string, unknown>,
 ): Promise<void> {
+  assertPhone(before, values);
   const all = merged(before, values);
   if (kind.group) {
     const id = text(all[kind.group.field]);

@@ -12,6 +12,8 @@ export interface TypeFlow {
   readonly legacy: boolean;
   readonly graph: FlowGraph;
   readonly issues: readonly FlowIssue[];
+  /** The units a place in the maker's chain finds nobody for (`CheckFacts.gaps`). */
+  readonly gaps?: Readonly<Record<string, readonly string[]>>;
   readonly refs: {
     readonly users: Readonly<Record<string, string>>;
     readonly units: Readonly<Record<string, string>>;

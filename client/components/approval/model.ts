@@ -182,6 +182,8 @@ export interface ProgressRound {
   readonly flowVersion: number;
   readonly status: string;
   readonly submitter: PersonRef | null;
+  /** Who sent this round, when not the maker of the document (`submitter`). */
+  readonly sentBy?: PersonRef | null;
   readonly submittedAt: string;
   readonly endedAt: string | null;
   readonly currentLevel: number | null;

@@ -253,21 +253,22 @@ function Editor({
         graph,
         checkFlow(graph, {
           fields: fieldInfo,
-          ...(holders
-            ? {
-                facts: {
+          facts: {
+            ...(loaded.gaps ? { gaps: loaded.gaps } : {}),
+            ...(holders
+              ? {
                   roleHolders: Object.fromEntries(
                     Object.entries(holders).map(([role, held]) => [
                       role,
                       { total: held.total },
                     ]),
                   ),
-                },
-              }
-            : {}),
+                }
+              : {}),
+          },
         }),
       ),
-    [graph, fieldInfo, holders],
+    [graph, fieldInfo, holders, loaded.gaps],
   );
   const { describe, issueText } = useDescribe(
     graph,

@@ -298,6 +298,7 @@ export const purchasingScreens = {
       add: 'Thêm vào đơn',
       hintSupplier:
         'Lấy dòng đặt ở nhà cung cấp này và dòng chưa chọn người bán.',
+      suggested: 'Yêu cầu nêu các nhà cung cấp: {{names}}.',
       allTaken: 'Các dòng này đã nằm trong đơn khác.',
       nothing: 'Không có dòng nào cho nhà cung cấp này.',
       needed: 'Cần {{date}}',

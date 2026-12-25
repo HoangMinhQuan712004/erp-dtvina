@@ -80,7 +80,8 @@ export const errors = {
   ACCOUNTING_ASSET_MOVEMENT_FROM_EMPLOYEE_WRONG: '此人不是资产的当前保管人。',
   ACCOUNTING_ASSET_MOVEMENT_TO_EMPLOYEE: '请选择接收资产的人。',
   ACCOUNTING_ASSET_MOVEMENT_SAME_LOCATION: '源位置和目标位置不能相同。',
-  ACCOUNTING_ASSET_MOVEMENT_DATE_BEFORE: '调拨日期不能早于上一次调拨。',
+  ACCOUNTING_ASSET_MOVEMENT_DATE_BEFORE:
+    '调拨时间不能早于上一次调拨（{{at}}）。',
   ACCOUNTING_ASSET_MOVEMENT_LINES_REQUIRED: '请至少添加一项资产。',
   ACCOUNTING_ASSET_SCHEDULE_START_TOO_EARLY:
     '该资产已有期初已计提期数；折旧开始日期须在可使用日期之后至少这么多期。请更正日期。',

@@ -303,7 +303,12 @@ function UnitFormBody({
       : codeProblem
         ? t(`codes.problems.${codeProblem}`)
         : undefined;
-  const fieldReasons = new Set(['UNIT_EXISTS', 'INVALID_UNIT_CODE']);
+  const nameTaken = reason === 'UNIT_NAME_EXISTS';
+  const fieldReasons = new Set([
+    'UNIT_EXISTS',
+    'UNIT_NAME_EXISTS',
+    'INVALID_UNIT_CODE',
+  ]);
   const formError = reason && fieldReasons.has(reason) ? undefined : error;
   const formMessage = orgErrorKey(formError);
 
@@ -476,7 +481,13 @@ function UnitFormBody({
           <FormField
             id={`${formId}-title`}
             label={t('org.form.title')}
-            error={titleMissing ? t('org.form.titleRequired') : undefined}
+            error={
+              titleMissing
+                ? t('org.form.titleRequired')
+                : nameTaken
+                  ? t('org.errors.UNIT_NAME_EXISTS')
+                  : undefined
+            }
           >
             <Input
               ref={titleRef}
@@ -492,13 +503,14 @@ function UnitFormBody({
               aria-invalid={titleMissing || undefined}
               onCompositionStart={() => setComposing(true)}
               onCompositionEnd={() => setComposing(false)}
-              onChange={(event) =>
+              onChange={(event) => {
+                if (nameTaken) setError(undefined);
                 update(
                   !event.target.value.trim() && !codeEdited && mode === 'create'
                     ? { title: event.target.value, code: '' }
                     : { title: event.target.value },
-                )
-              }
+                );
+              }}
             />
           </FormField>
           <FormField

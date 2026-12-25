@@ -1,4 +1,4 @@
-import { useApiClient, useToaster } from '@nocobase/app-client';
+import { ApiClientError, useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useId, useState, type ReactElement } from 'react';
 
@@ -81,6 +81,8 @@ export function RoleInfoDialog({
       setBusy(false);
     }
   };
+  const nameTaken =
+    error instanceof ApiClientError && error.reason === 'ROLE_NAME_EXISTS';
   const known = errorKey(error);
   const savedTone = IDENTITY_TONES.includes(role.tone as IdentityTone)
     ? (role.tone as IdentityTone)
@@ -124,7 +126,7 @@ export function RoleInfoDialog({
             setSubmitted(false);
             setError(undefined);
           }}
-          errorCount={nameMissing ? 1 : 0}
+          errorCount={nameMissing || nameTaken ? 1 : 0}
           primary={{
             label: t('settings.save'),
             form: `${id}-form`,
@@ -135,7 +137,7 @@ export function RoleInfoDialog({
         />
       }
     >
-      {error ? (
+      {error && !nameTaken ? (
         known ? (
           <p role='alert' className='text-sm text-destructive'>
             {t(known)}
@@ -157,7 +159,13 @@ export function RoleInfoDialog({
           <FormField
             id={`${id}-name`}
             label={t('permissionAdmin.role.dialog.name')}
-            error={nameMissing ? t('settings.required') : undefined}
+            error={
+              nameMissing
+                ? t('settings.required')
+                : nameTaken
+                  ? t('permissionAdmin.errors.ROLE_NAME_EXISTS')
+                  : undefined
+            }
           >
             <Input
               id={`${id}-name`}
@@ -165,11 +173,14 @@ export function RoleInfoDialog({
               maxLength={120}
               required
               disabled={busy}
-              aria-invalid={nameMissing || undefined}
+              aria-invalid={nameMissing || nameTaken || undefined}
               data-changed={
                 name.trim() !== currentName.trim() ? 'true' : undefined
               }
-              onChange={(event) => setName(event.target.value)}
+              onChange={(event) => {
+                setName(event.target.value);
+                if (nameTaken) setError(undefined);
+              }}
             />
           </FormField>
           <FormField

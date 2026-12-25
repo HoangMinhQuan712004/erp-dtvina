@@ -111,6 +111,9 @@ export default function RoleDialog(): ReactElement {
   const [error, setError] = useState<unknown>();
   const exists =
     error instanceof ApiClientError && error.reason === 'ROLE_EXISTS';
+  // Said under the name it is about, until that name is changed.
+  const nameTaken =
+    error instanceof ApiClientError && error.reason === 'ROLE_NAME_EXISTS';
   const problem = keyProblem(key);
   const serverProblem =
     error instanceof ApiClientError && error.reason === 'INVALID_ROLE_KEY'
@@ -173,6 +176,8 @@ export default function RoleDialog(): ReactElement {
       setError(next);
       if (next instanceof ApiClientError && next.reason === 'ROLE_EXISTS')
         document.getElementById(`${id}-key`)?.focus();
+      if (next instanceof ApiClientError && next.reason === 'ROLE_NAME_EXISTS')
+        document.getElementById(`${id}-name`)?.focus();
     } finally {
       setBusy(false);
     }
@@ -186,7 +191,8 @@ export default function RoleDialog(): ReactElement {
       : []),
     ...(tone ? [t('permissionAdmin.role.dialog.tone')] : []),
   ];
-  const errorCount = (nameMissing ? 1 : 0) + (keyInvalid || exists ? 1 : 0);
+  const errorCount =
+    (nameMissing || nameTaken ? 1 : 0) + (keyInvalid || exists ? 1 : 0);
   const dialogTitle = copy
     ? t('permissionAdmin.role.dialog.copyTitle', { name: sourceName })
     : t('permissionAdmin.role.dialog.createTitle');
@@ -247,9 +253,9 @@ export default function RoleDialog(): ReactElement {
         id={formId}
         noValidate
         submitting={busy}
-        error={exists || serverProblem ? undefined : error}
+        error={exists || nameTaken || serverProblem ? undefined : error}
         errorContent={
-          error && !exists && !serverProblem ? (
+          error && !exists && !nameTaken && !serverProblem ? (
             errorKey(error) ? (
               t(errorKey(error)!)
             ) : (
@@ -306,15 +312,24 @@ export default function RoleDialog(): ReactElement {
           <FormField
             id={`${id}-name`}
             label={t('permissionAdmin.role.dialog.name')}
-            error={nameMissing ? t('settings.required') : undefined}
+            error={
+              nameMissing
+                ? t('settings.required')
+                : nameTaken
+                  ? t('permissionAdmin.errors.ROLE_NAME_EXISTS')
+                  : undefined
+            }
           >
             <Input
               id={`${id}-name`}
               value={name}
               maxLength={120}
               required
-              aria-invalid={nameMissing || undefined}
-              onChange={(event) => setName(event.target.value)}
+              aria-invalid={nameMissing || nameTaken || undefined}
+              onChange={(event) => {
+                setName(event.target.value);
+                if (nameTaken) setError(undefined);
+              }}
             />
           </FormField>
           <FormField

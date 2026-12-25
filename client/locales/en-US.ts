@@ -3000,6 +3000,7 @@ const enUS = {
       // Phase 9: the approval gate.
       NOBODY_APPROVES:
         'Nobody would approve this document. Ask an administrator to check the approval flow.',
+      SOURCE_PAUSED: '{{number}} is on hold. Resume it first.',
       RETURNED_TO_MAKER:
         'This was returned to {{name}}, who edits it and sends it again.',
       APPROVERS_NOT_FOUND:
@@ -3440,6 +3441,7 @@ const enUS = {
     errors: {
       UNIT_NOT_FOUND:
         'This unit no longer exists. Reload the page to see the current tree.',
+      UNIT_NAME_EXISTS: 'A unit here already has this name.',
       UNIT_EXISTS: 'A unit already uses this code.',
       INVALID_UNIT_CODE: 'The unit code is not valid.',
       PARENT_NOT_FOUND: 'The chosen parent unit no longer exists.',
@@ -6517,6 +6519,7 @@ const enUS = {
       PASSWORD_TOO_SHORT: 'Use {{min}} to {{max}} characters.',
       PASSWORD_TOO_LONG: 'Use {{min}} to {{max}} characters.',
       INVALID_ROLE_KEY: 'The role code breaks the code rule.',
+      ROLE_NAME_EXISTS: 'A role with this name already exists.',
       ROLE_EXISTS: 'A role with this code already exists.',
     },
     deletionReasons: {

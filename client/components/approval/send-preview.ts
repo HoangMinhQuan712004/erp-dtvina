@@ -139,6 +139,30 @@ export function sendWording(
       };
 }
 
+/**
+ * Whether sending a saved document puts it before somebody, so it does not take effect at the press. False also when the
+ * road cannot be read: the question before an irreversible step is then still asked.
+ */
+export async function waitsForSomeone(
+  api: ReturnType<typeof useApiClient>,
+  type: string,
+  id: string,
+): Promise<boolean> {
+  try {
+    const { data } = await api.request<{ data: SendPreview }>({
+      path: 'work/route/preview',
+      method: 'POST',
+      json: { type, id },
+    });
+    return (
+      data.blocked ||
+      Boolean(data.approval?.steps.some((step) => step.status !== 'skipped'))
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** Who sending a saved document asks first; null when nobody, or when the road cannot be read. */
 export async function approverOf(
   api: ReturnType<typeof useApiClient>,

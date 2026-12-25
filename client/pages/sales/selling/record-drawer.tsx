@@ -67,7 +67,7 @@ import {
 import {
   editedCells,
   numberOf,
-  relatedDocuments,
+  relatedDocuments, viewableCount,
 } from '../../purchasing/model.js';
 import { LinkedDocuments, linkedRows } from '../../catalogs/linked-documents.js';
 import { useMoneySide } from '../../../hooks/use-money-side.js';
@@ -543,11 +543,15 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
   const status = textOf(record?.status);
   // A project of short forms opens a sent order on its view (`order-view.tsx`); a draft opens the entry form.
   const shortEntry = useFeatureOff('fullEntry');
-  // A draft return opens again in the short return form.
+  // A draft return opens again in the short return form; a returned paper is read by all but its maker.
   const viewing =
     shortEntry &&
     Boolean(record) &&
-    !['draft', 'returned'].includes(status) &&
+    !['draft', 'returned'].includes(
+      bundle?.permissions.update === false && status === 'returned'
+        ? ''
+        : status,
+    ) &&
     (kind === 'delivery' || record?.isReturn !== true);
   const viewingBack = viewing && record?.isReturn === true;
   const { createItems: noteCreateItems, dialog: noteDialog } = useCreateMenuState(DELIVERY_KEY, t);
@@ -831,7 +835,7 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
           {
             value: 'links',
             label: t('sales.screens.links.tab'),
-            count: bundle ? relatedDocuments(bundle).length : undefined,
+            count: bundle ? viewableCount(bundle) : undefined,
             content: (page) => <LinksTab bundle={page.bundle} />,
           },
         ]}

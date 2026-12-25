@@ -566,7 +566,10 @@ function InvoiceRecord({
     problems,
   );
   const status = bundle ? textOf(bundle.record.status) : '';
-  const isDraft = status === 'draft' || status === 'returned';
+  // A returned paper waiting for its maker is read, not edited, by everybody else: it opens on its view.
+  const isDraft =
+    status === 'draft' ||
+    (status === 'returned' && bundle?.permissions.update !== false);
   // A project of short forms opens a confirmed sales invoice on its view (`sales/invoice/invoice-view.tsx`).
   const phone = useIsMobile();
   // A buying list keeps its own screen.
@@ -687,8 +690,8 @@ function InvoiceRecord({
   const saveNow = returned.active ? returned.save : save;
 
   const gate: SubmitGate = {
-    before: (go) => {
-      void (async () => {
+    before: (go, ask) =>
+      (async () => {
         if (unsaved) {
           try {
             await saveNow();
@@ -703,9 +706,9 @@ function InvoiceRecord({
         }
         setRefused(undefined);
         // Credit limit (customer.py:644-685): the server decides on approving, the credit controller passes, anyone else is refused.
-        postingRef.current?.ask(go);
-      })();
-    },
+        if (ask) postingRef.current?.ask(go);
+        else await go();
+      })(),
     onError: (error) => {
       const page = pageRef.current;
       return page && returned.active
@@ -1381,13 +1384,8 @@ function InvoiceRecord({
       <PostingConfirm
         ref={postingRef}
         number={number}
-        wording={
-          kind.key !== 'purchase'
-            ? 'books'
-            : bundle?.process?.submitLabel === 'submit'
-              ? 'purchaseSend'
-              : 'purchase'
-        }
+        // Asked only when the press takes effect at once (`SubmitGate.before`), so never in the words of sending.
+        wording={kind.key === 'purchase' ? 'purchase' : 'books'}
         warnings={creditOnly.map(creditText)}
       />
       <HoldDialog

@@ -1,4 +1,5 @@
 import { useDraftWording } from '#hooks/use-draft-wording';
+import { useOneRun } from '#hooks/use-one-run';
 import { COMPANY_CURRENCY } from '#hooks/use-currencies';
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -136,7 +137,9 @@ function CreateForm({
   const [typed, setTyped] = useState<CatalogDraft>();
   const [problems, setProblems] = useState<Record<string, string>>({});
   const [failure, setFailure] = useState<string>();
-  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const once = useOneRun();
+  const busy = saving || once.running;
   const savedRef = useRef(false);
 
   // A return starts from the invoice it is against (Create > Return / Credit Note, sales_invoice.js:111-118).
@@ -284,8 +287,10 @@ function CreateForm({
     );
   }
 
+  const submit = (confirm = false): Promise<void> => once.run(() => make(confirm));
+
   /** `confirm`: after saving, the draft is sent on; a refusal leaves the person on the saved draft. */
-  async function submit(confirm = false): Promise<void> {
+  async function make(confirm: boolean): Promise<void> {
     if (!description || !draft || busy) return;
     setFailure(undefined);
     savedRef.current = false;
@@ -310,7 +315,7 @@ function CreateForm({
     const path = `documents/${kind.type}/records`;
     const made = createBody(description, typedDraft);
     const body = amend.draft ? { ...made, amendedFrom: amend.draft.id } : made;
-    setBusy(true);
+    setSaving(true);
     let created: Created | undefined;
     try {
       created = await submission.run({ path, body }, (key, signal) =>
@@ -337,11 +342,11 @@ function CreateForm({
                 defaultValue: t(`${kind.copy}.createFailed`),
               }),
         );
-      setBusy(false);
+      setSaving(false);
       setTimeout(() => focusFirstInvalid(rootRef.current));
       return;
     }
-    setBusy(false);
+    setSaving(false);
     if (!created) return;
     announceDataChange({ scopes: [`documents/${kind.type}`] });
     savedRef.current = true;

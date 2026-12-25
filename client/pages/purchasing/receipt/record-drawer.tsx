@@ -68,7 +68,7 @@ import {
   numberOf,
   receiptShown,
   round,
-  relatedDocuments,
+  viewableCount,
 } from '../model.js';
 import { ShownChip } from '../shared.js';
 import {
@@ -385,7 +385,8 @@ function ReceiptRecord({ id }: { readonly id: string }): ReactElement {
   const viewing =
     shortFrame &&
     bundle !== undefined &&
-    !['draft', 'returned'].includes(status) &&
+    (!['draft', 'returned'].includes(status) ||
+      (status === 'returned' && !bundle.permissions.update)) &&
     !isGoodsReturn(bundle.record);
   const ledger = useStockLedgerRows(
     'receipts',
@@ -616,7 +617,7 @@ function ReceiptRecord({ id }: { readonly id: string }): ReactElement {
             value: 'links',
             label: t('purchasingScreens.links.tab'),
             count: bundle
-              ? relatedDocuments(bundle).length + returnsOf.length
+              ? viewableCount(bundle) + returnsOf.length
               : undefined,
             content: (page) => <PurchaseLinksTab bundle={page.bundle} />,
           },

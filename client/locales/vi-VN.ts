@@ -2927,6 +2927,7 @@ const viVN: AppResource = {
       // Phase 9: the approval gate.
       NOBODY_APPROVES:
         'Chưa có ai duyệt phiếu này. Nhờ quản trị xem lại quy trình duyệt.',
+      SOURCE_PAUSED: '{{number}} đang tạm dừng. Tiếp tục rồi mới làm được.',
       RETURNED_TO_MAKER:
         'Phiếu đã trả lại cho {{name}}; chỉ người này sửa và gửi lại.',
       APPROVERS_NOT_FOUND:
@@ -3362,6 +3363,7 @@ const viVN: AppResource = {
     errors: {
       UNIT_NOT_FOUND:
         'Không còn đơn vị này. Tải lại trang để xem cây mới nhất.',
+      UNIT_NAME_EXISTS: 'Đã có phòng tên này.',
       UNIT_EXISTS: 'Đã có đơn vị dùng mã này.',
       INVALID_UNIT_CODE: 'Mã đơn vị không hợp lệ.',
       PARENT_NOT_FOUND: 'Không còn đơn vị cấp trên đã chọn.',
@@ -6419,6 +6421,7 @@ const viVN: AppResource = {
       PASSWORD_TOO_SHORT: 'Mật khẩu cần từ {{min}} đến {{max}} ký tự.',
       PASSWORD_TOO_LONG: 'Mật khẩu cần từ {{min}} đến {{max}} ký tự.',
       INVALID_ROLE_KEY: 'Mã vai trò không đúng quy tắc mã.',
+      ROLE_NAME_EXISTS: 'Đã có vai trò tên này.',
       ROLE_EXISTS: 'Đã có vai trò dùng mã này.',
     },
     deletionReasons: {
@@ -6929,7 +6932,7 @@ const viVN: AppResource = {
       part: 'Đã lập {{title}}',
     },
     related: {
-      noneViewable: 'Không có chứng từ nào anh/chị được xem.',
+      noneViewable: 'Không có chứng từ nào bạn được xem.',
       source: 'Chứng từ nguồn',
       next: 'Chứng từ lập tiếp',
       sources: 'Các chứng từ nguồn',

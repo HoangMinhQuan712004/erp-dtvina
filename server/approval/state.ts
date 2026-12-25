@@ -71,6 +71,8 @@ export interface RunState {
     /** Why a resume started from the top: the step that rejected is no longer on the path. */
     readonly restartReason?: 'pathChanged';
   };
+  /** Who sent this round, when not the maker of the document (`submitterId` of the run is the maker). */
+  sentBy?: string;
   /** Set when this round was sent back: by whom, why, which lines to fix, and the document as it was then. */
   returned?: {
     readonly byId: string;

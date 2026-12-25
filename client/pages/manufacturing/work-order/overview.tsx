@@ -17,7 +17,7 @@ import {
   TRANSFER_KEY,
   type PaperWork,
 } from '../paper/model.js';
-import { OPEN_STATUSES } from './model.js';
+import { WORKING_STATUSES } from './model.js';
 import { ProgressBar } from './parts.js';
 import { WorkOrderRecentChanges } from './recent-changes.js';
 
@@ -67,7 +67,7 @@ export function IssueButton({
   const { t } = useTranslation();
   const can = useDocumentCan(TRANSFER_KEY, 'create').can;
   const status = textOf(page.bundle.record.status);
-  if (!can || !(OPEN_STATUSES as readonly string[]).includes(status))
+  if (!can || !(WORKING_STATUSES as readonly string[]).includes(status))
     return null;
   if (work?.may === false)
     return work.holder ? (

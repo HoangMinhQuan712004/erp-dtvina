@@ -13,6 +13,7 @@ import {
   PopoverTrigger,
 } from '#components/ui/popover';
 import { announceDataChange } from '#hooks/use-data-changes';
+import { useOneRun } from '#hooks/use-one-run';
 import { useListData } from '#hooks/use-list-data';
 import {
   isPendingSubmission,
@@ -45,7 +46,9 @@ export function useBuyForOrder(): (
   const submission = useSubmission();
   const toaster = useToaster();
   const navigate = useNavigate();
-  return async (orderId, items) => {
+  const once = useOneRun();
+  // One press makes one request: locked until the made one is on screen (bug #143).
+  const buy = async (orderId: string, items?: readonly string[]) => {
     const path = `manufacturing/workOrders/${encodeURIComponent(orderId)}/materialRequest`;
     const json = items ? { items: [...items] } : {};
     try {
@@ -93,6 +96,7 @@ export function useBuyForOrder(): (
       });
     }
   };
+  return (orderId, items) => once.run(() => buy(orderId, items));
 }
 
 interface Part {

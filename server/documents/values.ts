@@ -40,6 +40,7 @@ export type DocumentErrorReason =
   | 'SOURCE_NOT_ALLOWED'
   | 'SOURCE_NOT_FOUND'
   | 'SOURCE_NOT_READY'
+  | 'SOURCE_PAUSED'
   | 'ALREADY_AMENDED'
   | 'CHAIN_TOO_DEEP'
   | 'UNIT_NOT_ALLOWED'
@@ -60,6 +61,10 @@ export type DocumentErrorReason =
   | 'QUANTITY_EXCEEDED'
   // The approval flows (phase 9): a level found nobody; Rút lại after someone decided, or by someone else.
   | 'APPROVERS_NOT_FOUND'
+  // A flow is on and none of its steps on this path finds anybody.
+  | 'NOBODY_APPROVES'
+  // A returned document is edited and sent again by its maker.
+  | 'RETURNED_TO_MAKER'
   // A branch of the flow set to "Không cho gửi" (docs/design/luong-duyet-dag.md, 3.1).
   | 'APPROVAL_REFUSED'
   | 'APPROVAL_DECIDED'

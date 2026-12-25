@@ -196,6 +196,9 @@ export function useDescribe(
         field: fieldTitle(text(issue.params?.field)),
         limit: issue.params?.limit,
         quorum: issue.params?.quorum,
+        units: Array.isArray(issue.params?.units)
+          ? (issue.params.units as string[]).join(', ')
+          : '',
         people: issue.params?.people,
         roles: Array.isArray(issue.params?.roles)
           ? (issue.params.roles as string[])

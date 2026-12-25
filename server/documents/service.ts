@@ -575,6 +575,18 @@ const PROCESS_COLUMNS = [
   'paramVersionId',
 ];
 
+/** A paper cannot be made from a document on hold: the refusal names it. */
+const sourcePaused = (number: unknown): DocumentError => {
+  const named = typeof number === 'string' ? number : '';
+  return new DocumentError(
+    'SOURCE_PAUSED',
+    `${named} is on hold.`,
+    undefined,
+    undefined,
+    { number: named },
+  );
+};
+
 const isStatus = (value: unknown, list: readonly DocumentStatus[]) =>
   typeof value === 'string' && (list as readonly string[]).includes(value);
 
@@ -965,7 +977,7 @@ export class DocumentService {
             ? undefined
             : ((await tx
                 .repository(source.collection)
-                .withPolicy(this.policy(scope, ['id', 'status']))
+                .withPolicy(this.policy(scope, ['id', 'status', 'number']))
                 .findOne({
                   filter: buildFilter((f) => f.string('id').eq(id)),
                 })) as DocumentRecord | undefined);
@@ -4121,7 +4133,7 @@ export class DocumentService {
               ? undefined
               : ((await tx
                   .repository(sourceType.collection)
-                  .withPolicy(this.policy(scope, ['id', 'status']))
+                  .withPolicy(this.policy(scope, ['id', 'status', 'number']))
                   .findOne({
                     filter: buildFilter((f) => f.string('id').eq(source.id)),
                   })) as DocumentRecord | undefined);
@@ -4132,6 +4144,8 @@ export class DocumentService {
             );
           const status =
             locked?.get(docKey(source.type, source.id))?.status ?? row.status;
+          if (status === 'paused')
+            throw sourcePaused((row as Record<string, unknown>).number);
           if (
             !isStatus(status, SOURCE_STATUSES) &&
             !(
@@ -4576,6 +4590,16 @@ export class DocumentService {
     const checkInput = await this.prepareSaveChecks(type, caller);
     const levels = await this.groupLevels(caller, type);
     const scopes = await this.scopesFor(caller, type, 'update');
+    // Whether the person sees the record at all comes first: an unseen record stays unseen.
+    await this.forAction(
+      this.database.connection(),
+      scopes,
+      type,
+      id,
+      'update',
+    );
+    if (!isSystemWrite(type.key))
+      await this.assertNotReturned(caller, type, id);
     return this.guarded(() =>
       transactionUnder(this.database.connection(), call, async (tx) => {
         const before = await this.forAction(tx, scopes, type, id, 'update');
@@ -5950,6 +5974,7 @@ export class DocumentService {
       action,
     );
     if (transition === 'submit') {
+      await this.assertNotReturned(caller, type, id);
       await this.assertMoneySide(type, caller, acted, 'submit');
       await this.assertPriced(type, caller, id);
     }
@@ -6044,6 +6069,54 @@ export class DocumentService {
       status: String(row?.status),
       lifecycleVersion: Number(row?.lifecycleVersion ?? 0),
     };
+  }
+
+  /**
+   * The maker a returned document waits for, when this person may not edit or send it: only the maker does, or somebody
+   * with the type's managing right (Huỷ) while the maker is away, never the one who returned it.
+   */
+  private async returnedTo(
+    caller: DocumentCaller,
+    type: DocumentType,
+    id: string,
+  ): Promise<{ readonly id: string; readonly name: string | null } | null> {
+    if (type.kind !== 'document') return null;
+    const row = await this.database
+      .connection()
+      .query.selectFrom(type.collection)
+      .select(['status', 'createdById'])
+      .where('id', '=', id)
+      .executeTakeFirst<{ status: string; createdById: string | null }>();
+    const maker = row?.createdById;
+    if (row?.status !== 'returned' || !maker || maker === caller.userId)
+      return null;
+    if (
+      (await this.canAct(caller, type, id, 'cancel')) &&
+      (await this.engine()
+        ?.approvalGate()
+        .standsIn?.(type.key, id, maker, caller.userId))
+    )
+      return null;
+    const person = (await this.directory()?.people())?.find(
+      (item) => item.id === maker,
+    );
+    return { id: maker, name: person?.name ?? null };
+  }
+
+  private async assertNotReturned(
+    caller: DocumentCaller,
+    type: DocumentType,
+    id: string,
+  ): Promise<void> {
+    const maker = await this.returnedTo(caller, type, id);
+    if (maker)
+      throw new DocumentError(
+        'RETURNED_TO_MAKER',
+        `It was returned to ${maker.name ?? 'its maker'}, who edits and sends it again.`,
+        undefined,
+        undefined,
+        { name: maker.name ?? '' },
+      );
   }
 
   /** Whether the person's roles give `action` on this very record. One read when the scope is a filter. */
@@ -6390,6 +6463,7 @@ export class DocumentService {
       .executeTakeFirst<Record<string, unknown>>())!;
     const name = engine.lifecycleOf(type, raw);
     const view = await engine.runtime.view(name, id, { id: caller.userId });
+    const returnedTo = await this.returnedTo(caller, type, id);
     const permitted = new Map<string, boolean>();
     const transitions = [];
     for (const item of view.available) {
@@ -6402,8 +6476,12 @@ export class DocumentService {
         title: item.title,
         to: [...item.to],
         action,
-        permitted: permitted.get(action)!,
-        allowed: item.allowed && permitted.get(action)!,
+        permitted:
+          permitted.get(action)! && !(returnedTo && item.name === 'submit'),
+        allowed:
+          item.allowed &&
+          permitted.get(action)! &&
+          !(returnedTo && item.name === 'submit'),
         blockers: item.blockers.map((blocker) => ({
           code: blocker.code,
           message: blocker.message,
@@ -6421,6 +6499,7 @@ export class DocumentService {
       status: String(view.state),
       version: Number(view.version ?? 0),
       transitions,
+      returnedTo,
       // What "send" will do to this document, not to the type: a branch with no level approves at once.
       submitLabel: transitions.some((item) => item.name === 'submit')
         ? await this.submitLabelOf(engine, type, id, caller.userId)
@@ -6755,7 +6834,7 @@ export class DocumentService {
           ? undefined
           : ((await connection
               .repository(sourceType.collection)
-              .withPolicy(this.policy(scope, ['id', 'status']))
+              .withPolicy(this.policy(scope, ['id', 'status', 'number']))
               .findOne({
                 filter: buildFilter((f) => f.string('id').eq(source.id)),
               })) as DocumentRecord | undefined);
@@ -6764,6 +6843,8 @@ export class DocumentService {
           'SOURCE_NOT_FOUND',
           `Source ${source.type} ${source.id} was not found.`,
         );
+      if (row.status === 'paused')
+        throw sourcePaused((row as Record<string, unknown>).number);
       if (
         !isStatus(row.status, SOURCE_STATUSES) &&
         !(
@@ -6969,6 +7050,11 @@ export interface DocumentProcessView {
   readonly status: string;
   /** Send it back as `expectVersion`, so a step taken on a stale page is refused. */
   readonly version: number;
+  /** A returned document this person may not edit or send: who it waits for. */
+  readonly returnedTo: {
+    readonly id: string;
+    readonly name: string | null;
+  } | null;
   readonly transitions: readonly {
     readonly name: string;
     readonly title: string;

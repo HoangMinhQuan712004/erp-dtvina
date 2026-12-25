@@ -8,6 +8,7 @@ import {
   ASSET_MOVEMENT_ITEMS_COLLECTION,
   DISPOSED_ASSET_STATUSES,
 } from './asset-types.js';
+import { NUMBERING_TIME_ZONE } from '../numbering/service.js';
 import { AccountingError } from './errors.js';
 import { text } from './records.js';
 
@@ -31,6 +32,18 @@ const refuse = (
 
 const time = (value: unknown): number =>
   value instanceof Date ? value.getTime() : new Date(String(value)).getTime();
+
+/** A moment as a person of the company reads it: "25/12/2026 03:35". */
+const momentWords = (at: number): string =>
+  new Intl.DateTimeFormat('vi-VN', {
+    timeZone: NUMBERING_TIME_ZONE,
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(at);
 
 /**
  * asset_movement.py `validate` (:50): no card twice, each card approved and not disposed of, the purpose's location and custodian
@@ -165,6 +178,7 @@ export async function validateMovement(
         'ACCOUNTING_ASSET_MOVEMENT_DATE_BEFORE',
         "Transaction date can't be earlier than previous movement date.",
         'transactionDate',
+        { at: momentWords(time(latest.transactionDate)) },
       );
     result.push(row);
   }

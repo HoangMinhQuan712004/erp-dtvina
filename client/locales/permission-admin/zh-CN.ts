@@ -411,6 +411,7 @@ const permissionAdmin = {
   },
   errors: {
     ROLE_NOT_FOUND: '此角色已不存在。',
+    ROLE_NAME_EXISTS: '已有同名角色。',
     ROLE_EXISTS: '已有使用此代码的角色。',
     ROLE_CONFLICT: '其他人刚刚保存了此角色。请重新加载后再试。',
     ROLE_IN_USE: '角色仍被分配，无法删除。',

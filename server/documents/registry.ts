@@ -159,6 +159,12 @@ export interface DocumentFieldDefinition {
    * a database default that a form or a copy may still send as null (`salesOrderItems.workOrderQty`).
    */
   readonly default?: string | boolean | number;
+  /**
+   * The server or the form works it out from something else a person entered (the rate with margin, the rate per stock
+   * unit). Stored and kept in the trail as any field; the change logs a person reads (Nhật ký, "sửa và gửi lại") leave
+   * it out (`server/documents/shown-changes.ts`).
+   */
+  readonly derived?: boolean;
   /** Only for `integer` and `decimal` fields: the smallest value taken. */
   readonly min?: number;
   /** Only for `integer` and `decimal` fields: the largest value taken. */

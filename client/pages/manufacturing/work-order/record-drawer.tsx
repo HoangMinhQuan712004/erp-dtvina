@@ -64,10 +64,10 @@ import {
   WorkOrderOverviewTab,
   type WorkOrderOverview,
 } from './overview.js';
-import { OPEN_STATUSES, WORK_ORDER_KEY, WORK_ORDER_PATH } from './model.js';
+import { WORK_ORDER_KEY, WORK_ORDER_PATH, WORKING_STATUSES } from './model.js';
 import { WorkOrderChip } from './status.js';
 import { operationsDone, worksOnPhone } from './model.js';
-import { relatedDocuments } from '../../purchasing/model.js';
+import { viewableCount } from '../../purchasing/model.js';
 import { PapersTab } from './papers-tab.js';
 import { WorkOrderViewLeft, WorkOrderViewMain } from './view.js';
 
@@ -250,7 +250,8 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
   const viewing =
     short &&
     bundle !== undefined &&
-    !['draft', 'returned'].includes(textOf(bundle.record.status));
+    (!['draft', 'returned'].includes(textOf(bundle.record.status)) ||
+      (bundle.record.status === 'returned' && !bundle.permissions.update));
   const atWork =
     viewing &&
     phone &&
@@ -390,7 +391,7 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
             },
           ]
         : [];
-    if (!(OPEN_STATUSES as readonly string[]).includes(status)) return [];
+    if (!(WORKING_STATUSES as readonly string[]).includes(status)) return [];
     // In the view, issuing is a button of the head, and so is receiving once there is something to receive; before that,
     // receiving early stays in this menu, as ERPNext allows it.
     const items = (
@@ -462,7 +463,7 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
               const order = textOf(current.bundle.record.id);
               if (
                 atWork ||
-                !(OPEN_STATUSES as readonly string[]).includes(
+                !(WORKING_STATUSES as readonly string[]).includes(
                   textOf(current.bundle.record.status),
                 )
               )
@@ -551,7 +552,7 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
               {
                 value: 'links',
                 label: t('shortForms.view.papers'),
-                count: bundle ? relatedDocuments(bundle).length : undefined,
+                count: bundle ? viewableCount(bundle) : undefined,
                 content: (page) => <PapersTab bundle={page.bundle} />,
               },
             ]

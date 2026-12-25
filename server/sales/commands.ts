@@ -169,14 +169,14 @@ export async function updateOrderItems(
           'SALES_QTY_BELOW_DELIVERED',
           `${item}: less than what was delivered.`,
           lineField(index, 'qty'),
-          { item },
+          { item, delivered: numberOf(kept.deliveredQty) },
         );
       if (numberOf(row.qty) < numberOf(kept.invoicedQty) - EPSILON)
         refuse(
           'SALES_QTY_BELOW_INVOICED',
           `${item}: less than what was invoiced.`,
           lineField(index, 'qty'),
-          { item },
+          { item, invoiced: numberOf(kept.invoicedQty) },
         );
     }
     return row;

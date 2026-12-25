@@ -59,6 +59,8 @@ export interface RoadRound {
   readonly round: number;
   readonly status: RunStatus;
   readonly submitter: RoadPerson | null;
+  /** Who sent this round, when not the maker of the document. */
+  readonly sentBy?: RoadPerson | null;
   readonly submittedAt: string;
   readonly endedAt: string | null;
   readonly currentLevel: number | null;
@@ -184,7 +186,7 @@ export function roadEvents(rounds: readonly RoadRound[]): RoadEvent[] {
     events.push({
       key: `send:${round.runId}`,
       at: round.submittedAt,
-      who: round.submitter,
+      who: round.sentBy ?? round.submitter,
       action: round.round > 1 ? 'resend' : 'send',
       text: round.message,
       round: round.round,

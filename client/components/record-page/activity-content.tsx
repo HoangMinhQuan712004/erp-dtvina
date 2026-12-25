@@ -9,6 +9,7 @@ import { useRecordPage } from './context.js';
 import {
   activityLines,
   activityValue,
+  asNumber,
   type ActivityDocument,
   type ActivityPage,
   type RecordActivity,
@@ -98,8 +99,8 @@ function useEditRows(
         : {
             key: field,
             label: headerLabel(field),
-            from: value(field, change.from),
-            to: value(field, change.to),
+            from: value(field, asNumber(change.from, change.to)),
+            to: value(field, asNumber(change.to, change.from)),
           },
   );
   for (const [table, found] of Object.entries(activity.changes?.rows ?? {})) {
@@ -153,8 +154,8 @@ function useEditRows(
             : {
                 key: `${table}.${line.id}.${field}`,
                 label,
-                from: value(field, change.from),
-                to: value(field, change.to),
+                from: value(field, asNumber(change.from, change.to)),
+                to: value(field, asNumber(change.to, change.from)),
               },
         );
       }

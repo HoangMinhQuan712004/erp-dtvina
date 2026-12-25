@@ -4,6 +4,7 @@
  * address keys of the older screens (`u`, `unit`, `p`, `v`, `d`, `view`, `q`, `f`, `t`, `tab`) still open the right
  * unit and tab. What a person drags or picks waits in the bar under the page and is written by Lưu.
  */
+import { orgErrorKey } from '../model.js';
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
@@ -309,7 +310,10 @@ export default function OrganizationGridPage(): ReactElement {
       toaster.show({ type: 'success', title: t('orgGrid.saved') });
     } catch (refused) {
       const status = (refused as { status?: number }).status;
-      setError(t(status === 409 ? 'orgGrid.conflict' : 'cellEdit.failed'));
+      const reason = orgErrorKey(refused);
+      setError(
+        t(reason ?? (status === 409 ? 'orgGrid.conflict' : 'cellEdit.failed')),
+      );
       // Someone else saved: read theirs; the changes made here stay in the bar.
       if (status === 409) reload();
     } finally {

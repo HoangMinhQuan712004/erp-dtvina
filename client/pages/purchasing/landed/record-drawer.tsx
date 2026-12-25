@@ -42,7 +42,7 @@ import { textOf, type CatalogDraft } from '../../catalogs/form-model.js';
 import { StockLedgerTab } from '../../stock/ledger-tab.js';
 import { useStockLedgerRows } from '../../stock/ledger-rows.js';
 import { PurchaseLinksTab } from '../links-tab.js';
-import { editedCells, relatedDocuments } from '../model.js';
+import { editedCells, viewableCount } from '../model.js';
 import { LandedForm } from './form.js';
 import {
   draftOfLanded,
@@ -441,7 +441,7 @@ function LandedRecord({ id }: { readonly id: string }): ReactElement {
           value: 'links',
           label: t('purchasingScreens.links.tab'),
           count: bundle
-            ? relatedDocuments(bundle).length + countOf(bundle)
+            ? viewableCount(bundle) + countOf(bundle)
             : undefined,
           content: (page) => <LandedLinksTab bundle={page.bundle} />,
         },

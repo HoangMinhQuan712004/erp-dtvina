@@ -437,6 +437,9 @@ export function CatalogTreeView({
 
   // The rows of a phone: the children of the node the trail ends on, as cards.
   const parent = trail.at(-1) ?? ROOT;
+  // One top group ("Tất cả nhóm khách hàng"): it is the top. A crumb above it said the same words again and led to a
+  // level holding only that group.
+  const single = roots?.status === 'ready' && roots.ids.length === 1;
   const level = useMemo(
     () => levelOf(state, parent, filter, digit),
     [state, parent, filter, digit],
@@ -879,8 +882,9 @@ export function CatalogTreeView({
   return (
     <PageContainer data-slot='catalog-tree'>
       {header}
-      {phone && trail.length && !searching ? (
+      {phone && trail.length > (single ? 1 : 0) && !searching ? (
         <Trail
+          single={single}
           trail={trail}
           state={state}
           onTrail={(next) => {
@@ -1004,7 +1008,10 @@ function Trail({
   trail,
   state,
   onTrail,
+  single,
 }: {
+  /** The tree has one top group: the crumbs start at it. */
+  readonly single: boolean;
   readonly trail: readonly string[];
   readonly state: ReturnType<typeof useCatalogTree>['state'];
   readonly onTrail: (next: readonly string[]) => void;
@@ -1024,24 +1031,28 @@ function Trail({
         <ChevronLeft aria-hidden className='size-5' />
       </button>
       <ol className='flex min-w-0 flex-1 flex-wrap items-center gap-x-1'>
-        <li>
-          <button
-            type='button'
-            className='min-h-11 rounded-md px-2 text-muted-foreground hover:bg-muted'
-            onClick={() => onTrail([])}
-          >
-            {t('catalogs.tree.top')}
-          </button>
-        </li>
+        {single ? null : (
+          <li>
+            <button
+              type='button'
+              className='min-h-11 rounded-md px-2 text-muted-foreground hover:bg-muted'
+              onClick={() => onTrail([])}
+            >
+              {t('catalogs.tree.top')}
+            </button>
+          </li>
+        )}
         {trail.map((id, index) => {
           const node = state.items.get(id);
           const last = index === trail.length - 1;
           return (
             <li key={id} className='flex items-center gap-1'>
-              <ChevronRight
-                aria-hidden
-                className='size-3.5 text-muted-foreground'
-              />
+              {single && index === 0 ? null : (
+                <ChevronRight
+                  aria-hidden
+                  className='size-3.5 text-muted-foreground'
+                />
+              )}
               <button
                 type='button'
                 aria-current={last ? 'location' : undefined}

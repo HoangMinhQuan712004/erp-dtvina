@@ -13,6 +13,7 @@ import { RouteDrawer } from '#components/route-drawer';
 import { Alert, AlertTitle } from '#components/ui/alert';
 import { Skeleton } from '#components/ui/skeleton';
 import { AMEND_PARAM, useAmendDraft } from '#hooks/use-amend-draft';
+import { useOneRun } from '#hooks/use-one-run';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
 import {
@@ -92,7 +93,9 @@ function CreateForm({
   const [typed, setTyped] = useState<CatalogDraft>();
   const [problems, setProblems] = useState<Record<string, string>>({});
   const [failure, setFailure] = useState<string>();
-  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const once = useOneRun();
+  const busy = saving || once.running;
   const savedRef = useRef(false);
   const submitRef = useRef<() => Promise<void>>(async () => undefined);
 
@@ -130,7 +133,9 @@ function CreateForm({
     summary: t('doc.leave.title', { count: edited }),
   });
 
-  async function submit(): Promise<void> {
+  const submit = (): Promise<void> => once.run(make);
+
+  async function make(): Promise<void> {
     if (!description || !draft || busy) return;
     setFailure(undefined);
     savedRef.current = false;
@@ -145,7 +150,7 @@ function CreateForm({
     const path = `documents/${QUALITY_KEY}/records`;
     const made = createBody(description, draft);
     const body = amend.draft ? { ...made, amendedFrom: amend.draft.id } : made;
-    setBusy(true);
+    setSaving(true);
     let created: Created | undefined;
     try {
       created = await submission.run({ path, body }, (key, signal) =>
@@ -172,11 +177,11 @@ function CreateForm({
                 defaultValue: t('stockQuality.createFailed'),
               }),
         );
-      setBusy(false);
+      setSaving(false);
       setTimeout(() => focusFirstInvalid(rootRef.current));
       return;
     }
-    setBusy(false);
+    setSaving(false);
     if (!created) return;
     announceDataChange({ scopes: [`documents/${QUALITY_KEY}`] });
     savedRef.current = true;

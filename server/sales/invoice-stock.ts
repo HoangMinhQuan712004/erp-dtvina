@@ -27,6 +27,7 @@ import type { BeforeApprovalHook } from '../documents/service.js';
 import { DocumentError } from '../documents/values.js';
 import { SALES_INVOICE } from './documents.js';
 import { refuseInvoice } from './invoice-errors.js';
+import { assertSalesInvoiceQuantities } from './invoice-chain.js';
 import { writeSalesInvoiced } from './invoice-progress.js';
 import { writeReturnedOfInvoices } from './return-invoice.js';
 import { readItems, type Row, type SalesDeps } from './shared.js';
@@ -505,6 +506,8 @@ export function salesStockHooks(
 export function salesInvoiceApproval(deps: SalesStockDeps): BeforeApprovalHook {
   return async (caller, { id }) => {
     const tx = deps.connection();
+    // First: what the order and the notes still have to bill, under their lock.
+    await assertSalesInvoiceQuantities(tx, id);
     const record = await headerOf(tx, id);
     if (!record || !takesGoods(record, { type: SALES_INVOICE })) return;
     await ensureStockPosted(deps, tx, id, caller.userId);

@@ -296,6 +296,7 @@ export const AUDIT_ACTIONS = {
     'approval.overdue',
     'approval.delegate',
     'approval.lockTransfer',
+    'approval.selfConfirm',
     // Phase 10 (docs/design/assignment.md): each move of a work item, on its source document.
     'work.create',
     'work.dispatch',

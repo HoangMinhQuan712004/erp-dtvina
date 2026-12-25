@@ -315,7 +315,9 @@ function PaperRecord({
     viewing && !noStock,
   );
   const related = bundle
-    ? bundle.related.ancestors.length + bundle.related.descendants.length
+    ? [...bundle.related.ancestors, ...bundle.related.descendants].filter(
+        (item) => !item.forbidden,
+      ).length
     : undefined;
 
   const held = bundle?.record.lines as

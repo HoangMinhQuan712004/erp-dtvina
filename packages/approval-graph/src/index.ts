@@ -43,6 +43,7 @@ export {
   text,
   type WithinUnit,
 } from './parts.ts';
+export { isBoardTitle } from './board.ts';
 export { normalizeGraph, type NormalizeContext } from './normalize.ts';
 export {
   chooseBranch,

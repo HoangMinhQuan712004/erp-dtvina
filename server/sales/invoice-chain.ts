@@ -4,7 +4,9 @@ import { companyToday } from '../accounting/company-today.js';
 import { bypassesOrderCheck } from '../accounting/credit-limit.js';
 import { numberOf, precisionOf, roundTo } from '../accounting/posting-math.js';
 import { dateText, flag, text } from '../accounting/records.js';
+import { docKey } from '../documents/registry.js';
 import { COUNTED_STATUSES } from '../process/declaration.js';
+import { lockEntries } from '../process/progress.js';
 import { readSettingsGroup } from '../settings/erp-settings.js';
 import { refuseInvoice, type SalesInvoiceWarning } from './invoice-errors.js';
 import { invoiceRowsOf, stockQtyOf } from './invoice-progress.js';
@@ -475,6 +477,59 @@ export async function checkSalesChain(
       });
   }
   return warnings;
+}
+
+/**
+ * The same rule again in the approval's transaction: two drafts saved while nothing was billed yet would else both be confirmed.
+ * The orders and the notes are locked before the approved invoices are read, so of two confirmations at once the second waits.
+ */
+export async function assertSalesInvoiceQuantities(
+  tx: DatabaseConnection,
+  id: string,
+): Promise<void> {
+  const header = await tx.query
+    .selectFrom('salesInvoices')
+    .selectAll()
+    .where('id', '=', id)
+    .executeTakeFirst<Row>();
+  if (!header || !isChained(header)) return;
+  const rows = await tx.query
+    .selectFrom('salesInvoiceItems')
+    .selectAll()
+    .where('documentId', '=', id)
+    .orderBy('sort')
+    .orderBy('id')
+    .execute<Row>();
+  const sources = [
+    ...rows.flatMap((row) => {
+      const order = text(row.salesOrder);
+      return order ? [docKey('salesOrder', order)] : [];
+    }),
+    ...rows.flatMap((row) => {
+      const note = text(row.deliveryNote);
+      return note ? [docKey('deliveryNote', note)] : [];
+    }),
+  ];
+  if (!sources.length) return;
+  await lockEntries(tx, [...new Set(sources)]);
+  const settings = await readSettingsGroup(tx, 'selling');
+  await assertNotOverInvoiced(
+    tx,
+    { header, rows, id, overrideRate: false },
+    {
+      allowance: numberOf(settings.overBillingAllowance),
+      noteLines: await byId(
+        tx,
+        'deliveryNoteItems',
+        rows.flatMap((row) => text(row.dnDetail) ?? []),
+      ),
+      orderLines: await byId(
+        tx,
+        'salesOrderItems',
+        rows.flatMap((row) => text(row.soDetail) ?? []),
+      ),
+    },
+  );
 }
 
 /**

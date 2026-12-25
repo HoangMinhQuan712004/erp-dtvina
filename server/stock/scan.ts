@@ -1,4 +1,5 @@
 import type { DatabaseConnection } from '@nocobase/db';
+import type { Knex } from 'knex';
 
 /**
  * What a scanned or typed code names (docs/design/kho-fields/k5-k6-ma-vach-se-ri-bien-the.md 3.3; ERPNext `scan_barcode`,
@@ -136,6 +137,42 @@ export async function scanCode(
 ): Promise<ScanMatch[]> {
   const typed = code.trim();
   if (!typed) return [];
+  const exact = await namedBy(tx, typed);
+  if (exact.length) return exact;
+  // Typed in another case ("mh00002"): looked up again as the code is stored.
+  const stored = await storedSpelling(tx, typed);
+  return stored ? namedBy(tx, stored) : [];
+}
+
+/** The codes a scan box reads, each as its table and column. */
+const CODE_COLUMNS = [
+  ['item_barcodes', 'barcode'],
+  ['items', 'code'],
+  ['batches', 'name'],
+  ['warehouses', 'name'],
+] as const;
+
+/** The stored code that differs from `typed` only by case, when there is one. */
+async function storedSpelling(
+  tx: DatabaseConnection,
+  typed: string,
+): Promise<string | undefined> {
+  const knex = await tx.client<Knex>();
+  for (const [table, column] of CODE_COLUMNS) {
+    const found: unknown = await knex(table)
+      .select(`${column} as code`)
+      .whereRaw('lower(??) = ?', [column, typed.toLowerCase()])
+      .first();
+    const row = found as { readonly code?: string } | undefined;
+    if (row?.code && row.code !== typed) return row.code;
+  }
+  return undefined;
+}
+
+async function namedBy(
+  tx: DatabaseConnection,
+  typed: string,
+): Promise<ScanMatch[]> {
   const matches: ScanMatch[] = [];
   const barcodes = await tx.query
     .selectFrom('itemBarcodes')

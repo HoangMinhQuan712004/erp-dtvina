@@ -24,6 +24,7 @@ import {
   type DocumentRegistry,
   type DocumentType,
 } from '../documents/registry.js';
+import { nameKey } from '../organization/same-name.js';
 import {
   readRoleUnitLimits,
   lockRole,
@@ -119,6 +120,7 @@ export const PERMISSION_ACTION_PREFIX = 'permission.';
 export type PermissionAdminErrorReason =
   | 'ROLE_NOT_FOUND'
   | 'ROLE_EXISTS'
+  | 'ROLE_NAME_EXISTS'
   | 'ROLE_CONFLICT'
   | 'ROLE_IN_USE'
   | 'ROLE_PROTECTED'
@@ -1002,6 +1004,21 @@ export class PermissionAdminService {
       await this.sets.notifyAssignmentsChanged(subject).catch(() => undefined);
   }
 
+  /** No two roles read the same: whoever gives one to a person could not tell them apart. */
+  private async assertFreeName(title: string, except?: string): Promise<void> {
+    const wanted = nameKey(title);
+    const taken = (await this.sets.list()).some(
+      (set) =>
+        set.key !== except && nameKey(titleText(set.title, set.key)) === wanted,
+    );
+    if (taken)
+      throw new PermissionAdminError(
+        'ROLE_NAME_EXISTS',
+        `A role named ${title} already exists.`,
+        'title',
+      );
+  }
+
   /** "Vai trò mới" and "Nhân bản vai trò": a copy takes the grants of `copyFrom`. */
   async createRole(
     actor: PermissionActor,
@@ -1019,6 +1036,7 @@ export class PermissionAdminService {
         `Role ${input.key} already exists.`,
         'key',
       );
+    await this.assertFreeName(input.title);
     const source = input.copyFrom
       ? await this.setOf(input.copyFrom)
       : undefined;
@@ -1166,6 +1184,12 @@ export class PermissionAdminService {
         'ROLE_PROTECTED',
         `Role ${key} is managed by ${protection.owner}.`,
       );
+    // Only a name that changes is checked: two roles already named alike can still be opened and saved.
+    if (
+      input.title !== undefined &&
+      nameKey(input.title) !== nameKey(titleText(set.title, key))
+    )
+      await this.assertFreeName(input.title, key);
     const types = this.registry.list();
     const current = set.grants as readonly StoredGrant[];
     try {

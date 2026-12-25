@@ -14,6 +14,7 @@ import {
   allowedTransfer,
   fillUnit,
   numberOf,
+  lockOrder,
   readOrder,
   roundTo,
   rowsOf,
@@ -205,6 +206,7 @@ export async function transferVoucher(
       'id',
     );
   const rows = await rowsOf(tx, TRANSFER_ITEMS_COLLECTION, id);
+  await lockOrder(tx, text(head.workOrderId));
   const order = await readOrder(tx, text(head.workOrderId));
   await assertTransferPostable(tx, head, rows, order);
   const entries: StockEntryDraft[] = [];

@@ -456,6 +456,13 @@ export function UpdateItemsDialog({
     } catch (error) {
       settleSubmission(submission, error);
       setFailure(refusalText(error, t, t('sales.screens.order.update.failed')));
+      // Delivered or invoiced since the dialog opened: read the order again, so each line says the same figure as the refusal.
+      if (
+        String((error as { reason?: string }).reason).startsWith(
+          'SALES_QTY_BELOW_',
+        )
+      )
+        announceDataChange({ scopes: [`documents/${ORDER_KEY}`] });
       setBusy(false);
       return;
     }
@@ -536,8 +543,11 @@ export function UpdateItemsDialog({
           </div>
           <ul className='grid gap-3 sm:gap-0'>
             {rows.map((row, index) => {
-              const delivered = numberOf(row.values.deliveredQty);
-              const invoiced = numberOf(row.values.invoicedQty);
+              // The order's figure as last read, not the one the row was opened with.
+              const now =
+                stored.find((line) => line.id === row.id)?.values ?? row.values;
+              const delivered = numberOf(now.deliveredQty);
+              const invoiced = numberOf(now.invoicedQty);
               return (
                 <li
                   key={row.key}

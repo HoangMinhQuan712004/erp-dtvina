@@ -427,6 +427,7 @@ const permissionAdmin = {
   },
   errors: {
     ROLE_NOT_FOUND: 'Không còn vai trò này.',
+    ROLE_NAME_EXISTS: 'Đã có vai trò tên này.',
     ROLE_EXISTS: 'Đã có vai trò mang mã này.',
     ROLE_CONFLICT: 'Vai trò vừa được người khác lưu. Tải lại rồi làm lại.',
     ROLE_IN_USE: 'Vai trò còn người nhận nên chưa xoá được.',

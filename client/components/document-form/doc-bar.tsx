@@ -151,7 +151,10 @@ export function DocBar(props: DocBarProps): ReactElement {
     setInside(true);
     return register();
   }, [root, register]);
-  const send = foot && (props.send ?? foot.send);
+    // With changes, the page's own step stands: it saves first, then sends (a form's send cannot).
+  const own = foot?.dirty && foot.send ? undefined : props.send;
+  const send =
+    foot && (own ?? (foot.send && { ...foot.send, variant: props.send?.variant }));
   return (
     <>
       {foot ? <span ref={anchor} hidden /> : null}
@@ -165,7 +168,7 @@ export function DocBar(props: DocBarProps): ReactElement {
                 ? {
                     ...send,
                     disabled:
-                      send.disabled || (foot.dirty && Boolean(props.send)),
+                      send.disabled || (foot.dirty && Boolean(own)),
                   }
                 : undefined
             }

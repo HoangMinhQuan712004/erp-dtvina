@@ -1,5 +1,9 @@
 import { resendNote } from '#components/approval/resend-note';
-import { approverOf, sendWording } from '#components/approval/send-preview';
+import {
+  approverOf,
+  sendWording,
+  waitsForSomeone,
+} from '#components/approval/send-preview';
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Send, Undo2 } from 'lucide-react';
@@ -15,6 +19,7 @@ import {
 } from '#components/accounting-document/budget-notice';
 import { Button } from '#components/ui/button';
 import { announceDataChange } from '#hooks/use-data-changes';
+import { useOneRun } from '#hooks/use-one-run';
 import { useListData } from '#hooks/use-list-data';
 import {
   isPendingSubmission,
@@ -55,8 +60,14 @@ interface ProcessView {
  * belongs (the cell a rule named) instead of in a toast.
  */
 export interface SubmitGate {
-  /** Called instead of sending the step; `go` sends it, and resolves once the step is done or has failed. */
-  readonly before?: (go: () => Promise<void>) => void;
+  /**
+   * Called instead of sending the step; `go` sends it, and resolves once the step is done or has failed. `ask` is false
+   * when somebody still has to approve: pressing only sends, so "Duyệt vĩnh viễn?" must not be asked.
+   */
+  readonly before?: (
+    go: () => Promise<void>,
+    ask: boolean,
+  ) => Promise<void> | void;
   /** Gets the refusal first; true when it showed it, so no toast is made. */
   readonly onError?: (error: unknown) => boolean;
   /** Other words for the submit button, drawn as a choice not recommended ("Vẫn trả tiền mặt"). */
@@ -133,6 +144,7 @@ export function useSubmitStep({
   };
   const api = useApiClient();
   const toaster = useToaster();
+  const once = useOneRun();
   const navigate = useNavigate();
   const process = useListData<{ data: ProcessView }>(
     `documents/${encodeURIComponent(type)}/records/${encodeURIComponent(recordId)}/process`,
@@ -302,16 +314,20 @@ export function useSubmitStep({
     gate?.warningLabel ??
     sendWording(t, view.submitLabel, undefined, firstApprover).label;
   return {
-    busy: busy !== null,
+    busy: busy !== null || once.running,
     canSubmit: Boolean(submit),
     canWithdraw: Boolean(withdraw),
     allowed: Boolean(submit?.allowed),
     label,
     send: () =>
       // A blocked step is sent as it is: asking "Ghi sổ?" would only be followed by the refusal.
-      gate?.before && submit?.allowed
-        ? gate.before(() => fire('submit'))
-        : void fire('submit'),
+      void once.run(async () => {
+        if (!gate?.before || !submit?.allowed) return fire('submit');
+        const waits =
+          view.submitLabel === 'submit' &&
+          (await waitsForSomeone(api, type, recordId));
+        await gate.before(() => fire('submit'), !waits);
+      }),
     withdraw: () => void fire('withdraw'),
     sendSaved: async () => {
       const now = await api.request<{ data: ProcessView }>({

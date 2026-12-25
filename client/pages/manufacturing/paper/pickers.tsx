@@ -15,7 +15,7 @@ import { useErpSettings } from '#hooks/use-erp-settings';
 import { useListData } from '#hooks/use-list-data';
 
 import { textOf } from '../../catalogs/form-model.js';
-import { OPEN_STATUSES, WORK_ORDER_KEY } from '../work-order/model.js';
+import { WORK_ORDER_KEY, WORKING_STATUSES } from '../work-order/model.js';
 import type { PaperKind } from './model.js';
 
 export function OrderPicker({
@@ -27,14 +27,27 @@ export function OrderPicker({
 }): ReactElement {
   const { t } = useTranslation();
   const filter = JSON.stringify([
-    { field: 'status', op: 'in', value: [...OPEN_STATUSES] },
+    { field: 'status', op: 'in', value: [...WORKING_STATUSES] },
   ]);
   const read = useListData<{
     data: { items: readonly Record<string, unknown>[] };
   }>(
     `documents/${WORK_ORDER_KEY}/records?limit=100&count=false&filter=${encodeURIComponent(filter)}`,
   );
-  const options = (read.data?.data.items ?? []).map((row) => ({
+  const listed = read.data?.data.items ?? [];
+  // The order already named keeps its number even when it is no longer offered (on hold, or finished).
+  const held = useListData<{ data: Readonly<Record<string, unknown>> }>(
+    `documents/${WORK_ORDER_KEY}/records/${encodeURIComponent(orderId)}`,
+    {
+      active:
+        orderId !== '' &&
+        Boolean(read.data) &&
+        !listed.some((row) => String(row.id) === orderId),
+    },
+  ).data?.data;
+  const options = (
+    held && String(held.id) === orderId ? [held, ...listed] : listed
+  ).map((row) => ({
     value: String(row.id),
     label: textOf(row.number),
     item: textOf(row.itemName),

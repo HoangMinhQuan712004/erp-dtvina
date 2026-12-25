@@ -18,7 +18,7 @@ import { dayText } from '#lib/day-text';
 import { formFields, textOf } from '../../catalogs/form-model.js';
 import { ORDER_PATH } from '../config.js';
 import { PurchaseLinksTab } from '../links-tab.js';
-import { relatedDocuments } from '../model.js';
+import { viewableCount } from '../model.js';
 import { SupplierLink } from '../order/fields.js';
 import { WarehouseDialog } from './dialogs.js';
 import { QuotationFields } from './fields.js';
@@ -201,7 +201,7 @@ function QuotationRecord({ id }: { readonly id: string }): ReactElement {
           {
             value: 'links',
             label: t('purchasingScreens.links.tab'),
-            count: bundle ? relatedDocuments(bundle).length : undefined,
+            count: bundle ? viewableCount(bundle) : undefined,
             content: (page) => <PurchaseLinksTab bundle={page.bundle} />,
           },
         ]}

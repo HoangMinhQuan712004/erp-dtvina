@@ -1,5 +1,10 @@
 import { EyeIcon, EyeOffIcon } from 'lucide-react';
-import { useRef, type KeyboardEvent, type ReactElement } from 'react';
+import {
+  useEffect,
+  useRef,
+  type KeyboardEvent,
+  type ReactElement,
+} from 'react';
 import { cn } from 'cn';
 
 import type { DataTableQuickTabs, DataTableToggle } from './model.js';
@@ -21,6 +26,19 @@ export function QuickTabs({
   readonly trailing?: ReactElement | null;
 }): ReactElement {
   const listRef = useRef<HTMLDivElement>(null);
+  // The chosen tab is in sight also when the address chose it (a phone showed the other tabs, not the chosen one). Only
+  // the row moves, never the page. The counts widen the tabs when they arrive, so they are watched too.
+  const counts = tabs.tabs.map((tab) => tab.count ?? '').join(',');
+  useEffect(() => {
+    const row = listRef.current;
+    const chosen = row?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!row || !chosen) return;
+    const box = row.getBoundingClientRect();
+    const own = chosen.getBoundingClientRect();
+    if (own.left < box.left) row.scrollLeft -= box.left - own.left + 32;
+    else if (own.right > box.right)
+      row.scrollLeft += own.right - box.right + 32;
+  }, [tabs.value, counts]);
   const move = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const step =
       event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;

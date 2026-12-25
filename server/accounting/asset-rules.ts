@@ -852,11 +852,17 @@ async function approve(
   const caller = deps.callerFor(step.actorId);
   if (!caller) return;
   const documents = deps.documents();
+  // A card of today is received now, so that a transfer made right after it is not "earlier"; another day keeps its start.
+  const bought = dateText(row.purchaseDate);
+  const receivedAt =
+    bought === companyToday()
+      ? new Date().toISOString()
+      : `${bought}T00:00:00.000Z`;
   await documents.join(tx, async () => {
     const created = await documents.create(caller, ASSET_MOVEMENT, {
       values: {
         purpose: 'receipt',
-        transactionDate: `${dateText(row.purchaseDate)}T00:00:00.000Z`,
+        transactionDate: receivedAt,
       },
       lines: {
         assets: [

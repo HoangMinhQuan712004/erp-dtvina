@@ -322,7 +322,8 @@ const luongDuyet = {
     returnTarget:
       '{{step}} goes back to a step that is not on every path to it.',
     roleEmpty: 'Some unit has nobody in the role {{roles}}.',
-    selfApprove: 'The maker could approve {{step}} alone.',
+    noOneInUnit: 'Nobody is found to approve for: {{units}}.',
+    selfApprove: 'When the maker is the approver, {{step}} goes to the person above.',
     twiceInRow: 'Two steps in a row are approved by the same person.',
     quorumHigh:
       'The approvals needed ({{quorum}}) come close to the people there are ({{people}}).',

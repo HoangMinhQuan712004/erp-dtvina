@@ -65,11 +65,14 @@ export function TakeRequests({
   draft,
   onChange,
   auto = '',
+  onSupplier,
 }: {
   readonly draft: CatalogDraft;
   readonly onChange: (draft: CatalogDraft) => void;
   /** A request to take at once, without the dialog: the work "Đặt mua" opens the order with it. */
   readonly auto?: string;
+  /** Chooses the order's supplier as a pick by hand does, with its currency, price list and terms. */
+  readonly onSupplier?: (id: string) => void;
 }): ReactElement | null {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -78,6 +81,8 @@ export function TakeRequests({
   const can = useDocumentCan(REQUEST_KEY, 'view').can;
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState<readonly string[]>([]);
+  const [pending, setPending] = useState('');
+  const [suggested, setSuggested] = useState<readonly string[]>([]);
   const read = useListData<{ data: { rows: readonly Waiting[] } }>(
     'purchasing/requests?tab=toOrder&pageSize=100',
     { active: !off && can, scopes: [`documents/${REQUEST_KEY}`] },
@@ -102,7 +107,7 @@ export function TakeRequests({
       const taken = new Set(
         (draft.lines.items ?? []).map((row) => row.values.materialRequestItem),
       );
-      const added = views.flatMap((view) =>
+      const wanted = views.flatMap((view) =>
         view.lines
           .filter(
             (line) =>
@@ -110,8 +115,9 @@ export function TakeRequests({
               !taken.has(line.id) &&
               (!supplier || !line.supplier || line.supplier.id === supplier),
           )
-          .map((line) => orderLine(view.id, line)),
+          .map((line) => ({ view, line })),
       );
+      const added = wanted.map(({ view, line }) => orderLine(view.id, line));
       if (!added.length) {
         // The server counts what drafts hold as taken: a request can be listed with nothing left to add.
         const left = views.some((view) =>
@@ -130,6 +136,13 @@ export function TakeRequests({
       const [soonest] = added
         .flatMap((line) => line.values.scheduleDate || [])
         .sort();
+      // The supplier the requests name: filled when every line taken names the same one, only said when they differ.
+      const named = new Set(wanted.map(({ line }) => line.supplier?.id ?? ''));
+      const [only] = named;
+      if (!supplier && named.size === 1 && only) setPending(only);
+      setSuggested([
+        ...new Set(wanted.flatMap(({ line }) => line.supplier?.name ?? [])),
+      ]);
       onChange({
         ...draft,
         values: {
@@ -154,6 +167,16 @@ export function TakeRequests({
     }
   };
 
+  // Chosen once the form holds the new lines, so the supplier's own fields are filled over them.
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setTimeout(() => {
+      setPending('');
+      onSupplier?.(pending);
+    }, 0);
+    return () => clearTimeout(timer);
+  });
+
   const [autoTaken, setAutoTaken] = useState(false);
   useEffect(() => {
     if (!auto || autoTaken) return;
@@ -166,7 +189,7 @@ export function TakeRequests({
   });
   if (off || !can || !found.length) return null;
   return (
-    <div>
+    <div className='flex flex-col items-end'>
       <Button
         type='button'
         variant='outline'
@@ -180,6 +203,11 @@ export function TakeRequests({
         <ClipboardList aria-hidden />
         {words('button')}
       </Button>
+      {!draft.values.supplier && suggested.length > 1 ? (
+        <p className='mt-1 text-13 text-muted-foreground'>
+          {words('suggested', { names: suggested.join(', ') })}
+        </p>
+      ) : null}
       {open ? (
         <FormDialog
           open

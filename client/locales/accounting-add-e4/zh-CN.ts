@@ -15,6 +15,7 @@ export const catalogFields = {
 export const errors = {
   ACCOUNTING_PARTY_BANK_ACCOUNT_NOT_COMPANY:
     '这不是公司的银行账户，请选择公司自己的账户。',
+  ACCOUNTING_PARTY_PHONE: '电话号码只能包含数字、空格和 + . - ( )。',
   ACCOUNTING_PARTY_BILLING_CURRENCY:
     '开票币种必须是公司币种或往来方科目的币种。',
 };

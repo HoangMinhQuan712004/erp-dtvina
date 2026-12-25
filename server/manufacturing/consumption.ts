@@ -11,6 +11,7 @@ import {
   ORDER_OPEN,
   fillUnit,
   numberOf,
+  lockOrder,
   readOrder,
   roundTo,
   rowsOf,
@@ -129,6 +130,7 @@ export async function consumptionVoucher(
       'id',
     );
   const rows = await rowsOf(tx, CONSUMPTION_ITEMS_COLLECTION, id);
+  await lockOrder(tx, text(head.workOrderId));
   const order = await readOrder(tx, text(head.workOrderId));
   await assertConsumptionPostable(tx, rows, order);
   const entries: StockEntryDraft[] = rows.map((row) => ({

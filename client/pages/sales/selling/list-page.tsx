@@ -14,7 +14,7 @@ import {
 import { EmptyState } from '#components/empty-state';
 import { PageHeader } from '#components/page-header';
 import { RecordLink } from '#components/record-link';
-import { useListData } from '#hooks/use-list-data';
+import { buildListPath, useListData } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
 import { dayText } from '#lib/day-text';
 import { useFeatureOff } from '#lib/features';
@@ -22,6 +22,7 @@ import { useFeatureOff } from '#lib/features';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { daysSince } from './days.js';
 import { today } from '../../accounting/invoices/draft.js';
+import { useCatalogRows } from '../../stock/catalog-rows.js';
 import { formatAmount, textOf } from '../../catalogs/form-model.js';
 import { daysPast, numberOf, shownPercent } from '../../purchasing/model.js';
 import { Progress } from '../../purchasing/shared.js';
@@ -94,6 +95,38 @@ function Percent({
       <span className={cn('shrink-0 text-12 tabular-nums', done > 0 && 'ml-auto')}>
         {`${shownPercent(done)}%`}
       </span>
+    </span>
+  );
+}
+
+/** A note's warehouse: the one on its head, else those its lines take from, read once for the page. */
+function DeliveryWarehouses({
+  record,
+  ids,
+  name,
+}: {
+  readonly record: DocumentRecord;
+  readonly ids: readonly string[];
+  readonly name: (id: string) => string;
+}): ReactElement {
+  const head = textOf(record.setWarehouse);
+  const read = useListData<{ data: Record<string, readonly string[]> }>(
+    buildListPath('stock/deliveries/listWarehouses', {
+      ids: ids.slice(0, 100).join(','),
+    }),
+    { active: ids.length > 0, scopes: [`documents/${DELIVERY_KEY}`] },
+  );
+  const found = head ? [head] : (read.data?.data[record.id] ?? []);
+  // A warehouse of a line is not among the names the list read for its own columns.
+  const catalog = useCatalogRows('warehouse');
+  const names = found.map((id) => name(id) || catalog.name(id)).filter(Boolean);
+  return (
+    <span
+      title={names.join(', ')}
+      className='flex max-w-36 items-baseline gap-1 whitespace-nowrap'
+    >
+      <span className='truncate'>{names[0]}</span>
+      {names.length > 1 ? <span>+{names.length - 1}</span> : null}
     </span>
   );
 }
@@ -194,12 +227,13 @@ function deliveryColumns(
       header: label('warehouse'),
       meta: { label: label('warehouse'), fitWidth: 130, minWidth: 110 },
       cell: ({ row }) => (
-        <span className='whitespace-nowrap'>
-          {textOf(
-            context.refs?.catalogs?.warehouse?.[textOf(row.original.setWarehouse)]
-              ?.name ?? '',
-          )}
-        </span>
+        <DeliveryWarehouses
+          record={row.original}
+          ids={context.pageIds}
+          name={(id) =>
+            textOf(context.refs?.catalogs?.warehouse?.[id]?.name ?? '')
+          }
+        />
       ),
     },
     {

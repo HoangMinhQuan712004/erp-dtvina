@@ -5,7 +5,10 @@ import { FootRow } from '#components/document-form/short-foot';
 import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
 
-import { shortTaxName } from '#components/short-form/tax-names';
+import {
+  appliedTaxName,
+  shortTaxName,
+} from '#components/short-form/tax-names';
 import { amountOf, plain } from '../../accounting/invoices/calc.js';
 import type { FieldKit } from '../../accounting/invoices/doc-fields.js';
 import { NumberCell } from '../../accounting/invoices/number-cell.js';
@@ -101,7 +104,19 @@ export function ShortTax({
       refs={refs}
       invalid={invalid}
       placeholder={t('invoiceShort.noTax')}
-      {...(compact ? { nameAs: shortTaxName } : {})}
+      nameAs={(name) =>
+        appliedTaxName(
+          name,
+          (now.lines.itemWiseTaxDetails ?? []).map((detail) => ({
+            itemRow: detail.values.itemRow,
+            rate: detail.values.rate,
+          })),
+          {
+            rate: (value) => value,
+            byLine: t('shortForms.frame.taxByLine'),
+          },
+        ) ?? (compact ? shortTaxName(name) : name)
+      }
       className='w-full min-w-0'
       clamp={1}
     />
