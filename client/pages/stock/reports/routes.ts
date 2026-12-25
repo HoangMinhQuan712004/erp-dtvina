@@ -1,5 +1,5 @@
 import type { AppClientRouteDefinition } from '@nocobase/app-client/plugins';
-import { BookOpen, BookText, Boxes, Layers, Scale, Sigma } from 'lucide-react';
+import { BookText, Layers, Scale, Sigma } from 'lucide-react';
 
 /**
  * The reports of the Kho module (K3; docs/design/kho-ui.md, mục 3 đến 5): Sổ kho, Tồn kho, the two books of the circulars and the
@@ -10,26 +10,6 @@ const authz = (id: string) => ({
   resource: { type: 'settings' as const, id },
   action: 'read' as const,
 });
-
-export const STOCK_LEDGER_ROUTE: AppClientRouteDefinition = {
-  name: 'stockLedger',
-  path: 'ledger',
-  auth: 'required',
-  authz: authz('stock.ledger'),
-  navigation: { title: 'stockReports.ledger.title', icon: BookOpen },
-  breadcrumb: { title: 'stockReports.ledger.title' },
-  componentLoader: () => import('./ledger-page.js'),
-};
-
-export const STOCK_BALANCE_ROUTE: AppClientRouteDefinition = {
-  name: 'stockBalance',
-  path: 'balance',
-  auth: 'required',
-  authz: authz('stock.ledger'),
-  navigation: { title: 'stockReports.balance.title', icon: Boxes },
-  breadcrumb: { title: 'stockReports.balance.title' },
-  componentLoader: () => import('./balance-page.js'),
-};
 
 export const STOCK_BOOK_ROUTE: AppClientRouteDefinition = {
   name: 'stockBook',
@@ -92,15 +72,11 @@ const TRACE_PAGE = (
   componentLoader: loader,
 });
 export const STOCK_TRACE_ROUTES: readonly AppClientRouteDefinition[] = [
-  TRACE_PAGE('stockBatchBalance', 'batch-balance', 'k57b.balance.title', Layers, () => import('../trace/balance-page.js')),
-  TRACE_PAGE('stockBatchExpiryReport', 'batch-expiry', 'k57b.expiry.title', Layers, () => import('../trace/expiry-page.js')),
   TRACE_PAGE('stockTraceReport', 'trace', 'k57b.trace.title', Layers, () => import('../trace/trace-page.js')),
   TRACE_PAGE('stockSerialLedgerReport', 'serial-ledger', 'k57b.serialLedger.title', Layers, () => import('../trace/serial-ledger-page.js')),
 ];
 
 export const STOCK_REPORT_ROUTES: readonly AppClientRouteDefinition[] = [
-  STOCK_LEDGER_ROUTE,
-  STOCK_BALANCE_ROUTE,
   STOCK_BOOK_ROUTE,
   STOCK_SUMMARY_ROUTE,
   STOCK_COMPARISON_ROUTE,

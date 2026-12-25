@@ -505,7 +505,20 @@ declare module '@tanstack/react-table' {
      * `useTablePlace()`. Its measured width is kept apart for the two forms.
      */
     readonly compact?: boolean;
+    /** The heading draws its own controls (a report's column menu): no "cannot be sorted" tooltip over them. */
+    readonly ownHead?: boolean;
   }
+}
+
+/**
+ * What a heading that draws its own menu may ask of the table, as `table.options.meta` (the report pages' column menu,
+ * `pages/reports`): the same saved settings the "Column settings" dialog writes.
+ */
+export interface DataTableColumnActions {
+  readonly hideColumn: (id: string) => void;
+  readonly togglePin: (id: string) => void;
+  readonly isPinned: (id: string) => boolean;
+  readonly openSettings: () => void;
 }
 /** The widest a table's name column grows to with spare room, and the widest another wrapping text column does. */
 /** `fillerBefore` of a table without row actions: its filler cell stands after the last column. */
@@ -1047,11 +1060,23 @@ export function DataTable<TData, TValue = unknown>({
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
 
+  const columnActions: DataTableColumnActions = {
+    hideColumn: (id) =>
+      persist({ ...resolved, hidden: new Set([...resolved.hidden, id]) }),
+    togglePin: (id) => {
+      const pinned = new Set(resolved.pinned);
+      if (!pinned.delete(id)) pinned.add(id);
+      persist({ ...resolved, pinned });
+    },
+    isPinned: (id) => resolved.pinned.has(id),
+    openSettings: () => setSettingsOpen(true),
+  };
   // TanStack Table hands back one mutable instance that the React Compiler
   // cannot memoize, so it skips compiling this component; the table is still
   // correct without it.
   // eslint-disable-next-line react-hooks/incompatible-library
   const table = useReactTable({
+    meta: columnActions,
     data: tableData,
     columns: withSelection,
     manualPagination,
@@ -3411,7 +3436,7 @@ function HeaderCell<TData>({
           <span className='sr-only'>{content}</span>
           {settings}
         </span>
-      ) : configurable ? (
+      ) : configurable && !header.column.columnDef.meta?.ownHead ? (
         <span data-slot='data-table-heading' title={t('dataTable.notSortable')}>
           {content}
         </span>

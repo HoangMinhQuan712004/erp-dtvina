@@ -29,6 +29,7 @@ import * as purchasingInvoices from './purchasing-invoices/vi-VN.js';
 import { stockUi } from './stock-ui/vi-VN.js';
 import { stockVouchers } from './stock-vouchers/vi-VN.js';
 import { stockReports } from './stock-reports/vi-VN.js';
+import { reportsUi } from './reports/vi-VN.js';
 import { purchasingPay } from './purchasing-pay/vi-VN.js';
 import { salesCollect } from './sales/collect-vi-VN.js';
 import { purchasingLanded } from './purchasing-landed/vi-VN.js';
@@ -323,6 +324,7 @@ const viVN: AppResource = {
   // Phase 6i (build-plan.md): titles of the common columns `GET /api/documents/:type` describes.
   stockVouchers,
   stockReports,
+  reportsUi,
   purchasingPay,
   salesCollect,
   purchasingLanded,

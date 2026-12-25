@@ -592,7 +592,7 @@ export function PeriodClosePage(): ReactElement {
                               nativeButton={false}
                               render={
                                 <Link
-                                  to={`/stock/ledger?item=${encodeURIComponent(previewData.itemErrors[0].itemCode)}`}
+                                  to={`/stock/reports/ledger?item=${encodeURIComponent(previewData.itemErrors[0].itemCode)}`}
                                 />
                               }
                             >

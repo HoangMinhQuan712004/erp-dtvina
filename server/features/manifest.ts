@@ -472,7 +472,7 @@ export const FEATURES: readonly FeatureDefinition[] = [
       landedCostVoucher: ['landedCosts', 'stock'],
       buyingPlace: ['buyingLists'],
     },
-    apiPaths: ['purchasing'],
+    apiPaths: ['purchasing', 'reports/buying-money', 'reports/buying-incoming', 'reports/buying-requests', 'reports/buying-unbilled', 'reports/buying-prices',],
     permissions: [
       'purchasing.reports',
       'purchasing.reconciliation',
@@ -494,8 +494,7 @@ export const FEATURES: readonly FeatureDefinition[] = [
     apiPaths: [
       'purchasing/orders',
       'purchasing/itemFacts',
-      'purchasing/lineStock',
-    ],
+      'purchasing/lineStock', 'reports/buying-incoming',],
     permissions: [],
     settingsGroups: [],
     jobs: [],
@@ -527,7 +526,7 @@ export const FEATURES: readonly FeatureDefinition[] = [
     parent: 'purchasing',
     needs: ['purchasing'],
     types: [],
-    apiPaths: ['purchasing/requests'],
+    apiPaths: ['purchasing/requests', 'reports/buying-requests',],
     permissions: [],
     settingsGroups: [],
     jobs: ['reorder'],
@@ -719,8 +718,7 @@ export const FEATURES: readonly FeatureDefinition[] = [
       'sales/invoices',
       'sales/returns',
       'accounting/dunnings',
-      'accounting/subscriptions',
-    ],
+      'accounting/subscriptions', 'reports/sales-profit', 'reports/sales-orders', 'reports/sales-debt',],
     // The margin off a selling price, which values stock by the Retail method.
     permissions: ['stock.retailMargins', 'sales.reports', 'sales.settings'],
     settingsGroups: ['selling'],
@@ -756,7 +754,7 @@ export const FEATURES: readonly FeatureDefinition[] = [
     parent: 'sales',
     needs: ['sales'],
     types: [],
-    apiPaths: ['sales/orders'],
+    apiPaths: ['sales/orders', 'reports/sales-orders',],
     permissions: [],
     settingsGroups: [],
     jobs: [],
@@ -825,7 +823,7 @@ export const FEATURES: readonly FeatureDefinition[] = [
       'stockReconciliation',
     ],
     // The delivery note of Bán hàng moves stock.
-    apiPaths: ['stock', 'sales/deliveries'],
+    apiPaths: ['stock', 'sales/deliveries', 'reports/stock-summary', 'reports/stock-ledger', 'reports/stock-lots', 'reports/stock-low',],
     permissions: [
       'stock.ledger',
       'stock.comparison',
@@ -926,8 +924,7 @@ export const FEATURES: readonly FeatureDefinition[] = [
       'accounting/assets',
       'accounting/assetCapitalizations',
       'accounting/assetSchedule',
-      'accounting/reports/assets',
-    ],
+      'accounting/reports/assets', 'reports/assets-place',],
     // `assets.reports` stays open without Kế toán, so it is not listed here.
     permissions: [],
     settingsGroups: [],
@@ -1194,7 +1191,7 @@ export const FEATURES: readonly FeatureDefinition[] = [
     startsOff: true,
     needs: ['stock'],
     types: [],
-    apiPaths: ['stock/batch-expiry', 'stock/trace/expiry'],
+    apiPaths: ['stock/batch-expiry', 'stock/trace/expiry', 'reports/stock-lots'],
     permissions: [],
     settingsGroups: [],
     jobs: [],
@@ -1202,6 +1199,7 @@ export const FEATURES: readonly FeatureDefinition[] = [
     printReports: [],
     routes: [
       'stockBatchExpiryReport',
+      'reportStockLots',
       'stockBatches',
       'stockBatchesNew',
       'stockBatchesRecord',
@@ -1353,7 +1351,7 @@ export const FEATURES: readonly FeatureDefinition[] = [
     hiddenFields: {
       salesOrder: { lines: { items: ['workOrderQty', 'producedQty'] } },
     },
-    apiPaths: ['manufacturing'],
+    apiPaths: ['manufacturing', 'reports/mfg-open', 'reports/mfg-output', 'reports/mfg-material', 'reports/mfg-machine',],
     permissions: ['manufacturing.settings'],
     settingsGroups: ['manufacturing'],
     jobs: [],

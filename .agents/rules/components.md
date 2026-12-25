@@ -2095,3 +2095,12 @@ việc, giữa chừng nút không được sáng lại. Ô thuế ở dải t�
 ## Tách, gộp, chọn là việc người dùng quyết (25/12/2026)
 
 Màn lập chứng từ từ nhiều dòng không tự tích, tự gộp, tự chia hay tự trừ tồn: người dùng tích và chọn, phần mềm chỉ nói số đã có và báo khi chọn không được (`from-order/make-box.tsx`).
+
+## Trang "Báo cáo" (25/12/2026, `client/pages/reports/`, `server/reports/`)
+
+- Mỗi phân hệ một mục menu "Báo cáo", mỗi thẻ một đường dẫn và một quyền (`server/reports/tabs.ts`). Chỉ bảng, không biểu đồ, không thẻ số.
+- Thẻ mới = một `TabSpec` trong `specs.ts` (cột, cách gộp, cách cộng) cộng một hàm máy chủ trả các dòng gốc. Bảng, ngăn chứng từ, in và Excel đọc chung các dòng đó, không viết số riêng cho từng nơi.
+- Bảng là `DataTable` bọc trong `ReportTable` (`table.tsx`); đừng viết bảng thứ hai.
+- Cột chữ có `width` là trần: tên dài bị cắt, rê chuột đọc đủ. Cột nút đặt id `actions` để ghim bên phải. Số 0 để trống, trừ cột đặt `zero`.
+- Người không có quyền tiền: máy chủ trả `null` và `can.money = false`, cột tiền không được dựng.
+- Liên kết trong phần mềm trỏ tới thẻ đầu phải kèm truy vấn (như `?period=month`), nếu không người đọc bị đưa về thẻ họ xem lần trước.

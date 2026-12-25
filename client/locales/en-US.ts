@@ -29,6 +29,7 @@ import * as purchasingInvoices from './purchasing-invoices/en-US.js';
 import { stockUi } from './stock-ui/en-US.js';
 import { stockVouchers } from './stock-vouchers/en-US.js';
 import { stockReports } from './stock-reports/en-US.js';
+import { reportsUi } from './reports/en-US.js';
 import { purchasingPay } from './purchasing-pay/en-US.js';
 import { salesCollect } from './sales/collect-en-US.js';
 import { purchasingLanded } from './purchasing-landed/en-US.js';
@@ -378,6 +379,7 @@ const enUS = {
   // Phase 6i (build-plan.md): titles of the common columns `GET /api/documents/:type` describes.
   stockVouchers,
   stockReports,
+  reportsUi,
   purchasingPay,
   salesCollect,
   purchasingLanded,

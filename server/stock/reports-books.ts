@@ -23,6 +23,7 @@ import {
   type Row,
   type StockAccount,
 } from './reports-shared.js';
+import { netMoves, voucherMoves } from './movements.js';
 
 /**
  * The books of stock the circulars name and the check against the general ledger (K3; `.agents/rules/stock.md`, "K3"):
@@ -465,23 +466,20 @@ export async function bookSummary(
     reach: query.reach,
     warehouses,
   });
-  const sums: Row[] = await restrict(knex<Row>(LEDGER), query.reach)
-    .where('is_cancelled', false)
-    .whereBetween('posting_date', [query.from, query.to])
-    .modify((builder) => {
-      if (warehouses) builder.whereIn('warehouse', warehouses);
-    })
-    .groupBy('item_code', 'warehouse')
-    .select(
-      'item_code',
-      'warehouse',
-      knex.raw(
-        'coalesce(sum(case when actual_qty > 0 or (actual_qty = 0 and stock_value_difference > 0) then stock_value_difference else 0 end), 0) as in_value',
-      ),
-      knex.raw(
-        'coalesce(sum(case when actual_qty > 0 or (actual_qty = 0 and stock_value_difference > 0) then 0 else -stock_value_difference end), 0) as out_value',
-      ),
-    );
+  // Netted per voucher inside the account looked at, so a transfer between two of its warehouses is neither in nor out.
+  const moves = await voucherMoves(
+    knex,
+    restrict(knex(LEDGER), query.reach)
+      .where('is_cancelled', false)
+      .whereBetween('posting_date', [query.from, query.to])
+      .modify((builder) => {
+        if (warehouses) builder.whereIn('warehouse', warehouses);
+      }),
+  );
+  const sums = netMoves(
+    moves.filter((move) => inAccount(move.item, move.warehouse)),
+    (move) => accounts.of(move.item, move.warehouse)?.id ?? '',
+  );
   const byItem = new Map<
     string,
     { opening: number; inValue: number; outValue: number }
@@ -494,12 +492,11 @@ export async function bookSummary(
   for (const pair of opening)
     if (inAccount(pair.itemCode, pair.warehouse))
       slot(pair.itemCode).opening += pair.value;
-  for (const row of sums)
-    if (inAccount(String(row.item_code), String(row.warehouse))) {
-      const entry = slot(String(row.item_code));
-      entry.inValue += moneyOf(row.in_value);
-      entry.outValue += moneyOf(row.out_value);
-    }
+  for (const move of sums) {
+    const entry = slot(move.item);
+    if (move.incoming) entry.inValue += move.value;
+    else entry.outValue -= move.value;
+  }
   const names = await namesOf(knex, [...byItem.keys()], []);
   const rows = [...byItem.entries()]
     .map(([code, entry]): SummaryRow => {

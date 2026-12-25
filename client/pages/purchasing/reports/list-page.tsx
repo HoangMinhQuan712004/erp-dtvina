@@ -1,10 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import {
-  ClipboardList,
-  FileClock,
   Scale,
-  ShoppingBasket,
-  type LucideIcon,
 } from 'lucide-react';
 import { useMemo, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -15,16 +11,13 @@ import {
   type ReportColumn,
 } from '#components/accounting-report/report-table';
 import { Button } from '#components/ui/button';
-import { Toggle } from '#components/ui/toggle';
 import { Skeleton } from '#components/ui/skeleton';
 import { EmptyState } from '#components/empty-state';
 import { ReportState } from '../../stock/reports/report-bar.js';
 
 import {
-  ReportChoice,
   ReportFrame,
   ReportPicker,
-  ReportRange,
 } from './frame.js';
 import {
   dayText,
@@ -36,82 +29,12 @@ import {
 } from './model.js';
 
 /**
- * Four of the six reports are a flat list of lines under filters: "Đơn mua còn thiếu", "Yêu cầu còn phải đặt và nhận", "Hàng nhận chưa
- * có hoá đơn" and "So sánh báo giá". One page draws them all from a description of the report (its filters and columns); the
- * table is the shared `ReportTable` (heads that stick, columns a person resizes and hides, a phone card). A price column is
- * left out when the server sent `null` for every row (a person without the price group); the document number opens the document.
+ * "So sánh báo giá": the lines of the supplier quotations side by side under filters, on the shared `ReportTable` (heads that stick,
+ * columns a person resizes and hides, a phone card). A price column is left out when the server sent `null` for every row (a person
+ * without the price group); the document number opens the document. The other lists of Mua hàng are tabs of "Báo cáo".
  */
-type ListReport =
-  'openOrders' | 'openRequests' | 'unbilledReceipts' | 'quotationComparison';
-
-interface Description {
-  readonly icon: LucideIcon;
-  /** The filters that stand in the row and the ones under "Lọc". */
-  readonly row: readonly string[];
-  readonly more: readonly string[];
-  readonly defaults: Readonly<Record<string, string>>;
-  readonly type: string;
-  readonly idKey: string;
-}
-
-const DESCRIPTIONS: Readonly<Record<ListReport, Description>> = {
-  openOrders: {
-    icon: ShoppingBasket,
-    row: ['range', 'supplier', 'item', 'warehouse'],
-    more: ['itemGroup'],
-    defaults: {
-      from: '',
-      to: '',
-      supplier: '',
-      item: '',
-      itemGroup: '',
-      warehouse: '',
-      onlyLate: '',
-    },
-    type: 'purchaseOrder',
-    idKey: 'orderId',
-  },
-  openRequests: {
-    icon: ClipboardList,
-    row: ['range', 'item', 'warehouse', 'purpose'],
-    more: ['itemGroup'],
-    defaults: {
-      from: '',
-      to: '',
-      item: '',
-      itemGroup: '',
-      warehouse: '',
-      purpose: '',
-    },
-    type: 'materialRequest',
-    idKey: 'requestId',
-  },
-  unbilledReceipts: {
-    icon: FileClock,
-    row: ['to', 'supplier', 'item', 'warehouse'],
-    more: ['itemGroup'],
-    defaults: {
-      from: '',
-      to: '',
-      supplier: '',
-      item: '',
-      itemGroup: '',
-      warehouse: '',
-    },
-    type: 'purchaseReceipt',
-    idKey: 'voucherId',
-  },
-  quotationComparison: {
-    icon: Scale,
-    row: ['item', 'supplier'],
-    more: ['itemGroup'],
-    defaults: { item: '', supplier: '', itemGroup: '' },
-    type: 'supplierQuotation',
-    idKey: 'quotationId',
-  },
-};
-
-const PURPOSES = ['purchase', 'transfer', 'issue'] as const;
+const DEFAULTS: Readonly<Record<string, string>> = { item: '', supplier: '', itemGroup: '' };
+const TYPE = 'supplierQuotation';
 
 function ItemCell({ row }: { readonly row: ReportRow }): ReactElement {
   const name = String(row.itemName ?? '');
@@ -126,22 +49,16 @@ function ItemCell({ row }: { readonly row: ReportRow }): ReactElement {
   );
 }
 
-function ListReportPage({
-  report,
-}: {
-  readonly report: ListReport;
-}): ReactElement {
+export function QuotationComparisonPage(): ReactElement {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
-  const own = DESCRIPTIONS[report];
-  const defaults = useMemo(() => own.defaults, [own]);
-  const { params, set, clear } = useReportParams(report, defaults);
-  const read = useBuyingReport(report, params);
+  const { params, set, clear } = useReportParams('quotationComparison', DEFAULTS);
+  const read = useBuyingReport('quotationComparison', params);
   const data = read.data;
   const rows = read.rows;
 
   const heads = (key: string): string =>
-    t(`purchasingReports.${report}.cols.${key}`);
+    t(`purchasingReports.quotationComparison.cols.${key}`);
   const text = (key: string, wrap = true): ReportColumn<ReportRow> => ({
     key,
     header: heads(key),
@@ -157,22 +74,11 @@ function ListReportPage({
     fit: 120,
     min: 100,
   });
-  const qty = (key: string, danger = false): ReportColumn<ReportRow> => ({
+  const qty = (key: string): ReportColumn<ReportRow> => ({
     key,
     header: heads(key),
     align: 'end',
-    cell: (row) =>
-      row[key] === null || row[key] === undefined ? (
-        ''
-      ) : (
-        <span
-          className={cn(
-            danger && Number(row[key]) > 0 && 'font-medium text-destructive',
-          )}
-        >
-          {figure(Number(row[key]), language, 4)}
-        </span>
-      ),
+    cell: (row) => (row[key] === null || row[key] === undefined ? '' : figure(Number(row[key]), language, 4)),
     ...(data?.totals[key] !== undefined && data?.totals[key] !== null
       ? { total: figure(Number(data.totals[key]), language, 4) }
       : {}),
@@ -197,12 +103,11 @@ function ListReportPage({
     fit: 150,
     min: 110,
   });
-  const number = (title = false): ReportColumn<ReportRow> => ({
+  const number: ReportColumn<ReportRow> = {
     key: 'number',
     header: heads('number'),
-    title,
     cell: (row) => {
-      const to = documentPath(own.type, String(row[own.idKey] ?? ''));
+      const to = documentPath(TYPE, String(row.quotationId ?? ''));
       const label = String(row.number ?? '');
       return to ? (
         <Link
@@ -219,7 +124,7 @@ function ListReportPage({
     sort: (row) => String(row.number ?? ''),
     fit: 160,
     min: 160,
-  });
+  };
   const item: ReportColumn<ReportRow> = {
     key: 'item',
     header: heads('item'),
@@ -230,77 +135,9 @@ function ListReportPage({
   };
 
   const columns: readonly ReportColumn<ReportRow>[] = useMemo(() => {
-    if (report === 'openOrders')
-      return [
-        number(true),
-        text('supplierName'),
-        day('date'),
-        day('scheduleDate'),
-        item,
-        text('warehouseName'),
-        text('uomName', false),
-        qty('qty'),
-        qty('receivedQty'),
-        qty('toReceiveQty'),
-        qty('invoicedQty'),
-        qty('toInvoiceQty'),
-        qty('daysLate', true),
-        money('openValue'),
-      ];
-    if (report === 'openRequests')
-      return [
-        number(true),
-        {
-          key: 'purpose',
-          header: heads('purpose'),
-          cell: (row: ReportRow) =>
-            t(`purchasingReports.purposes.${String(row.purpose)}`, {
-              defaultValue: String(row.purpose ?? ''),
-            }),
-          fit: 140,
-        },
-        day('date'),
-        day('scheduleDate'),
-        item,
-        text('warehouseName'),
-        text('uomName', false),
-        qty('qty'),
-        qty('orderedQty'),
-        qty('toOrderQty', true),
-        qty('receivedQty'),
-        qty('toReceiveQty'),
-        {
-          key: 'late',
-          header: heads('late'),
-          cell: (row: ReportRow) =>
-            row.late ? (
-              <span className='font-medium text-destructive'>
-                {t('purchasingReports.common.late')}
-              </span>
-            ) : (
-              ''
-            ),
-          fit: 90,
-        },
-      ];
-    if (report === 'unbilledReceipts')
-      return [
-        number(true),
-        text('supplierName'),
-        day('date'),
-        qty('daysWaiting'),
-        item,
-        text('warehouseName'),
-        text('uomName', false),
-        qty('qty'),
-        qty('returnedQty'),
-        qty('invoicedQty'),
-        qty('waitingQty'),
-        money('amount'),
-      ];
     return [
       item,
-      number(),
+      number,
       text('supplierName'),
       day('date'),
       day('validTill'),
@@ -332,25 +169,9 @@ function ListReportPage({
     ];
     // The figures of the totals follow the data.
     // eslint-disable-next-line react-hooks/exhaustive-deps, @eslint-react/exhaustive-deps
-  }, [report, data, language, t]);
+  }, [data, language, t]);
 
   const pickers: Record<string, ReactNode> = {
-    range: (
-      <ReportRange
-        key='range'
-        from={params.from ?? ''}
-        to={params.to ?? ''}
-        onChange={(from, to) => set({ from, to })}
-      />
-    ),
-    to: (
-      <ReportRange
-        key='to'
-        from={params.from ?? ''}
-        to={params.to ?? ''}
-        onChange={(from, to) => set({ from, to })}
-      />
-    ),
     supplier: (
       <ReportPicker
         key='supplier'
@@ -367,14 +188,6 @@ function ListReportPage({
         onChange={(next) => set({ item: next })}
       />
     ),
-    warehouse: (
-      <ReportPicker
-        key='warehouse'
-        kind='warehouse'
-        value={params.warehouse ?? ''}
-        onChange={(warehouse) => set({ warehouse })}
-      />
-    ),
     itemGroup: (
       <ReportPicker
         key='itemGroup'
@@ -383,58 +196,23 @@ function ListReportPage({
         onChange={(itemGroup) => set({ itemGroup })}
       />
     ),
-    purpose: (
-      <ReportChoice
-        key='purpose'
-        slot='purchasing-report-purpose'
-        label={t('purchasingReports.common.purpose')}
-        value={params.purpose || 'purchase'}
-        options={PURPOSES.map((purpose) => ({
-          value: purpose,
-          label: t(`purchasingReports.purposes.${purpose}`),
-        }))}
-        onChange={(purpose) =>
-          set({ purpose: purpose === 'purchase' ? '' : purpose })
-        }
-      />
-    ),
   };
-  const moreCount = own.more.filter((key) => params[key]).length;
+  const moreCount = params.itemGroup ? 1 : 0;
   const filtered = Object.entries(params).some(
-    ([key, value]) => value !== '' && value !== defaults[key],
+    ([key, value]) => value !== '' && value !== DEFAULTS[key],
   );
-  const title = t(`purchasingReports.${report}.title`);
+  const title = t('purchasingReports.quotationComparison.title');
 
   return (
     <ReportFrame
-      report={report}
+      report='quotationComparison'
       title={title}
-      icon={own.icon}
+      icon={Scale}
       params={params}
       onRefresh={read.retry}
-      filters={own.row.map((key) => pickers[key])}
-      more={
-        own.more.length ? (
-          <div className='flex flex-col gap-3'>
-            {own.more.map((key) => pickers[key])}
-          </div>
-        ) : undefined
-      }
+      filters={[pickers.item, pickers.supplier]}
+      more={<div className='flex flex-col gap-3'>{pickers.itemGroup}</div>}
       moreCount={moreCount}
-      inline={
-        report === 'openOrders' ? (
-          <Toggle
-            variant='outline'
-            pressed={params.onlyLate === 'true'}
-            onPressedChange={(on) => set({ onlyLate: on ? 'true' : '' })}
-            aria-label={t('purchasingReports.openOrders.onlyLate')}
-            data-slot='purchasing-report-late'
-            className='pointer-coarse:min-h-11'
-          >
-            {t('purchasingReports.openOrders.onlyLate')}
-          </Toggle>
-        ) : undefined
-      }
     >
       <ReportState
         loading={read.loading && !data}
@@ -452,7 +230,7 @@ function ListReportPage({
             ) : null}
             {rows.length === 0 ? (
               <EmptyState
-                icon={own.icon}
+                icon={Scale}
                 tone='blue'
                 {...(filtered
                   ? {
@@ -461,14 +239,14 @@ function ListReportPage({
                       onClearFilters: clear,
                     }
                   : {
-                      title: t(`purchasingReports.${report}.emptyTitle`),
-                      description: t(`purchasingReports.${report}.emptyText`),
+                      title: t('purchasingReports.quotationComparison.emptyTitle'),
+                      description: t('purchasingReports.quotationComparison.emptyText'),
                     })}
               />
             ) : (
               <>
                 <ReportTable<ReportRow>
-                  tableId={`purchasing.reports.${report}`}
+                  tableId='purchasing.reports.quotationComparison'
                   columns={columns}
                   rows={rows}
                   rowKey={(row, index) => `${row.id}:${index}`}
@@ -512,16 +290,3 @@ function ListReportPage({
     </ReportFrame>
   );
 }
-
-export const OpenOrdersPage = (): ReactElement => (
-  <ListReportPage report='openOrders' />
-);
-export const OpenRequestsPage = (): ReactElement => (
-  <ListReportPage report='openRequests' />
-);
-export const UnbilledReceiptsPage = (): ReactElement => (
-  <ListReportPage report='unbilledReceipts' />
-);
-export const QuotationComparisonPage = (): ReactElement => (
-  <ListReportPage report='quotationComparison' />
-);

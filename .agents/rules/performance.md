@@ -460,3 +460,10 @@ POSTGRES_PORT=<port> POSTGRES_USER=nocobase POSTGRES_PASSWORD=nocobase POSTGRES_
 - The create box is one request (`…/makeLines`) however many lines; creating is one request. The list reads the joined name off the order head: no query per order.
 - An order of several items reads its page, overview and `…/runs` (one join query); it asks no job card, BOM or sales order record.
 - Measured on the trial (SQLite, dev server, admin): box open 1,2 s with 7 requests (1 data, 1 table setting, 5 pictures); overview 48 to 76 ms for two items, 43 to 52 ms for one item; runs 25 to 32 ms. Not measured: before this change, PostgreSQL, a production build, twelve items.
+
+## Report pages (2026-12-25, `server/reports/`)
+
+- One call per tab returns flat line facts; grouping, sorting, filtering by column, drill-down, print and Excel are worked out in the browser from them (`view.ts`), so none of those asks the server again. Only "nhập/xuất/tồn" asks for one item's movements when a figure is opened.
+- Names, units, groups and owners are read once per id set (`mapById`, `namesById`), never per row. On the demo data every tab answers in 25 to 70 ms.
+- Above 200 rows the table pages (`DataTable` pagination) instead of drawing everything; rows are not virtualised.
+- Cell picking marks `td` elements by hand, so dragging redraws no row (`selection.ts`).

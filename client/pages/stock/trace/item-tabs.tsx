@@ -158,7 +158,7 @@ export function ItemLotsTab({
               {t('k57b.lots.title')} <span className='font-normal text-muted-foreground'>{rows.length}</span>
             </h3>
             <Link
-              to={`/stock/batch-balance?itemCode=${encodeURIComponent(id)}`}
+              to={`/stock/reports/lots?item=${encodeURIComponent(id)}`}
               className='text-13 text-primary hover:underline pointer-coarse:min-h-11 pointer-coarse:content-center'
             >
               {t('k57b.lots.openReport')}

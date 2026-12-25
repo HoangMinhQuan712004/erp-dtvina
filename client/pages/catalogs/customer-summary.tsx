@@ -37,10 +37,10 @@ function useForeignDebt(id: string): readonly RecordSummaryItem[] {
   // With Kế toán off the same figure comes from Bán hàng's own aging (`sales.reports`).
   const paths = useRoutePaths([
     'accountingAgingReceivable',
-    'salesAgingReceivable',
+    'reportSalesDebt',
   ]);
   const viaSales = !paths.has('accountingAgingReceivable');
-  const allowed = !viaSales || paths.has('salesAgingReceivable');
+  const allowed = !viaSales || paths.has('reportSalesDebt');
   const [read, setRead] = useState<{ id: string; rows: readonly Debt[] }>();
   const asked = allowed && !off ? id : '';
   useEffect(() => {

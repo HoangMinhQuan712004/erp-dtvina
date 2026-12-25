@@ -763,7 +763,8 @@ async function itemHistory(
       'g.item_code',
       knex.raw('MAX(g.item_name) as item_name'),
       knex.raw('MAX(g.day) as last_day'),
-      knex.raw('COUNT(*) as times'),
+      // Documents, not their lines: an item twice on one invoice was bought once.
+      knex.raw('COUNT(DISTINCT g.doc) as times'),
     )
     .orderBy('g.item_code')
     .limit(limit + 1);

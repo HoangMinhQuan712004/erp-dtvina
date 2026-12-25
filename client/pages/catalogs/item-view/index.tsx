@@ -103,7 +103,7 @@ export function ItemRecord({
   const serialsOff = useFeatureOff('serialNumbers');
   const qualityOff = useFeatureOff('qualityInspection');
   const variantsOff = useFeatureOff('itemVariants');
-  const ledgerPath = useRoutePaths(['stockLedger']).get('stockLedger');
+  const ledgerPath = useRoutePaths(['reportStockLedger']).get('reportStockLedger');
 
   const record = bundle?.record;
   const stored =

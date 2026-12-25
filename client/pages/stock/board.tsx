@@ -51,7 +51,7 @@ const STEPS: Readonly<Record<string, StepView>> = {
     titles: { party: 'customer' },
   },
   stockLevel: {
-    list: '/stock/balance',
+    list: '/stock/reports/summary?period=month',
     column: '3',
     dateTitle: 'due',
     columns: ['item', 'usedFor', 'qty', 'uom', 'reason', 'suggest'],
