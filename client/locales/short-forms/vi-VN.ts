@@ -906,6 +906,7 @@ export const messages = {
     discount: 'CK %',
     removeLine: 'Xoá dòng',
     lineDone: 'Xong',
+    lineMore: 'Chi tiết',
     more: 'Thông tin khác',
   },
   receipt: {

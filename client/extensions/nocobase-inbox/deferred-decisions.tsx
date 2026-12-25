@@ -21,8 +21,7 @@ import {
 
 import { operationKey } from '#lib/server-clock';
 import { taskPath } from '#components/approval/model';
-import { WORK_QUERY } from '#components/assignment/model';
-import { APPROVAL_QUERY } from '../../pages/approval/inbox-model.js';
+import { announceDecision } from '#components/approval/decided';
 import {
   DeferredContext,
   UNDO_MS,
@@ -104,11 +103,8 @@ export function DeferredApprovalsProvider({
         }),
       );
       release(group.items.map((item) => item.taskId));
-      if (!keepalive) {
-        void queryClient.invalidateQueries({ queryKey: APPROVAL_QUERY });
-        // An approval sends work on and moves the number on "Công việc".
-        void queryClient.invalidateQueries({ queryKey: WORK_QUERY });
-      }
+      // An approval also sends work on and moves the number on "Công việc".
+      if (!keepalive) announceDecision(queryClient);
       if (failed.length > 0 && !keepalive) {
         toaster.show({
           type: 'error',

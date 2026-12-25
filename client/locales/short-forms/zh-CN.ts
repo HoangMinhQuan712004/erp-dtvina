@@ -895,6 +895,7 @@ export const messages = {
     discount: '折扣',
     removeLine: '删除行',
     lineDone: '完成',
+    lineMore: '详情',
     more: '其他信息',
   },
   receipt: {

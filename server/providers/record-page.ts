@@ -6,6 +6,7 @@ import {
   notificationTemplateRegistryToken,
   type NotificationConfigInput,
 } from '@nocobase/app-plugin-notification/server';
+import { inAppNotificationStoreToken } from '@nocobase/app-plugin-notification-in-app/server';
 import { webPushServiceToken } from '@nocobase/app-plugin-notification-web-push/server';
 import type { Application } from '@nocobase/app-server/application';
 import type { AppIdentityConfig } from '@nocobase/app-server/config';
@@ -113,6 +114,7 @@ export default class RecordPageProvider extends ServiceProvider<Application> {
         audit: () => optional(auditServiceToken),
         appName: this.app.appName,
         outbox: () => optional(noticeOutboxToken),
+        inbox: () => optional(inAppNotificationStoreToken),
         notifier: new TodoNotifier({
           notifications: () => optional(notificationServiceToken),
           webPush: () => optional(webPushServiceToken),

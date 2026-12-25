@@ -1,3 +1,4 @@
+import type { InAppStore } from '@nocobase/app-plugin-notification-in-app/server';
 import { randomUUID } from 'node:crypto';
 
 import { PAYMENT_TITLE, titleKeyFor } from '../documents/title-key.js';
@@ -23,7 +24,8 @@ import {
   type RecordCommentService,
 } from '../record-page/comments.js';
 import { recordPath } from '../record-page/notify.js';
-import {
+import { NOTICE_OUTBOX_TABLE } from '../approval/outbox.js';
+import { todoScenarioId,
   NOTE_MAX,
   type TodoNotice,
   type TodoNoticeKind,
@@ -166,6 +168,8 @@ export interface TodoServiceDependencies {
   readonly notifier: TodoNotifier;
   readonly appName: string;
   readonly outbox?: () => NoticeOutbox | undefined;
+  /** The Inbox itself, for taking back a notice that no longer holds. */
+  readonly inbox?: () => InAppStore | undefined;
   readonly today?: () => string;
 }
 
@@ -898,6 +902,69 @@ export class TodoService {
     await this.connection.transaction((tx) =>
       outbox.write(tx, 'todo', key, [notice]),
     );
+  }
+
+  /**
+   * A transfer was taken back: its notice leaves the Inbox of the person who has not opened it; one already read stays
+   * and says it was undone. A notice still waiting to be sent is not sent. A push already on a device stays there.
+   */
+  async retractOwnerMoved(
+    notice: string,
+    recipients: readonly string[],
+  ): Promise<void> {
+    const inbox = this.deps.inbox?.();
+    const users = [...new Set(recipients)];
+    if (!users.length) return;
+    await this.connection.query
+      .deleteFrom(NOTICE_OUTBOX_TABLE)
+      .where('source', '=', 'todo')
+      .where('scope', '=', notice)
+      .where('status', '!=', 'done')
+      .execute();
+    if (!inbox) return;
+    const sent = await this.connection.query
+      .selectFrom('notificationDispatches')
+      .select('id')
+      .where('sourceType', '=', todoScenarioId('ownerMoved'))
+      .where('sourceReferenceId', '=', notice)
+      .execute<{ id: string }>();
+    if (!sent.length) return;
+    const items = await this.connection.query
+      .selectFrom('notificationInAppItems')
+      .select(['id', 'userId', 'title', 'readAt'])
+      .where('userId', 'in', users)
+      .where(
+        'notificationId',
+        'in',
+        sent.map((row) => row.id),
+      )
+      .execute<{
+        id: string;
+        userId: string;
+        title: string | null;
+        readAt: string | null;
+      }>();
+    if (!items.length) return;
+    const t = await this.deps.notifier.translator();
+    for (const item of items) {
+      if (!item.readAt) {
+        await inbox.update({
+          id: item.id,
+          userId: item.userId,
+          action: 'delete',
+        });
+        continue;
+      }
+      await this.connection.query
+        .updateTable('notificationInAppItems')
+        .set({
+          title: t('todo.notices.ownerUndone.title', {
+            title: item.title ?? '',
+          }),
+        })
+        .where('id', '=', item.id)
+        .execute();
+    }
   }
 
   /** Who is told of a new assignment: not the assigner themselves, only enabled people, and only when a channel is configured. */

@@ -2044,6 +2044,37 @@
   }
 }
 
+/* Long figures: quantity and price keep room for theirs and the amount takes a line of its own (bugs #118, #154). */
+@container doc (max-width: 639px) {
+  [data-short-table] [data-short-card-head] + [data-short-card-main] {
+    flex-wrap: wrap;
+    column-gap: 8px;
+  }
+  [data-short-table]
+    [data-short-card-head]
+    + [data-short-card-main]
+    > [data-short-card-field][data-with-unit] {
+    flex: 1 1 124px;
+  }
+  [data-short-table]
+    [data-short-card-head]
+    + [data-short-card-main]
+    > [data-short-card-field][data-doc-col='rate'] {
+    flex: 1 1 100px;
+  }
+  [data-short-table]
+    [data-short-card-head]
+    + [data-short-card-main]
+    > [data-short-card-field][data-doc-col='amount'] {
+    flex: 1 0 auto;
+  }
+  /* The line under the name is read whole beside "Chi tiết". */
+  [data-short-table] [data-short-card] [data-short-item-text] small {
+    overflow: visible;
+    white-space: normal;
+  }
+}
+
 /* A picker in a cell keeps room for its arrow. */
 [data-short-table]
   [data-doc-cell]:not([data-doc-role='name'])
@@ -2533,7 +2564,7 @@
     padding-inline: 4px 10px;
     box-sizing: border-box;
     width: 50px;
-    margin-left: -60px;
+    margin-left: -58px;
   }
   [data-short-table] [data-short-card-field][data-with-unit] input {
     padding-right: 48px !important;

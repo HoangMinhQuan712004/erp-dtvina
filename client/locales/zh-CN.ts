@@ -6689,6 +6689,12 @@ const zhCN: AppResource = {
         moved: '{{type}} {{number}} 转为 {{status}}',
         cancel: '取消{{type}} {{number}}',
         create: '创建{{type}} {{number}}',
+        pause: '暂停{{type}} {{number}}',
+        resume: '继续{{type}} {{number}}',
+        close: '关闭{{type}} {{number}}',
+        reopen: '重新打开{{type}} {{number}}',
+        workFor: '下一项工作交给 {{who}}：{{task}}',
+        workMade: '已创建下一项工作',
         createFrom: '从 {{source}} 创建{{type}} {{number}}',
       },
       purposes: {
@@ -6772,7 +6778,7 @@ const zhCN: AppResource = {
           remind: '发送了催办',
         },
         work: {
-          create: '生成了后续工作',
+          create: '创建了下一项工作',
           dispatch: '分派了工作',
           selfAssign: '自己承接了工作',
           claim: '领取了工作',

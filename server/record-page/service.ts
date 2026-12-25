@@ -16,6 +16,7 @@ import {
 } from '../audit/service.js';
 import { COMPUTED_FIELDS, TOTAL_FIELDS } from '../documents/line-changes.js';
 import { shownHeader, shownRows } from '../documents/shown-changes.js';
+import { isShortEntry } from '../features/short-entry.js';
 import {
   describeWork,
   remainingAfter,
@@ -517,6 +518,7 @@ export class RecordPageService {
         }))
         .reverse(),
     );
+    const short = await isShortEntry(this.deps.connection());
     const items: Activity[] = rows.map((row) => {
       const cause = causeOf(row);
       const activity = activityOf(row);
@@ -557,6 +559,7 @@ export class RecordPageService {
           ? enteredChanges(
               rewritten,
               this.deps.registry().get(row.objectType ?? typeKey),
+              short,
             )
           : rewritten),
         ...(cause
@@ -695,6 +698,7 @@ export class RecordPageService {
         .filter((row) => !own(row) && countedStep(row) === 'approved')
         .map((row) => `${row.objectType}:${row.objectId}`),
     );
+    const short = await isShortEntry(this.deps.connection());
     const rows = all.filter((row) => {
       if (!own(row)) {
         const key = `${row.objectType}:${row.objectId}`;
@@ -708,7 +712,7 @@ export class RecordPageService {
         );
       }
       if (row.action === 'record.update')
-        return saysSomething(row, this.deps.registry().get(typeKey));
+        return saysSomething(row, this.deps.registry().get(typeKey), short);
       // "PGH-… giao 1 Bộ, đủ" says it; "Hệ thống chuyển trạng thái" beside it would say it twice.
       const cause = causeOf(row);
       return !(
@@ -870,25 +874,28 @@ function enteredFields<T>(
 function saysSomething(
   row: AuditEventRow,
   type: DocumentType | undefined,
+  short: boolean,
 ): boolean {
   const changes = row.changes;
   if (!changes) return false;
   const { typed, lines, afterApproval } = changes.details ?? {};
-  if (shownRows(type, changes.rows) || afterApproval) return true;
+  if (shownRows(type, changes.rows, short) || afterApproval) return true;
   if (!typed && Array.isArray(lines) && lines.length) return true;
   return (
-    Object.keys(shownHeader(type, enteredFields(changes.fields ?? {}, typed)))
-      .length > 0
+    Object.keys(
+      shownHeader(type, enteredFields(changes.fields ?? {}, typed), short),
+    ).length > 0
   );
 }
 
 function enteredChanges(
   activity: Activity,
   type: DocumentType | undefined,
+  short: boolean,
 ): Activity {
   const changes = activity.changes;
   if (!changes) return activity;
-  const rows = shownRows(type, changes.rows as AuditChanges['rows']);
+  const rows = shownRows(type, changes.rows as AuditChanges['rows'], short);
   const { typed, lines, ...details } = changes.details ?? {};
   const kept = {
     ...details,
@@ -899,7 +906,7 @@ function enteredChanges(
     ...activity,
     changes: {
       ...(changes.fields
-        ? { fields: shownHeader(type, enteredFields(changes.fields, typed)) }
+        ? { fields: shownHeader(type, enteredFields(changes.fields, typed), short) }
         : {}),
       ...(rows ? { rows } : {}),
       ...(Object.keys(kept).length ? { details: kept } : {}),

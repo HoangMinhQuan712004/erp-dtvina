@@ -206,6 +206,8 @@ export const stockScreens = {
       newRateHint: 'Leave empty to keep the rate in the books.',
     },
     errors: {
+      bookMoved:
+        'The books changed since the count. Check the new figures, then confirm again.',
       openingUsed:
         'Cannot be an opening stock: it already moved in {{warehouse}} since {{since}}. An opening stock takes only an item and warehouse with no movement; use a count for this line.',
       row: 'Row {{row}} {{item}}: {{message}}',

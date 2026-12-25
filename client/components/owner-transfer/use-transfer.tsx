@@ -109,7 +109,11 @@ export function useOwnerTransfer(type: string): {
     async (result: TransferResult) => {
       try {
         const data = await restoring.run(
-          { path: `documents/${type}/ownerRestore`, moves: result.moves },
+          {
+            path: `documents/${type}/ownerRestore`,
+            moves: result.moves,
+            notice: result.notice,
+          },
           (key, signal) =>
             api
               .request<{
@@ -121,7 +125,7 @@ export function useOwnerTransfer(type: string): {
               }>({
                 path: `documents/${type}/ownerRestore`,
                 method: 'PUT',
-                json: { moves: result.moves },
+                json: { moves: result.moves, notice: result.notice },
                 headers: { 'Idempotency-Key': key },
                 signal,
               })

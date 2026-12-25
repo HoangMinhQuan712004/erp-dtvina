@@ -18,7 +18,7 @@ export function OverlayBody({
     <div
       data-slot='overlay-body'
       className={cn(
-        '@container/overlay flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 py-5 sm:px-(--overlay-pad)',
+        '@container/overlay relative flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 py-5 sm:px-(--overlay-pad)',
         className,
       )}
       {...props}

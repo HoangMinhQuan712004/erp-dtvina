@@ -151,17 +151,7 @@ export async function deriveCount(
     row.qty = qty;
     row.valuationRate = rate;
     // The book figure the screen shows beside what is counted: the bin as it stands now (the approval re-reads it at the posting instant).
-    // An item kept by batch has the book figure of its batch (K1c), not the one of the pair.
-    const lot = text(row.batchNo);
-    const bin = (code && row.warehouse
-      ? lot
-        ? await knex('stock_batch_bins')
-            .where({ item_code: code, warehouse: String(text(row.warehouse)), batch_no: lot })
-            .first('actual_qty', 'valuation_rate')
-        : await knex('stock_bins')
-            .where({ item_code: code, warehouse: String(text(row.warehouse)) })
-            .first('actual_qty', 'valuation_rate')
-      : undefined);
+    const bin = await bookBin(knex, row);
     const curQty = numberOf(bin?.actual_qty);
     const curRate = numberOf(bin?.valuation_rate);
     row.currentQty = curQty;
@@ -174,6 +164,99 @@ export async function deriveCount(
     difference += numberOf(row.amountDifference);
   }
   header.differenceAmount = roundTo(difference, places);
+}
+
+/** The bin a count line is counted against: an item kept by batch has the figure of its batch (K1c), not the one of the pair. */
+async function bookBin(
+  knex: Knex,
+  row: Readonly<Record<string, unknown>>,
+): Promise<{ actual_qty?: unknown; valuation_rate?: unknown } | undefined> {
+  const code = text(row.itemCode);
+  const warehouse = text(row.warehouse);
+  if (!code || !warehouse) return undefined;
+  const lot = text(row.batchNo);
+  return lot
+    ? await knex('stock_batch_bins')
+        .where({
+          item_code: String(code),
+          warehouse: String(warehouse),
+          batch_no: String(lot),
+        })
+        .first('actual_qty', 'valuation_rate')
+    : await knex('stock_bins')
+        .where({ item_code: String(code), warehouse: String(warehouse) })
+        .first('actual_qty', 'valuation_rate');
+}
+
+/** One line of a saved count whose book quantity is no longer what the draft says. */
+export interface MovedBook {
+  readonly itemCode: string;
+  readonly itemName: string;
+  readonly from: number;
+  readonly to: number;
+}
+
+/** The lines of a saved count whose stock moved since it was saved: what "Xác nhận" says before it goes on. */
+export async function movedBooks(
+  connection: DatabaseConnection,
+  id: string,
+): Promise<MovedBook[]> {
+  const rows = await connection.query
+    .selectFrom(STOCK_RECONCILIATION_ITEMS_COLLECTION)
+    .selectAll()
+    .where('documentId', '=', id)
+    .orderBy('sort')
+    .execute<Row>();
+  const counted = rows.filter(
+    (row) => text(row.itemCode) && text(row.warehouse),
+  );
+  const knex = await connection.client<Knex>();
+  const codes = [...new Set(counted.map((row) => String(text(row.itemCode))))];
+  const warehouses = [
+    ...new Set(counted.map((row) => String(text(row.warehouse)))),
+  ];
+  // The bins of the whole count in two reads (a few hundred lines must not be a few hundred statements).
+  const held = new Map<string, number>();
+  const keyOf = (...parts: readonly unknown[]): string =>
+    parts.map((part) => (typeof part === 'string' ? part : '')).join('\u0000');
+  for (let at = 0; at < codes.length; at += 500) {
+    const part = codes.slice(at, at + 500);
+    const bins = await knex('stock_bins')
+      .whereIn('item_code', part)
+      .whereIn('warehouse', warehouses)
+      .select<Row[]>('item_code', 'warehouse', 'actual_qty');
+    for (const bin of bins)
+      held.set(
+        keyOf(bin.item_code, bin.warehouse, ''),
+        numberOf(bin.actual_qty),
+      );
+    if (!counted.some((row) => text(row.batchNo))) continue;
+    const lots = await knex('stock_batch_bins')
+      .whereIn('item_code', part)
+      .whereIn('warehouse', warehouses)
+      .select<Row[]>('item_code', 'warehouse', 'batch_no', 'actual_qty');
+    for (const lot of lots)
+      held.set(
+        keyOf(lot.item_code, lot.warehouse, lot.batch_no),
+        numberOf(lot.actual_qty),
+      );
+  }
+  const moved: MovedBook[] = [];
+  for (const row of counted) {
+    const from = numberOf(row.currentQty);
+    const to =
+      held.get(
+        keyOf(text(row.itemCode), text(row.warehouse), text(row.batchNo)),
+      ) ?? 0;
+    if (Math.abs(to - from) > 1e-9)
+      moved.push({
+        itemCode: String(text(row.itemCode)),
+        itemName: String(text(row.itemName) ?? text(row.itemCode)),
+        from,
+        to,
+      });
+  }
+  return moved;
 }
 
 export function stockReconciliationRules(): DocumentRules {

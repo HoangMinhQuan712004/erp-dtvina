@@ -1,6 +1,6 @@
 import { ApiClientError, useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useId, useState, type ReactElement } from 'react';
+import { useEffect, useId, useState, type ReactElement } from 'react';
 
 import {
   FormDialog,
@@ -83,6 +83,10 @@ export function RoleInfoDialog({
   };
   const nameTaken =
     error instanceof ApiClientError && error.reason === 'ROLE_NAME_EXISTS';
+  // The box was locked while saving: the cursor goes back to it once it takes typing again.
+  useEffect(() => {
+    if (nameTaken && !busy) document.getElementById(`${id}-name`)?.focus();
+  }, [nameTaken, busy, id]);
   const known = errorKey(error);
   const savedTone = IDENTITY_TONES.includes(role.tone as IdentityTone)
     ? (role.tone as IdentityTone)

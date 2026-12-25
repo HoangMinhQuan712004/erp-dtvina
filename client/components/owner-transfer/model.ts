@@ -36,6 +36,8 @@ interface Refused {
 }
 
 export interface TransferResult {
+  /** Names the notice sent to the new owner, for the undo to take back. */
+  readonly notice?: string;
   readonly changed: number;
   readonly unchanged: number;
   readonly rejected: readonly Refused[];

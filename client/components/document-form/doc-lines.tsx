@@ -1821,17 +1821,19 @@ export function DocLines<Row extends DocLineRow>({
               {name ? renderCell(row, name, index, 'card') : null}
             </ShortCardContext.Provider>
           </div>
+          {/* Says in words that the line opens: a lone arrow read as the item list's (bug #154). */}
           <Button
             type='button'
-            variant='ghost'
-            size='icon-sm'
+            variant='outline'
+            size='sm'
             data-short-card-open
-            className='size-11 shrink-0 text-muted-foreground'
+            className='h-11 shrink-0 gap-0.5 pr-1.5 pl-2.5 text-muted-foreground'
             aria-label={`${t('doc.lines.expand')} ${rowName(row, index)}`}
             aria-haspopup='dialog'
             onClick={() => setOpen(row.id)}
           >
-            <ChevronDown />
+            {t('shortForms.frame.lineMore')}
+            <ChevronRight />
           </Button>
         </div>
         <div
