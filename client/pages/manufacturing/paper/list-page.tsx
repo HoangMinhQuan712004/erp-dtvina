@@ -28,6 +28,7 @@ import {
   TRANSFER_KEY,
   type PaperType,
 } from './model.js';
+import { itemsLabel } from '../work-order/model.js';
 
 /**
  * The list of one kind of paper (mockups/san-xuat/xuat.html, nhap-tp.html): the number opens the paper's drawer. An issue and a
@@ -110,7 +111,7 @@ export function PaperListPage({
         {
           ...column('itemName', 'made', 300, 180, (record) => (
             <span className='break-words whitespace-normal'>
-              {textOf(record.itemName) || (
+              {itemsLabel(record.itemName, t) || (
                 <OrderItem id={textOf(record.workOrderId)} />
               )}
             </span>
@@ -172,7 +173,7 @@ export function PaperListPage({
                 <OrderLink id={textOf(record.workOrderId)} />
               </span>
               <span className='break-words'>
-                {textOf(record.itemName) || (
+                {itemsLabel(record.itemName, t) || (
                   <OrderItem id={textOf(record.workOrderId)} />
                 )}
               </span>

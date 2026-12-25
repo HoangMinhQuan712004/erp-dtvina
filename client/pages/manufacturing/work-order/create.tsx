@@ -1,7 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { Factory } from 'lucide-react';
 import { useRef, type ReactElement } from 'react';
-import { useSearchParams } from 'react-router';
+import { Navigate, useSearchParams } from 'react-router';
 
 import type { DocumentTypeDescription } from '#components/document-list';
 import { useErpSettings } from '#hooks/use-erp-settings';
@@ -42,20 +42,19 @@ export function WorkOrderCreatePage(): ReactElement {
   const orderId = source.startsWith('salesOrder:')
     ? source.slice('salesOrder:'.length)
     : '';
-  const orderLines = useListData<{
-    data: readonly { lineId: string; itemId: string }[];
-  }>(
-    `manufacturing/salesOrders/${encodeURIComponent(orderId)}/workItems?for=workOrder`,
-    { active: Boolean(orderId) },
-  );
-  const orderLine = orderLines.data?.data.find((row) => row.itemId === itemId);
-  // Waited for, since the blank form takes its values once.
-  const sourceRead = !orderId || orderLines.data || orderLines.error;
   const buy = useBuyForOrder();
   // "Mua" before the order has a number: the draft is saved first, then what it is short of is asked for.
   const toBuy = useRef<{ items?: readonly string[] }>(undefined);
   const wip = String(settings?.defaultWipWarehouseId ?? '');
   const fg = String(settings?.defaultFgWarehouseId ?? '');
+  // Work orders of a sales order are picked in their box, over the list, whatever led here.
+  if (orderId)
+    return (
+      <Navigate
+        to={`${WORK_ORDER_PATH}?make=${encodeURIComponent(orderId)}`}
+        replace
+      />
+    );
   return (
     <PurchaseCreateDrawer
       typeKey={WORK_ORDER_KEY}
@@ -64,21 +63,16 @@ export function WorkOrderCreatePage(): ReactElement {
       tone='amber'
       eyebrow={t('manufacturingScreens.workOrder.kind')}
       title={t('manufacturingScreens.workOrder.newTitle')}
-      description={settings && sourceRead ? description : undefined}
+      description={settings ? description : undefined}
       initial={{
         ...(bomId ? { bomId } : {}),
         ...(itemId ? { itemId } : {}),
         ...(qty ? { qty } : {}),
-        ...(orderLine
-          ? { salesOrderId: orderId, salesOrderLineId: orderLine.lineId }
-          : {}),
         ...(wip ? { wipWarehouseId: wip } : {}),
         ...(fg ? { fgWarehouseId: fg } : {}),
       }}
       headAction={
-        short && !noSales
-          ? (form) => <FromSalesOrderButton {...form} />
-          : undefined
+        short && !noSales ? () => <FromSalesOrderButton /> : undefined
       }
       afterSave={async (id) => {
         const asked = toBuy.current;

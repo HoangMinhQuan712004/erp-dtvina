@@ -56,6 +56,7 @@ import { WarehouseRow } from '../../stock/entry/short.js';
 import { MadeHead } from '../short/parts.js';
 import type { PaperFieldsProps } from './fields.js';
 import { followHeadWarehouse } from './model.js';
+import { itemsLabel } from '../work-order/model.js';
 
 type Row = Record<string, unknown>;
 
@@ -471,7 +472,7 @@ export function EntryShortForm({
               {order ? (
                 <span className='text-13 text-muted-foreground'>
                   {text('notIn', {
-                    item: items.name(itemId) || textOf(order.itemName),
+                    item: items.name(itemId) || itemsLabel(order.itemName, t),
                     qty: figure(left),
                     uom: unit,
                   })}

@@ -114,6 +114,10 @@ export function productionCostingType(): DocumentType {
             maxLength: 64,
             required: true,
           }),
+          workOrderProductId: f('workOrderProductId', {
+            type: 'string',
+            maxLength: 64,
+          }),
           workOrderNumber: f('workOrderNumber', { type: 'string', maxLength: 64, noCopy: true }),
           itemName: f('itemName', { type: 'string', maxLength: 255, noCopy: true }),
           itemId: f('itemId', { type: 'catalog', catalog: 'item' }),

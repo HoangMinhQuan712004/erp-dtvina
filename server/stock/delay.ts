@@ -1,5 +1,6 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
+import { shortItems } from '../manufacturing/work-order-products.js';
 import { numberOf, roundTo } from '../accounting/posting-math.js';
 import { dateText, flag, text } from '../accounting/records.js';
 import {
@@ -180,6 +181,30 @@ export async function workOrderDelays(
     if (held) held.push(part);
     else byItem.set(part.item, [part]);
   }
+  // Several finished goods, maybe in different units: the head's quantities say nothing about what is left.
+  const goods = await tx.query
+    .selectFrom('workOrderProducts')
+    .select(['documentId', 'qty', 'producedQty', 'processLossQty'])
+    .where(
+      'documentId',
+      'in',
+      heads.map((head) => String(head.id)),
+    )
+    .execute<Row>();
+  const leftOf = new Map<string, number>();
+  for (const good of goods) {
+    const key = String(good.documentId);
+    leftOf.set(
+      key,
+      (leftOf.get(key) ?? 0) +
+        Math.max(
+          numberOf(good.qty) -
+            numberOf(good.producedQty) -
+            numberOf(good.processLossQty),
+          0,
+        ),
+    );
+  }
   const rowsOf = new Map<string, Row[]>();
   for (const row of rows) {
     const key = String(row.documentId);
@@ -198,16 +223,17 @@ export async function workOrderDelays(
     const reasons: Delay[] = [];
     const end = dateText(head.expectedEndDate);
     const left =
+      leftOf.get(id) ??
       numberOf(head.qty) -
-      numberOf(head.producedQty) -
-      numberOf(head.processLossQty);
+        numberOf(head.producedQty) -
+        numberOf(head.processLossQty);
     if (end && end < today && roundTo(left, 9) > 0)
       reasons.push({
         kind: 'overdue',
         days: daysBetween(end, today),
         workOrder: self,
         item: text(head.itemId),
-        itemName: text(head.itemName),
+        itemName: shortItems(head.itemName),
         needDate: end,
         promisedDate: null,
         document: self,
@@ -279,7 +305,20 @@ export async function salesOrderDelay(
         .where('status', 'in', UNFINISHED)
         .execute<Row>()
     : [];
-  const workIds = works.map((row) => String(row.id));
+  const shared = manufacturing
+    ? await tx.query
+        .selectFrom('workOrderProductOrders')
+        .select(['documentId'])
+        .where('salesOrderId', '=', orderId)
+        .execute<Row>()
+    : [];
+  // `workOrderDelays` keeps the unfinished ones.
+  const workIds = [
+    ...new Set([
+      ...works.map((row) => String(row.id)),
+      ...shared.map((row) => String(row.documentId)),
+    ]),
+  ];
   const reasons = [...(await workOrderDelays(tx, workIds, today)).values()];
 
   const lines = await tx.query

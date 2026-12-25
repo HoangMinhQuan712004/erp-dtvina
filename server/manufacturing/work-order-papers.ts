@@ -3,7 +3,11 @@ import type { DatabaseConnection } from '@nocobase/db';
 import { numberOf, roundTo } from '../accounting/posting-math.js';
 import { dateText } from '../accounting/records.js';
 import { figuresOf, partsFor, usableParts } from '../stock/usable.js';
-import { defaultEntryRows, pendingLossQty } from './finished-goods.js';
+import {
+  defaultEntryRows,
+  entryOrder,
+  pendingLossQty,
+} from './finished-goods.js';
 import { readOrder, text } from './material-common.js';
 import { pendingTransferRows, returnableRows } from './material-issue.js';
 import { readManufacturingSettings } from './settings.js';
@@ -177,8 +181,11 @@ export async function paperDefaults(
   orderId: string,
   kind: 'transfer' | 'additional' | 'return' | 'consumption' | 'entry',
   qty?: number,
+  productId?: string,
 ): Promise<Record<string, unknown>> {
-  const order = await readOrder(tx, orderId);
+  let order = await readOrder(tx, orderId);
+  // A finished goods paper is of one item of an order that makes several.
+  if (kind === 'entry') order = entryOrder(order, productId ?? null);
   const wip = text(order.head.wipWarehouseId);
   const source = text(order.head.sourceWarehouseId);
   if (kind === 'transfer')
@@ -261,12 +268,13 @@ export async function paperDefaults(
     values: {
       workOrderId: orderId,
       itemId: text(order.head.itemId),
+      ...(order.productId ? { workOrderProductId: order.productId } : {}),
       fromWarehouseId: wip,
       toWarehouseId: text(order.head.fgWarehouseId),
       fgCompletedQty: make,
       // What the operations lost and no entry booked: the finished goods that arrive are `make - loss`.
       processLossQty: pendingLossQty(order) < make ? pendingLossQty(order) : 0,
     },
-    rows: await defaultEntryRows(tx, orderId, make),
+    rows: await defaultEntryRows(tx, orderId, make, order.productId ?? null),
   };
 }

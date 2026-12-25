@@ -23,6 +23,8 @@ export const WORK_ORDER = 'workOrder';
 export const WORK_ORDER_COLLECTION = 'workOrders';
 export const WORK_ORDER_ITEMS_COLLECTION = 'workOrderItems';
 export const WORK_ORDER_OPERATIONS_COLLECTION = 'workOrderOperations';
+/** The finished goods of an order of several items, or of one item for several sales order lines (`work-order-products.ts`). */
+export const WORK_ORDER_PRODUCTS_COLLECTION = 'workOrderProducts';
 /** The paper of the part "Đã nhập kho" (dot 5): the work order counts what it brought in. */
 const MANUFACTURE_ENTRY = 'manufactureEntry';
 
@@ -73,27 +75,36 @@ export function workOrderType(): DocumentType {
     fields: {
       postingDate: f('postingDate', { type: 'date', filterable: true }),
       // work_order.json `production_item`: the finished good; the server writes it from the BOM when only the BOM is given.
+      // Empty for an order of several items (`products`); the rules ask for it otherwise.
       itemId: cat('itemId', 'item', {
-        required: true,
         filterable: true,
         pickWhere: { isStockItem: true },
         pickFirst: itemsWithBom,
       }),
-      itemName: f('itemName', { type: 'string', searchable: true }),
+      itemName: f('itemName', {
+        type: 'string',
+        searchable: true,
+        derived: true,
+      }),
       // `bom_no`: only an approved BOM in use (`validate_production_bom`); the default BOM of the item when none is given.
       bomId: f('bomId', { type: 'string', maxLength: 64, filterable: true }),
       qty: num('qty', { required: true, min: 0 }),
       // `stock_uom`: the stock unit of the item; the server writes it.
-      uomId: cat('uomId', 'uom', { filterable: true }),
-      producedQty: num('producedQty', { min: 0, noCopy: true }),
-      processLossQty: num('processLossQty', { min: 0, noCopy: true }),
+      uomId: cat('uomId', 'uom', { filterable: true, derived: true }),
+      producedQty: num('producedQty', { min: 0, noCopy: true, derived: true }),
+      processLossQty: num('processLossQty', {
+        min: 0,
+        noCopy: true,
+        derived: true,
+      }),
       materialTransferredForManufacturing: num(
         'materialTransferredForManufacturing',
-        { min: 0, noCopy: true },
+        { min: 0, noCopy: true, derived: true },
       ),
       additionalTransferredQty: num('additionalTransferredQty', {
         min: 0,
         noCopy: true,
+        derived: true,
       }),
       wipWarehouseId: cat('wipWarehouseId', 'warehouse', {
         pickWhere: { isGroup: false },
@@ -114,7 +125,10 @@ export function workOrderType(): DocumentType {
         default: 'workOrder',
       }),
       // Written by the server: the BOM has operations, the switch of Thiết lập sản xuất is on, and the rows were copied.
-      withOperations: flag('withOperations', false, { noCopy: true }),
+      withOperations: flag('withOperations', false, {
+        noCopy: true,
+        derived: true,
+      }),
       plannedStartDate: f('plannedStartDate', {
         type: 'date',
         filterable: true,
@@ -124,10 +138,19 @@ export function workOrderType(): DocumentType {
       plannedOperatingCost: num('plannedOperatingCost', {
         min: 0,
         noCopy: true,
+        derived: true,
       }),
-      actualOperatingCost: num('actualOperatingCost', { min: 0, noCopy: true }),
+      actualOperatingCost: num('actualOperatingCost', {
+        min: 0,
+        noCopy: true,
+        derived: true,
+      }),
       additionalOperatingCost: num('additionalOperatingCost', { min: 0 }),
-      totalOperatingCost: num('totalOperatingCost', { min: 0, noCopy: true }),
+      totalOperatingCost: num('totalOperatingCost', {
+        min: 0,
+        noCopy: true,
+        derived: true,
+      }),
       // work_order.json:249, :465: the sales order and its line this work order serves.
       salesOrderId: f('salesOrderId', {
         type: 'string',
@@ -144,12 +167,56 @@ export function workOrderType(): DocumentType {
         type: 'integer',
         min: 0,
         noCopy: true,
+        derived: true,
       }),
       remarks: f('remarks', { type: 'text' }),
     },
     lines: [
       {
+        key: 'products',
+        collection: WORK_ORDER_PRODUCTS_COLLECTION,
+        title: 'manufacturing.workOrder.lines.products',
+        fields: {
+          itemId: cat('itemId', 'item', {
+            required: true,
+            filterable: true,
+            pickWhere: { isStockItem: true },
+          }),
+          itemName: f('itemName', { type: 'string', derived: true }),
+          bomId: f('bomId', { type: 'string', maxLength: 64 }),
+          qty: num('qty', { required: true, min: 0 }),
+          uomId: cat('uomId', 'uom', { filterable: false, derived: true }),
+          producedQty: num('producedQty', { min: 0, noCopy: true, derived: true }),
+          processLossQty: num('processLossQty', {
+            min: 0,
+            noCopy: true,
+            derived: true,
+          }),
+          fgWarehouseId: cat('fgWarehouseId', 'warehouse', {
+            filterable: false,
+            pickWhere: { isGroup: false },
+          }),
+          plannedOperatingCost: num('plannedOperatingCost', {
+            min: 0,
+            noCopy: true,
+            derived: true,
+          }),
+          actualOperatingCost: num('actualOperatingCost', {
+            min: 0,
+            noCopy: true,
+            derived: true,
+          }),
+          // The sales order lines it serves, written by the server from `workOrderProductOrders`.
+          orderParts: f('orderParts', {
+            type: 'text',
+            noCopy: true,
+            derived: true,
+          }),
+        },
+      },
+      {
         key: 'items',
+        derived: true,
         collection: WORK_ORDER_ITEMS_COLLECTION,
         title: 'manufacturing.workOrder.lines.items',
         fields: {
@@ -170,10 +237,13 @@ export function workOrderType(): DocumentType {
           operationId: cat('operationId', 'operation', { filterable: false }),
           includeItemInManufacturing: flag('includeItemInManufacturing', true),
           rate: num('rate', { min: 0 }),
+          // The finished goods that use the material, when the order makes several.
+          usedByItemIds: f('usedByItemIds', { type: 'text', derived: true }),
         },
       },
       {
         key: 'operations',
+        derived: true,
         collection: WORK_ORDER_OPERATIONS_COLLECTION,
         title: 'manufacturing.workOrder.lines.operations',
         fields: {
@@ -185,6 +255,11 @@ export function workOrderType(): DocumentType {
           operationId: cat('operationId', 'operation', {
             required: true,
             filterable: false,
+          }),
+          productItemId: f('productItemId', { type: 'string', maxLength: 64 }),
+          workOrderProductId: f('workOrderProductId', {
+            type: 'string',
+            maxLength: 64,
           }),
           workstationId: cat('workstationId', 'workstation', {
             filterable: false,
@@ -230,6 +305,7 @@ export function workOrderType(): DocumentType {
           'totalOperatingCost',
         ],
         {
+          products: ['plannedOperatingCost', 'actualOperatingCost'],
           items: ['rate'],
           operations: [
             'hourRate',

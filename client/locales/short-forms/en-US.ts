@@ -85,6 +85,8 @@ export const messages = {
     amount: 'Amount',
   },
   orderWork: {
+    inReview: 'Waiting for approval. Lowering it sends it back to its author to send again; stopping cancels it.',
+    inReviewEnd: 'Waiting for approval',
     fewerTitle: 'Customer lowers {{item}} from {{from}} to {{to}}',
     moreTitle: 'Customer raises {{item}} from {{from}} to {{to}}',
     changeTitle: 'Order {{number}} changes quantities',

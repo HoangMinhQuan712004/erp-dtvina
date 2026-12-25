@@ -37,7 +37,7 @@ import { JOB_CARD_KEY } from './job-card/model.js';
 import { WorkChip } from './job-card/status.js';
 import { CONSUMPTION_KEY, ENTRY_KEY, TRANSFER_KEY } from './paper/model.js';
 import { PaperChip } from './paper/status.js';
-import { dayText, WORK_ORDER_KEY } from './work-order/model.js';
+import { dayText, itemsLabel, WORK_ORDER_KEY } from './work-order/model.js';
 import { WorkOrderChip } from './work-order/status.js';
 import { momentText } from '#lib/day-text';
 
@@ -347,7 +347,7 @@ export function ManufacturingHome(): ReactElement {
                     </span>
                     <span className='text-xs break-words text-muted-foreground'>
                       {word(`kinds.${type}`, {
-                        item: textOf(record.itemName),
+                        item: itemsLabel(record.itemName, t),
                       }).trim()}
                     </span>
                     <time

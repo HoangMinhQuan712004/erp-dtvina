@@ -57,6 +57,8 @@ const Defaults = z
   .object({
     kind: z.enum(['transfer', 'additional', 'return', 'consumption', 'entry']),
     qty: z.coerce.number().finite().gt(0).max(1e12).optional(),
+    /** For `entry` on an order that makes several items: which finished good. */
+    workOrderProductId: id.optional(),
   })
   .strict();
 const Overheads = z
@@ -211,7 +213,13 @@ export const manufacturingProductionRoutes: AppApiRouteContribution<Application>
         const data = await translate(async () => {
           await documents().get(caller, WORK_ORDER, orderId);
           return database().transaction((tx) =>
-            paperDefaults(tx, orderId, query.kind, query.qty),
+            paperDefaults(
+              tx,
+              orderId,
+              query.kind,
+              query.qty,
+              query.workOrderProductId,
+            ),
           );
         });
         // Said when the form opens: who has this work, and whether the reader may write the paper at all. A return of

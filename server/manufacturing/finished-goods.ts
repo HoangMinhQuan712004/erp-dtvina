@@ -3,6 +3,8 @@
 import type { DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
 
+import { AccountingError } from '../accounting/errors.js';
+
 import { stepsOf, upstreamLoss } from './job-card.js';
 import { directPredecessors, graphLoss, isGraph } from './operation-graph.js';
 import { dateText, flag } from '../accounting/records.js';
@@ -31,10 +33,15 @@ import {
   type Order,
   type Row,
 } from './material-common.js';
+import {
+  isMulti,
+  salesLinesOf,
+  refreshSalesOrderLines,
+  sliceFor,
+} from './work-order-products.js';
 import { materialError } from './material-errors.js';
 import { entryCostParts } from './operating-cost.js';
 import { readManufacturingSettings } from './settings.js';
-import { refreshSalesOrderLine } from './work-order-steps.js';
 
 /**
  * The finished goods entry (Phiếu nhập thành phẩm; docs/design/san-xuat-fields/dot-5-nhap-thanh-pham.md, ERPNext stock entry "Manufacture",
@@ -112,6 +119,34 @@ export const pendingLossQty = (order: Order): number =>
     0,
   );
 
+/**
+ * The order an entry is of: the order itself, or for one that makes several items the slice of the finished good the entry names,
+ * else of the first that still has something to make.
+ */
+export function entryOrder(order: Order, productId: string | null): Order {
+  if (!isMulti(order)) return order;
+  const open = order.products!.find(
+    (row) =>
+      roundTo(
+        numberOf(row.qty) -
+          numberOf(row.producedQty) -
+          numberOf(row.processLossQty),
+        9,
+      ) > 0,
+  );
+  const found = sliceFor(
+    order,
+    productId ?? String((open ?? order.products![0]).id),
+  );
+  if (!found)
+    throw new AccountingError(
+      'ACCOUNTING_MFG_WO_PRODUCT',
+      'This finished good is not one of the work order.',
+      'workOrderProductId',
+    );
+  return found;
+}
+
 const targetOf = (row: Row, order: Order): Row | undefined =>
   order.items.find((item) => item.id === text(row.workOrderItemId)) ??
   order.items.find((item) => item.itemId === text(row.itemId));
@@ -132,8 +167,9 @@ export async function defaultEntryRows(
   tx: DatabaseConnection,
   orderId: string,
   fgQty: number,
+  productId: string | null = null,
 ): Promise<Row[]> {
-  const order = await readOrder(tx, orderId);
+  const order = entryOrder(await readOrder(tx, orderId), productId);
   const settings = await readManufacturingSettings(tx);
   const qty = numberOf(order.head.qty);
   const rows: Row[] = [];
@@ -252,13 +288,15 @@ async function operatingShare(
   const total = numberOf(order.head.totalOperatingCost);
   const qty = numberOf(order.head.qty);
   if (total <= 0 || qty <= 0) return 0;
-  const taken = await tx.query
+  let earlier = tx.query
     .selectFrom(ENTRY_COLLECTION)
     .select(['operatingCost'])
     .where('workOrderId', '=', String(order.head.id))
     .where('status', 'in', [...COUNTED_STATUSES])
-    .where('id', '!=', entryId)
-    .execute<Row>();
+    .where('id', '!=', entryId);
+  if (order.productId)
+    earlier = earlier.where('workOrderProductId', '=', order.productId);
+  const taken = await earlier.execute<Row>();
   const left =
     total - taken.reduce((all, row) => all + numberOf(row.operatingCost), 0);
   return roundTo(
@@ -267,7 +305,10 @@ async function operatingShare(
   );
 }
 
-/** The value of consumption papers of the order the earlier entries did not take yet: it is part of the cost of what is made now. */
+/**
+ * The value of consumption papers of the order the earlier entries did not take yet: it is part of the cost of what is made now.
+ * For one finished good of several: of each material used, the part that is its own.
+ */
 async function consumptionToTake(
   tx: DatabaseConnection,
   order: Order,
@@ -275,22 +316,48 @@ async function consumptionToTake(
 ): Promise<number> {
   const papers = await tx.query
     .selectFrom(CONSUMPTION_COLLECTION)
-    .select(['totalAmount'])
+    .select(['id', 'totalAmount'])
     .where('workOrderId', '=', String(order.head.id))
     .where('status', 'in', [...COUNTED_STATUSES])
     .execute<Row>();
-  const taken = await tx.query
+  let taken = tx.query
     .selectFrom(ENTRY_COLLECTION)
     .select(['consumptionValue'])
     .where('workOrderId', '=', String(order.head.id))
     .where('status', 'in', [...COUNTED_STATUSES])
-    .where('id', '!=', entryId)
-    .execute<Row>();
-  const made = papers.reduce((all, row) => all + numberOf(row.totalAmount), 0);
-  const used = taken.reduce(
+    .where('id', '!=', entryId);
+  if (order.productId)
+    taken = taken.where('workOrderProductId', '=', order.productId);
+  const used = (await taken.execute<Row>()).reduce(
     (all, row) => all + numberOf(row.consumptionValue),
     0,
   );
+  let made = 0;
+  if (!order.productId)
+    made = papers.reduce((all, row) => all + numberOf(row.totalAmount), 0);
+  else if (papers.length) {
+    const lines = await tx.query
+      .selectFrom(CONSUMPTION_ITEMS_COLLECTION)
+      .select(['workOrderItemId', 'itemId', 'amount'])
+      .where(
+        'documentId',
+        'in',
+        papers.map((row) => String(row.id)),
+      )
+      .execute<Row>();
+    for (const line of lines) {
+      const item =
+        order.items.find((row) => row.id === line.workOrderItemId) ??
+        order.items.find((row) => row.itemId === line.itemId);
+      if (!item) continue;
+      const all = (order.shares ?? [])
+        .filter((row) => row.workOrderItemId === item.id)
+        .reduce((sum, row) => sum + numberOf(row.requiredStockQty), 0);
+      if (all > 0)
+        made +=
+          (numberOf(line.amount) * numberOf(item.requiredStockQty)) / all;
+    }
+  }
   return roundTo(Math.max(0, made - used), 9);
 }
 
@@ -373,13 +440,15 @@ export async function assertEntryPostable(
       'fgCompletedQty',
       { allowed, done },
     );
-  const others = await tx.query
+  let earlier = tx.query
     .selectFrom(ENTRY_COLLECTION)
     .select(['fgCompletedQty'])
     .where('workOrderId', '=', String(order.head.id))
     .where('status', 'in', [...COUNTED_STATUSES])
-    .where('id', '!=', String(head.id))
-    .execute<Row>();
+    .where('id', '!=', String(head.id));
+  if (order.productId)
+    earlier = earlier.where('workOrderProductId', '=', order.productId);
+  const others = await earlier.execute<Row>();
   if (
     others.length &&
     others.reduce((all, row) => all + numberOf(row.fgCompletedQty), 0) + EPS >=
@@ -433,7 +502,10 @@ export async function entryVoucher(
   const rows = await rowsOf(tx, ENTRY_ITEMS_COLLECTION, id);
   const costs = await rowsOf(tx, ENTRY_COSTS_COLLECTION, id);
   await lockOrder(tx, text(head.workOrderId));
-  const order = await readOrder(tx, text(head.workOrderId));
+  const order = entryOrder(
+    await readOrder(tx, text(head.workOrderId)),
+    text(head.workOrderProductId),
+  );
   await assertEntryPostable(tx, head, rows, order);
   const made = numberOf(head.fgCompletedQty);
   const fgQty = roundTo(made - numberOf(head.processLossQty), 9);
@@ -518,6 +590,7 @@ export async function afterEntryStep(
   if (!head) return;
   const rows = await rowsOf(tx, ENTRY_ITEMS_COLLECTION, step.id);
   const order = await readOrder(tx, text(head.workOrderId));
+  const productId = text(head.workOrderProductId);
   const sign = step.cancelling ? -1 : 1;
   const used = new Map<string, number>();
   for (const row of rows) {
@@ -561,7 +634,27 @@ export async function afterEntryStep(
     })
     .where('id', '=', String(order.head.id))
     .execute();
-  await refreshSalesOrderLine(tx, text(order.head.salesOrderLineId));
+  const product = order.products?.find((row) => row.id === productId);
+  if (product)
+    await tx.query
+      .updateTable('workOrderProducts')
+      .set({
+        producedQty: Math.max(
+          0,
+          roundTo(numberOf(product.producedQty) + sign * fgQty, 9),
+        ),
+        processLossQty: Math.max(
+          0,
+          roundTo(
+            numberOf(product.processLossQty) +
+              sign * numberOf(head.processLossQty),
+            9,
+          ),
+        ),
+      })
+      .where('id', '=', productId!)
+      .execute();
+  await refreshSalesOrderLines(tx, await salesLinesOf(tx, String(order.head.id)));
   if (step.cancelling) return;
   const knex = await tx.client<Knex>();
   const places = (await readStockContext(tx)).precision.money;
@@ -617,7 +710,11 @@ export async function fillEntry(
   rows: Row[] | undefined,
   costs: readonly Row[],
 ): Promise<Row[]> {
-  const order = await readOrder(tx, text(head.workOrderId));
+  const order = entryOrder(
+    await readOrder(tx, text(head.workOrderId)),
+    text(head.workOrderProductId),
+  );
+  head.workOrderProductId = order.productId ?? null;
   head.itemId = order.head.itemId;
   head.itemName = order.head.itemName;
   head.bomId = order.head.bomId;
@@ -641,6 +738,7 @@ export async function fillEntry(
         tx,
         String(order.head.id),
         numberOf(head.fgCompletedQty),
+        order.productId ?? null,
       );
   for (const [index, row] of made.entries()) {
     const target = targetOf(row, order);

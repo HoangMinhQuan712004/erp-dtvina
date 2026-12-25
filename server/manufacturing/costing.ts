@@ -25,6 +25,7 @@ import { MANUFACTURE_CONSUMPTION } from './consumption.js';
 import { MANUFACTURE_ENTRY } from './finished-goods.js';
 import { numberOf, roundTo, text, type Row } from './material-common.js';
 import { MANUFACTURE_TRANSFER } from './material-issue.js';
+import { PRODUCTS } from './work-order-products.js';
 import { WORK_ORDER } from './work-order-types.js';
 
 /**
@@ -342,8 +343,13 @@ export interface Facts {
   readonly orders: Map<string, OrderRaw>;
 }
 
+/** One costing line is of a work order, or of one finished good of a work order of several items. */
+const costKey = (orderId: unknown, productId: unknown): string =>
+  `${String(orderId)}|${text(productId) ?? ''}`;
+
 interface OrderRaw {
   readonly orderId: string;
+  readonly productId: string | null;
   readonly orderNumber: string | null;
   readonly itemName: string | null;
   readonly itemId: string | null;
@@ -372,29 +378,52 @@ export async function gather(
   const stock = await readStockContext(tx);
   const framework = stock.company.framework === 'tt99' ? 'tt99' : 'tt133';
   const orders = new Map<string, OrderRaw>();
-  const orderOf = async (orderId: string): Promise<OrderRaw> => {
-    const found = orders.get(orderId);
+  const goods = new Map<string, Row[]>();
+  const goodsOf = async (orderId: string): Promise<Row[]> => {
+    const found = goods.get(orderId);
+    if (found) return found;
+    const rows = await tx.query
+      .selectFrom(PRODUCTS)
+      .selectAll()
+      .where('documentId', '=', orderId)
+      .orderBy('sort')
+      .execute<Row>();
+    goods.set(orderId, rows);
+    return rows;
+  };
+  const orderOf = async (
+    orderId: string,
+    productId: string | null = null,
+  ): Promise<OrderRaw> => {
+    const key = costKey(orderId, productId);
+    const found = orders.get(key);
     if (found) return found;
     const row = await tx.query
       .selectFrom('workOrders')
       .selectAll()
       .where('id', '=', orderId)
       .executeTakeFirst<Row>();
+    // The finished good of an order of several items says what is made; the head says the rest.
+    const good = productId
+      ? (await goodsOf(orderId)).find((one) => one.id === productId)
+      : undefined;
+    const of = good ?? row;
     let lossPercentage = 0;
-    if (row && text(row.bomId)) {
+    if (of && text(of.bomId)) {
       const bom = await tx.query
         .selectFrom('boms')
         .select(['processLossPercentage'])
-        .where('id', '=', String(row.bomId))
+        .where('id', '=', String(of.bomId))
         .executeTakeFirst<Row>();
       lossPercentage = numberOf(bom?.processLossPercentage);
     }
     const made: OrderRaw = {
       orderId,
+      productId,
       orderNumber: text(row?.number),
-      itemName: text(row?.itemName),
-      itemId: text(row?.itemId),
-      uomId: text(row?.uomId) ?? text(row?.stockUomId),
+      itemName: text(of?.itemName),
+      itemId: text(of?.itemId),
+      uomId: text(of?.uomId) ?? text(of?.stockUomId),
       material: 0,
       hours: 0,
       opening: 0,
@@ -402,8 +431,30 @@ export async function gather(
       lossPercentage,
       entries: [],
     };
-    orders.set(orderId, made);
+    orders.set(key, made);
     return made;
+  };
+  /**
+   * Whose a paper's material is: the finished good it names, or, for a paper of the whole order (tiêu hao), every good by
+   * its quantity (in equal parts when the units differ).
+   */
+  const takersOf = async (
+    orderId: string,
+    productId: string | null,
+  ): Promise<{ readonly order: OrderRaw; readonly part: number }[]> => {
+    const all = productId ? [] : await goodsOf(orderId);
+    if (!all.length)
+      return [{ order: await orderOf(orderId, productId), part: 1 }];
+    const same = new Set(all.map((row) => String(row.uomId))).size === 1;
+    const total = all.reduce((sum, row) => sum + numberOf(row.qty), 0);
+    const out: { order: OrderRaw; part: number }[] = [];
+    for (const row of all)
+      out.push({
+        order: await orderOf(orderId, String(row.id)),
+        part:
+          same && total > 0 ? numberOf(row.qty) / total : 1 / all.length,
+      });
+    return out;
   };
 
   // Material: what the papers of an order debited to 621 (TT99) or 154 (TT133) in the period; a company that counts at the end of the
@@ -445,19 +496,20 @@ export async function gather(
   ] as const) {
     const mine = rows.filter((row) => row.voucher_type === type);
     if (!mine.length) continue;
-    const papers = await knex(table)
-      .whereIn(
-        'id',
-        mine.map((row) => String(row.voucher_no)),
-      )
-      .select('id', 'work_order_id');
-    const orderIdOf = new Map(
-      papers.map((paper) => [String(paper.id), text(paper.work_order_id)]),
-    );
+    const papers = (await knex(table).whereIn(
+      'id',
+      mine.map((row) => String(row.voucher_no)),
+    )) as Row[];
+    const paperOf = new Map(papers.map((paper) => [String(paper.id), paper]));
     for (const row of mine) {
-      const orderId = orderIdOf.get(String(row.voucher_no));
+      const paper = paperOf.get(String(row.voucher_no));
+      const orderId = text(paper?.work_order_id);
       if (!orderId) continue;
-      (await orderOf(orderId)).material += numberOf(row.debit);
+      for (const taker of await takersOf(
+        orderId,
+        text(paper?.work_order_product_id),
+      ))
+        taker.order.material += numberOf(row.debit) * taker.part;
     }
   }
 
@@ -468,6 +520,7 @@ export async function gather(
     .select(
       'id',
       'work_order_id',
+      'work_order_product_id',
       'item_id',
       'to_warehouse_id',
       'fg_completed_qty',
@@ -493,7 +546,9 @@ export async function gather(
     for (const row of entries) {
       const orderId = text(row.work_order_id);
       if (!orderId) continue;
-      (await orderOf(orderId)).entries.push({
+      (
+        await orderOf(orderId, text(row.work_order_product_id))
+      ).entries.push({
         id: String(row.id),
         made: numberOf(row.fg_completed_qty),
         loss: numberOf(row.process_loss_qty),
@@ -508,12 +563,14 @@ export async function gather(
   const cards = (await knex('job_cards')
     .where('status', 'approved')
     .whereBetween('posting_date', [head.from, head.to])
-    .groupBy('work_order_id')
-    .select('work_order_id')
+    .groupBy('work_order_id', 'work_order_product_id')
+    .select('work_order_id', 'work_order_product_id')
     .sum({ minutes: 'total_time_in_mins' })) as unknown as Row[];
   for (const row of cards) {
     const orderId = text(row.work_order_id);
-    if (orderId) (await orderOf(orderId)).hours += numberOf(row.minutes) / 60;
+    if (orderId)
+      (await orderOf(orderId, text(row.work_order_product_id))).hours +=
+        numberOf(row.minutes) / 60;
   }
 
   // The work in progress the previous costing left.
@@ -522,10 +579,13 @@ export async function gather(
       .join('production_costings as h', 'h.id', 'l.document_id')
       .where('h.status', 'approved')
       .where('h.period_to', '<', head.from)
-      .whereIn('l.work_order_id', [...orders.keys()])
+      .whereIn('l.work_order_id', [
+        ...new Set([...orders.values()].map((order) => order.orderId)),
+      ])
       .orderBy('h.period_to', 'desc')
       .select(
         'l.work_order_id',
+        'l.work_order_product_id',
         'l.ending_wip_value',
         'l.ending_wip_material',
         'l.ending_wip_labor',
@@ -534,9 +594,10 @@ export async function gather(
     const seen = new Set<string>();
     for (const row of opening) {
       const orderId = String(row.work_order_id);
-      if (seen.has(orderId)) continue;
-      seen.add(orderId);
-      const order = await orderOf(orderId);
+      const key = costKey(orderId, row.work_order_product_id);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const order = await orderOf(orderId, text(row.work_order_product_id));
       order.opening = numberOf(row.ending_wip_value);
       const parts = {
         material: numberOf(row.ending_wip_material),
@@ -643,6 +704,7 @@ export async function gather(
 export interface CostedLine extends OrderFigures {
   readonly id: string;
   readonly orderId: string;
+  readonly productId: string | null;
   readonly orderNumber: string | null;
   readonly itemName: string | null;
   readonly itemId: string | null;
@@ -696,7 +758,7 @@ export async function work(
         .selectAll()
         .where('documentId', '=', head.id)
         .execute<Row>()
-    ).map((row) => [String(row.workOrderId), row]),
+    ).map((row) => [costKey(row.workOrderId, row.workOrderProductId), row]),
   );
   const orders = [...facts.orders.values()]
     .filter(
@@ -706,7 +768,11 @@ export async function work(
         order.hours > EPS ||
         order.opening > EPS,
     )
-    .sort((a, b) => a.orderId.localeCompare(b.orderId));
+    .sort((a, b) =>
+      costKey(a.orderId, a.productId).localeCompare(
+        costKey(b.orderId, b.productId),
+      ),
+    );
   const labor = share(
     facts.labor.reduce((all, one) => all + one.amount, 0),
     orders,
@@ -732,7 +798,7 @@ export async function work(
     roundTo(one - unabsorbedAll[at], places),
   );
   return orders.map((order, at) => {
-    const old = kept.get(order.orderId);
+    const old = kept.get(costKey(order.orderId, order.productId));
     const endingQty = numberOf(old?.endingWipQty);
     const endingPercents: Parts = {
       material: numberOf(old?.endingWipMaterialPercent),
@@ -755,6 +821,7 @@ export async function work(
       ...figure(input, places),
       id: text(old?.id) ?? randomUUID(),
       orderId: order.orderId,
+      productId: order.productId,
       orderNumber: order.orderNumber,
       itemName: order.itemName,
       itemId: order.itemId,
@@ -792,6 +859,7 @@ async function store(
         documentId: head.id,
         sort: sort++,
         workOrderId: line.orderId,
+        workOrderProductId: line.productId,
         workOrderNumber: line.orderNumber,
         itemName: line.itemName,
         itemId: line.itemId,
@@ -934,7 +1002,7 @@ export async function confirmCosting(
       .where('documentId', '=', id)
       .execute<Row>()
   ).map((row) => docKey(WORK_ORDER, String(row.workOrderId)));
-  await lockEntries(tx, orders);
+  await lockEntries(tx, [...new Set(orders)]);
   const lines = await work(tx, head);
   if (!lines.length)
     throw costingError(

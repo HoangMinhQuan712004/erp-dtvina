@@ -222,6 +222,12 @@ export function manufactureEntryType(): DocumentType {
         required: true,
         filterable: true,
       }),
+      // The finished good of an order of several items this entry brings in.
+      workOrderProductId: f('workOrderProductId', {
+        type: 'string',
+        maxLength: 64,
+        filterable: true,
+      }),
       // The finished good of the order, written by the server.
       itemId: cat('itemId', 'item', { filterable: true }),
       itemName: f('itemName', { type: 'string' }),

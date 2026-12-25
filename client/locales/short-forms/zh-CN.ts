@@ -85,6 +85,8 @@ export const messages = {
     amount: '金额',
   },
   orderWork: {
+    inReview: '待审批。减少数量会退回给制单人重新提交；停止则取消工单。',
+    inReviewEnd: '待审批',
     fewerTitle: '客户将 {{item}} 从 {{from}} 减为 {{to}}',
     moreTitle: '客户将 {{item}} 从 {{from}} 增至 {{to}}',
     changeTitle: '订单 {{number}} 数量变更',

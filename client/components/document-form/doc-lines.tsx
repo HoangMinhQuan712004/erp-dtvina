@@ -345,6 +345,11 @@ export interface DocEnterFlow<Row> {
 
 export interface DocLinesProps<Row extends DocLineRow> {
   readonly enterFlow?: DocEnterFlow<Row>;
+  /** Stands in the line number's column instead of the number: a table of lines a person ticks. */
+  readonly lead?: {
+    readonly header: ReactNode;
+    readonly cell: (row: Row, index: number) => ReactNode;
+  };
   /** A hidden column is just hidden (the short forms: no arrow and no panel on a line). Only for columns never required. */
   readonly hiddenStayHidden?: boolean;
   /**
@@ -512,6 +517,7 @@ interface RowSlotProps {
  */
 export function DocLines<Row extends DocLineRow>({
   mode,
+  lead,
   rows,
   columns: declaredColumns,
   detailsAsColumns: asColumns = false,
@@ -2246,7 +2252,7 @@ export function DocLines<Row extends DocLineRow>({
   const headerCells = (
     <>
       <HeaderCell pin={0} edge={edgeId === ''}>
-        {t('doc.lines.index')}
+        {lead ? lead.header : t('doc.lines.index')}
       </HeaderCell>
       {columns.map((column) => (
         <HeaderCell
@@ -2386,7 +2392,9 @@ export function DocLines<Row extends DocLineRow>({
                         pin={0}
                         pinEdge={edgeId === ''}
                       >
-                        {plan.panel ? (
+                        {lead ? (
+                          lead.cell(row, index)
+                        ) : plan.panel ? (
                           <button
                             type='button'
                             data-doc-select

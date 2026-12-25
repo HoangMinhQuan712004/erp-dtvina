@@ -17,6 +17,7 @@ import {
   type Order,
   type Row,
 } from './material-common.js';
+import { sliceOfRow } from './work-order-products.js';
 import { WORK_ORDER } from './work-order-types.js';
 import { readManufacturingSettings } from './settings.js';
 
@@ -408,20 +409,25 @@ export async function fillJobCard(
   logs: Row[],
   values: Row,
 ): Promise<void> {
-  const order = await readOrder(tx, text(head.workOrderId));
+  const rowId = text(head.workOrderOperationId);
+  // The order of the card's own finished good: its quantity, its operations, what comes before.
+  const order = sliceOfRow(
+    await readOrder(tx, text(head.workOrderId)),
+    rowId,
+  );
   if (ORDER_CLOSED.includes(text(order.head.status) ?? ''))
     throw jobCardError(
       'ACCOUNTING_MFG_JOB_CARD_WO_CLOSED',
       'You cannot make any change to a job card while its work order is closed or stopped.',
       'workOrderId',
     );
-  const rowId = text(head.workOrderOperationId);
   const row = operationRowOf(order, rowId);
   const same = (field: string, fallback: unknown) => {
     values[field] ??= text(head[field]) ?? fallback;
     head[field] = values[field];
   };
   same('operationId', text(row.operationId));
+  same('workOrderProductId', text(row.workOrderProductId));
   same('workstationId', text(row.workstationId));
   same('sequence', row.sequence === null ? null : numberOf(row.sequence));
   same('itemId', text(order.head.itemId));
@@ -545,7 +551,10 @@ export async function assertApprovable(
   id: string,
 ): Promise<void> {
   const { head, logs } = await readCard(tx, id);
-  const order = await readOrder(tx, text(head.workOrderId));
+  const order = sliceOfRow(
+    await readOrder(tx, text(head.workOrderId)),
+    text(head.workOrderOperationId),
+  );
   if (ORDER_CLOSED.includes(text(order.head.status) ?? ''))
     throw jobCardError(
       'ACCOUNTING_MFG_JOB_CARD_WO_CLOSED',
@@ -698,8 +707,9 @@ export async function updateWorkOrder(
   cancelling: boolean,
 ): Promise<void> {
   const orderId = text(head.workOrderId);
-  const order = await readOrder(tx, orderId);
   const rowId = String(text(head.workOrderOperationId));
+  const whole = await readOrder(tx, orderId);
+  const order = sliceOfRow(whole, rowId);
   const sums = await approvedSums(tx, rowId);
   const qty = numberOf(order.head.qty);
   if (cancelling) {
@@ -733,7 +743,7 @@ export async function updateWorkOrder(
     .where('id', '=', rowId)
     .execute();
   // The state of every row (`update_operation_status`): a loss in one moves the target of the rows after it.
-  const fresh = await readOrder(tx, orderId);
+  const fresh = sliceOfRow(await readOrder(tx, orderId), rowId);
   for (const row of fresh.operations)
     await tx.query
       .updateTable('workOrderOperations')
@@ -748,7 +758,8 @@ export async function updateWorkOrder(
   // The cost of every operation: the hours of its approved cards at their rate; with no card, the row's own rate and hours.
   let planned = 0;
   let actual = 0;
-  for (const row of order.operations) {
+  const ofProduct = new Map<string, number>();
+  for (const row of whole.operations) {
     const own = await approvedSums(tx, String(row.id));
     const cost = own.minutes
       ? own.cost
@@ -761,13 +772,25 @@ export async function updateWorkOrder(
       .execute();
     planned += numberOf(row.plannedOperatingCost);
     actual += roundTo(rowActual, 9);
+    const product = text(row.workOrderProductId);
+    if (product)
+      ofProduct.set(
+        product,
+        (ofProduct.get(product) ?? 0) + roundTo(rowActual, 9),
+      );
   }
+  for (const [productId, cost] of ofProduct)
+    await tx.query
+      .updateTable('workOrderProducts')
+      .set({ actualOperatingCost: roundTo(cost, 9) })
+      .where('id', '=', productId)
+      .execute();
   await tx.query
     .updateTable('workOrders')
     .set({
       actualOperatingCost: roundTo(actual, 9),
       totalOperatingCost: roundTo(
-        numberOf(order.head.additionalOperatingCost) + (actual || planned),
+        numberOf(whole.head.additionalOperatingCost) + (actual || planned),
         9,
       ),
     })
@@ -785,7 +808,10 @@ export async function afterJobCardStep(
 ): Promise<void> {
   if (!step.cancelling) await assertApprovable(tx, step.id);
   const { head } = await readCard(tx, step.id);
-  const order = await readOrder(tx, text(head.workOrderId));
+  const order = sliceOfRow(
+    await readOrder(tx, text(head.workOrderId)),
+    text(head.workOrderOperationId),
+  );
   await assertLaterOperations(tx, head, order);
   await updateWorkOrder(tx, head, step.cancelling);
   await tx.query

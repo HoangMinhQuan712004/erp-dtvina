@@ -2080,3 +2080,18 @@ việc, giữa chừng nút không được sáng lại. Ô thuế ở dải t�
 - Overview tables (#203): a column no row has a value for is not drawn; the unit keeps its own column; a cell has at least
   8px above and below; a button is one line (a narrow table takes a shorter word, "Nhập kho"); a step's name in the flow
   wraps to two lines, never cut.
+- Ảnh sản phẩm ở đầu màn xem tối đa 84px; khi cột trái xếp lên trên, ảnh không giãn theo bề rộng. Điện thoại: ảnh 44px cạnh tên.
+- Hộp có bảng nhiều cột chọn cách xếp của điện thoại theo bề rộng hộp còn đủ cột hay không (dưới 900px), không chỉ theo `useIsMobile`.
+- Màn chạm: mọi nút và ô nhập cao 44px, kể cả nút thả xuống ở đầu ngăn. Chụp kiểm phải bật giả lập chạm (`co()` của `xem.sh`).
+- Mỗi màn một nút đặc: đầu trang đã có nút chính thì nút cùng loại trong thẻ là nút viền (`HeaderStepContext`).
+- Tên cột dài trong bảng được xuống dòng (`wrapHeader`), không cắt; cột số đủ rộng cho "số, còn N".
+- Màu nhãn nhóm hàng cố định theo nhóm ở mọi chỗ (`from-order/group-tone.ts`): Khuôn tím, Nhựa và Khay xanh ngọc, Sơn cam.
+- Dòng mới hiện đơn vị tính ngay khi chọn mã; mã không làm chung được thì báo ngay lúc chọn, trên bảng, không đợi lúc lưu và không nhét vào ô (ô cắt mất chữ).
+- Thẻ trên sơ đồ công đoạn cao theo nội dung: không có nút thì không chừa chỗ cho nút.
+- Khối nằm trong thân hộp cuộn được phải `shrink-0`, nếu không nó co lại và nút bên dưới đè lên dòng cuối.
+- Ô số sửa được trong bảng phải có khung ô nhập, không để trơ như chữ; số, đơn vị và tên căn giữa cùng một dòng (bảng `mode="view"` canh theo baseline nên phải canh lại).
+- Điện thoại: con số bấm được nằm trong câu thì viết liền trong dòng phụ, nới vùng bấm bằng `after:` chứ không đặt `min-h-11` làm nó rớt dòng.
+
+## Tách, gộp, chọn là việc người dùng quyết (25/12/2026)
+
+Màn lập chứng từ từ nhiều dòng không tự tích, tự gộp, tự chia hay tự trừ tồn: người dùng tích và chọn, phần mềm chỉ nói số đã có và báo khi chọn không được (`from-order/make-box.tsx`).

@@ -2231,7 +2231,11 @@ function LoadedRecordPage({
         </span>
         {creates.length && !phone ? (
           <DropdownMenu>
-            <DropdownMenuTrigger render={<Button variant='outline' />}>
+            <DropdownMenuTrigger
+              render={
+                <Button variant='outline' className='pointer-coarse:h-11' />
+              }
+            >
               <Plus aria-hidden />
               {t('recordPage.create')}
             </DropdownMenuTrigger>

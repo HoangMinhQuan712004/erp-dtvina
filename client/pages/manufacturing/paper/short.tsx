@@ -50,6 +50,7 @@ import { WarehouseRow } from '../../stock/entry/short.js';
 import { useBatchTracked } from '../../stock/use-batch-tracked.js';
 import type { PaperFieldsProps } from './fields.js';
 import { followHeadWarehouse, TRANSFER_KEY } from './model.js';
+import { itemsLabel } from '../work-order/model.js';
 
 interface Material {
   readonly itemId: string;
@@ -838,7 +839,7 @@ function OrderCard({
 }): ReactElement {
   const items = useCatalogRows('item');
   const uoms = useCatalogRows('uom');
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const order = useListData<{ data: Record<string, unknown> }>(
     `documents/workOrder/records/${encodeURIComponent(orderId)}`,
     { active: orderId !== '' },
@@ -858,7 +859,7 @@ function OrderCard({
         {children}
         {order ? (
           <span className='text-13 text-muted-foreground'>
-            {`${items.name(itemId) || textOf(order.itemName)}, ${formatAmount(textOf(order.qty), i18n.language)} ${uoms.name(textOf(order.uomId))}`}
+            {`${items.name(itemId) || itemsLabel(order.itemName, t)}, ${formatAmount(textOf(order.qty), i18n.language)} ${uoms.name(textOf(order.uomId))}`}
           </span>
         ) : null}
       </div>

@@ -23,6 +23,11 @@ export interface Order {
   readonly head: Row;
   readonly items: Row[];
   readonly operations: Row[];
+  /** The finished good rows of an order of several items, and each one's part of the materials (`work-order-products.ts`). */
+  readonly products?: Row[];
+  readonly shares?: Row[];
+  /** Set on a slice: the finished good it is the order of. */
+  readonly productId?: string;
 }
 
 /**
@@ -66,7 +71,19 @@ export async function readOrder(
     .where('documentId', '=', id!)
     .orderBy('sort')
     .execute<Row>();
-  return { head, items, operations };
+  const products = await tx.query
+    .selectFrom('workOrderProducts')
+    .selectAll()
+    .where('documentId', '=', id!)
+    .orderBy('sort')
+    .execute<Row>();
+  if (!products.length) return { head, items, operations };
+  const shares = await tx.query
+    .selectFrom('workOrderItemShares')
+    .selectAll()
+    .where('documentId', '=', id!)
+    .execute<Row>();
+  return { head, items, operations, products, shares };
 }
 
 /** The rows of a paper's line table, in their order. */

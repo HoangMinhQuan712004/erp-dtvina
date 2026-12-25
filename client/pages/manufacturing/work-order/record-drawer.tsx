@@ -1,6 +1,6 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Factory, PackageCheck, PackageMinus } from 'lucide-react';
+import { Factory, PackageCheck, PackageMinus, SquarePen } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -68,6 +68,15 @@ import { WORK_ORDER_KEY, WORK_ORDER_PATH, WORKING_STATUSES } from './model.js';
 import { WorkOrderChip } from './status.js';
 import { operationsDone, worksOnPhone } from './model.js';
 import { viewableCount } from '../../purchasing/model.js';
+import {
+  currentStep,
+  isMultiRecord,
+  rowsOf as linesOf,
+  toReceive,
+} from './multi-model.js';
+import { HeaderStepContext } from './header-step.js';
+import { OutputSheet, ReceiveSheet } from './multi-sheets.js';
+import type { FlowStep } from '../flow/model.js';
 import { PapersTab } from './papers-tab.js';
 import { WorkOrderViewLeft, WorkOrderViewMain } from './view.js';
 
@@ -236,6 +245,10 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
     (type === TRANSFER_KEY
       ? work?.transfer?.may !== false
       : type !== ENTRY_KEY || work?.entry?.may !== false);
+  // "Nhập thành phẩm" of an order of several items: one sheet, one paper for each item.
+  const [receiving, setReceiving] = useState(false);
+  // On a phone "Ghi sản lượng" stands at the foot, for the operation to write on now.
+  const [reporting, setReporting] = useState<FlowStep>();
   const [edits, setEdits] = useState<Edits>();
   const [bundle, setBundle] = useState<RecordPageBundle>();
   const short = useFeatureOff('fullEntry');
@@ -244,16 +257,21 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
   const manages = useDocumentCan('bom', 'create').can;
   // The work screen is for whoever records on a job card; the storekeeper reads the order and issues from it.
   const works = useDocumentCan(JOB_CARD_KEY, 'update').can;
+  const mayRecord = useDocumentCan(JOB_CARD_KEY, 'create').can;
   const navigate = useNavigate();
   // A draft or a returned order stays the input form; anything past it, one waiting for approval included, opens on the
   // view (`view.tsx`): the approver reads what is made, how many and by when.
+  // An order of several items is read on the view in either edition: the full form holds one item.
+  const multi = bundle !== undefined && isMultiRecord(bundle.record);
   const viewing =
-    short &&
     bundle !== undefined &&
+    (short || multi) &&
     (!['draft', 'returned'].includes(textOf(bundle.record.status)) ||
       (bundle.record.status === 'returned' && !bundle.permissions.update));
+  // An order of several items has no work screen of its own: its view is the phone's too.
   const atWork =
     viewing &&
+    !multi &&
     phone &&
     !manages &&
     works &&
@@ -348,9 +366,10 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
     record: Record<string, unknown>,
     key: string,
   ): readonly Record<string, unknown>[] =>
-    (record.lines as
-      Record<string, readonly Record<string, unknown>[]> | undefined)?.[key] ??
-    [];
+    (
+      record.lines as
+        Record<string, readonly Record<string, unknown>[]> | undefined
+    )?.[key] ?? [];
   const needsMaterial = (record: Record<string, unknown>): boolean =>
     !record.skipTransfer &&
     rowsOf(record, 'items').some(
@@ -360,12 +379,15 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
   // Something to receive now: the last operation has recorded more than was received; without operations, the material
   // has gone out or the order needs none issued.
   const canReceive = (record: Record<string, unknown>): boolean => {
+    if (isMultiRecord(record))
+      return linesOf(record, 'products').some(
+        (product) => toReceive(record, product) > 0,
+      );
     const operations = rowsOf(record, 'operations');
     if (operations.length > 0)
       return (
-        Math.min(
-          ...operations.map((row) => Number(row.completedQty ?? 0)),
-        ) > Number(record.producedQty ?? 0)
+        Math.min(...operations.map((row) => Number(row.completedQty ?? 0))) >
+        Number(record.producedQty ?? 0)
       );
     const items = rowsOf(record, 'items');
     return (
@@ -438,7 +460,17 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
       : [...items, ...more];
   };
 
-  return (
+  const headerStep =
+    viewing &&
+    !atWork &&
+    !!bundle &&
+    (WORKING_STATUSES as readonly string[]).includes(
+      textOf(bundle.record.status),
+    ) &&
+    ((writes(TRANSFER_KEY) && needsMaterial(bundle.record)) ||
+      (writes(ENTRY_KEY) && canReceive(bundle.record)));
+
+  const drawer = (
     <DocumentRecordDrawer
       type={WORK_ORDER_KEY}
       recordId={id}
@@ -489,13 +521,30 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
                         label: t('manufacturingScreens.workOrder.create.entry'),
                         icon: PackageCheck,
                         onSelect: () =>
-                          void navigate(newPaperPath('entry', order)),
+                          isMultiRecord(current.bundle.record)
+                            ? setReceiving(true)
+                            : void navigate(newPaperPath('entry', order)),
                       },
                     ]
                   : []),
               ];
-              // The last button is the bold one: "Nhập thành phẩm" once there is something to receive, else "Xuất nguyên liệu".
-              return steps;
+              const at =
+                phone && mayRecord && isMultiRecord(current.bundle.record)
+                  ? currentStep(current.bundle.record)
+                  : undefined;
+              // The last button is the bold one: "Ghi sản lượng" on a phone, else "Nhập thành phẩm" once there is something
+              // to receive, else "Xuất nguyên liệu".
+              return at
+                ? [
+                    ...steps,
+                    {
+                      key: 'report',
+                      label: t('manufacturingScreens.multi.report'),
+                      icon: SquarePen,
+                      onSelect: () => setReporting(at),
+                    },
+                  ]
+                : steps;
             },
           }
         : {})}
@@ -568,13 +617,16 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
               },
               {
                 value: 'materials',
-                label: t('manufacturingScreens.workOrder.parts.materials'),
-                count: countOf(held?.items),
+                label: multi
+                  ? t('manufacturingScreens.multi.goods')
+                  : t('manufacturingScreens.workOrder.parts.materials'),
+                count: countOf(multi ? held?.products : held?.items),
                 fields: [
                   ...(description
                     ? formFields(description).map((field) => field.name)
                     : []),
                   'lines.items',
+                  'lines.products',
                 ],
                 content: (page) => {
                   pageRef.current = page;
@@ -595,7 +647,7 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
                 label: t('manufacturingScreens.workOrder.parts.operations'),
                 count: countOf(held?.operations),
                 // Operations are a tab only for an order that has them (mock "Không có công đoạn").
-                hidden: !withOperations,
+                hidden: !withOperations || multi,
                 fields: ['lines.operations'],
                 content: (page) => (
                   <WorkOrderTab
@@ -623,6 +675,39 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
       onDiscard={() => setEdits(undefined)}
       watch={[`documents/${WORK_ORDER_KEY}`]}
     />
+  );
+  return (
+    <>
+      <HeaderStepContext.Provider value={headerStep}>
+        {drawer}
+      </HeaderStepContext.Provider>
+      {reporting && bundle ? (
+        <OutputSheet
+          record={bundle.record}
+          step={reporting}
+          title={['operation', 'workstation']
+            .map((catalog) =>
+              textOf(
+                bundle.refs?.catalogs?.[catalog]?.[
+                  textOf(reporting.values[`${catalog}Id`])
+                ]?.name,
+              ),
+            )
+            .filter(Boolean)
+            .join(', ')}
+          onClose={() => {
+            setReporting(undefined);
+            announceDataChange({ scopes: [`documents/${WORK_ORDER_KEY}`] });
+          }}
+        />
+      ) : null}
+      {receiving && bundle ? (
+        <ReceiveSheet
+          record={bundle.record}
+          onClose={() => setReceiving(false)}
+        />
+      ) : null}
+    </>
   );
 }
 

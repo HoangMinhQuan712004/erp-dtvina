@@ -278,6 +278,8 @@ export interface DocumentLineDefinition {
    * child table (an item's barcodes, which name one item each).
    */
   readonly noCopy?: boolean;
+  /** The server builds every row of the table: a person's change log says nothing about it. */
+  readonly derived?: true;
 }
 
 export interface DocumentFieldGroup {

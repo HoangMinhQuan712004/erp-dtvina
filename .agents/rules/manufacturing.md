@@ -83,3 +83,9 @@ Cột "Giờ tháng này" của trạm, "Định mức đang dùng" của công 
 - Mua thiếu: `server/manufacturing/work-order-buy.ts` (`toBuy` trừ phần đã yêu cầu cho lệnh, theo `materialRequestItems.workOrder`).
 - Máy: trạm mang `assetId` và trạng thái ngừng (`machines.ts`). Báo ngừng ghi `noticeOutbox` nguồn `machineStopped` trong cùng giao dịch (`machine-notify.ts`): người đang giữ việc của lệnh, không có thì trưởng bộ phận, không có nữa thì người phụ trách lệnh; người báo không nhận.
 - `down` của `202612300910` và `202612300920` không chạy được trên SQLite (xoá cột dựng lại bảng rồi mới xoá chỉ mục); đã phát hành nên giữ nguyên.
+
+## Một lệnh làm nhiều mã (25/12/2026)
+
+- Gộp, tách, chọn mã, số làm là việc người dùng quyết: phần mềm không tự tích, không tự gộp, không tự trừ tồn. Mọi đường từ đơn bán sang lệnh mở hộp `from-order/make-box.tsx`; máy chủ `work-order-make.ts` từ chối khi số "đã có lệnh" người đó thấy đã cũ.
+- Dữ liệu: lệnh nhiều mã để trống `itemId`/`bomId` ở đầu phiếu; mỗi mã là một dòng `workOrderProducts`, mối nối đơn bán ở `workOrderProductOrders`, công đoạn, phiếu công đoạn, phiếu nhập và giá thành mang `workOrderProductId`. Chỗ nào đọc `itemId`, `qty`, `producedQty`, `salesOrderLineId` của lệnh phải xét cả hai dạng (`work-order-products.ts`: `isMulti`, `slicesOf`, `workOfLines`). Lệnh một mã từ một dòng đơn giữ nguyên như cũ. Đầu phiếu `itemName` là các tên nối bằng xuống dòng; màn hình viết "A và N mã nữa".
+- Ghi sản lượng và nhập kho cả lệnh: `work-order-report.ts` (mỗi mã một phiếu thường, được cả hoặc không). "Bắt đầu" giữ một lượt chạy trên phiếu của một mã; lúc ghi, thời gian (bỏ quãng tạm dừng) chia lần lượt theo giờ định mức nhân số làm được, không chồng nhau.

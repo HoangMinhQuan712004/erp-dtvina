@@ -13,6 +13,7 @@ export type LineAction = 'reduce' | 'keep' | 'stop' | 'add' | 'later';
 export interface WorkOrderImpact {
   readonly id: string;
   readonly number: string | null;
+  readonly status: string;
   readonly owner: { readonly id: string; readonly name: string } | null;
   readonly qty: number;
   readonly made: number;
