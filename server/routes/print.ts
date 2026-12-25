@@ -134,6 +134,8 @@ const TargetQuery = z
     key: key.optional(),
     /** The list of a record's Print button: what this person can actually print, a manager included. */
     offered: z.literal('1').optional(),
+    /** The one record the Print button is on: the choice is what that record can be printed on. */
+    record: z.string().max(64).optional(),
   })
   .strict();
 const Labels = z
@@ -523,6 +525,7 @@ export const printRoutes: AppApiRouteContribution<Application> =
           ...(query.kind ? { kind: query.kind } : {}),
           ...(query.key ? { key: query.key } : {}),
           ...(query.offered ? { offered: true } : {}),
+          ...(query.record ? { record: query.record } : {}),
         };
         return context.json({
           data: await printTranslate(() =>

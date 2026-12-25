@@ -39,6 +39,8 @@ import {
 import { PrintError } from './errors.js';
 import { INVOICE_TYPES, invoiceExtras } from './invoice-print.js';
 import { buyingListPrint, isBuyingListRecord } from './buying-list-print.js';
+import { paymentReason } from './payment-reason.js';
+import { readableIds } from './readable-ids.js';
 import { JOURNAL_PRINT_PAGES, journalData } from './buying-journal-data.js';
 import {
   FX_BOOK_PRINT_ROWS,
@@ -187,6 +189,42 @@ function otherRegime(
   const seed = REGIME_SEEDS[template.id.replace(/^seed-/u, '')];
   return seed !== undefined && seed !== framework;
 }
+
+/**
+ * The templates of the company's circular. The shipped default is the Circular 99 one of a pair (`X` and `X.tt133`): where
+ * the other circular's paper takes its place it is the default too, unless the company has chosen one for the same case.
+ */
+function forRegime(
+  rows: readonly TemplateView[],
+  framework: 'tt99' | 'tt133' | undefined,
+): TemplateView[] {
+  if (!framework) return [...rows];
+  const kept = rows.filter((row) => !otherRegime(row, framework));
+  for (const dropped of rows) {
+    if (!dropped.isDefault || !otherRegime(dropped, framework)) continue;
+    const twinId = dropped.id.endsWith('.tt133')
+      ? dropped.id.slice(0, -'.tt133'.length)
+      : `${dropped.id}.tt133`;
+    const at = kept.findIndex((row) => row.id === twinId && row.active);
+    if (at < 0) continue;
+    const twin = kept[at];
+    const chosen = kept.some(
+      (row) =>
+        row.isDefault &&
+        row.targetKey === twin.targetKey &&
+        row.whenField === twin.whenField &&
+        row.whenValue === twin.whenValue,
+    );
+    if (!chosen) kept[at] = { ...twin, isDefault: true };
+  }
+  return kept;
+}
+
+/** Goods a customer sends back come into stock: the delivery note of a return is printed on the goods received note. */
+const RETURN_SLIPS = [
+  'seed-purchaseReceipt.receipt',
+  'seed-purchaseReceipt.receipt.tt133',
+];
 
 /** What the print of a stock book reads: the books of the screens, for one person. */
 export interface StockBookReader {
@@ -848,13 +886,22 @@ export class PrintService {
     actor: PrintActor,
     {
       offered,
+      record,
       ...filter
-    }: { kind?: string; key?: string; offered?: boolean } = {},
+    }: {
+      kind?: string;
+      key?: string;
+      offered?: boolean;
+      record?: string;
+    } = {},
   ): Promise<TemplateView[]> {
     const manage = await this.can(actor, 'manage');
     if (!manage) await this.require(actor, 'print');
     const framework = await this.documentFramework();
-    let rows = await this.rows({ ...filter, activeOnly: !manage });
+    let rows =
+      (offered || !manage) && filter.key === 'deliveryNote'
+        ? await this.printable(filter.key, !manage)
+        : await this.rows({ ...filter, activeOnly: !manage });
     // Whoever may not see the selling price is not offered the delivery note with amounts (it would only be refused).
     if (
       (offered || !manage) &&
@@ -862,10 +909,36 @@ export class PrintService {
       !(await this.priced(actor))
     )
       rows = rows.filter(
-        (template) => template.whenField === 'printWithoutAmount',
+        (template) =>
+          template.whenField === 'printWithoutAmount' ||
+          template.whenField === 'isReturn',
       );
-    return framework
-      ? rows.filter((template) => !otherRegime(template, framework))
+    const fitted = forRegime(rows, framework);
+    return record && filter.kind === 'document' && filter.key
+      ? this.forRecord(actor, filter.key, record, fitted)
+      : fitted;
+  }
+
+  /**
+   * The choice on one record's Print button: a return's paper is offered on a return only, and a goods slip that is a return
+   * is offered no paper of goods going the usual way.
+   */
+  private async forRecord(
+    actor: PrintActor,
+    typeKey: string,
+    id: string,
+    rows: TemplateView[],
+  ): Promise<TemplateView[]> {
+    const returns = rows.filter((row) => row.whenField === 'isReturn');
+    if (!returns.length) return rows;
+    const record = await this.deps
+      .documents()
+      .get({ authz: actor.authz, userId: actor.userId }, typeKey, id);
+    if (!isReturn(record))
+      return rows.filter((row) => row.whenField !== 'isReturn');
+    // An invoice's return is still an invoice: its own papers stay.
+    return typeKey === 'deliveryNote' || typeKey === 'purchaseReceipt'
+      ? returns
       : rows;
   }
 
@@ -877,6 +950,32 @@ export class PrintService {
       documents.type('deliveryNote'),
     );
     return levels.get('cost') !== 'hidden';
+  }
+
+  /** The templates a record of a type may be printed on: its own, and for a delivery note the goods received note of a return. */
+  private async printable(
+    key: string,
+    activeOnly: boolean,
+  ): Promise<TemplateView[]> {
+    const own = await this.rows({ kind: 'document', key, activeOnly });
+    if (key !== 'deliveryNote') return own;
+    const received = await this.rows({
+      kind: 'document',
+      key: 'purchaseReceipt',
+      activeOnly,
+    });
+    return [
+      ...own,
+      ...received
+        .filter((template) => RETURN_SLIPS.includes(template.id))
+        .map((template) => ({
+          ...template,
+          targetKey: 'deliveryNote',
+          name: template.name.replace('Phiếu nhập kho', 'Nhập hàng khách trả'),
+          whenField: 'isReturn',
+          whenValue: 'true',
+        })),
+    ];
   }
 
   async get(actor: PrintActor, id: string): Promise<TemplateView> {
@@ -1631,9 +1730,8 @@ export class PrintService {
     data: Record<string, unknown>,
     framework?: 'tt99' | 'tt133',
   ): TemplateView | undefined {
-    const active = templates.filter(
-      (template) =>
-        template.active && !(framework && otherRegime(template, framework)),
+    const active = forRegime(templates, framework).filter(
+      (template) => template.active,
     );
     const applies = (template: TemplateView): boolean => {
       if (!template.whenField) return true;
@@ -1647,6 +1745,15 @@ export class PrintService {
     // A delivery note with amounts carries the cost: whoever is not sent it gets the form without (K2).
     const blind =
       (data.vt as { priced?: unknown } | undefined)?.priced === false;
+    // A customer's return is goods coming in, with or without prices: the same paper.
+    const back = active.filter(
+      (template) =>
+        template.targetKey === 'deliveryNote' &&
+        template.whenField === 'isReturn' &&
+        applies(template),
+    );
+    if (back.length)
+      return back.find((template) => template.isDefault) ?? back[0];
     const fits = active
       .filter(applies)
       .filter(
@@ -1696,6 +1803,7 @@ export class PrintService {
     if (
       template.targetKey === 'deliveryNote' &&
       template.whenField !== 'printWithoutAmount' &&
+      template.whenField !== 'isReturn' &&
       (data.vt as { priced?: unknown } | undefined)?.priced === false
     )
       throw new PrintError(
@@ -1711,7 +1819,29 @@ export class PrintService {
     });
   }
 
+  /**
+   * The data of one record as its paper reads it: a record id held as plain words reads as that record's number, and a
+   * payment nobody described says what it pays.
+   */
   private async loadDocument(
+    actor: PrintActor,
+    typeKey: string,
+    id: string,
+    labels: PrintLabels,
+    letterhead = true,
+    language: PrintLanguage = 'vi-VN',
+  ): Promise<Record<string, unknown>> {
+    const data = await readableIds(
+      this.connection(),
+      this.deps.registry,
+      await this.readDocument(actor, typeKey, id, labels, letterhead, language),
+    );
+    if (typeKey === 'paymentEntry' && data.remarks === '')
+      data.remarks = paymentReason(data, language);
+    return data;
+  }
+
+  private async readDocument(
     actor: PrintActor,
     typeKey: string,
     id: string,
@@ -1823,7 +1953,7 @@ export class PrintService {
       language,
     );
     const chosen = this.pick(
-      await this.rows({ kind: 'document', key: typeKey, activeOnly: true }),
+      await this.printable(typeKey, true),
       data,
       await this.documentFramework(),
     );
@@ -1922,11 +2052,7 @@ export class PrintService {
     if (!type || type.kind !== 'document')
       throw new PrintError('TARGET_UNKNOWN', `No document type ${typeKey}.`);
     const data = await this.loadDocument(actor, typeKey, id, {}, false);
-    const templates = await this.rows({
-      kind: 'document',
-      key: typeKey,
-      activeOnly: !preview,
-    });
+    const templates = await this.printable(typeKey, !preview);
     const chosen = templateId
       ? templates.find((template) => template.id === templateId)
       : this.pick(templates, data, await this.documentFramework());
@@ -1970,11 +2096,7 @@ export class PrintService {
         `A print takes at most ${MAX_RECORDS} records.`,
         { max: MAX_RECORDS, count: ids.length },
       );
-    const templates = await this.rows({
-      kind: 'document',
-      key: request.typeKey,
-      activeOnly: !request.preview,
-    });
+    const templates = await this.printable(request.typeKey, !request.preview);
     let chosen: TemplateView | undefined;
     if (request.templateId) {
       chosen = templates.find((template) => template.id === request.templateId);

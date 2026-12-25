@@ -48,6 +48,7 @@ import {
   type OverviewChange,
   type UnitLogPage,
 } from './model.js';
+import { momentText } from '#lib/day-text';
 
 /** The Loại chip of each kind, as the kind icons of Tổng quan's lines (`CHANGE_ICONS`). */
 const KIND_TONES: Readonly<Record<LogKind, Tone>> = {
@@ -99,7 +100,7 @@ export function UnitLog({
   go,
   onSelect,
 }: UnitLogProps): ReactElement {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const api = useApiClient();
   const navigate = useNavigate();
   const location = useLocation();
@@ -192,10 +193,7 @@ export function UnitLog({
     return () => observer.disconnect();
   }, [autoLoad]);
 
-  const format = new Intl.DateTimeFormat(i18n.language, {
-    dateStyle: 'short',
-    timeStyle: 'short',
-  });
+  const format = { format: momentText };
   const detailOf = (line: OverviewChange) => ({
     pathname: `log/${encodeURIComponent(line.id)}`,
     search: location.search,

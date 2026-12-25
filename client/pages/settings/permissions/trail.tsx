@@ -49,6 +49,7 @@ import {
 } from './trail-groups.js';
 import { useLogLines, type LogLine } from './role-page/log-lines.js';
 import { useWord } from './role-page/look.js';
+import { momentText } from '#lib/day-text';
 
 export interface TrailQuery {
   readonly role?: string;
@@ -246,10 +247,7 @@ export function TrailList({
     [state.rows, query.role, scope],
   );
 
-  const format = new Intl.DateTimeFormat(i18n.language, {
-    dateStyle: 'short',
-    timeStyle: 'short',
-  });
+  const format = { format: momentText };
   const { describe, roleOf, roleName } = useDescribe(
     typeTitle,
     adminLabel,

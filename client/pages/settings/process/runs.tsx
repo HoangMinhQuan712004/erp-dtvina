@@ -39,15 +39,13 @@ import {
   type RunView,
 } from './runs-model.js';
 import { useNow } from './use-now.js';
+import { momentText } from '#lib/day-text';
 
 const PAGE_SIZE = 50;
 
 /** Time of sending as "09:14 12/12/26", the way the drawer's head writes it. */
-function sentAt(value: string, language: string): string {
-  return new Date(value).toLocaleString(language, {
-    dateStyle: 'short',
-    timeStyle: 'short',
-  });
+function sentAt(value: string): string {
+  return momentText(value);
 }
 
 /**
@@ -218,7 +216,7 @@ export default function ProcessRunsPage(): ReactElement {
         enableSorting: false,
         cell: ({ row }) => (
           <span className='whitespace-nowrap'>
-            {sentAt(row.original.submittedAt, i18n.language)}
+            {sentAt(row.original.submittedAt)}
           </span>
         ),
       },

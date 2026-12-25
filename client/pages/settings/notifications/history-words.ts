@@ -1,6 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 
 import { textOf, type Scenario, type SourceLabel } from './model.js';
+import { momentText } from '#lib/day-text';
 
 export interface NotificationHistoryOutlet {
   readonly scenarios: ReadonlyMap<string, Scenario>;
@@ -10,15 +11,7 @@ export interface NotificationHistoryOutlet {
 
 /** A moment as a date and time in the person's language. */
 export function useDateTime(): (value: string) => string {
-  const { i18n } = useTranslation();
-  const format = new Intl.DateTimeFormat(i18n.language, {
-    dateStyle: 'short',
-    timeStyle: 'medium',
-  });
-  return (value) => {
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? value : format.format(date);
-  };
+  return (value) => momentText(value, true);
 }
 
 /** The words for what a log is about: the kind's name, "Test" with what was tried, or an older row's group. */

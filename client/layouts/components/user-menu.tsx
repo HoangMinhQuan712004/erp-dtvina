@@ -1,7 +1,6 @@
 import { useAuthenticationErrorResolver } from '@nocobase/app-plugin-authentication/client/actions';
 import {
   ApiClientError,
-  getAvatarInitials,
   useApiClient,
   useClientApplication,
   usePersonalSettingsNavigation,
@@ -32,6 +31,7 @@ import {
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 
+import { initialsOf } from '#components/person-initials';
 import { useIsMobile } from '#hooks/use-mobile';
 
 import { ThemeSettings } from '../../theme/index.js';
@@ -126,9 +126,8 @@ export function UserMenu(): ReactElement {
     identity?.fullName ||
     identity?.email ||
     t('account.fallback', { defaultValue: 'Account' });
-  const initials = getAvatarInitials(name, {
-    cjk: Boolean(identity?.fullName),
-  });
+  // One rule for the whole application: the last two words of the name.
+  const initials = initialsOf(name);
 
   return (
     <DropdownMenu

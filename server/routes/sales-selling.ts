@@ -1,4 +1,5 @@
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import { quotationOrderBlock } from '../sales/rules.js';
 import { creditKey } from '../sales/credit-override.js';
 import type { Knex } from 'knex';
 import {
@@ -1321,6 +1322,47 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
           return deps.documents().get(caller, QUOTATION, quotationId);
         });
         markReplayed(context, receipt);
+        return context.json({ data });
+      },
+    );
+
+    router.get(
+      '/sales/quotations/:id/orderable',
+      describeRoute({
+        tags,
+        summary: 'Whether an order can be made from a quotation now',
+        description:
+          '`expired` is null, or the last day that has passed while the setting does not let an expired quotation through; `canChangeValidTill` says whether the caller may move that day. Needs view on the quotation.',
+        operationId: 'getSalesQuotationOrderable',
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
+      }),
+      apiValidator('param', Params),
+      async (context) => {
+        const { id: quotationId } = context.req.valid('param');
+        const caller = callerOf(context);
+        const data = await translate(async () => {
+          // Reading it refuses whoever may not see it.
+          await deps.documents().get(caller, QUOTATION, quotationId);
+          const block = await quotationOrderBlock(
+            sendDeps.connection(),
+            quotationId,
+          );
+          const documents = deps.documents();
+          return {
+            expired: block ? { since: block.since } : null,
+            canChangeValidTill:
+              block?.status === 'approved' &&
+              (await documents.canAct(
+                caller,
+                documents.type(QUOTATION),
+                quotationId,
+                'update',
+              )),
+          };
+        });
         return context.json({ data });
       },
     );

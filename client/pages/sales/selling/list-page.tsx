@@ -601,7 +601,6 @@ function SellingListPage({ kind }: { readonly kind: Kind }): ReactElement {
           {
             value: 'lost',
             label: word('tabs.lost'),
-            conditions: [{ field: 'isLost', op: 'eq' as const, value: true }],
           },
           {
             value: 'draft',
@@ -684,7 +683,12 @@ function SellingListPage({ kind }: { readonly kind: Kind }): ReactElement {
           : ['customer', 'transactionDate', 'deliveryDate', 'poNo'],
     columns,
     filterFields: (_description, fields) => [...fields],
-    serverConditions: (conditions) => conditions,
+    // "Or lost, or past its last day" is the server's (`validity`); a tab's own conditions can only name fields of the filter.
+    serverConditions: (conditions) => {
+      const tab = kind === 'quotation' ? new URLSearchParams(search).get('tab') : null;
+      const value = tab === 'open' ? 'current' : tab === 'lost' ? 'lapsed' : null;
+      return value ? [...conditions, { field: 'validity', op: 'eq' as const, value }] : conditions;
+    },
     renderCard,
     emptyState: () => (
       <EmptyState

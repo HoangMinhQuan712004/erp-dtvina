@@ -23,6 +23,7 @@ export function ShortLineCell({
   refs,
   invalid,
   onChange,
+  rateText,
 }: {
   readonly name: string;
   readonly row: LineDraft;
@@ -36,6 +37,8 @@ export function ShortLineCell({
   readonly refs?: CatalogRefs;
   readonly invalid: boolean;
   readonly onChange: (next: string) => void;
+  /** What this line is taxed at while it names no level of its own. */
+  readonly rateText?: string;
 }): ReactElement {
   const { t } = useTranslation();
   const label = t(field.title);
@@ -87,7 +90,7 @@ export function ShortLineCell({
         inherits
           ? t('muaForm.followWarehouse')
           : name === 'itemTaxTemplate'
-            ? t('shortForms.quotation.followDocument')
+            ? rateText || t('shortForms.frame.taxPick')
             : undefined
       }
       className='w-full min-w-0 text-left pointer-coarse:h-11'

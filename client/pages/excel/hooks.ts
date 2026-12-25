@@ -6,16 +6,14 @@ import {
   useExcelTypes,
   type ExcelTask,
 } from '#components/excel/model';
+import { momentText } from '#lib/day-text';
 
 /** The words a task is shown with: what it is, its status, its result. */
 export function useTaskWords() {
   const { t, i18n } = useTranslation();
   const types = useExcelTypes().data;
   const number = new Intl.NumberFormat(i18n.language);
-  const time = new Intl.DateTimeFormat(i18n.language, {
-    dateStyle: 'short',
-    timeStyle: 'short',
-  });
+  const time = { format: momentText };
   const typeTitle = (
     task: Pick<ExcelTask, 'typeKey' | 'options'> & {
       readonly fileName?: string | null;

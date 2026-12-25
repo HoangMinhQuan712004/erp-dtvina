@@ -71,6 +71,7 @@ import {
 import {
   coerce,
   DocumentError,
+  type DocumentWriteHooks,
   MAX_SCAN,
   type DocumentCaller,
   type DocumentFilterCondition,
@@ -78,6 +79,7 @@ import {
   type DocumentRefs,
   type DocumentService,
 } from '../documents/service.js';
+import { normalizeSearch } from '../documents/search.js';
 import type { NumberingService } from '../numbering/service.js';
 import type { OrganizationService } from '../organization/service.js';
 import { requestTelemetryStore } from '../telemetry/request-store.js';
@@ -230,6 +232,7 @@ export type ImportProblem =
   | 'KEY_NOT_VISIBLE'
   | 'NOT_UPDATABLE'
   | 'NOT_EDITABLE'
+  | 'TURNED_OFF'
   | 'CREATE_DENIED'
   | 'REQUIRED'
   | 'INVALID'
@@ -332,6 +335,106 @@ interface PlanWrite {
   readonly stamp?: string;
 }
 
+/** The longest a preview spends writing rows on trial. */
+const TRIAL_BUDGET_MS = 5000;
+
+/** Marks a parent that is another row of the same file, by its code. */
+const IN_FILE = '@file:';
+
+function inFileParent(
+  type: DocumentType,
+  item: StoredPlanItem,
+): string | undefined {
+  const value = type.tree
+    ? item.write?.values[type.tree.parentField]
+    : undefined;
+  return typeof value === 'string' && value.startsWith(IN_FILE)
+    ? value.slice(IN_FILE.length)
+    : undefined;
+}
+
+/** The words another row of the file can name this one by. */
+function refsOf(item: StoredPlanItem): string[] {
+  return [item.key ?? '', textOf(item.write?.values.name)].filter(Boolean);
+}
+
+function refused(item: StoredPlanItem, problem: PlanProblem): StoredPlanItem {
+  const { write: _write, lines: _lines, ...kept } = item;
+  return { ...kept, outcome: 'failed', changes: [], errors: [problem] };
+}
+
+/** A child whose parent row of the file is itself not going in has no parent. */
+function refuseOrphans(type: DocumentType, items: StoredPlanItem[]): void {
+  if (!type.tree) return;
+  for (let again = true; again;) {
+    again = false;
+    const going = new Set(
+      items.flatMap((item) => (item.outcome === 'failed' ? [] : refsOf(item))),
+    );
+    for (const [at, item] of items.entries()) {
+      const parent = inFileParent(type, item);
+      if (!parent || item.outcome === 'failed' || going.has(parent)) continue;
+      items[at] = refused(item, {
+        row: item.rows[0],
+        column: type.tree.parentField,
+        code: 'REF_NOT_FOUND',
+        value: parent,
+      });
+      again = true;
+    }
+  }
+}
+
+function parentsFirst(
+  type: DocumentType,
+  items: readonly StoredPlanItem[],
+): StoredPlanItem[] {
+  if (!type.tree) return [...items];
+  const byRef = new Map(
+    items.flatMap((item) => refsOf(item).map((ref) => [ref, item] as const)),
+  );
+  const out: StoredPlanItem[] = [];
+  const seen = new Set<StoredPlanItem>();
+  const place = (item: StoredPlanItem): void => {
+    if (seen.has(item)) return;
+    seen.add(item);
+    const code = inFileParent(type, item);
+    const parent = code ? byRef.get(code) : undefined;
+    if (parent) place(parent);
+    out.push(item);
+  };
+  items.forEach(place);
+  return out;
+}
+
+/** Thrown at the end of a trial write so that its transaction rolls back. */
+class TrialWrite extends Error {}
+
+/** Why the server refused a planned record, in the codes of the preview and the error file. */
+function refusalOf(
+  type: DocumentType,
+  item: PlanItem,
+  error: unknown,
+): PlanProblem {
+  return {
+    row: item.rows[0],
+    ...(error instanceof DocumentError && error.field
+      ? { column: error.field }
+      : {}),
+    code:
+      error instanceof DocumentError
+        ? error.reason === 'NOT_EDITABLE'
+          ? type.kind === 'catalog'
+            ? 'TURNED_OFF'
+            : 'NOT_EDITABLE'
+          : error.reason === 'UNIT_NOT_ALLOWED'
+            ? 'UNIT_NOT_ALLOWED'
+            : 'REJECTED'
+        : 'REJECTED',
+    value: error instanceof Error ? error.message.slice(0, 200) : undefined,
+  };
+}
+
 interface StoredPlanItem extends PlanItem {
   readonly write?: PlanWrite;
 }
@@ -341,6 +444,9 @@ interface StoredPlan {
   readonly columns: readonly ExcelColumn[];
   readonly line?: string;
   readonly items: StoredPlanItem[];
+  /** Rows written once on trial, and rows left to the import because the trial ran out of time. */
+  readonly tried?: number;
+  readonly untried?: number;
   /** The cells of every data row by Excel row, for the error file. */
   readonly cells: Record<string, unknown[]>;
 }
@@ -2939,7 +3045,12 @@ export class ExcelService {
       access.writable,
       access.lineFields,
     );
-    const counts = countsOf(plan.items);
+    const counts: Record<string, number> = {
+      ...countsOf(plan.items),
+      ...(plan.untried
+        ? { tried: plan.tried ?? 0, untried: plan.untried }
+        : {}),
+    };
     // The files first, under the id the task will have, then the task with them in one insert: a task never points at
     // files not stored yet. The key's form and window were checked by the route before the body was read, so the
     // receipt refuses no file for its key; when the insert fails, or a request with the same key won the race and
@@ -3179,6 +3290,16 @@ export class ExcelService {
     const records = await this.resolveCatalogCodes(columns, dataRows);
     const writableSet = new Set(writable);
     const seenCodes = new Set<string>();
+    const parentField = type.tree?.parentField;
+    // What a row of the file can be named by as a parent: its code, and its name (a group's code is its name).
+    const nameIndex = columns.findIndex(
+      (column) => !column.line && column.field === 'name',
+    );
+    const ownRefs = (row: { cells: unknown[] }): string[] =>
+      [keyIndex, nameIndex]
+        .map((at) => (at < 0 ? '' : keyText(row.cells[at])))
+        .filter(Boolean);
+    const fileRefs = new Set(dataRows.flatMap(ownRefs));
 
     const items: StoredPlanItem[] = groups.map((group, index) => {
       const errors: PlanProblem[] = [];
@@ -3230,6 +3351,15 @@ export class ExcelService {
           value = id;
         } else if (column.catalog) {
           const id = records.get(column.catalog)?.get(textOf(value));
+          if (
+            !id &&
+            !column.line &&
+            column.field === parentField &&
+            column.catalog === type.key &&
+            fileRefs.has(textOf(value)) &&
+            !ownRefs(item).includes(textOf(value))
+          )
+            return `${IN_FILE}${textOf(value)}`;
           if (!id) {
             errors.push({
               row: item.row,
@@ -3363,7 +3493,10 @@ export class ExcelService {
         const changes = Object.entries(values).map(([field, after]) => ({
           field,
           before: null,
-          after: plain(after),
+          after:
+            typeof after === 'string' && after.startsWith(IN_FILE)
+              ? after.slice(IN_FILE.length)
+              : plain(after),
         }));
         return {
           ...base,
@@ -3406,6 +3539,13 @@ export class ExcelService {
       if (!match.updatable)
         return {
           ...failed('NOT_UPDATABLE'),
+          recordId: String(record.id),
+          label,
+        };
+      // A catalog record that was turned off takes no edit (#182).
+      if (type.kind === 'catalog' && record.active === false)
+        return {
+          ...failed('TURNED_OFF'),
           recordId: String(record.id),
           label,
         };
@@ -3538,7 +3678,11 @@ export class ExcelService {
         },
       };
     });
+    await this.refuseTakenNames(type, items);
+    refuseOrphans(type, items);
+    const trial = await this.tryPlan(actor, type, lineKey, items);
     return {
+      ...trial,
       typeKey: type.key,
       columns,
       ...(lineKey ? { line: lineKey } : {}),
@@ -3821,6 +3965,165 @@ export class ExcelService {
     return task;
   }
 
+  private async findParent(
+    type: DocumentType,
+    item: StoredPlanItem,
+  ): Promise<void> {
+    const code = inFileParent(type, item);
+    if (!code) return;
+    const named = (column: 'code' | 'name') =>
+      this.connection.query
+        .selectFrom(type.collection)
+        .select(['id'])
+        .where(column, '=', code)
+        .executeTakeFirst<{ id: string }>();
+    const parent = (await named('code')) ?? (await named('name'));
+    if (!parent)
+      throw new DocumentError(
+        'INVALID_VALUE',
+        `The parent ${code} was not imported.`,
+        type.tree!.parentField,
+      );
+    item.write!.values[type.tree!.parentField] = parent.id;
+  }
+
+  /** One planned record written as the person, the same way whether it is kept (the import) or tried (the preview). */
+  private writeItem(
+    caller: DocumentCaller,
+    typeKey: string,
+    lineKey: string | undefined,
+    item: StoredPlanItem,
+    hooks: DocumentWriteHooks | undefined,
+  ): Promise<DocumentRecord> {
+    const documents = this.deps.documents();
+    const write = item.write!;
+    const lines =
+      lineKey && write.lines
+        ? { [lineKey]: write.lines.map((values) => ({ values })) }
+        : undefined;
+    if (item.outcome !== 'created')
+      return documents.update(
+        caller,
+        typeKey,
+        item.recordId!,
+        write.values,
+        lines,
+        hooks,
+      );
+    return documents.create(
+      caller,
+      typeKey,
+      {
+        values: write.values,
+        ...(write.code ? { code: write.code } : {}),
+        ...(write.number ? { number: write.number } : {}),
+        ...(write.referenceNo ? { referenceNo: write.referenceNo } : {}),
+        ...(write.unitId ? { unitId: write.unitId } : {}),
+        ...(lines ? { lines } : {}),
+      },
+      undefined,
+      hooks,
+    );
+  }
+
+  /**
+   * Every record the plan would write is written once and rolled back, so whatever the import would refuse (a turned-off
+   * record named by another, a name already taken, a rule of the type) is under "Lỗi" in the preview, and the button
+   * counts what will really go in.
+   */
+  private async tryPlan(
+    actor: ExcelActor,
+    type: DocumentType,
+    lineKey: string | undefined,
+    items: StoredPlanItem[],
+  ): Promise<{ readonly tried: number; readonly untried: number }> {
+    const caller = this.caller(actor);
+    // A preview answers inside one request and every trial takes the write lock: past the budget the rest wait for the
+    // import, checked so far by what `plan` reads for every row.
+    const until = Date.now() + TRIAL_BUDGET_MS;
+    let tried = 0;
+    let untried = 0;
+    for (const [at, item] of items.entries()) {
+      if (item.outcome !== 'created' && item.outcome !== 'updated') continue;
+      // Its parent is another row of the file, which a rolled-back trial does not leave behind.
+      if (inFileParent(type, item)) continue;
+      if (Date.now() >= until) {
+        untried += item.rows.length;
+        continue;
+      }
+      tried += item.rows.length;
+      await yieldToEventLoop();
+      try {
+        await this.writeItem(caller, type.key, lineKey, item, {
+          inTransaction: () => Promise.reject(new TrialWrite()),
+        });
+      } catch (error) {
+        if (error instanceof TrialWrite) continue;
+        // A fault that is not a refusal stays for the run to meet and log.
+        if (!(error instanceof DocumentError)) continue;
+        const { write: _write, ...kept } = item;
+        items[at] = {
+          ...kept,
+          outcome: 'failed',
+          changes: [],
+          lines: undefined,
+          errors: [refusalOf(type, item, error)],
+        };
+      }
+    }
+    return { tried, untried };
+  }
+
+  /**
+   * Names a catalog holds once (a group, or a record named by its field): a second row with a name of the first, or of a
+   * record already there, is under "Lỗi" without being written. A trial alone would miss two rows of one file.
+   */
+  private async refuseTakenNames(
+    type: DocumentType,
+    items: StoredPlanItem[],
+  ): Promise<void> {
+    const naming = type.kind === 'catalog' ? type.naming : undefined;
+    if (
+      type.kind !== 'catalog' ||
+      !(type.tree || (naming && naming.onTaken !== 'suffix'))
+    )
+      return;
+    const named = items.flatMap((item, at) => {
+      const name = textOf(item.write?.values.name).trim();
+      return name && (item.outcome === 'created' || item.outcome === 'updated')
+        ? [{ at, name, normal: normalizeSearch(name) }]
+        : [];
+    });
+    if (!named.length) return;
+    const held = new Map<string, string>();
+    for (let from = 0; from < named.length; from += 500)
+      for (const row of await this.connection.query
+        .selectFrom(type.collection)
+        .select(['id', 'name'])
+        .where(
+          'name',
+          'in',
+          named.slice(from, from + 500).map((one) => one.name),
+        )
+        .execute<{ id: string; name: string }>())
+        held.set(normalizeSearch(row.name), row.id);
+    const seen = new Set<string>();
+    for (const { at, normal } of named) {
+      const item = items[at];
+      const holder = held.get(normal);
+      const taken = holder !== undefined && holder !== item.recordId;
+      if (!taken && !seen.has(normal)) {
+        seen.add(normal);
+        continue;
+      }
+      items[at] = refused(item, {
+        row: item.rows[0],
+        column: 'name',
+        code: seen.has(normal) ? 'DUPLICATE_IN_FILE' : 'DUPLICATE_KEY',
+      });
+    }
+  }
+
   private async runImport(
     row: Record<string, unknown>,
     actor: ExcelActor,
@@ -3851,8 +4154,11 @@ export class ExcelService {
           .execute<{ sort: number }>()
       ).map((item) => Number(item.sort)),
     );
-    const work = plan.items.filter(
-      (item) => item.outcome === 'created' || item.outcome === 'updated',
+    const work = parentsFirst(
+      type,
+      plan.items.filter(
+        (item) => item.outcome === 'created' || item.outcome === 'updated',
+      ),
     );
     const rowsOf = (items: readonly PlanItem[]) =>
       items.reduce((sum, item) => sum + item.rows.length, 0);
@@ -3872,31 +4178,17 @@ export class ExcelService {
         if (done.has(item.index)) continue;
         const write = item.write!;
         try {
+          await this.findParent(type, item);
           if (item.outcome === 'created') {
             // Without "submit after", the import's row is written in the record's own transaction: one commit per
             // record, and a crash can no longer leave a record the import does not know it wrote (and would write
             // again on resume). Submitting changes the record after, so that path records it after the submit.
             const together = !(options.submitAfter && type.kind === 'document');
-            const record = await documents.create(
+            const record = await this.writeItem(
               caller,
               typeKey,
-              {
-                values: write.values,
-                ...(write.code ? { code: write.code } : {}),
-                ...(write.number ? { number: write.number } : {}),
-                ...(write.referenceNo
-                  ? { referenceNo: write.referenceNo }
-                  : {}),
-                ...(write.unitId ? { unitId: write.unitId } : {}),
-                ...(lineKey && write.lines
-                  ? {
-                      lines: {
-                        [lineKey]: write.lines.map((values) => ({ values })),
-                      },
-                    }
-                  : {}),
-              },
-              undefined,
+              lineKey,
+              item,
               together
                 ? {
                     inTransaction: (tx, saved) =>
@@ -3933,32 +4225,23 @@ export class ExcelService {
             // row commits with the change: no separate read before, no separate write after.
             let before: DocumentRecord | undefined;
             try {
-              await documents.update(
-                caller,
-                typeKey,
-                item.recordId!,
-                write.values,
-                lineKey && write.lines
-                  ? { [lineKey]: write.lines.map((values) => ({ values })) }
-                  : undefined,
-                {
-                  check: (current) => {
-                    before = current;
-                    if (write.stamp && iso(current.updatedAt) !== write.stamp)
-                      throw new ChangedSincePreview();
-                  },
-                  inTransaction: (tx, saved) =>
-                    this.remember(
-                      id,
-                      item,
-                      'updated',
-                      { ...before, ...saved },
-                      saved,
-                      write,
-                      tx,
-                    ),
+              await this.writeItem(caller, typeKey, lineKey, item, {
+                check: (current) => {
+                  before = current;
+                  if (write.stamp && iso(current.updatedAt) !== write.stamp)
+                    throw new ChangedSincePreview();
                 },
-              );
+                inTransaction: (tx, saved) =>
+                  this.remember(
+                    id,
+                    item,
+                    'updated',
+                    { ...before, ...saved },
+                    saved,
+                    write,
+                    tx,
+                  ),
+              });
             } catch (error) {
               if (!(error instanceof ChangedSincePreview)) throw error;
               item.outcome = 'failed';
@@ -3970,26 +4253,7 @@ export class ExcelService {
         } catch (error) {
           // One record, one transaction: a refused line drops the whole document (permissions.md, "Luật").
           item.outcome = 'failed';
-          item.errors = [
-            {
-              row: item.rows[0],
-              ...(error instanceof DocumentError && error.field
-                ? { column: error.field }
-                : {}),
-              code:
-                error instanceof DocumentError
-                  ? error.reason === 'NOT_EDITABLE'
-                    ? 'NOT_EDITABLE'
-                    : error.reason === 'UNIT_NOT_ALLOWED'
-                      ? 'UNIT_NOT_ALLOWED'
-                      : 'REJECTED'
-                  : 'REJECTED',
-              value:
-                error instanceof Error
-                  ? error.message.slice(0, 200)
-                  : undefined,
-            },
-          ];
+          item.errors = [refusalOf(type, item, error)];
           if (!(error instanceof DocumentError))
             this.deps.logger?.warn(
               {
@@ -4003,7 +4267,7 @@ export class ExcelService {
         await tick(processed);
       }
     });
-    const counts = {
+    const counts: Record<string, number> = {
       ...countsOf(plan.items),
       ...(options.submitAfter ? { submitted, submitFailed } : {}),
     };
@@ -4015,6 +4279,7 @@ export class ExcelService {
             error.code === 'CHANGED_SINCE_PREVIEW' ||
             error.code === 'REJECTED' ||
             error.code === 'NOT_EDITABLE' ||
+            error.code === 'TURNED_OFF' ||
             error.code === 'UNIT_NOT_ALLOWED',
         ),
     );

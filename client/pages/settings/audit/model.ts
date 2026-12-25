@@ -59,6 +59,8 @@ export interface AuditEvent {
   readonly objectId: string | null;
   readonly objectLabel: string | null;
   readonly changes: AuditChanges | null;
+  /** Box name → translation key, for the fields of a record the row speaks of. */
+  readonly fieldTitles?: Readonly<Record<string, string>>;
   readonly result: AuditResult;
   readonly reason: string | null;
   readonly source: AuditSource;

@@ -22,7 +22,7 @@ import {
   type SalesKind,
   type SalesRights,
 } from './build.js';
-import { QUOTATION } from './documents.js';
+import { QUOTATION, reviveQuotation } from './documents.js';
 import { buildReturnNote } from './return-note.js';
 import { quotationsOfOrder, writeOrdered } from './ordered.js';
 import {
@@ -256,6 +256,31 @@ export async function assertPoFree(
     );
 }
 
+const lapsed = (row: Row): boolean => {
+  const last = dateText(row.validTill);
+  return flag(row.isExpired) || (last !== null && last < today());
+};
+
+/** What "Đặt đơn bán" meets on this quotation now: its last day when it has passed and no setting lets it through. */
+export async function quotationOrderBlock(
+  connection: DatabaseConnection,
+  id: string,
+): Promise<{ readonly since: string; readonly status: string } | null> {
+  if (
+    (await readSettingsGroup(connection, 'selling'))
+      .allowOrderFromExpiredQuotation === true
+  )
+    return null;
+  const row = await connection.query
+    .selectFrom('quotations')
+    .select(['status', 'isExpired', 'validTill'])
+    .where('id', '=', id)
+    .executeTakeFirst<Row>();
+  return row && lapsed(row)
+    ? { since: dateText(row.validTill) ?? '', status: String(row.status) }
+    : null;
+}
+
 /**
  * quotation.py `validate_quotation_expiry` (:403): an order is not made from a quotation that is lost, or past its last day unless
  * the setting says so.
@@ -283,8 +308,7 @@ async function assertOrderable(
         'lines',
         { number },
       );
-    const last = dateText(row.validTill);
-    if (!allowed && (flag(row.isExpired) || (last !== null && last < today())))
+    if (!allowed && lapsed(row))
       refuse(
         'SALES_QUOTATION_EXPIRED',
         `The quotation ${number} has expired.`,
@@ -314,14 +338,8 @@ export function quotationRules(deps: SalesDeps): DocumentRules {
       return Promise.resolve();
     },
     // Moving the last day forward brings an expired quotation back into force (quotation.py `set_expired_status` runs on what is open).
-    afterUpdate: async ({ tx }, { id, before, values }) => {
-      const last = dateText(values.validTill);
-      if (!last || !flag(before.isExpired) || last < today()) return;
-      await tx.query
-        .updateTable('quotations')
-        .set({ isExpired: false })
-        .where('id', '=', id)
-        .execute();
+    afterUpdate: async ({ tx }, { id, values }) => {
+      if ('validTill' in values) await reviveQuotation(tx, id);
     },
   };
 }

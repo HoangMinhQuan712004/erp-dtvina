@@ -1,5 +1,6 @@
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
+import { databaseManagerToken } from '@nocobase/db';
 import type { Application } from '@nocobase/app-server/application';
 import {
   ApiError,
@@ -35,13 +36,16 @@ import {
   type AuditResult,
   type AuditSort,
   type AuditSource,
+  type AuditEventRow,
 } from '../audit/service.js';
+import { recordNames } from '../documents/record-names.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { excelServiceToken, type ExcelActor } from '../excel/service.js';
 import { organizationServiceToken } from '../organization/service.js';
 import { descendantsOf } from '../organization/tree.js';
 import { AUDIT_SETTINGS } from '../providers/audit.js';
 import { auditRefs } from '../audit/refs.js';
+import { approvalServiceToken } from '../approval/service.js';
 import { normalizeSearch, searchWords } from '../documents/search.js';
 import { userDirectoryToken } from '../users/directory.js';
 
@@ -212,6 +216,30 @@ export const auditRoutes: AppApiRouteContribution<Application> =
     const retention = { type: 'settings', id: AUDIT_SETTINGS.retention.id };
 
     const registry = () => app.container.resolve(documentRegistryToken);
+    /**
+     * The names of a record's own boxes a row speaks of (a field changed, one edited after approval), as the record's page
+     * names them: `fieldTitles` is box name → translation key, so no reader of the trail meets `validTill`.
+     */
+    const withFieldTitles = <T extends AuditEventRow>(row: T) => {
+      if (!row.objectType || !app.container.has(documentRegistryToken))
+        return row;
+      const type = registry().get(row.objectType);
+      if (!type) return row;
+      const afterApproval: unknown = row.changes?.details?.afterApproval;
+      const names = [
+        ...Object.keys(row.changes?.fields ?? {}),
+        ...(Array.isArray(afterApproval) ? afterApproval.map(String) : []),
+      ];
+      const fieldTitles = Object.fromEntries(
+        names.flatMap((name) => {
+          const title =
+            type.fields[name]?.title ??
+            type.lines?.find((line) => line.key === name)?.title;
+          return title ? [[name, title]] : [];
+        }),
+      );
+      return Object.keys(fieldTitles).length ? { ...row, fieldTitles } : row;
+    };
     /** Declared modules with at least one row; recomputed at most once a minute. */
     let known: { at: number; value: Promise<ModuleEntry[]> } | undefined;
     const modules = () => {
@@ -354,7 +382,9 @@ export const auditRoutes: AppApiRouteContribution<Application> =
         );
         const off = await booksOff(app);
         return context.json({
-          data: off ? page.data.map(withoutBooks) : page.data,
+          data: (off ? page.data.map(withoutBooks) : page.data).map(
+            withFieldTitles,
+          ),
           meta: {
             nextCursor: page.nextCursor,
             prevCursor: page.prevCursor,
@@ -564,7 +594,23 @@ export const auditRoutes: AppApiRouteContribution<Application> =
             domain: 'audit',
             message: 'The audit event was not found.',
           });
-        const refs = await auditRefs(event.changes, {
+        const delegation =
+          event.action === 'approval.delegationCancel' && !event.changes
+            ? await app.container
+                .resolve(approvalServiceToken)
+                .delegation(event.objectId ?? '')
+            : undefined;
+        const details = delegation && {
+          fromUserId: delegation.fromUserId,
+          toUserId: delegation.toUserId,
+          startsAt: new Date(delegation.startsAt as string).toISOString(),
+          endsAt: new Date(delegation.endsAt as string).toISOString(),
+          types:
+            typeof delegation.types === 'string'
+              ? (JSON.parse(delegation.types) as unknown)
+              : (delegation.types ?? null),
+        };
+        const refs = await auditRefs(event.changes ?? { details }, {
           people: () => app.container.resolve(userDirectoryToken).people(),
           units: async () =>
             app.container.has(organizationServiceToken)
@@ -577,8 +623,19 @@ export const auditRoutes: AppApiRouteContribution<Application> =
           roles: () => authz.permissionSets.list(),
           types: () =>
             app.container.has(documentRegistryToken) ? registry().list() : [],
+          records: async (ids) =>
+            app.container.has(documentRegistryToken)
+              ? recordNames(
+                  app.container.resolve(databaseManagerToken).connection(),
+                  registry(),
+                  ids,
+                )
+              : new Map(),
         });
-        return context.json({ data: event, meta: { refs } });
+        return context.json({
+          data: withFieldTitles(event),
+          meta: { refs, details },
+        });
       },
     );
 

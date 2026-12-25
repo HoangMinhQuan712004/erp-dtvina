@@ -2654,6 +2654,12 @@
     padding-block: 10px;
     row-gap: 8px;
   }
+  /* "Đã đổi N dòng… Hoàn tác" hangs under the tax box (#191): the card makes room for it. */
+  [data-short-form]
+    [data-short-totals]
+    > [data-short-total]:has([data-slot='tax-changed']) {
+    padding-bottom: 46px;
+  }
   /* A return's reason keeps room for "Chọn lý do". */
   [data-short-table]
     [data-short-card-head]

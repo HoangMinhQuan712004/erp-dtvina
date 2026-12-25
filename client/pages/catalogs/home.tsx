@@ -48,6 +48,7 @@ import {
   type CatalogModule,
   type CatalogPlace,
 } from './modules.js';
+import { momentText } from '#lib/day-text';
 
 const RECENT = 6;
 interface Change {
@@ -282,7 +283,7 @@ function Home({ module }: { readonly module: CatalogModule }): ReactElement {
                           {person ? `${person}, ` : null}
                           <time
                             dateTime={at}
-                            title={new Date(at).toLocaleString(i18n.language)}
+                            title={momentText(at)}
                           >
                             {relativeTime(at, i18n.language)}
                           </time>

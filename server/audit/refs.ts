@@ -5,6 +5,7 @@
  * answer names nothing the row does not already point to; the audit's read permission, which the caller has checked,
  * already shows people and units by name in its filters.
  */
+import { RECORD_ID } from '../documents/record-names.js';
 
 /** A role's title as the permission set stores it: typed text, or a translation key with its namespace. */
 export type RefTitle = string | { key: string; ns?: string } | undefined;
@@ -15,6 +16,8 @@ export interface AuditRefs {
   readonly roles: Record<string, RefTitle>;
   /** Document type titles (translation keys). */
   readonly types: Record<string, string>;
+  /** Documents the row points to by id, as a person knows them: by number. */
+  readonly records: Record<string, string>;
 }
 
 export interface RefSources {
@@ -31,6 +34,9 @@ export interface RefSources {
     readonly key: string;
     readonly title: string;
   }[];
+  readonly records: (
+    ids: ReadonlySet<string>,
+  ) => Promise<ReadonlyMap<string, string>>;
 }
 
 /** A row holds a handful of ids; a malformed one cannot make the lookup walk without end. */
@@ -44,7 +50,11 @@ export function stringsOf(value: unknown): Set<string> {
   const walk = (item: unknown, depth: number) => {
     if (found.size >= MAX_STRINGS || depth > MAX_DEPTH) return;
     if (typeof item === 'string') {
-      if (item && item.length <= MAX_LENGTH) found.add(item);
+      if (item && item.length <= MAX_LENGTH) {
+        found.add(item);
+        // A unit's queue is written "@<unit id>".
+        if (item.startsWith('@')) found.add(item.slice(1));
+      }
     } else if (typeof item === 'number' && Number.isSafeInteger(item))
       found.add(String(item));
     else if (Array.isArray(item))
@@ -62,7 +72,13 @@ export async function auditRefs(
   sources: Partial<RefSources>,
 ): Promise<AuditRefs> {
   const wanted = stringsOf(changes);
-  const refs: AuditRefs = { people: {}, units: {}, roles: {}, types: {} };
+  const refs: AuditRefs = {
+    people: {},
+    units: {},
+    roles: {},
+    types: {},
+    records: {},
+  };
   if (!wanted.size) return refs;
   const [people, units, roles] = await Promise.all([
     sources.people?.() ?? [],
@@ -79,5 +95,9 @@ export async function auditRefs(
     if (wanted.has(role.key)) refs.roles[role.key] = role.title ?? role.key;
   for (const type of sources.types?.() ?? [])
     if (wanted.has(type.key)) refs.types[type.key] = type.title;
+  const ids = new Set([...wanted].filter((value) => RECORD_ID.test(value)));
+  if (ids.size)
+    for (const [id, number] of (await sources.records?.(ids)) ?? [])
+      if (number) refs.records[id] = number;
   return refs;
 }

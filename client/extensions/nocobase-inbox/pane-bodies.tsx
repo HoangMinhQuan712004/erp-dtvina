@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
+import { momentDay, momentText } from '#lib/day-text';
 import { ApprovalProgress } from '#components/approval/approval-progress';
 import { formatMoney, MONEY_FIELD_NAMES } from '#components/approval/money';
 import {
@@ -178,7 +179,7 @@ export function PaneHead({
   titleTo,
   bar,
 }: PaneHeadProps): ReactElement {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { tone, icon } = rowIdentity(row);
   const hasMessages = row.itemIds.length > 0;
   return (
@@ -204,10 +205,7 @@ export function PaneHead({
             </span>
           ) : null}
           <time dateTime={row.at} className='ml-auto tabular-nums'>
-            {new Date(row.at).toLocaleString(i18n.language, {
-              dateStyle: 'short',
-              timeStyle: 'short',
-            })}
+            {momentText(row.at)}
           </time>
         </div>
         <h2
@@ -611,7 +609,7 @@ function ResultBody({
               {creator ? (
                 <PaneFact label={t('inboxPage.pane.createdBy')}>
                   {createdAt
-                    ? `${creator}, ${new Date(createdAt).toLocaleDateString(i18n.language)}`
+                    ? `${creator}, ${momentDay(createdAt)}`
                     : creator}
                 </PaneFact>
               ) : null}

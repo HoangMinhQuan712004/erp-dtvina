@@ -35,7 +35,7 @@ import { SegmentedFilter } from '#components/list-detail/tab-parts';
 import { PageHeader } from '#components/page-header';
 import { Button } from '#components/ui/button';
 import { RecordLink } from '#components/record-link';
-import { dayText } from '#lib/day-text';
+import { dayText, momentText } from '#lib/day-text';
 import { RowActions } from '#components/row-actions';
 import { buildListPath, useListData } from '#hooks/use-list-data';
 import { hidesCode } from '#hooks/use-erp-settings';
@@ -167,7 +167,7 @@ function Updated({
   const { i18n } = useTranslation();
   const at = textOf(record.updatedAt);
   if (!at) return null;
-  const full = new Date(at).toLocaleString(i18n.language);
+  const full = momentText(at);
   return (
     <span
       className='flex items-center gap-2 whitespace-nowrap'

@@ -53,6 +53,7 @@ import {
   workTitleParts,
   type WorkDetail,
 } from './model.js';
+import { momentText } from '#lib/day-text';
 
 /**
  * One work item in a detail pane (assignment.md, "Hộp thư"): what to create from which document, the unit that gave
@@ -182,7 +183,7 @@ export function WorkPanel({
           <dd>
             <time
               dateTime={item.arrivedAt}
-              title={new Date(item.arrivedAt).toLocaleString(i18n.language)}
+              title={momentText(item.arrivedAt)}
             >
               {relativeTime(item.arrivedAt, i18n.language)}
             </time>
@@ -207,10 +208,7 @@ export function WorkPanel({
                   dateTime={item.dueAt}
                   className={cn(overdue && 'font-medium text-destructive')}
                 >
-                  {new Date(item.dueAt).toLocaleString(i18n.language, {
-                    dateStyle: 'medium',
-                    timeStyle: 'short',
-                  })}
+                  {momentText(item.dueAt)}
                 </time>
                 {overdue ? (
                   <span className='text-destructive'>

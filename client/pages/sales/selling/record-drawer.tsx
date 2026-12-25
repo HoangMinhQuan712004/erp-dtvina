@@ -106,6 +106,7 @@ import { SendQuotationDialog } from './send-dialog.js';
 import { EndOrderWorkDialog } from './work-dialog.js';
 import { useEndImpact } from './work-impact.js';
 import { deliveryShown, orderShown, quotationShown } from './model.js';
+import { ExpiredOrderDialog } from './order-expired.js';
 
 type Kind = 'quotation' | 'order' | 'delivery';
 
@@ -483,6 +484,36 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
   const [updating, setUpdating] = useState(false);
   const [losing, setLosing] = useState(false);
   const [sending, setSending] = useState(false);
+  // "Đặt đơn bán" on a quotation past its last day asks for a new one first.
+  const [expired, setExpired] = useState<{
+    readonly since: string;
+    readonly canChange: boolean;
+  }>();
+  const openOrder = (): void =>
+    void navigate({
+      pathname: `${ORDER_PATH}/new`,
+      search: `?${FROM_QUOTATION_PARAM}=${encodeURIComponent(id)}`,
+    });
+  const startOrder = async (): Promise<void> => {
+    try {
+      const { data } = await api.request<{
+        data: {
+          expired: { since: string } | null;
+          canChangeValidTill: boolean;
+        };
+      }>({ path: `sales/quotations/${encodeURIComponent(id)}/orderable` });
+      if (data.expired) {
+        setExpired({
+          since: data.expired.since,
+          canChange: data.canChangeValidTill,
+        });
+        return;
+      }
+    } catch {
+      // The order form asks the server again at "Xác nhận".
+    }
+    openOrder();
+  };
   const pageRef = useRef<RecordPageContextValue>(undefined);
   // A draft return opens again in the short return form, which saves its own way.
   const endImpact = useEndImpact(
@@ -855,11 +886,7 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
               key: 'order',
               label: t('sales.screens.quotation.makeOrder'),
               icon: ClipboardList,
-              onSelect: () =>
-                void navigate({
-                  pathname: `${ORDER_PATH}/new`,
-                  search: `?${FROM_QUOTATION_PARAM}=${encodeURIComponent(id)}`,
-                }),
+              onSelect: () => void startOrder(),
             });
           // "Gửi khách": an approved quotation, not lost, goes to the customer by email with its PDF (an expired one opens the
           // box too: it moves the last day there before sending).
@@ -976,6 +1003,19 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
           number={textOf(bundle.record.number)}
           onClose={() => setSending(false)}
           onDone={() => setSending(false)}
+        />
+      ) : null}
+      {expired && bundle ? (
+        <ExpiredOrderDialog
+          recordId={id}
+          number={textOf(bundle.record.number)}
+          since={expired.since}
+          canChange={expired.canChange}
+          onClose={() => setExpired(undefined)}
+          onDone={() => {
+            setExpired(undefined);
+            openOrder();
+          }}
         />
       ) : null}
       {losing && bundle ? (

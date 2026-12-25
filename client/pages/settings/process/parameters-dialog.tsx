@@ -23,6 +23,7 @@ import {
 } from './data.js';
 import type { DefinitionOutlet } from './design-outlet.js';
 import { draftOf, problemOf, type Draft } from './parameters-model.js';
+import { momentText } from '#lib/day-text';
 
 /**
  * Editing a type's parameters (process.md, "Tham số"): every value of the type in one form, the ones the diagram's step
@@ -290,10 +291,7 @@ function ParameterVersions({
                 className='text-xs text-muted-foreground'
                 dateTime={version.savedAt}
               >
-                {new Date(version.savedAt).toLocaleString(i18n.language, {
-                  dateStyle: 'medium',
-                  timeStyle: 'short',
-                })}
+                {momentText(version.savedAt)}
               </time>
             </span>
             <span className='text-xs break-words text-muted-foreground'>

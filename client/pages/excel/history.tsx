@@ -44,7 +44,7 @@ export function ExcelHistory({
   });
   const list = useListData<{ data: ExcelTask[]; meta: { total: number } }>(
     path,
-    { keepPreviousData: true },
+    { keepPreviousData: true, scopes: ['excel/tasks'] },
   );
   const rows = list.data?.data ?? [];
   // A running task is followed here as well, so its row turns finished without a reload.

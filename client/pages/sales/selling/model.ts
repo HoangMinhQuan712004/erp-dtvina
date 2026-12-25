@@ -1,3 +1,4 @@
+import { today } from '../../accounting/invoices/draft.js';
 import { textOf } from '../../catalogs/form-model.js';
 import { numberOf } from '../../purchasing/model.js';
 
@@ -21,13 +22,18 @@ export function quotationShown(source: object): QuotationShown {
     readonly status?: unknown;
     readonly isLost?: unknown;
     readonly isExpired?: unknown;
+    readonly validTill?: unknown;
   };
   const status = textOf(record.status ?? 'draft');
   if (status === 'cancelled') return 'cancelled';
   if (record.isLost === true && (status === 'approved' || status === 'active'))
     return 'lost';
+  // By the day too: the nightly job that sets the flag may not have run yet.
+  const last = textOf(record.validTill).slice(0, 10);
   if (status === 'approved')
-    return record.isExpired === true ? 'expired' : 'open';
+    return record.isExpired === true || (last !== '' && last < today())
+      ? 'expired'
+      : 'open';
   if (status === 'active') return 'partlyOrdered';
   if (status === 'completed') return 'ordered';
   return status as QuotationShown;

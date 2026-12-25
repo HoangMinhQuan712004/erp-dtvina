@@ -297,15 +297,17 @@ export function usePrintTemplates(
   target: Pick<PrintTarget, 'kind'> & { key: string },
   enabled: boolean,
   includeOff = false,
+  /** The one record being printed: the server leaves out what that record can not be printed on. */
+  record?: string,
 ) {
   const api = useApiClient();
   return useQuery({
-    queryKey: ['print-templates', target.kind, target.key, includeOff],
+    queryKey: ['print-templates', target.kind, target.key, includeOff, record],
     enabled,
     queryFn: async ({ signal }) =>
       (
         await api.request<{ data: PrintTemplate[] }>({
-          path: `print/templates?kind=${target.kind}&key=${encodeURIComponent(target.key)}${includeOff ? '' : '&offered=1'}`,
+          path: `print/templates?kind=${target.kind}&key=${encodeURIComponent(target.key)}${includeOff ? '' : '&offered=1'}${record ? `&record=${encodeURIComponent(record)}` : ''}`,
           signal,
         })
       ).data.filter((template) => includeOff || template.active),

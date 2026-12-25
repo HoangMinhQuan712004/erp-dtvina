@@ -12,6 +12,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '#components/ui/collapsible';
+import { useListData } from '#hooks/use-list-data';
 
 import { useSettingsData, useUserPermission } from '../hooks.js';
 import { SettingsError } from '../shared.js';
@@ -28,6 +29,7 @@ import {
   ChangeLines,
   DetailsLines,
   RowLines,
+  type RecordShape,
   SnapshotLines,
   type AuditRefs,
 } from './detail-values.js';
@@ -146,15 +148,26 @@ function ActorDetail({ event }: { readonly event: AuditEvent }): ReactElement {
 function EventBody({
   event,
   refs,
+  details,
 }: {
   readonly event: AuditEvent;
   readonly refs: AuditRefs;
+  /** What the server reads now for a row that stored no details (a delegation's cancellation). */
+  readonly details?: Readonly<Record<string, unknown>>;
 }): ReactElement {
   const labels = useAuditLabels();
   const { t } = labels;
   const location = useLocation();
   const modules = useSettingsData<{ data: AuditModule[] }>('audit/modules');
   const changes = event.changes;
+  // A record's change names its boxes as the record's own page does; a reader who may not open the type reads the keys.
+  const described = useListData<{ data: RecordShape }>(
+    `documents/${event.objectType ?? ''}`,
+    {
+      active: event.action.startsWith('record.') && Boolean(event.objectType),
+    },
+  );
+  const shape = described.data?.data;
   const place = labels.place(event, modules.data?.data ?? []);
   // Beside the trail the list is the page under the drawer; over another page (a unit's Nhật ký, `log/:eventId`)
   // "Cùng phiên" and "Cùng đối tượng" lead to the trail itself.
@@ -162,7 +175,7 @@ function EventBody({
     ? location.pathname.replace(/\/[^/]+\/?$/u, '')
     : '/settings/audit/events';
   // People do not read JSON (components.md): `details` as labelled lines, what only tracing needs under the fold.
-  const detailEntries = Object.entries(changes?.details ?? {});
+  const detailEntries = Object.entries(changes?.details ?? details ?? {});
   const readableDetails = detailEntries.filter(
     ([key]) => !TECHNICAL_DETAIL_KEYS.has(key),
   );
@@ -234,12 +247,24 @@ function EventBody({
       ) : null}
       {changes?.fields && Object.keys(changes.fields).length ? (
         <Section title={t('audit.detail.changes')}>
-          <ChangeLines fields={changes.fields} event={event} refs={refs} />
+          <ChangeLines
+            fields={changes.fields}
+            event={event}
+            refs={refs}
+            shape={shape}
+          />
         </Section>
       ) : null}
       {Object.entries(changes?.rows ?? {}).map(([relation, change]) => (
-        <Section key={relation} title={labelOf(labels.known, relation)}>
+        <Section
+          key={relation}
+          title={labels.known(
+            shape?.lines.find((line) => line.key === relation)?.title ?? '',
+            labelOf(labels.known, relation),
+          )}
+        >
           <RowLines
+            shape={shape}
             relation={relation}
             change={change}
             event={event}
@@ -250,6 +275,7 @@ function EventBody({
       {changes?.snapshot ? (
         <Section title={t('audit.detail.snapshot')}>
           <SnapshotLines
+            shape={shape}
             snapshot={changes.snapshot}
             event={event}
             refs={refs}
@@ -371,12 +397,16 @@ export function AuditEventView({
 }): ReactElement {
   const request = useSettingsData<{
     data: AuditEvent;
-    meta?: { refs?: AuditRefs };
+    meta?: { refs?: AuditRefs; details?: Record<string, unknown> };
   }>(`audit/events/${encodeURIComponent(eventId)}`);
   return request.error ? (
     <SettingsError error={request.error} retry={request.reload} />
   ) : request.data ? (
-    <EventBody event={request.data.data} refs={request.data.meta?.refs ?? {}} />
+    <EventBody
+      event={request.data.data}
+      refs={request.data.meta?.refs ?? {}}
+      details={request.data.meta?.details}
+    />
   ) : (
     <Loading />
   );

@@ -30,6 +30,7 @@ import { cn } from 'cn';
 import { dueWords, rowTime, plainClick } from './row-format.js';
 import { rowIdentity } from './kind-identity.js';
 import { excelTaskOf, type InboxRow } from './rows.js';
+import { momentText } from '#lib/day-text';
 
 /** The square icon of a row, with the sender's initials at its corner when a person sent it. */
 export function RowTile({
@@ -281,7 +282,7 @@ function ListRow({
     <time
       className='text-xs whitespace-nowrap text-muted-foreground tabular-nums max-md:self-start'
       dateTime={row.at}
-      title={new Date(row.at).toLocaleString(language)}
+      title={momentText(row.at)}
     >
       {rowTime(row.at, now, language, t, true)}
     </time>

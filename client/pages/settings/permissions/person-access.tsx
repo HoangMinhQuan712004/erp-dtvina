@@ -23,6 +23,7 @@ import {
   effectiveSources,
   type Effective,
 } from '../user-admin/effective-access.js';
+import { momentText } from '#lib/day-text';
 
 type CheckReason =
   | { kind: 'unrestricted' }
@@ -410,7 +411,7 @@ export function DocumentCheckForm({
 }
 
 export function SignIns({ userId }: { readonly userId: string }): ReactElement {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const request = useSettingsData<{
     data: {
       id: string;
@@ -423,10 +424,7 @@ export function SignIns({ userId }: { readonly userId: string }): ReactElement {
   }>(
     `audit/events${queryOf({ action: 'auth.signIn', objectId: userId, pageSize: 5 })}`,
   );
-  const format = new Intl.DateTimeFormat(i18n.language, {
-    dateStyle: 'short',
-    timeStyle: 'short',
-  });
+  const format = { format: momentText };
   return (
     <Section title={t('permissionAdmin.users.sheet.signIns')}>
       {request.error ? (

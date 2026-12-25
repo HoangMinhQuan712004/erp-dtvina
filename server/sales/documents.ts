@@ -3,6 +3,9 @@ import {
   PAYMENT_SCHEDULE_FIELDS,
   SALES_TAX_FIELDS,
 } from '../accounting/invoice-fields.js';
+import type { DatabaseConnection } from '@nocobase/db';
+import type { DocumentFilterCondition } from '../documents/service.js';
+import { dateText, today } from './shared.js';
 import {
   defineDocumentType,
   type DocumentFieldDefinition,
@@ -261,7 +264,56 @@ const tailLines = (ns: 'quotation' | 'salesOrder'): DocumentTypeDefinition['line
   },
 ];
 
+/**
+ * A last day from today on (or none) brings an expired quotation back to "Mở" (quotation.py `set_expired_status`), in the
+ * transaction that moved the day. A lost quotation stays lost: that is its own flag.
+ */
+export async function reviveQuotation(
+  tx: DatabaseConnection,
+  id: string,
+): Promise<void> {
+  const row = await tx.query
+    .selectFrom('quotations')
+    .select(['isExpired', 'validTill'])
+    .where('id', '=', id)
+    .executeTakeFirst<{ isExpired: unknown; validTill: unknown }>();
+  if (!row?.isExpired) return;
+  const last = dateText(row.validTill);
+  if (last && last < today()) return;
+  await tx.query
+    .updateTable('quotations')
+    .set({ isExpired: false })
+    .where('id', '=', id)
+    .execute();
+}
+
+/**
+ * The quotation's tabs: `lapsed` is lost or past its last day (the nightly job that sets `isExpired` may not have run
+ * yet), `current` is a quotation still within it.
+ */
+function quotationValidity(
+  value: string,
+): readonly (readonly DocumentFilterCondition[])[] {
+  const day = today();
+  const kept = { field: 'status', op: 'ne', value: 'cancelled' } as const;
+  if (value === 'lapsed')
+    return [
+      [kept, { field: 'isLost', op: 'eq', value: true }],
+      [kept, { field: 'isExpired', op: 'eq', value: true }],
+      [
+        { field: 'status', op: 'eq', value: 'approved' },
+        { field: 'validTill', op: 'lt', value: day },
+      ],
+    ];
+  return [
+    [{ field: 'status', op: 'ne', value: 'approved' }],
+    [{ field: 'validTill', op: 'gte', value: day }],
+    [{ field: 'validTill', op: 'empty' }],
+  ];
+}
+
 const quotation = (): DocumentTypeDefinition => ({
+  virtualFilters: { validity: quotationValidity },
   key: QUOTATION,
   collection: 'quotations',
   kind: 'document',
@@ -303,6 +355,9 @@ const quotation = (): DocumentTypeDefinition => ({
   ],
   // What the customer and the seller still settle after the quotation is approved (quotation.json `allow_on_submit`).
   afterApproval: {
+    onChange: async (tx, { id, changed }) => {
+      if (changed.includes('validTill')) await reviveQuotation(tx, id);
+    },
     fields: [
       'validTill',
       'tcName',

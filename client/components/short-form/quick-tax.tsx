@@ -1,0 +1,204 @@
+import { useApiClient } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
+
+import { Button } from '#components/ui/button';
+import type { CatalogRefs, DescribedField } from '#components/document-list';
+
+import { useRecordReader } from '../../pages/purchasing/shared-hooks.js';
+import { DocControl } from '../../pages/accounting/payments/doc-control.js';
+import {
+  isBlankLine,
+  type LineDraft,
+} from '../../pages/catalogs/form-model.js';
+import { lineTaxName, shortTaxName } from './tax-names.js';
+
+type Detail = { readonly itemRow: unknown; readonly rate: unknown };
+
+/** The tax each line carries itself, by line key; blank lines do not count. */
+const levels = (items: readonly LineDraft[]) =>
+  items
+    .filter((row) => !isBlankLine(row))
+    .map((row) => [row.key, row.values.itemTaxTemplate ?? ''] as const);
+
+/** The one level every line carries, or '' when they differ or none has its own. */
+function commonOf(found: readonly (readonly [string, string])[]): string {
+  const first = found[0]?.[1] ?? '';
+  return found.every(([, level]) => level === first) ? first : '';
+}
+
+/**
+ * The "Thuế GTGT" box of a short form's totals: a quick way to set the whole document, never a second tax (#191). It
+ * offers the levels of the lines' own "Thuế" column; picking one writes it on every line, clearing it takes every
+ * line's tax away with the document's template. Its words are read from the lines.
+ */
+export function QuickTax({
+  field,
+  docType,
+  id,
+  head,
+  refs,
+  invalid,
+  items,
+  details,
+  onItems,
+  onClear,
+}: {
+  /** The line's own tax field (`itemTaxTemplate`): the box lists exactly what the column lists. */
+  readonly field: DescribedField;
+  readonly docType: string;
+  readonly id: string;
+  readonly head: Readonly<Record<string, string>>;
+  readonly refs?: CatalogRefs;
+  readonly invalid?: boolean;
+  readonly items: readonly LineDraft[];
+  readonly details: readonly Detail[];
+  readonly onItems: (items: LineDraft[]) => void;
+  /** Every line's level emptied; the form also drops the document's template and its tax rows. */
+  readonly onClear: (items: LineDraft[]) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const record = useRecordReader();
+  const api = useApiClient();
+  const found = levels(items);
+  const common = commonOf(found);
+  const [changed, setChanged] = useState<{
+    readonly before: ReadonlyMap<string, string>;
+    readonly to: string;
+    readonly name: string;
+    readonly count: number;
+  }>();
+  const whole = (name: string): string => {
+    const rate = shortTaxName(name);
+    return /^\d+([.,]\d+)?\s?%$/u.test(rate)
+      ? t('shortForms.frame.taxWhole', { rate })
+      : rate;
+  };
+  const byLine = t('shortForms.frame.taxByLine');
+  const mixed = new Set(found.map(([, level]) => level).filter(Boolean)).size > 1;
+  const words = mixed
+    ? byLine
+    : lineTaxName(details, found.length, {
+        rate: (rate) => t('shortForms.frame.taxWhole', { rate }),
+        byLine,
+      });
+  const write = (level: (key: string) => string): LineDraft[] =>
+    items.map((row) =>
+      isBlankLine(row)
+        ? row
+        : {
+            ...row,
+            values: { ...row.values, itemTaxTemplate: level(row.key) },
+          },
+    );
+  const pick = (next: string): void => {
+    setChanged(undefined);
+    if (!next) {
+      onClear(write(() => ''));
+      return;
+    }
+    const differ = words === byLine;
+    const count = found.filter(([, level]) => level !== next).length;
+    const before = new Map(found);
+    onItems(write(() => next));
+    if (!differ || !count) return;
+    // The name of what was picked, from the list the box itself offers.
+    void api
+      .request<{ data: { id: string; name: string }[] }>({
+        path: `documents/${docType}/options/items.itemTaxTemplate`,
+      })
+      .then(({ data }) =>
+        setChanged({
+          before,
+          to: next,
+          name: shortTaxName(data.find((one) => one.id === next)?.name ?? ''),
+          count,
+        }),
+      )
+      .catch(() => undefined);
+  };
+
+  // A line added later takes the level the others share, unless its item names its own. Only a line that joins a
+  // document already on screen: opening a stored one writes nothing.
+  const seen = useRef<ReadonlySet<string> | undefined>(undefined);
+  const keys = found.map(([key]) => key).join(' ');
+  const latest = useRef({ items, found, onItems });
+  useEffect(() => {
+    latest.current = { items, found, onItems };
+  });
+  useEffect(() => {
+    const now = latest.current.found;
+    const before = seen.current;
+    seen.current = new Set(now.map(([key]) => key));
+    if (!before?.size) return;
+    const added = now.filter(([key, level]) => !before.has(key) && !level);
+    if (added.length !== 1 || now.length !== before.size + 1) return;
+    const [key] = added[0];
+    const shared = commonOf(now.filter(([other]) => other !== key));
+    if (!shared) return;
+    const item = latest.current.items.find((row) => row.key === key);
+    void record('item', item?.values.itemCode ?? '').then((row) => {
+      const own = (row?.lines as { taxes?: unknown[] } | undefined)?.taxes;
+      if (own?.length) return;
+      latest.current.onItems(
+        latest.current.items.map((line) =>
+          line.key === key && !line.values.itemTaxTemplate
+            ? {
+                ...line,
+                values: { ...line.values, itemTaxTemplate: shared },
+              }
+            : line,
+        ),
+      );
+    });
+  }, [keys, record]);
+
+  // The note goes as soon as a line is changed by hand: its "Hoàn tác" would take that change back too.
+  const shown = changed && common === changed.to ? changed : undefined;
+  return (
+    <div data-slot='tax-box' className='relative grid w-full min-w-0 gap-0.5'>
+      <DocControl
+        docType={docType}
+        field={field}
+        line='items'
+        id={id}
+        // The phone's choosing sheet is headed by this: the tax, not the field "Mẫu thuế và phí".
+        label={t('shortForms.frame.taxName')}
+        value={common}
+        onChange={pick}
+        head={head}
+        refs={refs}
+        invalid={invalid}
+        placeholder={words ?? t('shortForms.frame.noTax')}
+        nameAs={whole}
+        clamp={1}
+        className='w-full min-w-0'
+      />
+      {shown ? (
+        <span
+          data-slot='tax-changed'
+          role='status'
+          // Out of the flow, so the box and the tax figure stay where they are (the totals leave room below on a phone).
+          className='flex items-center gap-2 text-13 leading-4 font-normal whitespace-nowrap text-muted-foreground absolute top-full left-0'
+        >
+          {t('shortForms.frame.taxChanged', {
+            count: shown.count,
+            name: shown.name,
+          })}
+          <Button
+            type='button'
+            variant='link'
+            size='sm'
+            className='h-auto p-0 text-13 text-primary pointer-coarse:min-h-11'
+            onClick={() => {
+              onItems(write((key) => shown.before.get(key) ?? ''));
+              setChanged(undefined);
+            }}
+          >
+            {t('shortForms.frame.taxUndo')}
+          </Button>
+        </span>
+      ) : null}
+    </div>
+  );
+}

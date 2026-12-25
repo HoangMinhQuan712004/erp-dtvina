@@ -376,6 +376,16 @@ export const selling = {
       dateOn: 'Quotation date',
       validTill: 'Valid till',
       makeOrder: 'Create sales order',
+      expiredOrder: {
+        title: '{{number}} has expired',
+        text: 'Expired on {{date}}. Move the last day to create the order.',
+        ask: 'Expired on {{date}}. Ask someone who may edit this quotation to move the last day, then create the order.',
+        newDate: 'New last day',
+        early: 'The new last day is today or later.',
+        confirm: 'Move and create order',
+        close: 'Close',
+        failed: 'The date was not changed',
+      },
       ordered: 'Ordered',
       orderedColumn: 'Ordered',
       status: {

@@ -27,6 +27,7 @@ import { ApiClientError } from '@nocobase/app-client';
 import { RecordLink } from './inbox-link.js';
 import { relativeTime } from './model.js';
 import type { InboxRow } from './rows.js';
+import { momentText } from '#lib/day-text';
 
 /** How many comments the pane reads: the one the notice names is in the newest of them or it is gone or older. */
 const COMMENT_WINDOW = 50;
@@ -89,7 +90,7 @@ function CommentView({
         </span>
         <time
           dateTime={comment.createdAt}
-          title={new Date(comment.createdAt).toLocaleString(i18n.language)}
+          title={momentText(comment.createdAt)}
           className='shrink-0 text-xs text-muted-foreground'
         >
           {relativeTime(comment.createdAt, i18n.language)}
@@ -193,7 +194,7 @@ export function MentionBody({
   readonly head?: ((openLabel: string) => ReactNode) | undefined;
 }): ReactElement {
   const flat = head !== undefined;
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const origin = useOriginState(t('inboxPage.title'));
   const target = row.href ? parseMention(row.href) : null;
   const type = target?.type ?? '';
@@ -368,7 +369,7 @@ export function MentionBody({
             </dt>
             <dd>
               <time dateTime={row.at}>
-                {new Date(row.at).toLocaleString(i18n.language)}
+                {momentText(row.at)}
               </time>
             </dd>
           </dl>

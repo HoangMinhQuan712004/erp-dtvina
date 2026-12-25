@@ -1108,10 +1108,12 @@ function InboxContent({
         selectionBar
       ) : (
         <>
-          <div className='flex items-center gap-1'>
+          {/* The four tabs are read whole: where the list column is too narrow for them and the tools, the tools take
+              the next line (#187). */}
+          <div className='flex flex-wrap items-center gap-1'>
             <Tabs
               value={tab}
-              className='min-w-0 flex-1'
+              className='min-w-fit flex-1'
               onValueChange={(value) => setFilter({ tab: value as InboxTab })}
             >
               <TabsList
@@ -1142,97 +1144,99 @@ function InboxContent({
                 })}
               </TabsList>
             </Tabs>
-            {data.refreshing && data.loaded ? (
-              <Spinner
-                className='size-4 text-muted-foreground'
-                aria-label={t('inboxPage.loading')}
-              />
-            ) : null}
-            {/* Mockup dv-q8: the search and the type filter are two buttons; the box opens when asked for. */}
-            <Button
-              variant='ghost'
-              size='icon'
-              className='size-8 shrink-0 text-muted-foreground pointer-coarse:size-10'
-              aria-label={t('inboxPage.search.open')}
-              title={t('inboxPage.search.open')}
-              aria-expanded={finding || Boolean(settled)}
-              onClick={() => {
-                setFinding((value) => !value);
-                if (settled) {
-                  setSettled('');
-                  setSearchReset((value) => value + 1);
-                }
-                requestAnimationFrame(() => searchRef.current?.focus());
-              }}
-            >
-              <SearchIcon />
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    variant='ghost'
-                    size='icon'
-                    data-testid='inbox-chips'
-                    className={cn(
-                      'size-8 shrink-0 text-muted-foreground pointer-coarse:size-10',
-                      (kind !== null || overdue) && 'bg-accent text-primary',
-                    )}
-                    aria-label={t('inboxPage.chips.label')}
-                    title={t('inboxPage.chips.label')}
-                  />
-                }
+            <div className='ml-auto flex items-center gap-1'>
+              {data.refreshing && data.loaded ? (
+                <Spinner
+                  className='size-4 text-muted-foreground'
+                  aria-label={t('inboxPage.loading')}
+                />
+              ) : null}
+              {/* Mockup dv-q8: the search and the type filter are two buttons; the box opens when asked for. */}
+              <Button
+                variant='ghost'
+                size='icon'
+                className='size-8 shrink-0 text-muted-foreground pointer-coarse:size-10'
+                aria-label={t('inboxPage.search.open')}
+                title={t('inboxPage.search.open')}
+                aria-expanded={finding || Boolean(settled)}
+                onClick={() => {
+                  setFinding((value) => !value);
+                  if (settled) {
+                    setSettled('');
+                    setSearchReset((value) => value + 1);
+                  }
+                  requestAnimationFrame(() => searchRef.current?.focus());
+                }}
               >
-                <ListFilterIcon />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align='end' className='w-auto min-w-52'>
-                {INBOX_KINDS.filter(
-                  (value) =>
-                    (value !== 'sent' || tab === 'done') &&
-                    (value !== 'accounting' || !noAccounting),
-                ).map((value) => (
+                <SearchIcon />
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      variant='ghost'
+                      size='icon'
+                      data-testid='inbox-chips'
+                      className={cn(
+                        'size-8 shrink-0 text-muted-foreground pointer-coarse:size-10',
+                        (kind !== null || overdue) && 'bg-accent text-primary',
+                      )}
+                      aria-label={t('inboxPage.chips.label')}
+                      title={t('inboxPage.chips.label')}
+                    />
+                  }
+                >
+                  <ListFilterIcon />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align='end' className='w-auto min-w-52'>
+                  {INBOX_KINDS.filter(
+                    (value) =>
+                      (value !== 'sent' || tab === 'done') &&
+                      (value !== 'accounting' || !noAccounting),
+                  ).map((value) => (
+                    <DropdownMenuCheckboxItem
+                      key={value}
+                      data-chip={value}
+                      className='pointer-coarse:min-h-11'
+                      checked={kind === value}
+                      onCheckedChange={(on) =>
+                        setFilter({ kind: on ? value : null })
+                      }
+                    >
+                      <span className='flex-1'>
+                        {t(`inboxPage.kinds.${value}`)}
+                      </span>
+                      <span className='tabular-nums text-muted-foreground'>
+                        {counted.byKind[value] || ''}
+                      </span>
+                    </DropdownMenuCheckboxItem>
+                  ))}
                   <DropdownMenuCheckboxItem
-                    key={value}
-                    data-chip={value}
+                    data-chip='overdue'
                     className='pointer-coarse:min-h-11'
-                    checked={kind === value}
-                    onCheckedChange={(on) =>
-                      setFilter({ kind: on ? value : null })
-                    }
+                    checked={overdue}
+                    onCheckedChange={(on) => setFilter({ overdue: on })}
                   >
-                    <span className='flex-1'>
-                      {t(`inboxPage.kinds.${value}`)}
-                    </span>
+                    <span className='flex-1'>{t('inboxPage.chips.overdue')}</span>
                     <span className='tabular-nums text-muted-foreground'>
-                      {counted.byKind[value] || ''}
+                      {counted.overdue || ''}
                     </span>
                   </DropdownMenuCheckboxItem>
-                ))}
-                <DropdownMenuCheckboxItem
-                  data-chip='overdue'
-                  className='pointer-coarse:min-h-11'
-                  checked={overdue}
-                  onCheckedChange={(on) => setFilter({ overdue: on })}
-                >
-                  <span className='flex-1'>{t('inboxPage.chips.overdue')}</span>
-                  <span className='tabular-nums text-muted-foreground'>
-                    {counted.overdue || ''}
-                  </span>
-                </DropdownMenuCheckboxItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <Button
-              variant='ghost'
-              size='icon'
-              className='size-8 shrink-0 text-muted-foreground pointer-coarse:size-10'
-              disabled={actions.pending || unreadShown.length === 0}
-              aria-label={t('inboxPage.readAll')}
-              title={t('inboxPage.readAll')}
-              onClick={() => void readAll()}
-            >
-              <CheckCheckIcon />
-            </Button>
-            {moreMenu}
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <Button
+                variant='ghost'
+                size='icon'
+                className='size-8 shrink-0 text-muted-foreground pointer-coarse:size-10'
+                disabled={actions.pending || unreadShown.length === 0}
+                aria-label={t('inboxPage.readAll')}
+                title={t('inboxPage.readAll')}
+                onClick={() => void readAll()}
+              >
+                <CheckCheckIcon />
+              </Button>
+              {moreMenu}
+            </div>
           </div>
           {finding || settled ? (
             <div className='flex'>
