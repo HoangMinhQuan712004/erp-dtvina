@@ -272,9 +272,12 @@ export function summaryOf(
     }
     case 'errors': {
       if (!data) return undefined;
-      // The sentence above counts the live counter; the samples lag by up to one slot. The row never says less than it.
+      // The number of the failing routes listed behind the row; the samples only draw the chart.
       return {
-        main: { unit, value: Math.max(total(points), param('count') ?? 0) },
+        main: {
+          unit,
+          value: check ? (param('day') ?? 0) : total(points),
+        },
       };
     }
     default:

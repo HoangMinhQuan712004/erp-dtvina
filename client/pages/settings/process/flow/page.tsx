@@ -18,6 +18,7 @@ import {
   type FlowIssue,
   type Place,
   type StepNode,
+  nameSteps,
 } from '@erp2/approval-graph';
 import {
   AlertCircle,
@@ -180,7 +181,22 @@ function Editor({
   const readOnly = !canEdit;
   const api = useFlowApi(type);
   const history = useHistory(loaded.graph);
-  const { graph } = history;
+  // An unnamed step carries the name of its approver everywhere the editor draws it, as the server will store it.
+  const graph = useMemo(
+    () => nameSteps(history.graph, env.sentenceNames),
+    [history.graph, env.sentenceNames],
+  );
+  const stored = useMemo(
+    () => nameSteps(loaded.graph, env.sentenceNames),
+    [loaded.graph, env.sentenceNames],
+  );
+  // What the server refused at the last save, until the diagram changes.
+  const [refusal, setRefusal] = useState<{
+    readonly of: FlowGraph;
+    readonly node?: string;
+    readonly field?: string;
+    readonly why: string;
+  } | null>(null);
   const { learnRefs } = env;
   useEffect(() => learnRefs(loaded.refs), [learnRefs, loaded.refs]);
   const holders = useRoleHolders(type).data?.data;
@@ -277,12 +293,26 @@ function Editor({
     holders,
   );
   const positions = useMemo(() => stepNumbers(graph), [graph]);
-  const changed = useMemo(
-    () => changedSet(loaded.graph, graph),
-    [loaded.graph, graph],
-  );
+  const changed = useMemo(() => changedSet(stored, graph), [stored, graph]);
   const dirty = changed.size > 0 || active !== loaded.active;
   const errors = hasErrors(issues) || !canSave(issues);
+  const refused = refusal?.of === history.graph ? refusal : null;
+  // The refused step is marked on the diagram like any other error of the checker.
+  const marked = useMemo(
+    (): FlowIssue[] =>
+      refused?.node
+        ? [
+            ...issues,
+            {
+              code: 'refused' as FlowIssue['code'],
+              level: 'error',
+              node: refused.node,
+              message: refused.why,
+            },
+          ]
+        : [...issues],
+    [issues, refused],
+  );
 
   // The AI of the page (5b): who sees which door, what the chat panel is told, and what the tool cards may do here.
   const door = useFlowAiDoor(canEdit);
@@ -354,6 +384,10 @@ function Editor({
     graph.nodes.find((node) => node.id === id);
   const panelId = selected?.includes(':') ? selected.split(':')[0] : selected;
   const panelNode = stepNode(panelId);
+  const refusedStep = graph.nodes.find(
+    (node): node is StepNode =>
+      node.kind === 'step' && node.id === refused?.node,
+  );
   const panelOpen = mode === 'try' || Boolean(panelNode);
 
   const select = useCallback((id: string | null) => {
@@ -427,11 +461,40 @@ function Editor({
         error.reason === 'FLOW_INVALID'
       ) {
         const body = (error.payload ?? {}) as {
-          error?: { metadata?: { node?: string; code?: string } };
+          error?: {
+            metadata?: { node?: string; issues?: FlowIssue[] };
+            fieldViolations?: { field?: string }[];
+          };
         };
-        const node = body.error?.metadata?.node;
-        if (node) select(node);
-        setProblem(t('luongDuyet.invalid'));
+        const at = /^definition\.nodes\.(\d+)\.(\w+)/u.exec(
+          body.error?.fieldViolations?.[0]?.field ?? '',
+        );
+        const node =
+          body.error?.metadata?.node ??
+          (at ? graph.nodes[Number(at[1])]?.id : undefined);
+        const issue = body.error?.metadata?.issues?.[0];
+        const field = at?.[2];
+        if (node) {
+          select(node);
+          if (field)
+            setTab(
+              /After|^onOverdue|^return|^resubmit/u.test(field)
+                ? 'reject'
+                : 'who',
+            );
+        }
+        setRefusal({
+          of: history.graph,
+          ...(node ? { node } : {}),
+          ...(field ? { field } : {}),
+          why: issue
+            ? issueText(issue)
+            : field
+              ? t(`luongDuyet.serverRefused.${field}`, {
+                  defaultValue: t('luongDuyet.serverRefused.other'),
+                })
+              : t('luongDuyet.invalid'),
+        });
       } else setProblem(t('luongDuyet.failed'));
     } finally {
       setSaving(false);
@@ -532,7 +595,10 @@ function Editor({
         graph={graph}
         id={panelNode.id}
         {...(selected.includes(':') ? { branch: selected } : {})}
-        issues={issues}
+        issues={marked}
+        {...(refused?.field && refused.node === panelNode.id
+          ? { refused: { field: refused.field, why: refused.why } }
+          : {})}
         env={panelEnv}
         tab={tab}
         onTab={setTab}
@@ -697,7 +763,7 @@ function Editor({
               {phone ? (
                 <PhoneList
                   graph={graph}
-                  issues={issues}
+                  issues={marked}
                   describe={describe}
                   issueText={issueText}
                   positions={positions}
@@ -709,7 +775,7 @@ function Editor({
               ) : (
                 <Canvas
                   graph={graph}
-                  issues={issues}
+                  issues={marked}
                   describe={describe}
                   issueText={issueText}
                   positions={positions}
@@ -847,6 +913,19 @@ function Editor({
           <span className='min-w-0 flex-1 text-14' aria-live='polite'>
             {problem ? (
               problem
+            ) : refused ? (
+              <span className='text-destructive'>
+                {refusedStep
+                  ? t('luongDuyet.serverRefused.at', {
+                      step:
+                        refusedStep.title ||
+                        t('luongDuyet.step.untitled', {
+                          n: positions.get(refusedStep.id) ?? '',
+                        }),
+                      why: refused.why,
+                    })
+                  : refused.why}
+              </span>
             ) : !dirty ? (
               <span className='text-muted-foreground'>
                 {t('luongDuyet.bar.clean', { n: stepCount(graph) })}
@@ -860,7 +939,11 @@ function Editor({
                 </strong>{' '}
                 {errors ? (
                   <span className='text-destructive'>
-                    {t('luongDuyet.bar.errors', { n: errorCount })}
+                    {t('luongDuyet.bar.errors', { n: errorCount })}{' '}
+                    {issueText(
+                      issues.find((issue) => issue.level === 'error') ??
+                        issues[0],
+                    )}
                   </span>
                 ) : (
                   <span className='text-muted-foreground'>

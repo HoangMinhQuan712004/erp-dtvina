@@ -224,6 +224,7 @@ const enUS = {
       KEY_NOT_VISIBLE: 'A record with this key exists outside what you can see',
       NOT_UPDATABLE: 'You may not update this record',
       NOT_EDITABLE: 'The document is no longer a draft or returned ({{value}})',
+      TURNED_OFF: 'This record is turned off and cannot be edited',
       CREATE_DENIED: 'You may not add records of this type',
       REQUIRED: '{{column}} is required',
       INVALID: '{{column}}: "{{value}}" is not valid',

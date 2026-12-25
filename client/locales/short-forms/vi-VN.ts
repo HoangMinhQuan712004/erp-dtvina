@@ -745,7 +745,7 @@ export const messages = {
     vehicle: 'Biển số xe',
     driver: 'Tài xế',
     lrNo: 'Số vận đơn',
-    printMoney: 'In có tiền',
+    printMoney: 'In giá vốn',
     yes: 'Có',
     no: 'Không',
     ordered: 'Đã đặt',

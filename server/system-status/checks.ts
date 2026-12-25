@@ -229,8 +229,9 @@ export interface ErrorFacts {
 
 export function errorsFinding({ recent, day }: ErrorFacts): Finding {
   if (recent >= ERRORS_DOWN_COUNT)
-    return { level: 'down', code: 'many', params: { count: recent } };
-  if (day > 0) return { level: 'warn', code: 'some', params: { count: day } };
+    return { level: 'down', code: 'many', params: { count: recent, day } };
+  if (day > 0)
+    return { level: 'warn', code: 'some', params: { count: day, day } };
   return { level: 'ok', code: 'ok' };
 }
 

@@ -90,6 +90,7 @@ const me = {
       initialBy: '由 {{name}} 于 {{date}} 设置，你尚未修改。',
       initial: '由管理员于 {{date}} 设置，你尚未修改。',
       changed: '{{ago}}修改',
+      changedJustNow: '刚刚更改',
     },
     method: {
       title: '登录方式',

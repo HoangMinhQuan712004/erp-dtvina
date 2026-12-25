@@ -4,7 +4,7 @@ export const messages = {
   poNoHint: '有则填写',
   addressHint: '按客户地址',
   remarksHint: '填写备注',
-  printWithoutAmount: '打印不含金额',
+  printWithoutAmount: '打印成本',
   discountOnly: '仅降价',
   refundOriginalPaid: '此发票已无欠款',
   refundOriginalShort: '仅欠 {{owed}}，少于退货金额',

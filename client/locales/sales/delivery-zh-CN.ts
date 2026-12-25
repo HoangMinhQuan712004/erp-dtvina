@@ -23,7 +23,7 @@ export const delivery = {
         lrNo: '运单号',
         lrDate: '运单日期',
         vehicleNo: '车牌号',
-        printWithoutAmount: '打印不显示金额',
+        printWithoutAmount: '打印不含成本',
         isReturn: '退货单',
         returnAgainst: '退货来源',
         returnReason: '退货原因',
@@ -244,7 +244,7 @@ export const deliveryShort = {
   vehicleHint: '输入车牌号',
   receiverHint: '客户方人员',
   remarksHint: '给送货人的嘱咐',
-  printHint: '开启后打印单不含单价和金额。',
+  printHint: '开启后打印单显示成本单价和金额。',
   scan: {
     notInOrder: '销售订单中没有 {{name}}。未添加。',
     otherLot: '{{name}}：各行已指定其他批次。未添加。',

@@ -216,6 +216,7 @@ const zhCN: AppServerResource = {
       KEY_NOT_VISIBLE: '此主键已存在于您无权查看的记录',
       NOT_UPDATABLE: '您无权修改此记录',
       NOT_EDITABLE: '单据已不是草稿或已退回状态（{{value}}）',
+      TURNED_OFF: '该记录已停用，无法修改',
       CREATE_DENIED: '您无权新增此类记录',
       REQUIRED: '缺少{{column}}',
       INVALID: '{{column}}：“{{value}}”无效',

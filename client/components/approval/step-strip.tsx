@@ -38,8 +38,8 @@ export function StepStrip({
           <span className='flex flex-wrap items-baseline justify-between gap-x-2 text-[0.8125rem] leading-4 max-sm:order-last max-sm:ml-auto max-sm:shrink-0'>
             <span
               className={cn(
-                // `truncate` clips at the line box: 16px cut the tails of "y" and "g" on a phone.
-                'truncate leading-5 text-muted-foreground',
+                // Names and steps are read whole: they wrap, never end in "…" (#185, #187).
+                'min-w-0 break-words leading-5 text-muted-foreground',
                 // Where the work goes next has no word of its own: its label stands for it.
                 !cell.note && 'max-sm:hidden',
               )}
@@ -61,12 +61,12 @@ export function StepStrip({
           </span>
           <span className='flex min-w-0 items-center gap-2'>
             {cell.lead}
-            <span className='truncate text-15 font-semibold max-sm:whitespace-normal'>
+            <span className='min-w-0 text-15 font-semibold break-words'>
               {cell.name}
             </span>
           </span>
           {cell.note ? (
-            <span className='truncate text-[0.8125rem] leading-5 text-muted-foreground max-sm:hidden'>
+            <span className='text-[0.8125rem] leading-5 break-words text-muted-foreground max-sm:hidden'>
               {cell.note}
             </span>
           ) : (

@@ -1,3 +1,5 @@
+import { join } from 'node:path';
+
 import { statfs } from 'node:fs/promises';
 
 import { jobsRedisInspectorToken } from '@erp2/app-plugin-jobs-redis/server';
@@ -132,6 +134,7 @@ export default class SystemStatusProvider extends ServiceProvider<Application> {
       process.env,
       (error) =>
         logger?.warn({ error: error.message }, 'system status error counter'),
+      join(process.cwd(), 'storage', 'system-status-errors.json'),
     );
     return this.counter;
   }

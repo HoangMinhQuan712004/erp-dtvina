@@ -743,7 +743,7 @@ export const messages = {
     vehicle: 'Vehicle plate',
     driver: 'Driver',
     lrNo: 'Waybill no.',
-    printMoney: 'Print amounts',
+    printMoney: 'Print cost',
     yes: 'Yes',
     no: 'No',
     ordered: 'Ordered',

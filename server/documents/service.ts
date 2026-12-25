@@ -4392,6 +4392,7 @@ export class DocumentService {
           action: 'record.create',
           objectType: type.key,
           objectId: id,
+          objectLabel: issued.number ?? undefined,
           changes: {
             fields: diffFields(undefined, values),
             ...(sources.length || origin

@@ -86,6 +86,7 @@ export const print = {
     discount: '折扣',
   },
   dialog: {
+    withCost: '含成本',
     titleFor: '打印 {{name}}',
     description: '选择模板，预览后打印或下载。',
     template: '打印模板',

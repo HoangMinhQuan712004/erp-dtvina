@@ -1131,10 +1131,17 @@ function DocumentRow({
       status={!solid && isDocumentStatus(status) ? status : undefined}
       onSelect={onSelect}
     >
-      {/* The name alone, never the number or code glued in front of it (owner, 2026-11-25); the number only names a
-          record that has no name. */}
-      <span className='min-w-0 flex-1 truncate'>
-        <SearchHighlight text={label || number || ''} query={query} />
+      {/* The number (a catalog entry's code), then the name, as two words of their own, never one glued string: two
+          orders of one party are told apart only by the number (#176). On a phone the number is the line above. */}
+      <span className='flex min-w-0 flex-1 flex-col sm:flex-row sm:items-baseline sm:gap-2'>
+        {label && number && number !== label ? (
+          <span className='shrink-0 text-xs text-muted-foreground tabular-nums'>
+            <SearchHighlight text={number} query={query} />
+          </span>
+        ) : null}
+        <span className='min-w-0 truncate'>
+          <SearchHighlight text={label || number || ''} query={query} />
+        </span>
       </span>
       <span className='ml-auto flex shrink-0 items-center gap-2'>
         <span className='hidden max-w-40 truncate text-xs text-muted-foreground sm:inline'>

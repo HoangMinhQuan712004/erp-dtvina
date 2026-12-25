@@ -59,7 +59,13 @@ export function useDescribe(
           : step.resubmit === 'resume'
             ? t('luongDuyet.card.resume')
             : t('luongDuyet.card.restart');
-      return t('luongDuyet.card.reject', { target, resume: again }).trim();
+      // Only the branch that ends the document rejects it; every other one returns it (#179).
+      return t(
+        step.returnTo === 'end'
+          ? 'luongDuyet.card.rejectEnd'
+          : 'luongDuyet.card.reject',
+        { target, resume: again },
+      ).trim();
     },
     [t, titleOf],
   );

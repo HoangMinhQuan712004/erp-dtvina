@@ -299,8 +299,8 @@ export function SendStrip({
         preview.blocked && 'border-destructive/40 bg-destructive/5',
       )}
     >
-      {/* One row: the words are cut before the road breaks, and "Xem quy trình" ends that same row. */}
-      <ol className='flex min-w-0 flex-1 items-center gap-x-3'>
+      {/* Every name is read whole: a narrow strip takes a second row, it never cuts one (#185). */}
+      <ol className='flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2'>
         {nodes.map((node, index) => (
           <li key={node.key} className='flex min-w-0 items-center gap-3'>
             {index > 0 ? (
@@ -334,7 +334,7 @@ export function SendStrip({
             >
               <b
                 className={cn(
-                  'truncate text-sm',
+                  'text-sm break-words',
                   'tone' in node &&
                     node.tone === 'missing' &&
                     'text-destructive',
@@ -344,7 +344,7 @@ export function SendStrip({
               </b>
               <span
                 className={cn(
-                  'truncate text-[0.8125rem] text-muted-foreground',
+                  'text-[0.8125rem] break-words text-muted-foreground',
                   'tone' in node &&
                     node.tone === 'stand' &&
                     'text-tone-amber-foreground',

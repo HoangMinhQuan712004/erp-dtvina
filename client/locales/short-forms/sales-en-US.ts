@@ -4,7 +4,7 @@ export const messages = {
   poNoHint: 'Type if there is one',
   addressHint: "The customer's address",
   remarksHint: 'Type a note',
-  printWithoutAmount: 'Print without money',
+  printWithoutAmount: 'Print cost',
   discountOnly: 'Discount only',
   refundOriginalPaid: 'Nothing is owed on this invoice',
   refundOriginalShort: 'Only {{owed}} is owed, less than what is returned',

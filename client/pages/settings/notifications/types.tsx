@@ -51,7 +51,6 @@ import {
   ChannelCell,
   ChannelName,
   ChannelNotes,
-  ChannelStateBadge,
 } from './parts.js';
 import { useScenarioSwitches, type ScenarioSwitches } from './switches.js';
 
@@ -160,16 +159,16 @@ export default function NotificationTypesPage(): ReactElement {
         id: channel,
         header: () => {
           const global = channelOf(channel);
-          const off = global && (!global.enabled || !global.configured);
           return (
             <span
               className={cn(
                 'flex flex-nowrap items-center justify-center gap-x-1.5',
-                off && 'text-muted-foreground',
+                global &&
+                  (!global.enabled || !global.configured) &&
+                  'text-muted-foreground',
               )}
             >
               <ChannelName channel={channel} size={16} />
-              <ChannelStateBadge channel={global} />
             </span>
           );
         },
@@ -204,6 +203,7 @@ export default function NotificationTypesPage(): ReactElement {
               canUpdate={can.update}
               switches={switches}
               showLabel
+              noted
             />
           ))}
         </div>

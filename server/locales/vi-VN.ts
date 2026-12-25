@@ -219,6 +219,7 @@ const viVN: AppServerResource = {
         'Khoá này đã có ở bản ghi nằm ngoài phạm vi bạn xem được',
       NOT_UPDATABLE: 'Bạn không được sửa bản ghi này',
       NOT_EDITABLE: 'Chứng từ không còn ở Nháp hoặc Bị trả lại ({{value}})',
+      TURNED_OFF: 'Bản ghi này đã ngừng dùng, không sửa được',
       CREATE_DENIED: 'Bạn không được thêm bản ghi loại này',
       REQUIRED: 'Thiếu {{column}}',
       INVALID: '{{column}}: "{{value}}" không hợp lệ',

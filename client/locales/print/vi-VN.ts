@@ -86,6 +86,7 @@ export const print = {
     discount: 'Chiết khấu',
   },
   dialog: {
+    withCost: 'có giá vốn',
     titleFor: 'In {{name}}',
     description: 'Chọn mẫu, xem bản in rồi in hoặc tải về.',
     template: 'Mẫu in',

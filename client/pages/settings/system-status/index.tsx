@@ -457,7 +457,10 @@ function Row({
           <p className='min-w-0 flex-1 basis-64 text-[13px] text-pretty'>
             {cause ?? ''}
             {cause ? ' ' : ''}
-            {t(`systemStatus.v3.consequence.${key}`)}
+            {/* "This feature" means nothing without its name before it. */}
+            {key === 'errors' && !cause
+              ? null
+              : t(`systemStatus.v3.consequence.${key}`)}
           </p>
           {custom ? (
             <Button

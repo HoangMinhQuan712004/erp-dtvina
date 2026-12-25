@@ -276,7 +276,12 @@ export function returnBody(
       returnAgainst: source.id,
       postingDate: values.postingDate,
       setPostingTime: Boolean(timed),
-      ...(timed ? { postingTime: `${values.postingTime}:00` } : {}),
+      // The minute running now goes with its seconds, so the note stands after what that minute already holds.
+      ...(timed
+        ? {
+            postingTime: `${values.postingTime}:${values.postingTime === clockNow() ? new Date().toTimeString().slice(6, 8) : '00'}`,
+          }
+        : {}),
       returnDocumentNo: values.returnDocumentNo || null,
       collectedBy: values.collectedBy || null,
       ...(invoice

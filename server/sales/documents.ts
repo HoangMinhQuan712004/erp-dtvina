@@ -62,7 +62,7 @@ const fieldsOf = (ns: string) => {
     date: (name: string, options: Options = {}) =>
       field(name, { type: 'date', ...options }),
     at: (name: string) => field(name, { type: 'datetime', noCopy: true }),
-    flag: (name: string, options: Options = {}) =>
+    flag: (name: string, options: Options & { readonly default?: boolean } = {}) =>
       field(name, { type: 'boolean', default: false, ...options }),
     cat: (name: string, catalog: string) =>
       field(name, { type: 'catalog', catalog, filterable: true }),
@@ -496,7 +496,10 @@ const deliveryCost: DocumentFieldGroup = {
   lines: { items: ['incomingRate'] },
 };
 
-/** The default of `printWithoutAmount` is the note's own box: "In không thể hiện tiền" (delivery_note.json `print_without_amount`). */
+/**
+ * `printWithoutAmount` (delivery_note.json `print_without_amount`) starts ticked on a new note: the money on this slip is
+ * the cost and the customer signs it. The forms show it the other way round, "In giá vốn".
+ */
 const deliveryNote = (): DocumentTypeDefinition => {
   const d = fieldsOf('deliveryNote');
   const di = fieldsOf('deliveryNoteItem');
@@ -549,7 +552,10 @@ const deliveryNote = (): DocumentTypeDefinition => {
       lrNo: d.str('lrNo', 64),
       lrDate: d.date('lrDate'),
       vehicleNo: d.str('vehicleNo', 64),
-      printWithoutAmount: d.flag('printWithoutAmount'),
+      printWithoutAmount: d.flag('printWithoutAmount', {
+        default: true,
+        noCopy: true,
+      }),
       isReturn: d.flag('isReturn', { filterable: true, noCopy: true }),
       returnAgainst: { ...d.str('returnAgainst', 64), noCopy: true },
       // Why the goods came back (dot-4-tra-hang.md 2.1).
