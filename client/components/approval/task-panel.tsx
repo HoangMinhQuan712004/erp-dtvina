@@ -34,7 +34,7 @@ import {
   type TaskDetail,
 } from './model.js';
 import { fieldLabel } from './field-label.js';
-import { momentText } from '#lib/day-text';
+import { momentText, midSentence } from '#lib/day-text';
 
 /** The fields the summary shows at most: the gist, not the document page. */
 const SUMMARY_FIELDS = 8;
@@ -154,7 +154,7 @@ export function ApprovalTaskPanel({
               {t('approval.task.submittedBy', {
                 name:
                   shownName(task.submitter) || t('approval.progress.someone'),
-                when: relativeTime(task.submittedAt, i18n.language),
+                when: midSentence(relativeTime(task.submittedAt, i18n.language)),
               })}
             </span>
           </dd>

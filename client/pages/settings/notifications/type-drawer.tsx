@@ -1,3 +1,4 @@
+import { midSentence } from '#lib/day-text';
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ChevronRight, PencilLine, RotateCcw, Send } from 'lucide-react';
@@ -356,7 +357,7 @@ function LastEdit({
       {t('notificationSettings.content.lastEdit', {
         name:
           content.updatedBy?.name ?? t('notificationSettings.content.someone'),
-        when: relativeTime(content.updatedAt, i18n.language),
+        when: midSentence(relativeTime(content.updatedAt, i18n.language)),
       })}
     </p>
   );

@@ -45,6 +45,7 @@ import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 import { useListData } from '#hooks/use-list-data';
 import { cn } from 'cn';
+import { useLocation } from 'react-router';
 import { useOriginState } from '#lib/return-origin';
 
 import { useRefreshApprovals } from '../../pages/approval/inbox-model.js';
@@ -342,7 +343,11 @@ export function PaneBody({
   bar,
 }: PaneBodyProps): ReactElement {
   const { t } = useTranslation();
-  const origin = useOriginState(t('inboxPage.title'));
+  // The same drawer stands on "Công việc" (#249), and what it opens comes back under that name.
+  const onWork = useLocation().pathname.endsWith('/work');
+  const origin = useOriginState(
+    t(onWork ? 'navigation.work' : 'inboxPage.title'),
+  );
   const refreshApprovals = useRefreshApprovals();
   const refreshWork = useRefreshWork();
   const docHref = useDocumentHref();

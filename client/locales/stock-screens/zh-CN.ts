@@ -73,7 +73,8 @@ export const stockScreens = {
       option: '入库 {{date}}，剩余 {{qty}} {{unit}}',
       expired: '已于 {{date}} 过期',
       optionAfter: '入库 {{date}}，第 {{line}} 行之后剩余 {{qty}} {{unit}}',
-      optionPlain: '库存 {{qty}}，成本 {{cost}}',
+      optionPlain: '库存 {{qty}} {{unit}}，单价 {{cost}}',
+      unitCost: '单价 {{cost}}',
       help: '请选择已入库的批次。一行一个批次；需要多个批次请添加行。不能超过批次库存。',
       left: '批次剩余',
     },
@@ -200,8 +201,7 @@ export const stockScreens = {
       newRateHint: '留空则沿用账面单价。',
     },
     errors: {
-      bookMoved:
-        '盘点后账面数量已变化。请核对新数字后再次确认。',
+      bookMoved: '盘点后账面数量已变化。请核对新数字后再次确认。',
       openingUsed:
         '不能作期初库存：在 {{warehouse}} 自 {{since}} 起已有交易。期初库存只接受尚无交易的物料与仓库组合；此行请用盘点单。',
       row: '第 {{row}} 行 {{item}}:{{message}}',

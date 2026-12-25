@@ -131,6 +131,10 @@ const zhCN: AppServerResource = {
       ownerUndone: {
         title: '{{title}}（已撤销）',
       },
+      madeForYou: {
+        title: '{{author}} 为你制作了{{type}} {{number}}',
+        body: '{{author}} 制作了{{type}} {{number}}，负责人仍是你。',
+      },
       ownerMoved: {
         title: '{{author}} 把 {{number}} 个{{type}}交给了你负责',
         body: '{{author}} 把 {{number}} 个{{type}}的负责人改成了你。',

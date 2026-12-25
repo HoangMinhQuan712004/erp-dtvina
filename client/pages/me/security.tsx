@@ -1,3 +1,4 @@
+import { midSentence } from '#lib/day-text';
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -170,7 +171,7 @@ export default function SecurityPage(): ReactElement {
     const ago = agoText(isoOf(credential.updatedAt), i18n.language);
     return ago === justNow(i18n.language)
       ? t('personal.me.check.password.changedJustNow')
-      : t('personal.me.check.password.changed', { ago });
+      : t('personal.me.check.password.changed', { ago: midSentence(ago) });
   };
   const logins = [user.username, user.email]
     .filter(Boolean)

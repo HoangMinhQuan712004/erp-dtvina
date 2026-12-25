@@ -184,7 +184,12 @@ export function InvoiceViewMain({
     (item) => !item.forbidden,
   );
   const order = related.find((item) => item.type === 'salesOrder');
-  const note = related.find((item) => item.type === 'deliveryNote');
+  // A return shows the note that brought the goods back, not the one they left with.
+  const note = (
+    record.isReturn === true
+      ? page.bundle.related.descendants.filter((item) => !item.forbidden)
+      : related
+  ).find((item) => item.type === 'deliveryNote');
   const prices = lines.some((line) => line.rate !== undefined);
   const grand = numberOf(record.roundedTotal || record.grandTotal);
   const net = numberOf(record.netTotal);

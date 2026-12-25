@@ -146,6 +146,32 @@ export interface MoneyResult {
 }
 
 /** The money of a purchase document: the arithmetic of the purchase invoice (`@erp2/accounting-calc`). */
+/** A discount typed as money lies between nothing and what it comes off (a return writes both negative). */
+function checkDiscount(
+  input: {
+    readonly applyDiscountOn?: unknown;
+    readonly additionalDiscountPercentage?: unknown;
+    readonly discountAmount?: unknown;
+  },
+  calc: InvoiceCalculation,
+): void {
+  const typed = numberOf(input.discountAmount);
+  if (!typed || numberOf(input.additionalDiscountPercentage)) return;
+  const before =
+    (text(input.applyDiscountOn) === 'netTotal'
+      ? calc.netTotal
+      : calc.grandTotal) + calc.discountAmount;
+  if (
+    typed * (before < 0 ? -1 : 1) < 0 ||
+    Math.abs(typed) > Math.abs(before) + 1e-6
+  )
+    throw new DocumentError(
+      'INVALID_VALUE',
+      'discountAmount: outside nothing and the total before it',
+      'discountAmount',
+    );
+}
+
 export async function computeMoney(
   tx: DatabaseConnection,
   input: {
@@ -234,6 +260,16 @@ export async function computeMoney(
       );
     throw error;
   }
+  checkDiscount(input, calc);
+  const taken = input.items.findIndex(
+    (row) => numberOf(row.discountAmount) < 0,
+  );
+  if (taken >= 0)
+    throw new DocumentError(
+      'INVALID_VALUE',
+      'discountAmount: outside nothing and the total before it',
+      `lines.items.${taken}.discountAmount`,
+    );
   const printed = calc.roundedTotal || calc.grandTotal;
   const basePrinted = calc.baseRoundedTotal || calc.baseGrandTotal;
   return {

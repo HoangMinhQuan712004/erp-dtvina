@@ -443,7 +443,11 @@ export function SalesReturnForm({
         const found = figureOf(row);
         return (
           <span className='font-semibold tabular-nums'>
-            {found ? figure(found.amount) : ''}
+            {found
+              ? figure(found.amount)
+              : !note && !figures && numberOf(row.values.qty) > 0
+                ? '…'
+                : ''}
           </span>
         );
       }
@@ -1108,6 +1112,10 @@ export function SalesReturnForm({
     );
     const moved = figures !== undefined && !note ? figures.total : undefined;
     const sign = kept ? '' : '−';
+    // The money is worked out by the server: until its answer the strip says it is coming, never zero.
+    const waiting = !note && typed.length > 0 && figures === undefined;
+    const money = (value: number | undefined): string =>
+      waiting ? '…' : value ? `${sign}${figure(value)}` : figure(0);
     const totalsCells = [
       !note && prices
         ? {
@@ -1128,14 +1136,14 @@ export function SalesReturnForm({
                 ? 'sales.returns.money.reduction'
                 : 'sales.returns.money.goods',
             ),
-            value: figures?.net ? `${sign}${figure(figures.net)}` : figure(0),
+            value: money(figures?.net),
           }
         : false,
       prices
         ? {
             key: 'tax',
             label: t('sales.returns.money.vat'),
-            value: figures?.tax ? `${sign}${figure(figures.tax)}` : figure(0),
+            value: money(figures?.tax),
           }
         : false,
     ] as const;
@@ -1489,7 +1497,9 @@ export function SalesReturnForm({
                     label: kept
                       ? t('sales.returns.money.owedBack')
                       : t('salesShort.debtLeft'),
-                    value: `${figure(kept ? (moved ?? 0) : owed - (moved ?? 0))} đ`,
+                    value: waiting
+                      ? '…'
+                      : `${figure(kept ? (moved ?? 0) : owed - (moved ?? 0))} đ`,
                   }
             }
           />

@@ -102,6 +102,8 @@ const PreviewBody = z
     currency: z.string().max(16).optional(),
     select: z.enum(['overdue', 'week', 'all']).optional(),
     amount: money.optional(),
+    /** Invoices a typed amount goes to before the others, in this order: the ones the person is paying. */
+    first: z.array(id).max(500).optional(),
     allocations: Allocations.optional(),
     /** `cash` asks what paying this way would lose. */
     source: id.optional(),
@@ -524,6 +526,7 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
         readonly allocations?: readonly Allocation[] | undefined;
         readonly select?: 'overdue' | 'week' | 'all' | undefined;
         readonly amount?: number | undefined;
+        readonly first?: readonly string[] | undefined;
         readonly today: string;
         readonly places: number;
       },
@@ -565,7 +568,17 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
       const amount =
         input.amount ??
         picked.reduce((sum, invoice) => sum + invoice.outstanding, 0);
-      return spread(picked, amount, input.places);
+      // The invoices the person is paying take the money first; the rest goes on by due date.
+      const first = input.first ?? [];
+      const rank = (id: string): number => {
+        const at = first.indexOf(id);
+        return at < 0 ? first.length : at;
+      };
+      return spread(
+        [...picked].sort((a, b) => rank(a.id) - rank(b.id)),
+        amount,
+        input.places,
+      );
     }
 
     router.post(

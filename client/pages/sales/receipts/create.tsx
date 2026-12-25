@@ -147,6 +147,8 @@ function CreateDrawer({ preset }: { readonly preset: Preset }): ReactElement {
   const data = usePayData(form, setForm, {
     companyCurrency,
     active: true,
+    // A cancelled payment being amended keeps its own invoices.
+    ...(preset.amend ? {} : { pinned: preset.invoice ? [preset.invoice] : [] }),
     onFill: (next) => {
       setForm(next);
       if (JSON.stringify(form) === JSON.stringify(base)) setBase(next);

@@ -1,3 +1,4 @@
+import { midSentence } from '#lib/day-text';
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
@@ -690,7 +691,7 @@ function DiskSheet({
             <Section
               title={t('technical.storage.checkedAt', {
                 time: clockText(shown.checkedAt, i18n.language),
-                ago: agoText(shown.checkedAt, i18n.language),
+                ago: midSentence(agoText(shown.checkedAt, i18n.language)),
               })}
             >
               <ul className='flex flex-col gap-1'>

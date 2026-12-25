@@ -198,7 +198,7 @@ export const messages = {
   calcRefusal: {
     default: '无法算出金额：请检查商品行、税费和付款计划。',
     ADVANCE_EXCEEDS_TOTAL: '已核销的预付款超过价税合计。',
-    DISCOUNT_EXCEEDS_TOTAL: '折扣大于合计。',
+    DISCOUNT_EXCEEDS_TOTAL: '折扣金额应在 0 到货款之间。',
     CONVERSION_RATE_REQUIRED: '缺少汇率。',
     INCLUSIVE_TAX_ACTUAL: '税行 {{row}}：“实际”类型不能含在价格内。',
     INCLUSIVE_TAX_PREVIOUS_ROW: '税行 {{row}}：含税价的税行不能基于上一行。',

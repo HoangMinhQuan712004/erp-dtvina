@@ -8,6 +8,7 @@ import {
   entryOrder,
   pendingLossQty,
 } from './finished-goods.js';
+import { issuedLots, splitByLot } from './issued-lots.js';
 import { readOrder, text } from './material-common.js';
 import { pendingTransferRows, returnableRows } from './material-issue.js';
 import { readManufacturingSettings } from './settings.js';
@@ -175,7 +176,80 @@ export async function overviewOf(
   };
 }
 
-/** The head and rows a paper of the order starts with, for the form to show; the save fills and checks the rest. */
+/** How far the confirmed papers of one kind have come, and who confirmed the last of them. */
+export interface PaperDone {
+  /** Materials not yet issued in full, or finished goods not yet received in full. */
+  readonly lacking: number;
+  /** The quantity still to receive, for an order that makes one item. */
+  readonly left?: number;
+  /** Absent while no paper is confirmed: a cancelled one counts for nothing. */
+  readonly last?: { readonly name: string | null; readonly date: string };
+}
+
+async function lastPaper(
+  tx: DatabaseConnection,
+  collection: 'manufactureTransfers' | 'manufactureEntries',
+  orderId: string,
+): Promise<PaperDone['last']> {
+  const rows = await tx.query
+    .selectFrom(collection)
+    .select(
+      collection === 'manufactureTransfers'
+        ? ['createdById', 'postingDate', 'createdAt', 'isReturn']
+        : ['createdById', 'postingDate', 'createdAt'],
+    )
+    .where('workOrderId', '=', orderId)
+    .where('status', '=', 'approved')
+    .orderBy('postingDate', 'desc')
+    .orderBy('createdAt', 'desc')
+    .execute<Record<string, unknown>>();
+  // A paper that brings material back is not an issue.
+  const last = rows.find((row) => !row.isReturn || row.isReturn === '0');
+  if (!last) return undefined;
+  const user = await tx.query
+    .selectFrom('user')
+    .select(['name'])
+    .where('id', '=', String(last.createdById))
+    .executeTakeFirst<{ name: string | null }>();
+  return { name: user?.name ?? null, date: dateText(last.postingDate) ?? '' };
+}
+
+/** What the lines "Xuất nguyên liệu" and "Nhập thành phẩm" of an order say, read from its confirmed papers. */
+export async function paperProgress(
+  tx: DatabaseConnection,
+  orderId: string,
+): Promise<{ readonly issue: PaperDone; readonly entry: PaperDone }> {
+  const order = await readOrder(tx, orderId);
+  const short = (qty: unknown, done: number): number =>
+    Math.max(roundTo(numberOf(qty) - done, 9), 0);
+  const materials = order.items.filter(
+    (row) => row.includeItemInManufacturing !== false,
+  );
+  const products = order.products?.length ? order.products : [order.head];
+  const open = products
+    .map((row) =>
+      short(row.qty, numberOf(row.producedQty) + numberOf(row.processLossQty)),
+    )
+    .filter((left) => left > 0);
+  return {
+    issue: {
+      lacking: materials.filter(
+        (row) => short(row.requiredStockQty, numberOf(row.transferredQty)) > 0,
+      ).length,
+      last: await lastPaper(tx, 'manufactureTransfers', orderId),
+    },
+    entry: {
+      lacking: open.length,
+      ...(products.length === 1 ? { left: open[0] ?? 0 } : {}),
+      last: await lastPaper(tx, 'manufactureEntries', orderId),
+    },
+  };
+}
+
+/**
+ * The head and rows a paper of the order starts with, for the form to show; the save fills and checks the rest. A paper that
+ * takes from the workshop also gets the lots issued to the order that are still there, its rows split over them.
+ */
 export async function paperDefaults(
   tx: DatabaseConnection,
   orderId: string,
@@ -183,6 +257,28 @@ export async function paperDefaults(
   qty?: number,
   productId?: string,
 ): Promise<Record<string, unknown>> {
+  const found = await paperRows(tx, orderId, kind, qty, productId);
+  if (kind === 'transfer' || kind === 'additional') return found;
+  const { items } = await readOrder(tx, orderId);
+  const lots = await issuedLots(tx, orderId, items);
+  return {
+    ...found,
+    // The rows of an entry come split already.
+    rows: kind === 'entry' ? found.rows : splitByLot(found.rows, lots),
+    lots: Object.fromEntries(lots),
+  };
+}
+
+async function paperRows(
+  tx: DatabaseConnection,
+  orderId: string,
+  kind: 'transfer' | 'additional' | 'return' | 'consumption' | 'entry',
+  qty?: number,
+  productId?: string,
+): Promise<{
+  values: Record<string, unknown>;
+  rows: Record<string, unknown>[];
+}> {
   let order = await readOrder(tx, orderId);
   // A finished goods paper is of one item of an order that makes several.
   if (kind === 'entry') order = entryOrder(order, productId ?? null);

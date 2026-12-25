@@ -19,7 +19,9 @@ import { z } from 'zod';
 import { markReplayed, operationReceipt, RECEIPT_NOTE } from '../shared/operation-receipt.js';
 import { stockPeriodClosingServiceToken } from '../stock/services.js';
 import { dateText } from '../accounting/records.js';
-import { translate } from './documents.js';
+import { callerOf, translate } from './documents.js';
+import { documentRegistryToken } from '../documents/registry.js';
+import { documentServiceToken } from '../documents/service.js';
 import { countCoverage } from '../stock/closing-coverage.js';
 import { userDirectoryToken } from '../users/directory.js';
 
@@ -48,6 +50,18 @@ const CoverageBody = z
   })
   .strict();
 const IdParams = z.object({ id: z.string().min(1).max(64) }).strict();
+/** The papers whose lines name a lot: whoever may write one picks from the lots, without the stock books. */
+const LOT_PAPERS = [
+  'stockEntry',
+  'stockReconciliation',
+  'deliveryNote',
+  'purchaseReceipt',
+  'salesInvoice',
+  'purchaseInvoice',
+  'manufactureTransfer',
+  'manufactureConsumption',
+  'manufactureEntry',
+];
 const BatchQuery = z
   .object({ itemCode: z.string().min(1).max(64), warehouse: z.string().min(1).max(64).optional(), withStock: z.enum(['0', '1']).optional() })
   .strict();
@@ -66,23 +80,38 @@ export const stockClosingRoutes: AppApiRouteContribution<Application> = defineAp
   router.use('/stock/period-closings/*', auth.required(), authz.middleware());
   router.use('/stock/batches', auth.required(), authz.middleware());
 
+  const readsBooks = (context: Context) => authzOf(context).can({ resource: { type: 'settings', id: 'stock.ledger' }, action: 'read' });
+  const writesLots = async (context: Context): Promise<boolean> => {
+    const registry = app.container.resolve(documentRegistryToken);
+    const documents = app.container.resolve(documentServiceToken);
+    const caller = callerOf(context);
+    for (const key of LOT_PAPERS) {
+      const type = registry.get(key);
+      if (!type) continue;
+      for (const action of ['create', 'update']) if ((await documents.roleScope(caller, type, action)) !== false) return true;
+    }
+    return false;
+  };
+
   router.get(
     '/stock/batches',
     createMiddleware(async (context, next) => {
-      await authzOf(context).require({ resource: { type: 'settings', id: 'stock.ledger' }, action: 'read' });
+      if (!(await readsBooks(context)) && !(await writesLots(context)))
+        await authzOf(context).require({ resource: { type: 'settings', id: 'stock.ledger' }, action: 'read' });
       await next();
     }),
     describeRoute({
       tags,
       summary: 'The batches of an item',
       description:
-        'The batches of an item with what each holds in a warehouse (or in all of them) and its cost, the batches with stock first. The person picks one: the software never picks a batch for an issue (specific identification, k1-phuong-phap.md 3.1 step 6).',
+        'The batches of an item with what each holds in a warehouse (or in all of them) and its cost, the batches with stock first. A person who writes papers with lots but may not read the stock ledger gets them without cost and without the receipt, and what each holds only for a named warehouse. The person picks one: the software never picks a batch for an issue (specific identification, k1-phuong-phap.md 3.1 step 6).',
       operationId: 'listStockBatches',
       responses: { '200': dataResponse(z.array(Any)), ...errors },
     }),
     apiValidator('query', BatchQuery),
     async (context) => {
       const query = context.req.valid('query');
+      const books = await readsBooks(context);
       const knex = await app.container.resolve(databaseManagerToken).connection().client<Knex>();
       const bins = knex('stock_batch_bins').where({ item_code: query.itemCode });
       if (query.warehouse) void bins.where({ warehouse: query.warehouse });
@@ -99,7 +128,18 @@ export const stockClosingRoutes: AppApiRouteContribution<Application> = defineAp
         .map((row) => ({ batchNo: String(row.name), unitCost: Number(row.unit_cost), expiryDate: dateText(row.expiry_date), qty: held.get(String(row.name)) ?? 0, receiptVoucherNo: numbers.get(String(row.receipt_voucher_no)) || (row.receipt_voucher_no ?? null), receiptDate: dateText(typeof row.created_at === 'number' || /^\d+(\.\d+)?$/u.test(String(row.created_at)) ? new Date(Number(row.created_at) < 1e11 ? Number(row.created_at) * 1000 : Number(row.created_at)) : row.created_at) }))
         .filter((row) => query.withStock !== '1' || row.qty > 0)
         .sort((a, b) => Number(b.qty > 0) - Number(a.qty > 0) || a.batchNo.localeCompare(b.batchNo));
-      return context.json({ data: rows });
+      if (books) return context.json({ data: rows });
+      // What a lot cost and the receipt that brought it stay with the books.
+      return context.json({
+        data: rows.map((row) => ({
+          batchNo: row.batchNo,
+          expiryDate: row.expiryDate,
+          receiptDate: row.receiptDate,
+          qty: query.warehouse ? row.qty : 0,
+          unitCost: null,
+          receiptVoucherNo: null,
+        })),
+      });
     },
   );
 

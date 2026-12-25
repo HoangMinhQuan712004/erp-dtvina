@@ -1,5 +1,12 @@
-import { ApiClientError, useApiClient } from '@nocobase/app-client';
-import { loadKeyPermissionEditor } from '@nocobase/app-plugin-authorization/client/settings';
+import {
+  ApiClientError,
+  useApiClient,
+  useClientApplication,
+} from '@nocobase/app-client';
+import {
+  authorizationSettingsToken,
+  loadKeyPermissionEditor,
+} from '@nocobase/app-plugin-authorization/client/settings';
 import type {
   KeyPermissionCeiling,
   KeyPermissionCeilingAction,
@@ -43,6 +50,7 @@ import {
   viewGrants,
   type AccessModule,
 } from './create-model.js';
+import { declareKeyObjects, onlyShown, shownResources } from './key-objects.js';
 import { SecretPanel } from './secret-panel.js';
 import type { CreatedKey, PermissionGrant } from './shared.js';
 
@@ -102,13 +110,17 @@ function everything(grantable: Grantable): PermissionGrant[] {
 export default function PersonalKeyCreatePage(): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
+  const app = useClientApplication();
   const navigate = useNavigate();
   const outlet = useOutletContext<{ reload?: () => void } | null>();
   const [grantable, setGrantable] = useState<Grantable>();
   const [failed, setFailed] = useState(false);
   const [created, setCreated] = useState<CreatedKey>();
   // The modules the person holds, for "Chỉ xem". `undefined` while it loads, `null` when it cannot be read.
-  const access = useFigure<{ modules: readonly AccessModule[] }>('me/access');
+  const access = useFigure<{
+    modules: readonly AccessModule[];
+    keys: { resources: number };
+  }>('me/access');
 
   useEffect(() => {
     let active = true;
@@ -124,6 +136,19 @@ export default function PersonalKeyCreatePage(): ReactElement {
       active = false;
     };
   }, [api]);
+
+  const shown = useMemo(
+    () =>
+      access.data
+        ? shownResources(
+            access.data.modules,
+            app.container
+              .resolve(authorizationSettingsToken)
+              .pageCatalog(app.runtime.routes),
+          )
+        : undefined,
+    [access.data, app],
+  );
 
   const back = (): void => {
     outlet?.reload?.();
@@ -159,6 +184,8 @@ export default function PersonalKeyCreatePage(): ReactElement {
           modules={
             access.data === undefined ? undefined : (access.data?.modules ?? [])
           }
+          held={access.data?.keys.resources}
+          shown={shown}
           onCreated={setCreated}
           onCancel={() => void navigate('..', { relative: 'path' })}
         />
@@ -203,12 +230,18 @@ type Mode = 'view' | 'custom' | 'sameAsMe';
 export function CreateForm({
   grantable,
   modules,
+  held,
+  shown: onTable,
   onCreated,
   onCancel,
 }: {
   readonly grantable: Grantable;
   /** The person's modules (`me/access`); `undefined` while they load. */
   readonly modules: readonly AccessModule[] | undefined;
+  /** How many things a key of theirs may reach, the switched-off parts left out. */
+  readonly held?: number;
+  /** What the permission table shows, as `type:id` (`shownResources`). */
+  readonly shown?: ReadonlySet<string>;
   readonly onCreated: (created: CreatedKey) => void;
   readonly onCancel: () => void;
 }): ReactElement {
@@ -229,6 +262,12 @@ export function CreateForm({
   const [confirming, setConfirming] = useState<Template>();
   const [error, setError] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
+
+  // The business objects the permission table lists, set before it is drawn.
+  if (modules)
+    declareKeyObjects(modules, (subsystem) =>
+      t(`docs.subsystems.${subsystem}`, { defaultValue: subsystem }),
+    );
 
   // Modules that hold at least one type a key may look at; the first is ticked until the person chooses.
   const offered = useMemo(
@@ -283,7 +322,7 @@ export function CreateForm({
       );
     }, 0);
   const applyTemplate = (template: Template): void => {
-    setGrants(template.permissions.grants);
+    setGrants(onlyShown(template.permissions.grants, onTable));
     if (template.expiresInDays !== null)
       setExpiry(
         max === null
@@ -294,7 +333,7 @@ export function CreateForm({
 
   /** Everything the person may give, without the actions marked risky. */
   const everythingSafe = (): PermissionGrant[] =>
-    everything(grantable).flatMap((grant) => {
+    onlyShown(everything(grantable), onTable).flatMap((grant) => {
       const actions = grant.actions.filter(
         (item) =>
           !risky.has(
@@ -443,69 +482,73 @@ export function CreateForm({
                 </div>
               )
             ) : mode === 'custom' ? (
-              <Suspense fallback={<Skeleton className='h-64 w-full' />}>
-                <Editor
-                  catalogPath='erp/permissions/grantableOptions'
-                  value={grants}
-                  onChange={(next) => {
-                    setGrants(next);
-                  }}
-                  ceiling={grantable}
-                  onRisky={(actions) => {
-                    const next = new Set(
-                      actions.map(
-                        (entry) =>
-                          `${entry.resource.type}:${entry.resource.id}/${entry.action}`,
-                      ),
-                    );
-                    setRisky(next);
-                  }}
-                  header={
-                    <div className='flex flex-wrap items-center gap-2'>
-                      <Button
-                        type='button'
-                        variant='outline'
-                        className='pointer-coarse:min-h-11'
-                        onClick={() => {
-                          setGrants(everythingSafe());
-                        }}
-                      >
-                        {t('personal.apiKeys.everything')}
-                      </Button>
-                      {readOnly ? (
+              modules === undefined ? (
+                <Skeleton className='h-64 w-full' />
+              ) : (
+                <Suspense fallback={<Skeleton className='h-64 w-full' />}>
+                  <Editor
+                    catalogPath='erp/permissions/grantableOptions'
+                    value={grants}
+                    onChange={(next) => {
+                      setGrants(next);
+                    }}
+                    ceiling={grantable}
+                    onRisky={(actions) => {
+                      const next = new Set(
+                        actions.map(
+                          (entry) =>
+                            `${entry.resource.type}:${entry.resource.id}/${entry.action}`,
+                        ),
+                      );
+                      setRisky(next);
+                    }}
+                    header={
+                      <div className='flex flex-wrap items-center gap-2'>
                         <Button
                           type='button'
                           variant='outline'
                           className='pointer-coarse:min-h-11'
-                          onClick={() =>
-                            riskyIn(readOnly)
-                              ? setConfirming(readOnly)
-                              : applyTemplate(readOnly)
-                          }
+                          onClick={() => {
+                            setGrants(everythingSafe());
+                          }}
                         >
-                          {t('personal.apiKeys.readOnly')}
+                          {t('personal.apiKeys.everything')}
                         </Button>
-                      ) : null}
-                      <Button
-                        type='button'
-                        variant='outline'
-                        className='pointer-coarse:min-h-11'
-                        onClick={() => setGrants([])}
-                      >
-                        {t('personal.apiKeys.clear')}
-                      </Button>
-                      <span className='ml-auto text-xs text-muted-foreground'>
-                        {t('personal.apiKeys.selected', {
-                          count: grants.reduce(
-                            (total, grant) => total + grant.actions.length,
-                            0,
-                          ),
-                        })}
-                      </span>
-                    </div>
-                  }
-                />
-              </Suspense>
+                        {readOnly ? (
+                          <Button
+                            type='button'
+                            variant='outline'
+                            className='pointer-coarse:min-h-11'
+                            onClick={() =>
+                              riskyIn(readOnly)
+                                ? setConfirming(readOnly)
+                                : applyTemplate(readOnly)
+                            }
+                          >
+                            {t('personal.apiKeys.readOnly')}
+                          </Button>
+                        ) : null}
+                        <Button
+                          type='button'
+                          variant='outline'
+                          className='pointer-coarse:min-h-11'
+                          onClick={() => setGrants([])}
+                        >
+                          {t('personal.apiKeys.clear')}
+                        </Button>
+                        <span className='ml-auto text-xs text-muted-foreground'>
+                          {t('personal.apiKeys.selected', {
+                            count: grants.reduce(
+                              (total, grant) => total + grant.actions.length,
+                              0,
+                            ),
+                          })}
+                        </span>
+                      </div>
+                    }
+                  />
+                </Suspense>
+              )
             ) : (
               <p className='rounded-lg bg-tone-amber-surface px-3 py-2 text-sm text-tone-amber-foreground'>
                 {t('personal.apiKeys.sameAsMeWarning')}
@@ -543,7 +586,7 @@ export function CreateForm({
         <Outcome
           mode={mode}
           grants={effective}
-          held={grantable.grants.length}
+          held={held ?? grantable.grants.length}
           modules={offered}
           ticked={ticked}
           days={shown === NEVER ? null : shown}

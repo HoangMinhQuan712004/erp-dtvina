@@ -427,6 +427,8 @@ export const selling = {
       replacedBy: 'Replaced by',
       requote: {
         menu: 'Quote again',
+        percentRange: 'Take off 0 to 100%',
+        pricePositive: 'The new price must be more than 0',
         percent: 'Lower every line by',
         validTill: 'Valid until',
         item: 'Item',

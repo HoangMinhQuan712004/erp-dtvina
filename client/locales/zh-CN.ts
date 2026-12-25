@@ -1880,6 +1880,8 @@ const zhCN: AppResource = {
         '要把此税含在单价中，第 {{rows}} 行的税也必须含在单价中。',
       taxIncludedValuation: '计入库存估值的费用不能含在单价中。',
       duplicateLine: '其他行已有此值。',
+      discountRange: '折扣应在 0 到 100% 之间。',
+      discountAmountRange: '折扣金额应在 0 到货款之间。',
       invalid: '该值无效。',
       codeTaken: '编码 {{code}} 已被使用：{{name}}。',
       codeExists: '编码 {{code}} 已被使用。',
@@ -2413,6 +2415,8 @@ const zhCN: AppResource = {
     // One key per subsystem a document type names (DocumentTypeDefinition.subsystem); each subsystem adds its own.
     subsystems: {
       fixedAssets: '资产',
+      money: '收款和付款',
+      shared: '共享目录',
       stock: '库存',
       sales: '销售',
       general: '通用',
@@ -2718,7 +2722,7 @@ const zhCN: AppResource = {
         '含税价中的税不能基于前一行合计。',
       ACCOUNTING_SI_INCLUSIVE_TAX_VALUATION:
         '含税价中的税不能是计入成本的费用。',
-      ACCOUNTING_SI_DISCOUNT_EXCEEDS_TOTAL: '额外折扣不能超过合计。',
+      ACCOUNTING_SI_DISCOUNT_EXCEEDS_TOTAL: '折扣金额应在 0 到货款之间。',
       ACCOUNTING_SI_CONVERSION_RATE_REQUIRED: '请输入汇率。',
       ACCOUNTING_SI_ITEM_WISE_TAX_MISMATCH: '按物料的税额与税行不一致。',
       ACCOUNTING_SI_CALCULATION: '无法计算该销售发票的金额。',
@@ -2786,7 +2790,7 @@ const zhCN: AppResource = {
         '含税价中的税不能基于前一行合计。',
       ACCOUNTING_PI_INCLUSIVE_TAX_VALUATION:
         '含税价中的税不能是计入成本的费用。',
-      ACCOUNTING_PI_DISCOUNT_EXCEEDS_TOTAL: '额外折扣不能超过合计。',
+      ACCOUNTING_PI_DISCOUNT_EXCEEDS_TOTAL: '折扣金额应在 0 到货款之间。',
       ACCOUNTING_PI_CONVERSION_RATE_REQUIRED: '请输入汇率。',
       ACCOUNTING_PI_ITEM_WISE_TAX_MISMATCH: '按物料的税额与税行不一致。',
       ACCOUNTING_PI_CALCULATION: '无法计算该采购发票的金额。',
@@ -7542,6 +7546,7 @@ const zhCN: AppResource = {
         roles: '角色',
       },
       accept: {
+        password: '密码（至少 8 个字符）',
         passwordTooShort: '密码至少需要 {{min}} 个字符。',
       },
     },

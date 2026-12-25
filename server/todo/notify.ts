@@ -27,8 +27,16 @@ import type { MentionNotifier } from '../record-page/notify.js';
  * A third kind, `ownerMoved`, is the one notice a person gets when records are handed to them with "Chuyển người phụ trách"
  * (owner, 2026-12-24): `author` is who handed them over, `type` the plural noun of the records ("khách hàng"), `number`
  * how many; one notice for the whole transfer, its key `owner:<operation key>`.
+ *
+ * A fourth, `madeForYou` (#240): somebody else made a paper that follows from one of the person's (a quotation quoted
+ * again, the order of a quotation) and it stayed theirs; its key `madeFor:<record id>`.
  */
-export const TODO_KINDS = ['assigned', 'removed', 'ownerMoved'] as const;
+export const TODO_KINDS = [
+  'assigned',
+  'removed',
+  'ownerMoved',
+  'madeForYou',
+] as const;
 export type TodoNoticeKind = (typeof TODO_KINDS)[number];
 
 export const todoScenarioId = (kind: TodoNoticeKind): string =>
@@ -207,12 +215,18 @@ const NAME: Record<TodoNoticeKind, [string, string]> = {
     'Records handed to you',
     'Someone hands records over to a person with "Chuyển người phụ trách"',
   ],
+  madeForYou: [
+    'A paper made for you',
+    'Someone else makes a quotation or an order that follows from one the person holds',
+  ],
 };
 const RECIPIENTS =
   'The person the record was assigned to, unless they assigned it to themselves or are disabled';
 const RECIPIENTS_BY_KIND: Partial<Record<TodoNoticeKind, string>> = {
   ownerMoved:
     'The person who now holds the records, unless they handed them to themselves or are disabled',
+  madeForYou:
+    'The owner of the paper it follows from, unless they made it themselves or are disabled',
 };
 
 /** The scenarios of the template directory (`.agents/rules/notification-templates.md`). */
@@ -230,8 +244,8 @@ export function todoTemplateDefinitions(
         name: text(`todo.templates.${kind}.name`, NAME[kind][0]),
         trigger: text(`todo.templates.${kind}.trigger`, NAME[kind][1]),
         recipients: text(
-          kind === 'ownerMoved'
-            ? 'todo.templates.ownerMoved.recipients'
+          RECIPIENTS_BY_KIND[kind]
+            ? `todo.templates.${kind}.recipients`
             : 'todo.templates.recipients',
           RECIPIENTS_BY_KIND[kind] ?? RECIPIENTS,
         ),
@@ -272,8 +286,8 @@ export function todoScenarios(): ScenarioSpec[] {
     name: text(`todo.templates.${kind}.name`, NAME[kind][0]),
     trigger: text(`todo.templates.${kind}.trigger`, NAME[kind][1]),
     recipients: text(
-      kind === 'ownerMoved'
-        ? 'todo.templates.ownerMoved.recipients'
+      RECIPIENTS_BY_KIND[kind]
+        ? `todo.templates.${kind}.recipients`
         : 'todo.templates.recipients',
       RECIPIENTS_BY_KIND[kind] ?? RECIPIENTS,
     ),

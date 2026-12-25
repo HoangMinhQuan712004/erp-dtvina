@@ -28,7 +28,7 @@ import {
   retryPath,
   type FailedJob,
 } from './model.js';
-import { momentText } from '#lib/day-text';
+import { momentText, midSentence } from '#lib/day-text';
 
 const PAGE = 20;
 /** The route returns at most 100 a page; the drawer shows the newest ones and says so. */
@@ -202,7 +202,7 @@ function FailedJobCard({
               title={momentText(failedAt)}
             >
               {t('backgroundJobs.failed.failedAt', {
-                time: relativeTime(failedAt, i18n.language),
+                time: midSentence(relativeTime(failedAt, i18n.language)),
               })}
             </time>
             <span>

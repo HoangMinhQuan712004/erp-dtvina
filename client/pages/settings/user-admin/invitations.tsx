@@ -1,3 +1,4 @@
+import { midSentence } from '#lib/day-text';
 import {
   resolveListState,
   useApiClient,
@@ -106,7 +107,7 @@ function Delivery({ row }: { readonly row: InvitationRow }): ReactElement {
         />
         <span title={formatDate(row.sentAt, i18n.language, true)}>
           {t('userAdmin.invitations.delivery.sent', {
-            when: relativeTime(row.sentAt, i18n.language) ?? '',
+            when: midSentence(relativeTime(row.sentAt, i18n.language) ?? ''),
           })}
         </span>
       </span>
@@ -133,7 +134,7 @@ function deadlineOf(row: InvitationRow): string {
 function Deadline({ row }: { readonly row: InvitationRow }): ReactElement {
   const { t, i18n } = useTranslation();
   const date = formatDate(deadlineOf(row), i18n.language);
-  const relative = relativeTime(deadlineOf(row), i18n.language) ?? '';
+  const relative = midSentence(relativeTime(deadlineOf(row), i18n.language) ?? '');
   return (
     <span
       className='tabular-nums whitespace-normal'

@@ -275,8 +275,7 @@ const salesOrders: TabSpec = {
     value: sumKnown(facts, 'value'),
   }),
   columns: (ctx) => [
-    // Its goods are the thing to read; the customer may run on over the empty figures of the order's line.
-    { ...nameColumn(), width: 180, minWidth: 250 },
+    nameColumn(),
     uomColumn,
     docColumn('order'),
     col('customerName', 'text', { width: 160, spill: true, link: (l) => (l.v.customerName ? { type: 'customer', id: str(l.first.customer) } : undefined) }),
@@ -354,7 +353,7 @@ const buyingMoney: TabSpec = {
   key: 'buying-money',
   path: '/purchasing/reports/money',
   periodic: true,
-  filters: [filter('group', 'itemGroups', 'group'), filter('supplier', 'suppliers', 'supplier', 'supplierName')],
+  filters: [filter('itemGroup', 'itemGroups', 'group'), filter('supplier', 'suppliers', 'supplier', 'supplierName')],
   groups: [
     by('supplier', 'supplier', 'supplier', 'supplierName'),
     by('group', 'itemGroup', 'group'),
@@ -447,7 +446,7 @@ const openLines = (
     nameColumn(),
     uomColumn,
     docColumn(docTitle),
-    ...(people === 'supplier' ? [col('supplierName', 'text', { title: 'reportsUi.col.supplier', width: 170, link: supplierLink })] : []),
+    ...(people === 'supplier' ? [col('supplierName', 'text', { title: 'reportsUi.col.supplier', width: 170, spill: true, link: supplierLink })] : []),
     col('qty', 'number', { title: `reportsUi.col.${people === 'supplier' ? 'ordered' : 'needed'}` }),
     col('done', 'number', { title: `reportsUi.col.${done}`, hidden: people === 'supplier' }),
     col('left', 'number', { title: `reportsUi.col.${people === 'supplier' ? 'left' : 'toOrder'}`, total: true }),
@@ -510,7 +509,7 @@ const buyingUnbilled: TabSpec = {
     nameColumn(),
     uomColumn,
     docColumn('receipt'),
-    col('supplierName', 'text', { title: 'reportsUi.col.supplier', width: 170, link: supplierLink }),
+    col('supplierName', 'text', { title: 'reportsUi.col.supplier', width: 170, spill: true, link: supplierLink }),
     col('qty', 'number', { title: 'reportsUi.col.received' }),
     col('done', 'number', { title: 'reportsUi.col.billed', hidden: true }),
     col('left', 'number', { total: true }),
@@ -534,7 +533,7 @@ const buyingPrices: TabSpec = {
   path: '/purchasing/reports/prices',
   periodic: true,
   period: 'year',
-  filters: [filter('item', 'items', 'item', 'name'), filter('supplier', 'suppliers', 'supplier', 'supplierName'), filter('group', 'itemGroups', 'group')],
+  filters: [filter('item', 'items', 'item', 'name'), filter('supplier', 'suppliers', 'supplier', 'supplierName'), filter('itemGroup', 'itemGroups', 'group')],
   groups: [NONE, by('group', 'itemGroup', 'group'), by('supplier', 'supplier', 'supplier', 'supplierName')],
   only: (fact) => fact.purchase !== true,
   figures: (facts) => {
@@ -556,7 +555,7 @@ const buyingPrices: TabSpec = {
   columns: (ctx) => {
     const group = spanTitle(ctx);
     return [
-      { ...nameColumn(), width: 180, drill: true, link: undefined },
+      { ...nameColumn(), width: 200, drill: true, link: undefined },
       { ...uomColumn, width: 40 },
       col('price', 'money', { title: 'reportsUi.col.priceNow' }),
       col('previous', 'money', { title: 'reportsUi.col.priceBefore' }),
@@ -654,7 +653,7 @@ const stockLedger: TabSpec = {
   columns: (ctx) => [
     col('time', 'date', { width: 130, pinned: true, text: (l) => (l.v.time ? `${ctx.day(str(l.first.date))} ${str(l.first.time)}` : '') }),
     docColumn('voucher'),
-    col('name', 'name', { title: 'reportsUi.col.item', width: 220, link: (l) => ({ type: 'item', id: str(l.first.item) }) }),
+    col('name', 'name', { title: 'reportsUi.col.item', pinned: true, width: 220, link: (l) => ({ type: 'item', id: str(l.first.item) }) }),
     col('kind', 'text', { width: 150, text: (l) => (l.v.kind ? ctx.t(`reportsUi.kind.${str(l.v.kind)}`, { defaultValue: str(l.v.kind) }) : '') }),
     col('party', 'text', { width: 200, hidden: true }),
     col('warehouseName', 'text', { title: 'reportsUi.col.warehouse', width: 160 }),
@@ -692,7 +691,7 @@ const stockLots: TabSpec = {
       l.v.left === null ? undefined : num(l.v.left) < 0 ? ('bad' as const) : num(l.v.left) <= 30 ? ('warn' as const) : undefined;
     return [
       col('batch', 'name', { pinned: true, width: 150, link: (l) => ({ type: 'trace', id: `${str(l.first.item)}/${str(l.first.batch)}` }) }),
-      col('name', 'name', { title: 'reportsUi.col.item', width: 240, link: (l) => ({ type: 'item', id: str(l.first.item) }) }),
+      col('name', 'name', { title: 'reportsUi.col.item', pinned: true, width: 240, link: (l) => ({ type: 'item', id: str(l.first.item) }) }),
       col('warehouseName', 'text', { title: 'reportsUi.col.warehouse', width: 160 }),
       uomColumn,
       col('qty', 'number', { title: 'reportsUi.col.onHand', total: true }),
@@ -757,7 +756,11 @@ const stockLow: TabSpec = {
               l.first.requestDoc
                 ? { label: ctx.t('reportsUi.action.openRequest'), to: `/purchasing/material-requests/${encodeURIComponent(str(l.first.requestDoc))}` }
                 : !l.first.requested && num(l.v.need) > 0
-                  ? { label: ctx.t('reportsUi.action.request'), to: '/purchasing/material-requests/new' }
+                  ? {
+                      label: ctx.t('reportsUi.action.request'),
+                      // The form starts with this row: its item, what is still to buy and its warehouse.
+                      to: `/purchasing/material-requests/new?${new URLSearchParams({ item: str(l.first.item), qty: String(num(l.v.need)), warehouse: str(l.first.warehouse ?? str(l.first.line).split('|')[1]) })}`,
+                    }
                   : undefined,
           }),
         ]

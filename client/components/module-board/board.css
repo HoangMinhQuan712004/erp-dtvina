@@ -751,6 +751,10 @@
     font-size: 13px;
     line-height: 16px;
   }
+  /* The tag keeps the card's top; the words stand under it, never touching (#248). */
+  .mb-stock-step:has(.mb-late-tag) {
+    padding-top: 16px;
+  }
   .mb-stock-step .mb-late-tag {
     top: 4px;
     right: 4px;

@@ -2311,10 +2311,34 @@ const ROWS: readonly Row[] = [
     '{{count}} 种中已完成 {{done}} 种',
   ],
   [
-    'manufacturingScreens.multi.issuedAll',
+    'manufacturingScreens.workOrder.paperLine.issued',
     'Đã xuất đủ',
     'Fully issued',
     '已全部发料',
+  ],
+  [
+    'manufacturingScreens.workOrder.paperLine.received',
+    'Đã nhập đủ',
+    'Fully received',
+    '已全部入库',
+  ],
+  [
+    'manufacturingScreens.workOrder.paperLine.materialsLeft',
+    'còn {{count}} nguyên liệu',
+    '{{count}} materials left',
+    '还差 {{count}} 种原料',
+  ],
+  [
+    'manufacturingScreens.workOrder.paperLine.itemsLeft',
+    'còn {{count}} mã',
+    '{{count}} items left',
+    '还差 {{count}} 种',
+  ],
+  [
+    'manufacturingScreens.workOrder.paperLine.qtyLeft',
+    'còn {{qty}} {{uom}}',
+    '{{qty}} {{uom}} left',
+    '还差 {{qty}} {{uom}}',
   ],
   ['manufacturingScreens.multi.goods', 'Thành phẩm', 'Finished goods', '成品'],
   [

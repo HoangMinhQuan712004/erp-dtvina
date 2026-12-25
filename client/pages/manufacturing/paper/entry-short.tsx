@@ -54,6 +54,7 @@ import { useCatalogRows } from '../../stock/catalog-rows.js';
 import { useBatchTracked } from '../../stock/use-batch-tracked.js';
 import { WarehouseRow } from '../../stock/entry/short.js';
 import { MadeHead } from '../short/parts.js';
+import { lotted, type IssuedLots } from './lots.js';
 import type { PaperFieldsProps } from './fields.js';
 import { followHeadWarehouse } from './model.js';
 import { itemsLabel } from '../work-order/model.js';
@@ -79,6 +80,7 @@ export function EntryShortForm({
   const items = useCatalogRows('item');
   const uoms = useCatalogRows('uom');
   const noStock = useFeatureOff('stock');
+  const [lotsAsked, setLotsAsked] = useState(false);
   const expiryOff = useFeatureOff('batchExpiry');
   // The extra costs are the stock's own valuation, not the books': they follow the price group alone, as the view does.
   const noCosts =
@@ -143,14 +145,15 @@ export function EntryShortForm({
   const [standard, setStandard] = useState<Readonly<Record<string, number>>>(
     {},
   );
-  // A draft opened again (no order to pick) holds its own lines: the BOM's never write over them.
-  const touched = useRef(orderPicker === undefined);
+  // A draft opened again (no order to pick) holds its own lines until the quantity made is changed.
+  const touched = useRef(false);
+  const opened = useRef(orderPicker === undefined ? made : null);
   useEffect(() => {
     if (!orderId || !(made > 0)) return undefined;
     const stop = new AbortController();
     const timer = setTimeout(() => {
       void api
-        .request<{ data: { rows: readonly Row[] } }>({
+        .request<{ data: { rows: readonly Row[]; lots?: IssuedLots } }>({
           path: `manufacturing/workOrders/${encodeURIComponent(orderId)}/paperDefaults?kind=entry&qty=${made}`,
           signal: stop.signal,
         })
@@ -162,7 +165,15 @@ export function EntryShortForm({
             need[id] = (need[id] ?? 0) + numberOf(row.qty);
           }
           setStandard(need);
-          if (touched.current) return;
+          const same = opened.current === made;
+          if (!same) opened.current = null;
+          // A draft opened again keeps its lines: only the lots it lacks are written on them.
+          if (same && !touched.current) {
+            const held = nowRef.current.lines.items ?? [];
+            const filled = lotted(held, reply.data.lots ?? {});
+            if (filled !== held) setTable('items', filled);
+          }
+          if (touched.current || same) return;
           setTable(
             'items',
             found.map((row, index) => ({
@@ -206,21 +217,60 @@ export function EntryShortForm({
     });
   };
 
-  const errors: DocError[] = Object.entries(problems).map(([path, message]) => {
-    const line = /^lines\.(items|costs)\.(\d+)\.(.+)$/u.exec(path);
-    const row = line
-      ? (line[1] === 'items' ? rows : costs)[Number(line[2])]
-      : undefined;
-    const field = byName.get(path);
-    return {
-      field: row?.key ?? path,
-      label: line
-        ? `${items.name(row?.values.itemId ?? '')} ${message}`.trim()
-        : field
-          ? `${t(field.title)}: ${message}`
-          : message,
-    };
-  });
+  // Confirming asks for the batch of every material line that needs one, on the line itself.
+  const unlotted = rows.filter(
+    (row) =>
+      batchItems.has(row.values.itemId ?? '') &&
+      !row.values.batchNo &&
+      numberOf(row.values.qty) > 0,
+  );
+  // The server refuses a missing batch without saying the line: the lines without one are the lines it means.
+  const lotRefusals = Object.keys(problems).filter((path) =>
+    /^(?:batchNo|entries\.\d+\.batchNo)$/u.test(path),
+  );
+  const serverNoLot =
+    // The made good's own lot is a box of the head, refused under the same name.
+    !(lot && !values.batchNo && problems.batchNo) &&
+    lotRefusals.length > 0 &&
+    unlotted.length > 0;
+  const noLot = new Set(
+    lotsAsked || serverNoLot ? unlotted.map((row) => row.key) : [],
+  );
+  const confirm = (run: () => void) => (): void => {
+    if (!unlotted.length) {
+      run();
+      return;
+    }
+    setLotsAsked(true);
+    focusDocField(`lot-${unlotted[0].key}`);
+  };
+  const refusals: DocError[] = Object.entries(problems)
+    .filter(([path]) => !serverNoLot || !lotRefusals.includes(path))
+    .map(([path, message]) => {
+      const line = /^lines\.(items|costs)\.(\d+)\.(.+)$/u.exec(path);
+      const row = line
+        ? (line[1] === 'items' ? rows : costs)[Number(line[2])]
+        : undefined;
+      const field = byName.get(path);
+      return {
+        field: row?.key ?? path,
+        label: line
+          ? `${items.name(row?.values.itemId ?? '')} ${message}`.trim()
+          : field
+            ? `${t(field.title)}: ${message}`
+            : message,
+      };
+    });
+
+  const errors: DocError[] = [
+    ...[...noLot].map((key) => ({
+      field: `lot-${key}`,
+      label: `${items.name(
+        rows.find((row) => row.key === key)?.values.itemId ?? '',
+      )}: ${text('pickLot')}`,
+    })),
+    ...refusals,
+  ];
 
   const amount = (
     kind: 'good' | 'spoiled',
@@ -402,7 +452,21 @@ export function EntryShortForm({
       case 'standard': {
         const need = standard[row.values.itemId ?? ''];
         if (need === undefined) return null;
-        const used = numberOf(row.values.qty);
+        // One material may stand on several lines, a batch each: the standard is held against all of them, once.
+        const same = rows.filter(
+          (other) => other.values.itemId === row.values.itemId,
+        );
+        if (same[0]?.key !== row.key) return null;
+        const used =
+          Math.round(
+            same.reduce(
+              (sum, other) =>
+                sum +
+                numberOf(other.values.qty) *
+                  (numberOf(other.values.conversionFactor) || 1),
+              0,
+            ) * 1000,
+          ) / 1000;
         const gap = Math.round((used - need) * 1000) / 1000;
         const top = Math.max(used, need);
         return (
@@ -432,19 +496,30 @@ export function EntryShortForm({
       case 'batch': {
         const code = row.values.itemId ?? '';
         return code && batchItems.has(code) ? (
-          <BatchCell
-            id={id}
-            itemCode={code}
-            warehouse={
-              row.values.sourceWarehouseId ?? values.fromWarehouseId ?? ''
-            }
-            value={row.values.batchNo ?? ''}
-            onChange={(next) => patch('items', row.key, { batchNo: next })}
-            canCreate={false}
-            invalid={false}
-            label={text('lot')}
-            unit={uoms.name(row.values.uomId ?? '')}
-          />
+          <span
+            data-doc-field={`lot-${row.key}`}
+            className='flex w-full min-w-0 flex-col [&_[aria-invalid=true]_span]:text-destructive'
+          >
+            <BatchCell
+              id={id}
+              itemCode={code}
+              warehouse={
+                row.values.sourceWarehouseId ?? values.fromWarehouseId ?? ''
+              }
+              value={row.values.batchNo ?? ''}
+              onChange={(next) => patch('items', row.key, { batchNo: next })}
+              canCreate={false}
+              invalid={
+                noLot.has(row.key) ||
+                Boolean(problems[`lines.items.${index}.batchNo`])
+              }
+              label={text('lot')}
+              // A lot holds its quantity in the item's own unit, whatever unit the line is written in.
+              unit={uoms.name(
+                textOf(items.byId.get(code)?.uom) || (row.values.uomId ?? ''),
+              )}
+            />
+          </span>
         ) : null;
       }
       default:
@@ -545,6 +620,7 @@ export function EntryShortForm({
             onDiscard={bar.onDiscard}
             discardOnPhone
             send={bar.send}
+            guardSend={(run) => confirm(run)()}
             sendInline
             busy={bar.busy}
             primary={{

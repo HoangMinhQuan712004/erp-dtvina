@@ -85,25 +85,28 @@ export function useFormProblems(
           const field = description ? fieldAt(description, path) : undefined;
           const label = field ? t(field.title) : path;
           const target = field?.catalog ? noun(field.catalog) : label;
-          const key =
-            reason === 'REF_INACTIVE'
-              ? 'catalogs.errors.inactive'
-              : reason === 'REF_NOT_FOUND'
-                ? 'catalogs.errors.notFound'
-                : reason === 'DUPLICATE_LINE'
-                  ? 'catalogs.errors.duplicateLine'
-                  : reason === 'NAME_TAKEN' ||
-                      reason?.startsWith('TREE_') ||
-                      reason?.startsWith('ACCOUNTING_') ||
-                      reason?.startsWith('PURCHASING_') ||
-                      reason?.startsWith('ITEM_')
-                    ? `docs.errors.${reason}`
-                    : // An empty box is not a wrong value: it asks for one.
-                      !valueAt(draft, path) && field
-                      ? askKey(field)
-                      : /required/u.test(words)
+          const key = /iscountPercentage$/u.test(path)
+            ? 'catalogs.errors.discountRange'
+            : /(?:^|\.)discountAmount$/u.test(path)
+              ? 'catalogs.errors.discountAmountRange'
+              : reason === 'REF_INACTIVE'
+                ? 'catalogs.errors.inactive'
+                : reason === 'REF_NOT_FOUND'
+                  ? 'catalogs.errors.notFound'
+                  : reason === 'DUPLICATE_LINE'
+                    ? 'catalogs.errors.duplicateLine'
+                    : reason === 'NAME_TAKEN' ||
+                        reason?.startsWith('TREE_') ||
+                        reason?.startsWith('ACCOUNTING_') ||
+                        reason?.startsWith('PURCHASING_') ||
+                        reason?.startsWith('ITEM_')
+                      ? `docs.errors.${reason}`
+                      : // An empty box is not a wrong value: it asks for one.
+                        !valueAt(draft, path) && field
                         ? askKey(field)
-                        : 'catalogs.errors.invalid';
+                        : /required/u.test(words)
+                          ? askKey(field)
+                          : 'catalogs.errors.invalid';
           return [
             path,
             t(key, {

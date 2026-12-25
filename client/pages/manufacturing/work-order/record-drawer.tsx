@@ -240,6 +240,7 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
   const consumes = usage.data?.data.materialConsumption === true;
   // A paper whose work is someone else's is not offered; its holder is named instead.
   const work = usage.data?.data.work;
+  const papers = usage.data?.data.papers;
   const writes = (type: string): boolean =>
     allowed.has(type) &&
     (type === TRANSFER_KEY
@@ -486,6 +487,7 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
                 page={current}
                 description={description}
                 work={work}
+                papers={papers}
               />
             ),
             // "In" stands in the head when the order has a print template (mock `xem-lenh`).
@@ -575,7 +577,15 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
         ? {}
         : {
             secondaryActions: (page: RecordPageContextValue) => (
-              <IssueButton page={page} work={work?.transfer} />
+              <IssueButton
+                page={page}
+                // All is issued: nobody is waited for.
+                work={
+                  papers?.issue.lacking === 0 && work?.transfer
+                    ? { ...work.transfer, holder: undefined }
+                    : work?.transfer
+                }
+              />
             ),
           })}
       createItems={createItems}

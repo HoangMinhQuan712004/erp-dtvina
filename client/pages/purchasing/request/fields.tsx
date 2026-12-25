@@ -5,6 +5,8 @@ import {
   useMemo,
   useRef,
   useEffect,
+  useEffectEvent,
+  useState,
   type ReactElement,
   type ReactNode,
 } from 'react';
@@ -131,9 +133,8 @@ function useRequestDraft(
         row.key === key ? { ...row, values: change(row.values) } : row,
       ),
     );
-  const pickItem = (key: string, id: string): void => {
-    patchRow(key, () => ({ itemCode: id }));
-    if (!id) return;
+  // A line that arrives filled in (from a report) keeps its quantity, which is counted in the stock unit.
+  const fillItem = (key: string, id: string, inStockUnit = false): void => {
     void Promise.all([
       record('item', id),
       api
@@ -147,7 +148,8 @@ function useRequestDraft(
       const stockUom = textOf(found.uom);
       const bought =
         (nowRef.current.values.purpose || 'purchase') === 'purchase';
-      const uom = (bought ? textOf(found.purchaseUom) : '') || stockUom;
+      const uom =
+        (bought && !inStockUnit ? textOf(found.purchaseUom) : '') || stockUom;
       patchRow(key, (held) =>
         held.itemCode !== id
           ? held
@@ -164,6 +166,19 @@ function useRequestDraft(
       );
     });
   };
+  const pickItem = (key: string, id: string): void => {
+    patchRow(key, () => ({ itemCode: id }));
+    if (id) fillItem(key, id);
+  };
+  const [arrived] = useState(() =>
+    (draft.lines.items ?? []).filter(
+      (row) => row.values.itemCode && !row.values.stockUom,
+    ),
+  );
+  const fill = useEffectEvent(() => {
+    for (const row of arrived) fillItem(row.key, row.values.itemCode, true);
+  });
+  useEffect(() => fill(), []);
   return {
     setValues,
     patchRow,

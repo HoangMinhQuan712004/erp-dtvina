@@ -77,7 +77,8 @@ export const stockScreens = {
       expired: 'Expired on {{date}}',
       optionAfter:
         'Received {{date}}, {{qty}} {{unit}} left after line {{line}}',
-      optionPlain: 'On hand {{qty}}, cost {{cost}}',
+      optionPlain: 'On hand {{qty}} {{unit}}, unit price {{cost}}',
+      unitCost: 'Unit price {{cost}}',
       help: 'Pick the batch that was received. One batch a line; add lines to take several. Never more than the batch holds.',
       left: 'left in the batch',
     },

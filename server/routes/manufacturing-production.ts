@@ -37,6 +37,7 @@ import {
 import { manufacturingHome } from '../manufacturing/home.js';
 import {
   overviewOf,
+  paperProgress,
   paperDefaults,
 } from '../manufacturing/work-order-papers.js';
 import { WORK_ORDER } from '../manufacturing/work-order-types.js';
@@ -176,7 +177,10 @@ export const manufacturingProductionRoutes: AppApiRouteContribution<Application>
         const caller = callerOf(context);
         const data = await translate(async () => {
           await documents().get(caller, WORK_ORDER, orderId);
-          return database().transaction((tx) => overviewOf(tx, orderId));
+          return database().transaction(async (tx) => ({
+            ...(await overviewOf(tx, orderId)),
+            papers: await paperProgress(tx, orderId),
+          }));
         });
         // The order's page offers each paper only to who may write it, and names who has it otherwise.
         const work = {

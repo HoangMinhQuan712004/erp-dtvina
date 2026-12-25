@@ -540,6 +540,25 @@ export const userAdminRoutes: AppApiRouteContribution<Application> =
       },
     );
 
+    // Outside `/erp/users/*`, so without a session: the reset-password page says the shortest password before sending.
+    router.get(
+      '/erp/passwordRule',
+      describeRoute({
+        tags: ['Users'],
+        summary: 'The length a password must have, for anyone choosing one',
+        description:
+          'Lengths enforced by the Authentication plugin. Public: it says nothing about any account.',
+        operationId: 'getErpPasswordRule',
+        security: [],
+        responses: {
+          '200': dataResponse(
+            z.object({ minLength: z.number(), maxLength: z.number() }),
+          ),
+        },
+      }),
+      async (context) => context.json({ data: await passwordPolicy() }),
+    );
+
     router.get(
       '/erp/users/passwordPolicy',
       requiresAny('create', 'update', 'reset-password'),

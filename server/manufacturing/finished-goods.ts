@@ -33,6 +33,7 @@ import {
   type Order,
   type Row,
 } from './material-common.js';
+import { issuedLots, splitByLot } from './issued-lots.js';
 import {
   isMulti,
   salesLinesOf,
@@ -253,7 +254,8 @@ export async function defaultEntryRows(
       sourceWarehouseId: takeFrom(item, order),
     });
   }
-  return rows;
+  // Of a material kept by lot, the lots the storekeeper issued to this order.
+  return splitByLot(rows, await issuedLots(tx, orderId, order.items));
 }
 
 /** The rows of the order (or, for a line that names none, the items) on a confirmed consumption paper. */

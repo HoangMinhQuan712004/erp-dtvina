@@ -157,7 +157,11 @@ function RequoteForm({
     return () => window.clearTimeout(timer);
   }, []);
 
-  const valid = rates.every((rate) => typeof rate === 'number' && rate > 0);
+  // The box and the prices always say the same (#238): past 100 nothing is applied, and nothing can be made.
+  const percentBad = percent !== '' && !(Number(percent) <= 100);
+  const priced = (rate: number | string | undefined): boolean =>
+    typeof rate === 'number' && rate > 0;
+  const valid = !percentBad && rates.every(priced);
   const changedRates = rates.some((rate, at) => rate !== data.items[at]?.rate);
   const changed = changedRates || validTill !== data.validTill;
   const asked = JSON.stringify({ rates, validTill });
@@ -183,6 +187,9 @@ function RequoteForm({
   }, [api, recordId, asked, valid, changedRates]);
   const shown = changedRates ? figures : undefined;
   const pending = valid && changedRates && figures?.of !== asked;
+  /** What the price box of a line holds: nothing while the percentage cannot be applied. */
+  const held = (at: number): number | string =>
+    percentBad ? '' : (rates[at] ?? '');
 
   const money = (value: number): string =>
     formatAmount(String(Math.round(value * 100) / 100), i18n.language);
@@ -190,14 +197,20 @@ function RequoteForm({
     data.currency !== data.base
       ? data.currency
       : t('purchasingScreens.currency');
-  const amountOf = (at: number): number =>
-    shown?.amounts[at] ?? data.items[at]?.amount ?? 0;
+  // With a price that cannot be quoted the server is not asked: each line is what is typed, never the figure before (#239).
+  const amountText = (at: number): string => {
+    if (valid) return money(shown?.amounts[at] ?? data.items[at]?.amount ?? 0);
+    const rate = held(at);
+    return typeof rate === 'number' && rate >= 0
+      ? money(rate * (data.items[at]?.qty ?? 0))
+      : '—';
+  };
 
   const lower = (text: string): void => {
     const typed = text.replace(',', '.').replace(/[^\d.]/gu, '');
     setPercent(typed);
     const off = Number(typed);
-    if (off < 0 || off >= 100) return;
+    if (!(off <= 100)) return;
     const step = data.currency === 'VND' ? 1 : 100;
     setRates(
       data.items.map(
@@ -207,7 +220,7 @@ function RequoteForm({
   };
   const typeRate = (at: number, value: number | string): void => {
     setPercent('');
-    setRates((held) => held.map((rate, i) => (i === at ? value : rate)));
+    setRates((old) => old.map((rate, i) => (i === at ? value : rate)));
   };
   const next = (at: number, event: KeyboardEvent): void => {
     if (event.key !== 'Enter') return;
@@ -273,7 +286,9 @@ function RequoteForm({
         state: {
           requote: {
             rates: rates.map((rate, at) =>
-              Number(rate) > 0 ? Number(rate) : (data.items[at]?.rate ?? 0),
+              !percentBad && Number(rate) > 0
+                ? Number(rate)
+                : (data.items[at]?.rate ?? 0),
             ),
             validTill,
           },
@@ -283,18 +298,25 @@ function RequoteForm({
   };
 
   const box = (at: number): ReactElement => (
-    <AmountInput
-      data-requote-rate={at}
-      value={rates[at]}
-      onValue={(value) => typeRate(at, value)}
-      onKeyDown={(event) => next(at, event)}
-      onFocus={(event) => event.currentTarget.select()}
-      aria-label={`${word('newPrice')}, ${data.items[at]?.name ?? ''}`}
-      aria-invalid={!(Number(rates[at]) > 0) || undefined}
-      disabled={busy}
-      enterKeyHint='next'
-      className='h-10 text-right font-semibold tabular-nums pointer-coarse:h-11'
-    />
+    <>
+      <AmountInput
+        data-requote-rate={at}
+        value={held(at)}
+        onValue={(value) => typeRate(at, value)}
+        onKeyDown={(event) => next(at, event)}
+        onFocus={(event) => event.currentTarget.select()}
+        aria-label={`${word('newPrice')}, ${data.items[at]?.name ?? ''}`}
+        aria-invalid={(!percentBad && !priced(rates[at])) || undefined}
+        disabled={busy}
+        enterKeyHint='next'
+        className='h-10 text-right font-semibold tabular-nums pointer-coarse:h-11'
+      />
+      {percentBad || priced(rates[at]) ? null : (
+        <span className='mt-1 block text-right text-12 whitespace-normal text-destructive'>
+          {word('pricePositive')}
+        </span>
+      )}
+    </>
   );
 
   // Lines have no id of their own here: their place in the paper is what names them.
@@ -326,7 +348,7 @@ function RequoteForm({
           data-slot='requote-total'
           className='text-xl font-semibold tracking-tight'
         >
-          {money(shown?.total ?? data.total)} {sign}
+          {valid ? `${money(shown?.total ?? data.total)} ${sign}` : '—'}
         </b>
       </span>
     </div>
@@ -430,6 +452,7 @@ function RequoteForm({
               inputMode='decimal'
               value={percent}
               disabled={busy}
+              aria-invalid={percentBad || undefined}
               className='h-10 pr-8 text-foreground tabular-nums pointer-coarse:h-11'
               onChange={(event) => lower(event.target.value)}
             />
@@ -437,6 +460,11 @@ function RequoteForm({
               %
             </span>
           </span>
+          {percentBad ? (
+            <span role='alert' className='text-12 text-destructive'>
+              {word('percentRange')}
+            </span>
+          ) : null}
         </label>
         <div className='grid content-start gap-1.5 text-13 text-muted-foreground sm:w-44'>
           {word('validTill')}
@@ -467,7 +495,7 @@ function RequoteForm({
                 </span>
                 <div className='w-36 min-w-0'>{box(at)}</div>
                 <b className='ml-auto font-semibold tabular-nums'>
-                  {money(amountOf(at))}
+                  {amountText(at)}
                 </b>
               </div>
             </li>
@@ -508,7 +536,7 @@ function RequoteForm({
                       pending && 'opacity-60',
                     )}
                   >
-                    {money(amountOf(at))}
+                    {amountText(at)}
                   </td>
                 </tr>
               ))}

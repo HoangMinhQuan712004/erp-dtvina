@@ -116,6 +116,11 @@ interface DocBarProps {
     readonly variant?: 'outline';
   };
   /**
+   * What the form asks before the document is sent on, by whichever step sends it: its own `send`, or the step of a saved
+   * draft's page. It calls `run` when nothing is missing.
+   */
+  readonly guardSend?: (run: () => void) => void;
+  /**
    * With `send`: from 40rem of pane the bar keeps its words and "Bỏ thay đổi", the three standing at the right; a phone
    * still draws the two buttons side by side. For a screen whose head holds no button of its own.
    */
@@ -151,10 +156,16 @@ export function DocBar(props: DocBarProps): ReactElement {
     setInside(true);
     return register();
   }, [root, register]);
-    // With changes, the page's own step stands: it saves first, then sends (a form's send cannot).
+  // With changes, the page's own step stands: it saves first, then sends (a form's send cannot).
   const own = foot?.dirty && foot.send ? undefined : props.send;
-  const send =
-    foot && (own ?? (foot.send && { ...foot.send, variant: props.send?.variant }));
+  const step =
+    foot &&
+    (own ?? (foot.send && { ...foot.send, variant: props.send?.variant }));
+  const guarded = <T extends { readonly onSelect: () => void }>(held: T): T =>
+    props.guardSend
+      ? { ...held, onSelect: () => props.guardSend?.(held.onSelect) }
+      : held;
+  const send = step ? guarded(step) : undefined;
   return (
     <>
       {foot ? <span ref={anchor} hidden /> : null}
@@ -167,8 +178,7 @@ export function DocBar(props: DocBarProps): ReactElement {
               send
                 ? {
                     ...send,
-                    disabled:
-                      send.disabled || (foot.dirty && Boolean(own)),
+                    disabled: send.disabled || (foot.dirty && Boolean(own)),
                   }
                 : undefined
             }
@@ -186,7 +196,7 @@ export function DocBar(props: DocBarProps): ReactElement {
           foot.node,
         )
       ) : (
-        <Bar {...props} />
+        <Bar {...props} send={props.send && guarded(props.send)} />
       )}
     </>
   );
@@ -233,38 +243,39 @@ function Bar({
 
   // Refused at "Xác nhận" the draft is saved already: "… trước khi lưu" would be wrong, and the strip says it all.
   const refused = useSendRefused();
-  const left = errors && !refused ? (
-    <button
-      type='button'
-      data-slot='doc-bar-errors'
-      className='min-h-6 text-left text-sm font-medium text-destructive underline-offset-2 hover:underline pointer-coarse:min-h-11'
-      onClick={onNextError}
-    >
-      {t('doc.bar.errors', { count: errors })}
-    </button>
-  ) : edited ? (
-    <span
-      data-slot='doc-bar-edited'
-      className={cn(
-        'text-sm text-muted-foreground',
-        // With the total in the bar a phone has no room for it; the bar is the total and the button then.
-        total && !totalsInView && 'hidden @min-[40rem]/doc:inline',
-      )}
-    >
-      {t('doc.bar.edited', { count: edited })}
-    </span>
-  ) : figures && !totalsInView ? (
-    // Under 40rem the total button already fills the bar (12 digits and the main button leave no room for a second
-    // figure); the card under the lines carries it there.
-    <span
-      data-slot='doc-bar-figures'
-      className='@max-[40rem]/doc:hidden @min-[64rem]/doc:hidden'
-    >
-      {figures}
-    </span>
-  ) : (
-    summary
-  );
+  const left =
+    errors && !refused ? (
+      <button
+        type='button'
+        data-slot='doc-bar-errors'
+        className='min-h-6 text-left text-sm font-medium text-destructive underline-offset-2 hover:underline pointer-coarse:min-h-11'
+        onClick={onNextError}
+      >
+        {t('doc.bar.errors', { count: errors })}
+      </button>
+    ) : edited ? (
+      <span
+        data-slot='doc-bar-edited'
+        className={cn(
+          'text-sm text-muted-foreground',
+          // With the total in the bar a phone has no room for it; the bar is the total and the button then.
+          total && !totalsInView && 'hidden @min-[40rem]/doc:inline',
+        )}
+      >
+        {t('doc.bar.edited', { count: edited })}
+      </span>
+    ) : figures && !totalsInView ? (
+      // Under 40rem the total button already fills the bar (12 digits and the main button leave no room for a second
+      // figure); the card under the lines carries it there.
+      <span
+        data-slot='doc-bar-figures'
+        className='@max-[40rem]/doc:hidden @min-[64rem]/doc:hidden'
+      >
+        {figures}
+      </span>
+    ) : (
+      summary
+    );
 
   return (
     <div

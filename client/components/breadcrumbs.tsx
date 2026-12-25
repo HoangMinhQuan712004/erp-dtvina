@@ -449,7 +449,7 @@ function CurrentTitle({
   const ref = useRef<HTMLSpanElement>(null);
 
   const title = (
-    <BreadcrumbPage ref={ref} className='leading-5 font-medium'>
+    <BreadcrumbPage ref={ref} className='min-w-0 leading-5 font-medium'>
       {/* A title cut with "…" says the whole text on hover and on a long press (record-layout.md rule 22). */}
       <CutText text={label} lines={1}>
         {label}

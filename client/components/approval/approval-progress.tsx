@@ -34,7 +34,7 @@ import {
   type ProgressRound,
   type ProgressTask,
 } from './model.js';
-import { momentText } from '#lib/day-text';
+import { momentText, midSentence } from '#lib/day-text';
 
 /**
  * "Tiến trình duyệt" (approval.md, "Giao diện: chi tiết"): every level of a round from top to bottom, each a card with
@@ -233,7 +233,7 @@ function RoundHeader({
           {t('approval.progress.submitted', {
             name:
               shownName(round.submitter) || t('approval.progress.someone'),
-            when: relativeTime(round.submittedAt, i18n.language),
+            when: midSentence(relativeTime(round.submittedAt, i18n.language)),
           })}
           {round.sentBy ? (
             <span className='block'>

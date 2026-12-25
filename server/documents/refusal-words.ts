@@ -156,6 +156,16 @@ const FAMILIES: readonly (readonly [
     (m, part) => `Không tìm thấy ${part(m[1])}.`,
     (m, part) => `找不到${part(m[1])}。`,
   ],
+  [
+    /iscountPercentage: at (?:least 0|most 100)$/u,
+    () => 'Chiết khấu phải từ 0 đến 100%.',
+    () => '折扣应在 0 到 100% 之间。',
+  ],
+  [
+    /discountAmount: outside nothing and the total before it$/u,
+    () => 'Giảm giá phải từ 0 đến tiền hàng.',
+    () => '折扣金额应在 0 到货款之间。',
+  ],
 ];
 
 /** Refusals with a code of their own, whatever their sentence says. */

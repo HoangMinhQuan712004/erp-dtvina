@@ -193,8 +193,9 @@ export function AssetsBoard(): ReactElement {
     </button>
   );
 
+  // Two pictures a line at least: a narrow table stacked them one under another.
   const thumbs = (place: Place): ReactNode => (
-    <span className='flex min-w-0 flex-wrap items-center gap-2'>
+    <span className='flex min-w-24 flex-wrap items-center gap-2'>
       {place.assets.map((asset) => (
         <Link
           key={asset.id}
