@@ -223,6 +223,8 @@ export function draftOfSource(
   return {
     mark: markOf(stored),
     values: {
+      // Held with the boxes: a refusal asks for every starred box that is empty, and "Trả từ" is filled.
+      returnAgainst: source.id,
       postingDate: day,
       postingTime: textOf(stored?.postingTime).slice(0, 5) || clockNow(),
       setPostingTime: stored?.setPostingTime === true ? 'true' : '',

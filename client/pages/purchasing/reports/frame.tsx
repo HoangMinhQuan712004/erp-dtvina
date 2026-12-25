@@ -17,6 +17,9 @@ import { cn } from 'cn';
 import { CatalogPicker } from '#components/catalog-picker';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
+import { SortSlotContext } from '#components/data-table/sort-slot';
+import { PHONE_QUERY, useMediaQuery } from '#components/list-detail/layout';
+import { PhoneReportFilters } from '#components/list-detail/report-filters';
 import { Button } from '#components/ui/button';
 import {
   DropdownMenu,
@@ -132,6 +135,8 @@ export function ReportFrame({
 }): ReactElement {
   const { t } = useTranslation();
   const toaster = useToaster();
+  const phone = useMediaQuery(PHONE_QUERY);
+  const [sortSlot, setSortSlot] = useState<HTMLElement | null>(null);
   const [busy, setBusy] = useState(false);
   useBuyingBreadcrumb(`purchasingReports.${report}.title`);
   const exporter = useBuyingExport(
@@ -225,6 +230,18 @@ export function ReportFrame({
         data-slot='purchasing-report-filters'
         className='flex flex-wrap items-center gap-2'
       >
+        {phone ? (
+          <div className='min-w-0 flex-1'>
+            <PhoneReportFilters
+              filters={filters}
+              more={more}
+              moreCount={moreCount}
+              inline={inline}
+              sortSlot={setSortSlot}
+            />
+          </div>
+        ) : (
+          <>
         {filters}
         {more ? (
           <Popover>
@@ -256,9 +273,13 @@ export function ReportFrame({
           </Popover>
         ) : null}
         {inline}
+          </>
+        )}
       </div>
-      {strip}
-      {children}
+      <SortSlotContext.Provider value={sortSlot}>
+        {strip}
+        {children}
+      </SortSlotContext.Provider>
       {exporter.dialog}
     </PageContainer>
   );

@@ -103,7 +103,7 @@ export function ConfirmDialog({
           cancelLabel={cancelLabel}
           primary={
             informational
-              ? { label: t('actions.close'), onClick: onClose }
+              ? { label: t('actions.close'), onClick: onClose, quiet: true }
               : {
                   label: confirmLabel,
                   destructive: tone === 'danger',

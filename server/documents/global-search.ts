@@ -262,23 +262,22 @@ export class GlobalSearch {
     types: readonly DocumentType[],
     q: string,
   ): Promise<readonly DocumentType[]> {
-    const words = searchWords(q);
-    if (!words.length || !types.length) return types;
+    if (!searchWords(q).length || !types.length) return types;
     try {
       const connection = this.database.connection();
       const tables = await Promise.all(
         types.map((type) => this.tableOf(connection, type.collection)),
       );
-      const patterns = words.map(
-        (word) => `%${word.replace(/[!%_]/gu, '!$&')}%`,
-      );
-      const holds = patterns
-        .map(() => "search_text like ? escape '!'")
-        .join(' and ');
       const parts: string[] = [];
       const bindings: string[] = [];
       tables.forEach((table, index) => {
         if (!table) return;
+        const patterns = searchWords(q, types[index]).map(
+          (word) => `%${word.replace(/[!%_]/gu, '!$&')}%`,
+        );
+        const holds = patterns
+          .map(() => "search_text like ? escape '!'")
+          .join(' and ');
         parts.push(
           `select ${index} as i where exists (select 1 from ?? where ${holds})`,
         );

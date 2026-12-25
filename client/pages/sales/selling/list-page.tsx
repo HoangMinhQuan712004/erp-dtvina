@@ -121,12 +121,9 @@ function DeliveryWarehouses({
   const catalog = useCatalogRows('warehouse');
   const names = found.map((id) => name(id) || catalog.name(id)).filter(Boolean);
   return (
-    <span
-      title={names.join(', ')}
-      className='flex max-w-36 items-baseline gap-1 whitespace-nowrap'
-    >
-      <span className='truncate'>{names[0]}</span>
-      {names.length > 1 ? <span>+{names.length - 1}</span> : null}
+    <span title={names.join(', ')} className='break-words whitespace-normal'>
+      {names[0]}
+      {names.length > 1 ? ` +${names.length - 1}` : null}
     </span>
   );
 }
@@ -180,7 +177,8 @@ function deliveryColumns(
       id: 'customer',
       accessorFn: (record) => record.customer,
       header: label('customer'),
-      meta: { label: label('customer'), fitWidth: 260, minWidth: 200, wrap: true },
+      // It gives way first: the numbers at the end of the row are never cut (bug #155).
+      meta: { label: label('customer'), fitWidth: 260, minWidth: 150, wrap: true },
       // The name wraps whole when the other columns leave it less than one line (rule 22).
       cell: ({ row }) => (
         <span className='break-words whitespace-normal'>
@@ -225,7 +223,7 @@ function deliveryColumns(
       id: 'setWarehouse',
       accessorFn: (record) => record.setWarehouse,
       header: label('warehouse'),
-      meta: { label: label('warehouse'), fitWidth: 130, minWidth: 110 },
+      meta: { label: label('warehouse'), fitWidth: 130, minWidth: 110, wrap: true },
       cell: ({ row }) => (
         <DeliveryWarehouses
           record={row.original}

@@ -1231,7 +1231,7 @@ export class DocumentService {
         };
       select = select.where('id', 'in', query.ids.slice(0, MAX_LIMIT));
     }
-    for (const word of searchWords(query.q))
+    for (const word of searchWords(query.q, type))
       select = select.where('searchText', 'like', `%${word}%`);
     const rows = await select
       .orderBy('code')
@@ -2163,7 +2163,7 @@ export class DocumentService {
           }
         : {}),
     };
-    const words = searchWords(query.q);
+    const words = searchWords(query.q, type);
     // What each word finds among the names the type also searches (an operation's, an item's).
     const named = new Map<string, readonly (readonly [string, string])[]>();
     for (const word of words) {
@@ -2609,7 +2609,7 @@ export class DocumentService {
       (await this.features()).types.has(target.key)
     )
       return [];
-    const words = searchWords(search);
+    const words = searchWords(search, target);
     const repository = this.database
       .connection()
       .repository(target.collection)

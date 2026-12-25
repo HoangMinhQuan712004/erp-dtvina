@@ -124,13 +124,14 @@ export function renderNotice(
 
 /** The time a delegation starts or ends, as the people of the application read it (Vietnam time). */
 export function formatTime(value: Date, locale: string): string {
+  // Midnight there (UTC+7) is a day with no hour of its own: only the day is written.
+  const midnight = (value.getTime() + 7 * 3_600_000) % 86_400_000 < 60_000;
   return new Intl.DateTimeFormat(locale, {
     timeZone: 'Asia/Ho_Chi_Minh',
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
+    ...(midnight ? {} : { hour: '2-digit', minute: '2-digit' }),
   }).format(value);
 }
 

@@ -2308,6 +2308,16 @@
 /* The customer's debt stands as far from the card's right edge as its words from the left. */
 [data-short-party] [data-short-credit] {
   margin-right: 8px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+/* Long sums ("Hạn mức …" and "còn …") take two lines rather than run past the card (bug #156). */
+[data-short-party] [data-short-credit] [data-short-link] {
+  flex-wrap: wrap;
+  column-gap: 8px;
+}
+[data-short-party] [data-short-credit] [data-short-link] > :last-child {
+  margin-left: auto;
 }
 /* The card's right side is narrow for the buttons of a name; a choice inside it keeps the same margin both sides. */
 [data-short-party] > [data-short-choices] {

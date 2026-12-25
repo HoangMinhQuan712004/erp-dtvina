@@ -33,11 +33,21 @@ const SEPARATORS = /[\s.\-()]/gu;
 /** A whole query that is one telephone or tax number: eight digits or more, starting as those do. */
 const TYPED_NUMBER = /^\(?[+0][\d\s.\-()]+$/u;
 
-/** The words of a query, each to be contained in `searchText`; empty when there is nothing to search. */
-export function searchWords(q: string | undefined): string[] {
+/**
+ * The words of a query, each to be contained in `searchText`; empty when there is nothing to search. A typed number is
+ * joined into one only for a `type` whose text keeps numbers joined: elsewhere a code such as "01-000-1234" is kept as
+ * it is written.
+ */
+export function searchWords(
+  q: string | undefined,
+  type?: DocumentType,
+): string[] {
   const normalized = normalizeSearch((q ?? '').slice(0, MAX_SEARCH_LENGTH));
   if (!normalized) return [];
-  if (TYPED_NUMBER.test(normalized)) {
+  const joins =
+    type !== undefined &&
+    searchSourcesOf(type).some((name) => NUMBERS.has(name));
+  if (joins && TYPED_NUMBER.test(normalized)) {
     const digits = normalized.replace(SEPARATORS, '');
     if (digits.length >= 8) return [digits];
   }

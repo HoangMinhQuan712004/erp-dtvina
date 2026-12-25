@@ -21,6 +21,9 @@ import { usePeriodPresets } from '#components/data-table';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Alert, AlertTitle } from '#components/ui/alert';
+import { SortSlotContext } from '#components/data-table/sort-slot';
+import { PHONE_QUERY, useMediaQuery } from '#components/list-detail/layout';
+import { PhoneReportFilters } from '#components/list-detail/report-filters';
 import { Button } from '#components/ui/button';
 import {
   DropdownMenu,
@@ -172,6 +175,8 @@ export function ReportFrame({
   const noBooks = useFeatureOff('accounting');
   const { t } = useTranslation();
   const toaster = useToaster();
+  const phone = useMediaQuery(PHONE_QUERY);
+  const [sortSlot, setSortSlot] = useState<HTMLElement | null>(null);
   const [, setSearch] = useSearchParams();
   const [busy, setBusy] = useState(false);
   useStockBreadcrumb(`stockReports.${reportKey}.title`);
@@ -193,51 +198,8 @@ export function ReportFrame({
       )
       .finally(() => setBusy(false));
   };
-  return (
-    <PageContainer data-slot={`stock-report-${reportKey}`}>
-      <PageHeader
-        title={title}
-        icon={icon}
-        tone={TONE}
-        compact
-        actions={actions}
-      />
-      <div
-        data-slot='stock-report-filters'
-        className='flex flex-wrap items-center gap-2'
-      >
-        {filters}
-        {more ? (
-          <Popover>
-            <PopoverTrigger
-              render={
-                <Button
-                  type='button'
-                  variant='secondary'
-                  size='sm'
-                  data-slot='stock-report-more-filters'
-                  className='relative shrink-0 pointer-coarse:min-h-11'
-                />
-              }
-            >
-              <ListFilter aria-hidden />
-              {t('dataTable.filter.button')}
-              {moreCount ? (
-                <span
-                  aria-hidden='true'
-                  className='absolute -top-1.5 -right-1.5 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-medium text-primary-foreground tabular-nums'
-                >
-                  {moreCount}
-                </span>
-              ) : null}
-            </PopoverTrigger>
-            <PopoverContent align='start' className='w-72'>
-              {more}
-            </PopoverContent>
-          </Popover>
-        ) : null}
-        {inline}
-        {saved && !noBooks ? (
+  const savedMenu =
+    saved && !noBooks ? (
           <CustomReportsMenu
             reportKey={`stock.${reportKey}`}
             query={query}
@@ -245,23 +207,9 @@ export function ReportFrame({
               setSearch(new URLSearchParams(saved), { replace: true })
             }
           />
-        ) : null}
-        <span className='flex-1' aria-hidden />
-        {exporter.can ? (
-        <Button
-          type='button'
-          variant='secondary'
-          size='sm'
-          disabled={busy}
-          data-slot='stock-report-excel'
-          className='max-sm:hidden'
-          onClick={runExport}
-        >
-          <FileSpreadsheet aria-hidden />
-          {t('stockReports.common.excel')}
-        </Button>
-        ) : null}
-        {menu ? (
+        ) : null;
+  const menuButton =
+    menu ? (
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
@@ -297,11 +245,100 @@ export function ReportFrame({
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+        ) : null;
+  return (
+    <PageContainer data-slot={`stock-report-${reportKey}`}>
+      <PageHeader
+        title={title}
+        icon={icon}
+        tone={TONE}
+        compact
+        // A phone's "⋯" stands beside the title: in the filter row it cut the period short (bug #151).
+        inlineActions={!actions}
+        actions={
+          <>
+            {actions}
+            {phone ? menuButton : null}
+          </>
+        }
+      />
+      <div
+        data-slot='stock-report-filters'
+        className='flex flex-wrap items-center gap-2'
+      >
+        {phone ? (
+          <div className='min-w-0 flex-1'>
+            <PhoneReportFilters
+              filters={filters}
+              more={more}
+              moreCount={moreCount}
+              inline={
+                <>
+                  {inline}
+                  {savedMenu}
+                </>
+              }
+              sortSlot={setSortSlot}
+            />
+          </div>
+        ) : (
+          <>
+        {filters}
+        {more ? (
+          <Popover>
+            <PopoverTrigger
+              render={
+                <Button
+                  type='button'
+                  variant='secondary'
+                  size='sm'
+                  data-slot='stock-report-more-filters'
+                  className='relative shrink-0 pointer-coarse:min-h-11'
+                />
+              }
+            >
+              <ListFilter aria-hidden />
+              {t('dataTable.filter.button')}
+              {moreCount ? (
+                <span
+                  aria-hidden='true'
+                  className='absolute -top-1.5 -right-1.5 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-medium text-primary-foreground tabular-nums'
+                >
+                  {moreCount}
+                </span>
+              ) : null}
+            </PopoverTrigger>
+            <PopoverContent align='start' className='w-72'>
+              {more}
+            </PopoverContent>
+          </Popover>
         ) : null}
+        {inline}
+            {savedMenu}
+            <span className='flex-1' aria-hidden />
+          </>
+        )}
+        {exporter.can ? (
+        <Button
+          type='button'
+          variant='secondary'
+          size='sm'
+          disabled={busy}
+          data-slot='stock-report-excel'
+          className='max-sm:hidden'
+          onClick={runExport}
+        >
+          <FileSpreadsheet aria-hidden />
+          {t('stockReports.common.excel')}
+        </Button>
+        ) : null}
+        {phone ? null : menuButton}
       </div>
-      {below}
-      {strip}
-      {children}
+      <SortSlotContext.Provider value={sortSlot}>
+        {below}
+        {strip}
+        {children}
+      </SortSlotContext.Provider>
       {exporter.dialog}
     </PageContainer>
   );

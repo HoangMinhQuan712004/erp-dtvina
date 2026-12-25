@@ -56,11 +56,13 @@ import {
   memo,
   useEffect,
   useCallback,
+  useContext,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
+import { createPortal } from 'react-dom';
 
 import { SortIndicator } from './column-header.js';
 import { TablePlaceContext, settlePlace } from './table-place.js';
@@ -108,6 +110,7 @@ import {
 } from './use-condition-controller.js';
 import { DataTablePagination, type DataTablePageBounds } from './pagination.js';
 import { DataTableSortMenu } from './sort-menu.js';
+import { SortSlotContext } from './sort-slot.js';
 import { useFontEpoch, useIsPhone } from './viewport.js';
 import { useStickyHead } from './sticky-head.js';
 import { moveFocus } from './tree-focus.js';
@@ -1245,6 +1248,9 @@ export function DataTable<TData, TValue = unknown>({
   // Nothing matches the applied filter: the message and its "Clear filters" stand on the page, with no frame or line
   // around them (owner, 2026-11-22).
   const filteredEmpty = emptyBlock && (state === 'no-results' || chipsShown);
+  // A page may hold the phone's sort button beside its own filters (`SortSlotContext`).
+  const sortSlot = useContext(SortSlotContext);
+  const sortAway = Boolean(phoneSort && sortSlot && !foldedBar);
   const hasToolbar = Boolean(
     bar ||
     toolbar ||
@@ -1252,7 +1258,7 @@ export function DataTable<TData, TValue = unknown>({
     search !== undefined ||
     conditions !== undefined ||
     summary != null ||
-    phoneSort ||
+    (phoneSort && !sortAway) ||
     // A tree with "Open all" and "Close all" has its toolbar even with no search (the trial balance).
     tree?.onOpenAll ||
     tree?.onCloseAll,
@@ -2027,6 +2033,16 @@ export function DataTable<TData, TValue = unknown>({
     // 12px between the toolbar, the chips of the applied conditions and the table (docs/design/table.md, "Khoảng cách
     // thanh công cụ và bảng", 2026-11-22).
     <div ref={rootRef} className={cn('flex flex-col gap-3', className)}>
+      {sortAway && sortSlot && phoneSort
+        ? createPortal(
+            <DataTableSortMenu
+              table={table}
+              compact
+              getColumnLabel={phoneSort}
+            />,
+            sortSlot,
+          )
+        : null}
       {hasToolbar ? (
         // One row on every width (mobile.md M4.1): the search box, "Filter", the phone's Sort button and the host's
         // extras, then the chips of the applied conditions; the row wraps when they do not fit, each new line flush
@@ -2108,7 +2124,7 @@ export function DataTable<TData, TValue = unknown>({
                       : undefined
                   }
                 />
-              ) : phoneSort ? (
+              ) : phoneSort && !sortAway ? (
                 <DataTableSortMenu
                   table={table}
                   compact

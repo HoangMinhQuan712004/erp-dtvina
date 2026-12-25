@@ -645,7 +645,9 @@ export async function returnNoteVoucher(
   const sourceTime = text(source.postingTime) ?? '00:00:00';
   if (
     postingDate < sourceDay ||
-    (postingDate === sourceDay && postingTime < sourceTime)
+    // By the minute: the form types no seconds, the delivery note holds them.
+    (postingDate === sourceDay &&
+      postingTime.slice(0, 5) < sourceTime.slice(0, 5))
   )
     refuse(
       'SALES_RETURN_DATE',
