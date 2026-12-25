@@ -61,6 +61,13 @@ import { editedCells, openingUsedProblems } from './model.js';
 import { useFeatureOff } from '#lib/features';
 import { useVisibleDescription } from '#lib/visible-type';
 
+/** A line of a saved count whose stock moved since (`stock/reconciliations/:id/bookChanges`). */
+interface MovedBook {
+  readonly itemName: string;
+  readonly from: number;
+  readonly to: number;
+}
+
 interface Edits {
   readonly stamp: string;
   readonly base: CatalogDraft;
@@ -187,7 +194,7 @@ function InfoTab({
 }
 
 function CountRecord({ id }: { readonly id: string }): ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
   const search = usePageSearch();
@@ -244,20 +251,68 @@ function CountRecord({ id }: { readonly id: string }): ReactElement {
     announceDataChange({ scopes: [`documents/${COUNT_KEY}`] });
   }, [api, description, edits, id, problems, submission, t]);
 
+  /**
+   * Stock may have moved since the draft was saved (another count, a delivery): the new figures are written into the
+   * draft and said, and nothing is confirmed until the person presses again.
+   */
+  const refreshBook = async (): Promise<boolean> => {
+    const { data: moved } = await api.request<{ data: readonly MovedBook[] }>({
+      path: `stock/reconciliations/${encodeURIComponent(id)}/bookChanges`,
+    });
+    if (dirty) await save();
+    if (!moved.length || !description || !bundle) return false;
+    if (!dirty) {
+      // Sending the lines again makes the server read the books afresh.
+      const stored = draftOf(description, bundle.record);
+      const body = changesOf(
+        description,
+        { ...stored, lines: { ...stored.lines, items: [] } },
+        stored,
+      );
+      const path = recordPath(COUNT_KEY, id);
+      await submission.run({ path, body, moved }, (key, signal) =>
+        api
+          .request({
+            path,
+            method: 'PATCH',
+            json: body,
+            headers: { 'Idempotency-Key': key },
+            signal,
+          })
+          .then(() => true),
+      );
+    }
+    const figure = new Intl.NumberFormat(i18n.language, {
+      maximumFractionDigits: 6,
+    });
+    toaster.show({
+      type: 'warning',
+      title: t('stockScreens.count.errors.bookMoved'),
+      description: moved
+        .map(
+          (line) =>
+            `${line.itemName}: ${figure.format(line.from)} → ${figure.format(line.to)}`,
+        )
+        .join('; '),
+      duration: 15_000,
+    });
+    announceDataChange({ scopes: [`documents/${COUNT_KEY}`] });
+    return true;
+  };
+
   /** "Xác nhận": the draft is saved first, then the server posts it; a refusal (stock short, a frozen day) is shown at its cell. */
   const gate: SubmitGate = {
     before: (go) => {
       void (async () => {
-        if (dirty) {
-          try {
-            await save();
-          } catch {
-            toaster.show({
-              type: 'error',
-              title: t('stockScreens.entry.saveFirstFailed'),
-            });
-            return;
-          }
+        try {
+          if (await refreshBook()) return;
+        } catch (error) {
+          settleSubmission(submission, error);
+          toaster.show({
+            type: 'error',
+            title: t('stockScreens.entry.saveFirstFailed'),
+          });
+          return;
         }
         void go();
       })();

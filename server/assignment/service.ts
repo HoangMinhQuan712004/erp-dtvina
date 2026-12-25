@@ -1669,6 +1669,11 @@ export class AssignmentService implements WorkGate {
     await this.record(change, item, 'work.create', {
       stepId,
       unitId,
+      // Kept as said then, for the record's Nhật ký: who got it (a person, else the queue) and what the job is.
+      receiver: routed.to
+        ? await this.nameOf(change, routed.to)
+        : (change.snapshot.units.get(unitId)?.title ?? receiver.roleKey),
+      task: declared.title,
       how: routed.how,
       ...(routed.to ? { assigneeId: routed.to } : {}),
     });

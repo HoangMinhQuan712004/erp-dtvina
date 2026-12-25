@@ -904,6 +904,7 @@ export const messages = {
     discount: 'Discount',
     removeLine: 'Delete line',
     lineDone: 'Done',
+    lineMore: 'Details',
     more: 'More details',
   },
   receipt: {

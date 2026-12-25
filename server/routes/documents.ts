@@ -427,6 +427,8 @@ const OwnerMoveInput = z
 const OwnerRestoreInput = z
   .object({
     moves: z.array(OwnerMoveInput).min(1).max(MAX_BULK_OWNER + MAX_LINKED_DOCUMENTS),
+    /** `data.notice` of the transfer: its notice is taken back with it. */
+    notice: z.string().startsWith('owner:').max(200).optional(),
   })
   .strict();
 const OwnerImpactInput = z
@@ -446,6 +448,7 @@ const OwnerTransferSchema = z.object({
     }),
   ),
   moves: z.array(OwnerMoveInput),
+  notice: z.string(),
 });
 
 const DocumentRecordSchema = z.record(z.string(), z.unknown());
@@ -1127,7 +1130,9 @@ export const documentRoutes: AppApiRouteContribution<Application> =
             .catch(() => undefined);
         }
         markReplayed(context, receipt);
-        return context.json({ data: result });
+        return context.json({
+          data: { ...result, notice: `owner:${receipt.key}` },
+        });
       },
     );
 
@@ -1156,7 +1161,7 @@ export const documentRoutes: AppApiRouteContribution<Application> =
       apiValidator('json', OwnerRestoreInput),
       async (context) => {
         const { type } = context.req.valid('param');
-        const { moves } = context.req.valid('json');
+        const { moves, notice } = context.req.valid('json');
         const { caller, receipt } = keyed(context);
         const result = await translate(async () => {
           if (
@@ -1174,6 +1179,16 @@ export const documentRoutes: AppApiRouteContribution<Application> =
             app.container.resolve(recordCommentServiceToken).mayOwnType(userId, kind),
           );
         });
+        // The whole hand-over was taken back: its notice no longer says what happened.
+        const kept = result.rejected.some((item) => item.type === type);
+        if (notice && !receipt.replayed && !kept)
+          await app.container
+            .resolve(todoServiceToken)
+            .retractOwnerMoved(
+              notice,
+              moves.filter((move) => move.type === type).map((move) => move.to),
+            )
+            .catch(() => undefined);
         markReplayed(context, receipt);
         return context.json({ data: result });
       },

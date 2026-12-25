@@ -35,6 +35,7 @@ import {
   type DocumentType,
 } from '../documents/registry.js';
 import { shownRoundChanges } from '../documents/shown-changes.js';
+import { isShortEntry } from '../features/short-entry.js';
 import { DocumentError } from '../documents/service.js';
 import type { OrganizationService } from '../organization/service.js';
 import {
@@ -631,6 +632,7 @@ export class ApprovalService implements ApprovalGate {
       .where('recordId', '=', recordId)
       .orderBy('round', 'desc')
       .execute<Record<string, unknown>>();
+    const short = await isShortEntry(this.database.connection());
     return rows.map(runOf).map((run) => ({
       runId: run.id,
       versionId: run.state.flow.versionId,
@@ -639,6 +641,7 @@ export class ApprovalService implements ApprovalGate {
         ? shownRoundChanges(
             this.deps.registry.get(typeKey),
             run.state.changes,
+            short,
           )
         : null,
       returned: run.state.returned

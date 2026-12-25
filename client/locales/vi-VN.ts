@@ -7096,6 +7096,12 @@ const viVN: AppResource = {
         moved: 'Chuyển {{type}} {{number}} sang {{status}}',
         cancel: 'Huỷ {{type}} {{number}}',
         create: 'Tạo {{type}} {{number}}',
+        pause: 'Tạm dừng {{type}} {{number}}',
+        resume: 'Tiếp tục {{type}} {{number}}',
+        close: 'Đóng {{type}} {{number}}',
+        reopen: 'Mở lại {{type}} {{number}}',
+        workFor: 'Giao việc tiếp theo cho {{who}}: {{task}}',
+        workMade: 'Đã tạo việc tiếp theo',
         createFrom: 'Tạo {{type}} {{number}} từ {{source}}',
       },
       purposes: {
@@ -7184,7 +7190,7 @@ const viVN: AppResource = {
           remind: 'đã nhắc duyệt',
         },
         work: {
-          create: 'đã sinh việc lập tiếp',
+          create: 'đã tạo việc tiếp theo',
           dispatch: 'đã chia việc',
           selfAssign: 'đã tự nhận làm',
           claim: 'đã nhận việc',

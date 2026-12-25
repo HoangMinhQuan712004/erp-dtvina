@@ -4,7 +4,7 @@ import { useState, type ReactElement, type ReactNode } from 'react';
 import { RecordLink } from '#components/record-link';
 import { Button } from '#components/ui/button';
 
-import { statusOf, upper } from './activity-tag.js';
+import { holdStep, isConfirmation, statusOf, upper } from './activity-tag.js';
 import { useRecordPage } from './context.js';
 import {
   activityLines,
@@ -293,6 +293,20 @@ function Sentence({
               .join(' '),
           });
 
+  const hold =
+    action === 'record.transition' ? holdStep(activity) : undefined;
+  if (hold) return <span>{say(hold)}</span>;
+  if (action === 'work.create') {
+    // A row written before the names were kept only says that the next job was made.
+    const { receiver, task } = activity.changes?.details ?? {};
+    return (
+      <span>
+        {typeof receiver === 'string' && typeof task === 'string'
+          ? say('workFor', { who: receiver, task: t(task) })
+          : say('workMade')}
+      </span>
+    );
+  }
   if (action === 'record.transition' && work && object) {
     if (work.tag === 'delivery' || work.tag === 'receipt')
       return (
@@ -334,7 +348,7 @@ function Sentence({
   }
   if (action === 'record.transition') {
     const to = statusOf(activity);
-    if (to === 'approved')
+    if (isConfirmation(activity))
       return (
         <span>
           {say('confirm')}

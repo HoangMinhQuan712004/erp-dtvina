@@ -203,6 +203,8 @@ export const stockScreens = {
       newRateHint: 'Để trống thì giữ đơn giá trên sổ.',
     },
     errors: {
+      bookMoved:
+        'Sổ đã đổi từ lúc đếm. Xem số mới rồi xác nhận lại.',
       openingUsed:
         'Không nhập tồn đầu kỳ được: đã có giao dịch ở {{warehouse}} từ {{since}}. Tồn đầu kỳ chỉ nhận cặp mặt hàng và kho chưa có giao dịch; dòng này dùng phiếu kiểm kê.',
       row: 'Dòng {{row}} {{item}}: {{message}}',

@@ -554,6 +554,7 @@ const ACTIVITY_SENTENCES: ReadonlySet<string> = new Set([
   'record.detach',
   'approval.approve',
   'approval.reject',
+  'approval.selfConfirm',
   'approval.consult',
   'approval.comment',
   'approval.remind',

@@ -1,5 +1,6 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRightLeft,
   Check,
@@ -41,6 +42,7 @@ import { cn } from '#lib/utils';
 import { UserPicker } from '../../pages/settings/organization/user-picker.js';
 import type { OrgPerson } from '../../pages/settings/organization/model.js';
 import { ChoiceSelect } from './choice-select.js';
+import { announceDecision } from './decided.js';
 import { refusalOf, taskPath, type TaskDetail } from './model.js';
 
 type PeopleAction = 'consult' | 'addAfter' | 'addWith' | 'transfer';
@@ -91,6 +93,7 @@ export function ApprovalDecisionBar({
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
+  const queryClient = useQueryClient();
   const commentId = useId();
   const [comment, setComment] = useState('');
   // One decision at a time, under one operation key that a retry of the same click reuses (submission.md). The bar
@@ -135,6 +138,7 @@ export function ApprovalDecisionBar({
       if (!sent) return false;
       toaster.show({ type: 'success', title: t(done) });
       setComment('');
+      announceDecision(queryClient, task.type);
       onDecided();
       return true;
     } catch (error) {
@@ -147,7 +151,10 @@ export function ApprovalDecisionBar({
           : t(refusal.key ?? 'approval.decide.failed'),
       });
       // Someone decided first, or the task moved on: show what it is now.
-      if (refusal.reason === 'TASK_NOT_PENDING') onDecided();
+      if (refusal.reason === 'TASK_NOT_PENDING') {
+        announceDecision(queryClient, task.type);
+        onDecided();
+      }
       return false;
     }
   }

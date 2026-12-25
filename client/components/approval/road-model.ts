@@ -110,7 +110,8 @@ export interface DocumentRoad {
 export function useDocumentRoad(type: string, id: string, active: boolean) {
   const found = useListData<{ data: DocumentRoad }>(
     `work/route/${encodeURIComponent(type)}/${encodeURIComponent(id)}`,
-    { active },
+    // A level that passes changes the road and not the document's status: a decision is read from its announcement.
+    { active, scopes: [`documents/${type}`] },
   );
   return { road: found.data?.data, reload: found.reload };
 }

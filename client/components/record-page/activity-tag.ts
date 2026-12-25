@@ -36,6 +36,29 @@ export const statusOf = (activity: RecordActivity): unknown => {
   return status && status !== 'hidden' ? status.to : undefined;
 };
 
+/**
+ * A pause, resume, close or reopen, read from the status the step left and reached, so rows written before read the same.
+ * "Tiếp tục" writes the status the document goes back to, which is often Đã duyệt: it is not a second confirmation.
+ */
+export function holdStep(
+  activity: RecordActivity,
+): 'pause' | 'resume' | 'close' | 'reopen' | undefined {
+  const status = activity.changes?.fields?.status;
+  if (!status || status === 'hidden') return undefined;
+  if (status.to === 'paused') return 'pause';
+  if (status.to === 'closed') return 'close';
+  if (status.from === 'paused') return 'resume';
+  if (status.from === 'closed') return 'reopen';
+  return undefined;
+}
+
+/** Đã duyệt reached from the work itself (nothing below any more) is a move back, not a confirmation. */
+export function isConfirmation(activity: RecordActivity): boolean {
+  const status = activity.changes?.fields?.status;
+  if (!status || status === 'hidden' || status.to !== 'approved') return false;
+  return status.from !== 'active' && status.from !== 'completed';
+}
+
 export function activityTag(activity: RecordActivity): {
   readonly key: ActivityTagKey;
   readonly tone: Tone;
@@ -45,9 +68,11 @@ export function activityTag(activity: RecordActivity): {
     action === 'record.cancel'
       ? 'cancel'
       : action === 'record.transition'
-        ? object && work
+        ? holdStep(activity)
+          ? 'status'
+          : object && work
           ? work.tag
-          : statusOf(activity) === 'approved'
+          : isConfirmation(activity)
             ? 'confirm'
             : 'status'
         : action === 'record.update'

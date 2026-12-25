@@ -25,6 +25,7 @@ import { DocumentError } from '../documents/values.js';
 import { STOCK_ENTRY, STOCK_RECONCILIATION,
   STOCK_RECONCILIATION_ITEMS_COLLECTION } from '../stock/documents.js';
 import { stockLedgerServiceToken } from '../stock/ledger.js';
+import { movedBooks } from '../stock/count.js';
 import {
   withoutCost,
   countSummary,
@@ -351,6 +352,30 @@ export const stockVoucherRoutes: AppApiRouteContribution<Application> = defineAp
             if (!named.includes(row.warehouse)) named.push(row.warehouse);
           }
           return found;
+        });
+        return context.json({ data });
+      },
+    );
+
+    router.get(
+      '/stock/reconciliations/:id/bookChanges',
+      describeRoute({
+        tags,
+        summary: 'What moved in the books since a count was saved',
+        description:
+          'The lines of a saved count whose book quantity is no longer the one the count was saved with: `from` as saved, `to` as the books say now.',
+        operationId: 'stockReconciliationBookChanges',
+        responses: { '200': dataResponse(Any), ...errors },
+      }),
+      async (context) => {
+        await may(context, STOCK_RECONCILIATION, ['view']);
+        const id = context.req.param('id');
+        const data = await translate(async () => {
+          // Refuses a count outside the caller's view scope, as reading the record does.
+          await app.container
+            .resolve(documentServiceToken)
+            .get(callerOf(context), STOCK_RECONCILIATION, id);
+          return movedBooks(database(), id);
         });
         return context.json({ data });
       },

@@ -1,6 +1,13 @@
 /** "Thêm vai trò" (mock `mo-vt-4-them`): a name, the role it is most like, then its page. */
-import { useApiClient, useToaster } from '@nocobase/app-client';
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { ApiClientError, useApiClient, useToaster } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import {
+  useId,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { useNavigate } from 'react-router';
 import { Check, type LucideIcon } from 'lucide-react';
 import { cn } from 'cn';
@@ -13,7 +20,7 @@ import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 
 import { ROLES_PATH, useTitle } from '../data.js';
-import type { RoleSummary } from '../model.js';
+import { errorKey, type RoleSummary } from '../model.js';
 import { useWord } from './look.js';
 
 export default function AddRoleDialog({
@@ -28,6 +35,11 @@ export default function AddRoleDialog({
   readonly onClose: () => void;
 }): ReactElement {
   const word = useWord();
+  const { t } = useTranslation();
+  const id = useId();
+  const nameRef = useRef<HTMLInputElement>(null);
+  // Said under the name it is about; the box is brought back into view, the cursor in it.
+  const [nameError, setNameError] = useState<string>();
   const title = useTitle();
   const api = useApiClient();
   const toaster = useToaster();
@@ -37,10 +49,16 @@ export default function AddRoleDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
+  const refuseName = (message: string): void => {
+    setNameError(message);
+    nameRef.current?.focus({ preventScroll: true });
+    nameRef.current?.scrollIntoView({ block: 'center' });
+  };
+
   /** `from` is the role to copy; null starts from nothing. */
   const create = async (from: string | null) => {
     if (!name.trim()) {
-      setError(word('add.nameMissing'));
+      refuseName(word('add.nameMissing'));
       return;
     }
     setBusy(true);
@@ -60,8 +78,22 @@ export default function AddRoleDialog({
       toaster.show({ type: 'success', title: word('add.done') });
       void navigate(`?role=${key}`);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure));
       setBusy(false);
+      if (
+        failure instanceof ApiClientError &&
+        failure.reason === 'ROLE_NAME_EXISTS'
+      ) {
+        refuseName(t('permissionAdmin.errors.ROLE_NAME_EXISTS'));
+        return;
+      }
+      const known = errorKey(failure);
+      setError(
+        known
+          ? t(known)
+          : failure instanceof Error
+            ? failure.message
+            : String(failure),
+      );
     }
   };
 
@@ -95,15 +127,32 @@ export default function AddRoleDialog({
       }
     >
       <div className='grid gap-4'>
-        <label className='grid gap-1 text-13 font-semibold text-muted-foreground'>
-          {word('add.name')}
-          <Input
-            autoFocus
-            value={name}
-            maxLength={120}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </label>
+        <div className='grid gap-1'>
+          <label className='grid gap-1 text-13 font-semibold text-muted-foreground'>
+            {word('add.name')}
+            <Input
+              ref={nameRef}
+              autoFocus
+              value={name}
+              maxLength={120}
+              aria-invalid={Boolean(nameError) || undefined}
+              aria-describedby={nameError ? `${id}-error` : undefined}
+              onChange={(event) => {
+                setName(event.target.value);
+                setNameError(undefined);
+              }}
+            />
+          </label>
+          {nameError ? (
+            <p
+              id={`${id}-error`}
+              role='alert'
+              className='text-13 text-destructive'
+            >
+              {nameError}
+            </p>
+          ) : null}
+        </div>
         <div className='grid gap-2'>
           <span className='text-13 font-semibold text-muted-foreground'>
             {word('add.like')}

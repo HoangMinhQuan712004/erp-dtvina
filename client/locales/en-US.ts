@@ -7153,6 +7153,12 @@ const enUS = {
         moved: 'Moved {{type}} {{number}} to {{status}}',
         cancel: 'Cancelled {{type}} {{number}}',
         create: 'Created {{type}} {{number}}',
+        pause: 'Paused {{type}} {{number}}',
+        resume: 'Resumed {{type}} {{number}}',
+        close: 'Closed {{type}} {{number}}',
+        reopen: 'Reopened {{type}} {{number}}',
+        workFor: 'Next job for {{who}}: {{task}}',
+        workMade: 'Made the next job',
         createFrom: 'Created {{type}} {{number}} from {{source}}',
       },
       purposes: {
@@ -7241,7 +7247,7 @@ const enUS = {
           remind: 'sent a reminder',
         },
         work: {
-          create: 'made the follow-up work',
+          create: 'made the next job',
           dispatch: 'dispatched the work',
           selfAssign: 'took the work on',
           claim: 'claimed the work',
