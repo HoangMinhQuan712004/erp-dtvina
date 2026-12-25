@@ -324,9 +324,16 @@ export function quotationRules(deps: SalesDeps): DocumentRules {
     lines: linesRule('quotation', deps),
     beforeCreate: (_context, values) => {
       values.transactionDate ??= today();
+      // A new paper, an amendment included, has no letter yet.
+      values.mailState = 'none';
+      values.mailAt = null;
+      values.mailUnread = false;
       return Promise.resolve();
     },
     beforeUpdate: (_context, { before, values }) => {
+      delete values.mailState;
+      delete values.mailAt;
+      delete values.mailUnread;
       const last = dateText(values.validTill);
       const date = dateText(values.transactionDate ?? before.transactionDate);
       if (last && date && last < date)

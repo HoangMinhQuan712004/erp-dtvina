@@ -131,6 +131,16 @@ import { rebrand, rebrandZhCN } from './rebrand.js';
 import systemZhCN from './system/zh-CN.js';
 
 const zhCN: AppResource = {
+  // The kind "a customer answered" in System settings › Thông báo (the server declares it under these keys).
+  salesDocs: {
+    customerReplyTemplates: {
+      category: '销售',
+      name: '客户回复邮件',
+      trigger: '客户回复了通过邮件发送的报价单，或邮件被退回',
+      recipients: '发信人；该账号已停用时为报价单负责人',
+      variables: { number: '报价单号', customer: '客户名称' },
+    },
+  },
   recordModified: {
     title: '{{name}}于 {{time}} 修改了此单据',
     somebody: '他人',
@@ -626,6 +636,12 @@ const zhCN: AppResource = {
       EXCEPTION: '服务器处理时出错',
     },
     codes: {
+      pdf: 'PDF',
+      native: 'Word / Excel',
+      companyType: '公司类型',
+      trade: '贸易',
+      service: '服务',
+      construction: '建筑',
       manufacturing: '生产',
       company: '公司',
       standardTemplate: '标准模板',
@@ -841,6 +857,7 @@ const zhCN: AppResource = {
         cancel: '作废',
         changeOwner: '更换负责人',
         emailSent: '发送邮件',
+        emailReceived: '客户回复',
         create: '创建',
         update: '修改',
         delete: '删除',
@@ -904,6 +921,7 @@ const zhCN: AppResource = {
       rule: { delegate: '委托', manager: '上级', admin: '管理员' },
       language: { 'vi-VN': '越南语', 'en-US': '英语', 'zh-CN': '中文' },
       keys: {
+        password: '密码',
         moved: '已移交任务',
         total: '总数',
         destinations: '移交给',
@@ -6841,6 +6859,7 @@ const zhCN: AppResource = {
         edit: '修改',
         print: '打印',
         email: '邮件',
+        emailIn: '收到邮件',
         owner: '负责人',
         assign: '分派',
         approval: '审批',
@@ -6911,6 +6930,7 @@ const zhCN: AppResource = {
       moved: '将状态从 {{from}} 改为 {{to}}',
       ownerChanged: '将负责人从 {{from}} 改为 {{to}}',
       emailSent: '已将{{what}}发送给 {{to}}',
+      emailReceived: '{{from}} 回复了邮件',
       printed: '已打印',
       printedWith: '已按模板 {{template}} 打印',
       emailWhat: { quotation: '报价单', requestForQuotation: '询价单' },

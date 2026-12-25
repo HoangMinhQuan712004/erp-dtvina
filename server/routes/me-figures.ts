@@ -317,7 +317,7 @@ export const meFiguresRoutes: AppApiRouteContribution<Application> =
         tags: ['Account'],
         summary: 'The tables the caller changed the columns of',
         description:
-          'One entry per saved table or drawer: `tableId`, `updatedAt` and what was changed (`hidden`, `pinned`, `widths`, `views` counts, `ordered`, `drawer`). Reset one with `DELETE /api/me/tableSettings/:tableId`.',
+          'One entry per saved table or drawer: `tableId`, `updatedAt` the declared `title` of the document or catalog it belongs to, and what was changed (`hidden`, `pinned`, `widths`, `views` counts, `ordered`, `drawer`). Reset one with `DELETE /api/me/tableSettings/:tableId`.',
         operationId: 'listMyTableSettings',
         responses: {
           '200': dataResponse(Any),
@@ -337,6 +337,13 @@ export const meFiguresRoutes: AppApiRouteContribution<Application> =
           .orderBy('updatedAt', 'desc')
           .limit(500)
           .execute<{ tableId: string; config: unknown; updatedAt: unknown }>();
+        const registry = app.container.resolve(documentRegistryToken);
+        // The declared name of the document or catalog a table belongs to, when its id carries one.
+        const titleOf = (tableId: string) =>
+          tableId
+            .split('.')
+            .map((part) => registry.get(part)?.title)
+            .find((title) => title !== undefined);
         return context.json({
           data: rows.map((row) => {
             let config: Record<string, unknown> = {};
@@ -358,6 +365,7 @@ export const meFiguresRoutes: AppApiRouteContribution<Application> =
                   : 0;
             return {
               tableId: row.tableId,
+              title: titleOf(row.tableId) ?? null,
               kind: row.tableId.startsWith('drawer.') ? 'drawer' : 'table',
               updatedAt: asDate(row.updatedAt).toISOString(),
               hidden: count(config.hidden),

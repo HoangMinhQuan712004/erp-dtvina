@@ -16,6 +16,8 @@ import { parseUserAgent } from '../audit/user-agent.js';
 const DAY_MS = 86_400_000;
 export const SIGN_IN_DAYS = 30;
 const SIGN_IN_LIMIT = 50;
+/** How many attempts Bảo mật lists on the page. */
+const RECENT = 5;
 
 export interface SessionInput {
   readonly id: string;
@@ -153,7 +155,26 @@ export class DeviceFigures {
     // The trail keeps what was typed; people type the account in lower case, which is how both are stored.
     const names = [lower(user?.username), lower(user?.email)].filter(Boolean);
     let failed = { count: 0, lastAt: null as string | null };
+    let wrong: {
+      occurredAt: unknown;
+      browser: string | null;
+      os: string | null;
+    }[] = [];
     if (names.length) {
+      wrong = await this.query
+        .selectFrom('auditEvents')
+        .select(['occurredAt', 'browser', 'os'])
+        .where('action', '=', 'auth.signIn')
+        .where('result', '=', 'denied')
+        .where('occurredAt', '>=', since)
+        .where('objectLabel', 'in', names)
+        .orderBy('occurredAt', 'desc')
+        .limit(RECENT)
+        .execute<{
+          occurredAt: unknown;
+          browser: string | null;
+          os: string | null;
+        }>();
       const denied = await this.query
         .selectFrom('auditEvents')
         .select((eb) => [
@@ -181,6 +202,19 @@ export class DeviceFigures {
         current: !!currentSessionId && row.sessionId === currentSessionId,
       })),
       failed,
+      /** The last attempts on the account, wrong passwords among them, newest first. */
+      recent: [
+        ...rows.slice(0, RECENT).map((row) => ({ ...row, ok: true })),
+        ...wrong.map((row) => ({ ...row, ok: false })),
+      ]
+        .map((row) => ({
+          at: iso(row.occurredAt),
+          browser: row.browser ?? null,
+          os: row.os ?? null,
+          ok: row.ok,
+        }))
+        .sort((a, b) => b.at.localeCompare(a.at))
+        .slice(0, RECENT),
     };
   }
 

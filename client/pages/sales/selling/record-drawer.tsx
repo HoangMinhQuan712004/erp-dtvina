@@ -17,6 +17,8 @@ import {
   useEffect,
   useRef,
   useState,
+  lazy,
+  Suspense,
   type ReactElement,
 } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -45,7 +47,7 @@ import { typedLines } from '#components/short-form/use-trailing-blank';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useIsMobile } from '#hooks/use-mobile';
 import { useListData } from '#hooks/use-list-data';
-import { usePageSearch } from '#hooks/use-page-search';
+import { usePageSearch, usePageSearchParams } from '#hooks/use-page-search';
 import { settleSubmission } from '#hooks/use-submissions';
 import { dayText } from '#lib/day-text';
 import { useFeatureOff } from '#lib/features';
@@ -103,12 +105,21 @@ import { ReturnDraftTab } from '../return/draft.js';
 import { useReturnDraft } from '../return/use-draft.js';
 import { SellingFields } from './fields.js';
 import { SendQuotationDialog } from './send-dialog.js';
+import type { MailAgain } from './mail-reader.js';
+import { MailCard } from './mail-card.js';
+import { mailsOf } from './mail-words.js';
 import { EndOrderWorkDialog } from './work-dialog.js';
 import { useEndImpact } from './work-impact.js';
 import { deliveryShown, orderShown, quotationShown } from './model.js';
 import { ExpiredOrderDialog } from './order-expired.js';
 
 type Kind = 'quotation' | 'order' | 'delivery';
+
+// Loaded when a letter is first opened: the record page does not carry it.
+const MailReader = lazy(() => import('./mail-reader.js'));
+
+/** `?mail=<id>` opens that letter (card, list, Hộp thư); `?mail=at:<time>` the one nearest a moment (Nhật ký). */
+const MAIL_PARAM = 'mail';
 
 interface Edits {
   readonly stamp: string;
@@ -164,7 +175,9 @@ function InfoTab({
   edits,
   onEdit,
   recordId,
+  onMail,
 }: {
+  readonly onMail?: (id: string) => void;
   readonly kind: Kind;
   readonly page: RecordPageContextValue;
   readonly gate: SubmitGate;
@@ -441,6 +454,11 @@ function InfoTab({
             : undefined
         }
       />
+      {kind === 'quotation' && onMail ? (
+        <div className='mt-3 max-w-md'>
+          <MailCard mails={mailsOf(page.bundle.extras)} onOpen={onMail} />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -483,7 +501,48 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
   const [ending, setEnding] = useState<'cancel' | 'close'>();
   const [updating, setUpdating] = useState(false);
   const [losing, setLosing] = useState(false);
-  const [sending, setSending] = useState(false);
+  const [sending, setSending] = useState<boolean | MailAgain>(false);
+  const [params, setParams] = usePageSearchParams();
+  const openMail = useCallback(
+    (mail: string | null): void =>
+      setParams(
+        (held) => {
+          const next = new URLSearchParams(held);
+          if (mail === null) next.delete(MAIL_PARAM);
+          else next.set(MAIL_PARAM, mail);
+          return next;
+        },
+        { replace: true },
+      ),
+    [setParams],
+  );
+  const mails = kind === 'quotation' ? mailsOf(bundle?.extras) : [];
+  const asked = kind === 'quotation' ? params.get(MAIL_PARAM) : null;
+  const shownMail = asked?.startsWith('at:')
+    ? mails.reduce<string | undefined>((best, one, index) => {
+        const at = Date.parse(asked.slice(3));
+        const gap = (row: (typeof mails)[number]) => Math.abs(Date.parse(row.at) - at);
+        return best === undefined || gap(one) < gap(mails.find((m) => m.id === best) ?? mails[index])
+          ? one.id
+          : best;
+      }, undefined)
+    : (asked ?? undefined);
+  // A letter on its way is looked at again a few times, then left to the next visit.
+  const onItsWay = mails.some((one) => one.status === 'sending');
+  const looks = useRef(0);
+  useEffect(() => {
+    if (!onItsWay) {
+      looks.current = 0;
+      return undefined;
+    }
+    if (looks.current >= 10) return undefined;
+    const timer = window.setTimeout(() => {
+      looks.current += 1;
+      if (document.visibilityState === 'visible')
+        announceDataChange({ scopes: [`documents/${QUOTATION_KEY}`] });
+    }, 3000);
+    return () => window.clearTimeout(timer);
+  }, [onItsWay, bundle]);
   // "Đặt đơn bán" on a quotation past its last day asks for a new one first.
   const [expired, setExpired] = useState<{
     readonly since: string;
@@ -684,6 +743,21 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
       ?.fields.some((field) => field.name === 'rate'),
   );
 
+  const record0 = bundle?.record;
+  const sendable =
+    kind === 'quotation' &&
+    canSubmit &&
+    record0 !== undefined &&
+    ['approved', 'active', 'completed'].includes(textOf(record0.status)) &&
+    record0.isLost !== true;
+  const orderable =
+    kind === 'quotation' &&
+    canOrder &&
+    !orderingOff &&
+    record0 !== undefined &&
+    ['approved', 'active'].includes(textOf(record0.status)) &&
+    record0.isLost !== true;
+
   return (
     <>
       <DocumentRecordDrawer
@@ -696,7 +770,7 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
               shortView: true,
               sideColumn: false,
               leftColumn: (current: RecordPageContextValue) => (
-                <SellingViewLeft kind={kind} page={current} />
+                <SellingViewLeft kind={kind} page={current} onMail={openMail} />
               ),
               headerPrintLabel: t('print.button'),
             }
@@ -824,6 +898,7 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
                   edits={edits}
                   onEdit={setEdits}
                   recordId={id}
+                  onMail={openMail}
                 />
               );
             },
@@ -1001,9 +1076,47 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
         <SendQuotationDialog
           recordId={id}
           number={textOf(bundle.record.number)}
+          {...(typeof sending === 'object' ? { again: sending } : {})}
           onClose={() => setSending(false)}
           onDone={() => setSending(false)}
         />
+      ) : null}
+      {shownMail && bundle && mails.length ? (
+        <Suspense fallback={null}>
+          <MailReader
+            recordId={id}
+            number={textOf(bundle.record.number)}
+            mails={mails}
+            selected={shownMail}
+            onSelect={openMail}
+            onClose={() => openMail(null)}
+            priced={bundle.record.grandTotal !== undefined}
+            summary={[
+              bundle.record.grandTotal === undefined
+                ? ''
+                : money(numberOf(bundle.record.grandTotal)),
+              t('sales.screens.quotation.send.items', { count: storedLines.length }),
+            ]
+              .filter(Boolean)
+              .join(', ')}
+            {...(sendable
+              ? {
+                  onResend: (again: MailAgain) => {
+                    openMail(null);
+                    setSending(again);
+                  },
+                }
+              : {})}
+            {...(orderable
+              ? {
+                  onOrder: () => {
+                    openMail(null);
+                    void startOrder();
+                  },
+                }
+              : {})}
+          />
+        </Suspense>
       ) : null}
       {expired && bundle ? (
         <ExpiredOrderDialog

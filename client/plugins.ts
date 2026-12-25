@@ -130,7 +130,7 @@ const clientPlugins: AppClientPlugins = defineClientPlugins([
   databaseExplorer(),
   usersWithoutManagementPages(),
   placePersonalPages(underTechnicalSettings(apiKeys()), {
-    apiKeysPersonal: { parent: 'integrations', order: 300 },
+    apiKeysPersonal: { parent: 'account', order: 600 },
   }),
   i18n(),
   auditLabels(),
@@ -150,7 +150,7 @@ const clientPlugins: AppClientPlugins = defineClientPlugins([
   // settings by itself (`settingsRoutes` in settings-navigation.md is not an option of beta.26). The ✦ button is
   // gated by the application's own header action override (`client/header-actions.ts`).
   placePersonalPages(underTechnicalSettings(agents()), {
-    agentPreferences: { order: 400 },
+    agentPreferences: { order: 500 },
   }),
 ]);
 

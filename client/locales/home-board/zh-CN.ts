@@ -331,6 +331,7 @@ export const messages = {
     makeOrder: '下工单',
     issue: '领料',
     receiveMade: '成品入库',
+    receiveMadeShort: '入库',
     request: '请购',
     start: '开始',
     carryOn: '继续做',

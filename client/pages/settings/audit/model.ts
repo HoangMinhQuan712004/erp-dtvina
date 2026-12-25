@@ -61,6 +61,8 @@ export interface AuditEvent {
   readonly changes: AuditChanges | null;
   /** Box name → translation key, for the fields of a record the row speaks of. */
   readonly fieldTitles?: Readonly<Record<string, string>>;
+  /** Translation key of an object filed under a code of the application (a work step). */
+  readonly objectTitle?: string;
   readonly result: AuditResult;
   readonly reason: string | null;
   readonly source: AuditSource;

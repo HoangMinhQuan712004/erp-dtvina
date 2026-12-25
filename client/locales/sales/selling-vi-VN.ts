@@ -3,6 +3,9 @@ export const selling = {
   docs: {
     quotation: {
       fields: {
+        mailState: 'Gửi khách',
+        mailAt: 'Gửi khách lúc',
+        mailUnread: 'Thư trả lời chưa đọc',
         additionalDiscountPercentage: 'Chiết khấu thêm (%)',
         applyDiscountOn: 'Áp chiết khấu lên',
         baseDiscountAmount: 'Chiết khấu (tiền công ty)',
@@ -197,6 +200,13 @@ export const selling = {
       price: 'Giá',
     },
     options: {
+      mailState: {
+        none: 'Chưa gửi',
+        sending: 'Đang gửi',
+        sent: 'Đã gửi',
+        replied: 'Khách trả lời',
+        failed: 'Không gửi được',
+      },
       applyDiscountOn: {
         grandTotal: 'Tổng cộng',
         netTotal: 'Cộng sau chiết khấu',
@@ -403,6 +413,7 @@ export const selling = {
         draft: 'Nháp',
       },
       list: {
+        mail: 'Gửi khách',
         number: 'Số báo giá',
         customer: 'Khách hàng',
         status: 'Trạng thái',
@@ -419,6 +430,45 @@ export const selling = {
         title: 'Chưa có báo giá',
         description:
           'Lập báo giá để gửi khách. Khách đồng ý thì đặt đơn từ chính báo giá.',
+      },
+      mail: {
+        title: 'Thư gửi khách',
+        titleBoth: 'Thư với khách',
+        all: 'Xem cả {{count}} thư',
+        sending: 'Đang gửi',
+        failed: 'Không gửi được',
+        replied: 'Khách trả lời {{moment}}',
+        autoReplied: 'Thư tự động {{moment}}',
+        sentAt: 'Đã gửi {{moment}}',
+        sentOn: 'Đã gửi lúc {{time}} ngày {{day}}',
+        notArrived: 'Thư chưa tới khách',
+        errors: {
+          recipient: 'Địa chỉ {{email}} không nhận được thư.',
+          mailboxFull: 'Hộp thư {{email}} đã đầy.',
+          rejected: 'Máy chủ của khách từ chối thư gửi tới {{email}}.',
+          authentication: 'Hộp thư công ty không đăng nhập được. Báo quản trị.',
+          content: 'Thư bị từ chối vì nội dung hoặc tệp đính kèm.',
+          connection: 'Không kết nối được máy chủ thư.',
+          unknown: 'Không rõ thư đã đi chưa. Hỏi khách trước khi gửi lại.',
+          other: 'Máy chủ thư không nhận thư gửi tới {{email}}.',
+        },
+        from: 'Từ',
+        when: 'Gửi lúc',
+        sender: 'Người gửi',
+        again: 'Gửi lại',
+        whole: 'Xem cả thư',
+        replyTo: 'Khách trả lời về {{email}}',
+        replyCompany: 'Khách trả lời về hộp thư công ty',
+        alsoInEmail: 'Thư này cũng nằm trong email của {{name}}',
+        noPrices: 'Bạn không được xem giá nên không xem được nội dung thư.',
+        seeInEmail: 'Xem trong email',
+        list: {
+          none: 'Chưa gửi',
+          sending: 'Đang gửi',
+          sent: 'Đã gửi {{day}}',
+          replied: 'Khách trả lời',
+          failed: 'Không gửi được',
+        },
       },
       send: {
         button: 'Gửi khách',
@@ -443,7 +493,10 @@ export const selling = {
         retry: 'Thử lại',
         loadFailed: 'Không mở được hộp gửi báo giá.',
         noMailTitle: 'Phần mềm chưa có hộp thư để gửi đi',
-        noMailText: 'Người cài đặt khai báo hộp thư của công ty một lần, sau đó gửi thẳng từ đây. Trong lúc chờ, tải tệp PDF về để gửi khách.',
+        noMailText:
+          'Chưa khai hộp thư của công ty nên chưa gửi được từ đây. Tải tệp PDF rồi gửi bằng email của bạn.',
+        noMailWhere:
+          'Khai ở Cài đặt hệ thống, mục Thông báo, tab Kênh gửi.',
         offTitle: 'Việc gửi thư đang tắt',
         offText: 'Bật ở Cài đặt hệ thống, Thông báo. Trong lúc chờ, tải tệp PDF về để gửi khách.',
         replyYours: 'Khách trả lời sẽ về hộp thư của bạn',

@@ -134,6 +134,13 @@ export interface ScenarioSpec {
   readonly channels: readonly ChannelKey[];
   /** Channels that cannot be turned off; they do not follow the application switch either (the invitation). */
   readonly required?: readonly ChannelKey[];
+  /**
+   * Channels a person has off until they turn them on. A row of `notificationUserChoices` means "not the default", so
+   * for these it means on.
+   */
+  readonly optIn?: readonly ChannelKey[];
+  /** Only system administrators ever receive it: nobody else is offered a switch for it. */
+  readonly administratorsOnly?: boolean;
   /** Whether the channel is configured, for a kind that does not go through the application's channels. */
   readonly configured?: (channel: ChannelKey) => boolean;
   /** Absent: the words belong to their plugin (the invitation) and the test send reads its preview. */
@@ -293,6 +300,8 @@ export interface NotificationSettingsDependencies {
   readonly notifications: () => NotificationService | undefined;
   readonly webPush: () => WebPushService | undefined;
   readonly users: () => UserAdministrationService | undefined;
+  /** Whether the person is a system administrator (`administratorsOnly` kinds). */
+  readonly administrator?: (userId: string) => Promise<boolean>;
   /** Every account of the directory, for the per-channel counts of the whole company. */
   readonly directory?: () => Promise<
     readonly { id: string; email: string; disabled: boolean }[]
@@ -454,18 +463,22 @@ export class NotificationSettingsService {
     if (!spec) return result;
     for (const channel of CHANNEL_KEYS)
       result[channel] = this.channelState(spec, snapshot, channel).effective;
-    // The person's own "off" for a channel the kind does not require. A failed read keeps the notice going.
+    // The person's own choice for a channel the kind does not require. A failed read keeps the default.
     if (userId) {
-      const off = await this.turnedOff(userId, scenarioId).catch(
+      const chosen = await this.choices(userId, scenarioId).catch(
         () => new Set<ChannelKey>(),
       );
-      for (const channel of off)
-        if (!spec.required?.includes(channel)) result[channel] = false;
+      for (const channel of CHANNEL_KEYS)
+        if (
+          !spec.required?.includes(channel) &&
+          chosen.has(channel) !== !!spec.optIn?.includes(channel)
+        )
+          result[channel] = false;
     }
     return result;
   }
 
-  private async turnedOff(
+  private async choices(
     userId: string,
     scenarioId: string,
   ): Promise<Set<ChannelKey>> {
@@ -488,19 +501,24 @@ export class NotificationSettingsService {
       .selectAll()
       .where('userId', '=', userId)
       .execute<Record<string, unknown>>();
-    const off = new Set(
+    const chosen = new Set(
       rows.map((row) => `${String(row.scenarioId)}|${String(row.channel)}`),
     );
+    const administrator = (await this.deps.administrator?.(userId)) ?? false;
     const result: PersonalKindView[] = [];
     for (const spec of this.scenarios()) {
       if (NOT_PERSONAL.some((prefix) => spec.id.startsWith(prefix))) continue;
+      if (spec.administratorsOnly && !administrator) continue;
       const channels: PersonalKindView['channels'] = {};
       for (const channel of CHANNEL_KEYS) {
         const state = this.channelState(spec, snapshot, channel);
         if (!state.supported || !state.effective) continue;
         channels[channel] = {
           required: state.required,
-          enabled: state.required || !off.has(`${spec.id}|${channel}`),
+          enabled:
+            state.required ||
+            chosen.has(`${spec.id}|${channel}`) ===
+              !!spec.optIn?.includes(channel),
         };
       }
       if (!Object.keys(channels).length) continue;
@@ -544,7 +562,8 @@ export class NotificationSettingsService {
       .where('scenarioId', '=', scenarioId)
       .where('channel', '=', channel)
       .execute();
-    if (!enabled)
+    // A row only where the choice differs from the kind's default.
+    if (enabled === !!spec.optIn?.includes(channel))
       await connection.query
         .insertInto(USER_CHOICES_TABLE)
         .values({

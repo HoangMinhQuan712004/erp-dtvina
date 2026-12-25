@@ -152,7 +152,9 @@ export function useAuditLabels() {
         { readonly name?: unknown; readonly code?: unknown } | undefined;
       const named = gone?.name || gone?.code;
       const raw =
-        event.objectLabel || (typeof named === 'string' ? named : null);
+        (event.objectTitle ? known(event.objectTitle, '') : '') ||
+        event.objectLabel ||
+        (typeof named === 'string' ? named : null);
       return raw
         ? readableObjectLabel(raw, (code) => {
             if (code.startsWith('channel:'))

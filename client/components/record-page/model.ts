@@ -152,6 +152,8 @@ export interface RecordPermissions {
 
 export interface RecordPageBundle {
   readonly record: DocumentRecord;
+  /** What the record's type adds (the letters of a quotation). */
+  readonly extras?: Readonly<Record<string, unknown>>;
   readonly refs?: {
     readonly users?: Readonly<Record<string, string>>;
     readonly units?: Readonly<Record<string, string>>;
@@ -665,6 +667,17 @@ export function activityLines(
           typeof template === 'string' && template
             ? t('recordPage.activity.printedWith', { template })
             : t('recordPage.activity.printed'),
+      },
+    ];
+  }
+  if (activity.action === 'record.emailReceived') {
+    const from = activity.changes?.details?.from;
+    return [
+      {
+        key: 'emailSent',
+        text: t('recordPage.activity.emailReceived', {
+          from: typeof from === 'string' ? from : '',
+        }),
       },
     ];
   }

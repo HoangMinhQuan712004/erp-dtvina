@@ -38,6 +38,7 @@ const systemStatus = {
     email: {
       ok: 'Email is going out.',
       notConfigured: 'No mail server is set up.',
+      inboxPassword: "The company mailbox refuses the password, so customers' answers are not read.",
       someFailed_one: '{{count}} email failed in the last 24 hours.',
       someFailed_other: '{{count}} emails failed in the last 24 hours.',
       allFailed_one: 'Every email of the last 24 hours failed ({{count}}).',

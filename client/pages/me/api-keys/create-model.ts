@@ -156,19 +156,3 @@ export function endsOn(days: number | null, now = new Date()): Date | null {
 export function trialCommand(origin: string, base: string): string {
   return `curl -H "x-api-key: <API_KEY>" \\\n  ${origin}${base}/swagger`;
 }
-
-/** The most a key can do per module, as the kinds of action the person holds on its document types: "Kế toán (Xem, Lập)". */
-export function ceilingParts(modules: readonly AccessModule[]): readonly {
-  module: string;
-  classes: readonly ('view' | 'write' | 'delete')[];
-}[] {
-  return modules.flatMap((module) => {
-    const held = new Set(
-      module.types.flatMap((type) => type.actions.map(classOf)),
-    );
-    const classes = (['view', 'write', 'delete'] as const).filter((name) =>
-      held.has(name),
-    );
-    return classes.length ? [{ module: module.subsystem, classes }] : [];
-  });
-}

@@ -42,7 +42,7 @@ thông báo `erp2.sales.quotation` trong Thiết lập hệ thống › Thông b
 - Không gửi trùng: khoá thư `báo giá:băm(Idempotency-Key):địa chỉ`; cùng khoá bấm lại thì `sendFiles` trả `false`, đi vào `already`, và PDF đã in được dùng lại từ ổ đĩa.
   Không có cột `emailKey` trên báo giá, nên không cần migration.
 - Email người liên hệ: cột `contactEmail` trên báo giá và đơn (migration `202612250500_sales_contact_email`, ERPNext `contact_email`), kiểm định dạng ở `build.ts` (`INVALID_VALUE` tại ô), lấy sẵn email đầu tiên của khách khi chọn khách (`use-draft.ts`; đổi khách thì xoá địa chỉ cũ), chép từ báo giá sang đơn. Hộp gửi điền sẵn địa chỉ này và email công ty khách thành thẻ ở ô "Tới" (trùng thì một).
-- Reply-To là email của người bấm gửi (bảng `user`), nếu có; chưa có thì thư đi không Reply-To. Chưa làm tài khoản email riêng từng nhân viên.
+- Reply-To gồm email người bấm gửi (bảng `user`) và địa chỉ công ty khi đang đọc được hộp thư (xem "Thư với khách"). Chưa làm tài khoản email riêng từng nhân viên.
 - Hộp "Gửi báo giá" (24/12, mẫu `storage/ui-workflow/qt-bo-o/mau-gui-bao-gia/`): `send-dialog.tsx`, `send-preview.tsx` (tờ PDF bằng pdfjs, xem trọn màn), `send-to.tsx`, `send-helpers.ts`. Từ 900px hai cột, hẹp hơn thì tệp là một hàng. "Lưu cho khách" hiện khi ô Tới có địa chỉ chưa có ở hồ sơ khách và người đó sửa được khách; ghi nối thêm (không đè) qua `PATCH documents/customer/records/:id` sau khi gửi xong. "Đổi hạn" ghi `validTill` qua đường sửa sau duyệt (chỉ báo giá `approved`, cần quyền sửa).
 - Lời thư do máy chủ soạn (`quotation-mail.ts`, `salesDocs.quotationMail`): dòng nêu biến mà báo giá không có (ngày, tổng, hạn, người gửi) bị bỏ cả dòng; người không được xem giá thì không có dòng Tổng giá trị.
 - Hộp thư chưa cấu hình hoặc đã tắt: hộp thoại báo lý do và nút chính thành "Tải PDF".
@@ -114,3 +114,15 @@ registerCreateMenuEntry({
 ## Trả hàng bán (đợt 4)
 
 Spec `docs/design/ban-hang-fields/dot-4-tra-hang.md`, mã `server/sales/return-note.ts` (phiếu giao trả), `return-invoice.ts` (hoá đơn trả hàng / giảm giá), route `server/routes/sales-returns.ts`. Số lượng và tiền của phiếu trả lưu âm, đơn giá dương; người dùng gõ số dương. Trả không bao giờ vượt số đã giao / đã bán trừ số đã trả (khoá dòng gốc khi duyệt). Không trả từ chứng từ trả; chứng từ gốc đã có trả thì không huỷ được. Hoá đơn giảm giá không dòng hàng: `qty = -1`, `rate = +tiền`, trần là thành tiền dòng gốc trừ các lần trả/giảm trước. TT99 ghi nợ TK 521 (lá, đang dùng); TT133 ghi thẳng TK doanh thu của dòng. Hoàn tiền thật (phiếu chi) thuộc đợt 5; đợt này chỉ ghi số còn nợ khách ở hoá đơn trả. Mỗi cột lọc có chỉ mục, kể cả `returnKind`.
+
+## Thư với khách (2026-12-25)
+
+- Mỗi thư đi và thư trả lời của một báo giá nằm ở `quotationMails`; trạng thái thư mới nhất ghi thẳng lên báo giá (`mailState`, `mailAt`, `mailUnread`) để danh sách lọc, sắp mà không thêm truy vấn (`server/sales/quotation-mails.ts`). Mở bản ghi chỉ thêm một truy vấn theo chỉ mục `(quotationId, createdAt)`; không gọi mạng. Màn: `client/pages/sales/selling/mail-card.tsx`, `mail-reader.tsx` (thân thư tải khi mở).
+- Đọc thư trả lời: `server/sales/mail-inbox.ts`, việc định kỳ `quotationInbox` 2 phút. Khoá cấu hình `mailInbox` (`server/config/mail-inbox.ts`): không đặt gì thì suy từ mailer của kênh email (`smtp.gmail.com` → `imap.gmail.com:993`, cùng tài khoản); `enabled: false` hoặc `MAIL_INBOX_ENABLED=false` là tắt. Không suy được thì không đọc gì.
+- Chỉ đọc: mở INBOX bằng EXAMINE, tải bằng BODY.PEEK; không đánh dấu đã đọc, không chuyển, không xoá. Thư không khớp thư đã gửi thì không lưu, không ghi log.
+- Khớp: In-Reply-To/References chứa Message-ID của mình; dự phòng: tiêu đề có số báo giá và người gửi là địa chỉ đã nhận thư. Thư báo không tới làm thư gốc thành "Không gửi được". Thư trả lời tự động được lưu, không tính là khách trả lời, không báo.
+- Tệp kèm: tối đa 10 MB một tệp, 20 MB một thư, stream thẳng xuống ổ; to hơn chỉ ghi tên. Luôn tải về dạng đính kèm. HTML của khách đổi thành chữ, không bao giờ dựng.
+- Thông báo `erp2.assignment.customerReply` (id không được chứa "quotation": màn thông báo cá nhân ẩn những id đó), gửi qua `noticeOutbox` nguồn `customerReply`, khoá theo thư nên đọc lại không báo hai lần. Tên loại phải có ở cả `server/locales` và `client/locales`.
+- Sai mật khẩu hộp thư: `quotationMailbox.error = 'password'`, mục Gửi email trong Tình trạng hệ thống thành Hỏng và cảnh báo quản trị đi theo luật cảnh báo sẵn có. Lỗi khác: lùi dần tới 30 phút.
+- Reply-To gồm địa chỉ công ty (chỉ khi đang đọc được hộp thư) và email thật của người gửi; bản vá `@nocobase/app-plugin-notification-providers` cho phép `replyTo` nhiều địa chỉ cách nhau bằng dấu phẩy.
+- Máy chủ thư giả để thử: `storage/ui-workflow/qt-bo-o/thu-gia/` (`smtp.mjs`, `imap.mjs`, `thu.mjs`).

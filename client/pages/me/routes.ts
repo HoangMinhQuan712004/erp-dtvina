@@ -3,7 +3,7 @@ import {
   PERSONAL_SETTINGS_CATEGORIES,
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
-import { Laptop, Palette, ShieldCheck, UserRound } from 'lucide-react';
+import { Palette, ShieldCheck, UserRound } from 'lucide-react';
 
 /**
  * The personal settings home and built-in pages. Every page declared with `definePersonalSettingsRoutes()`, by the
@@ -45,29 +45,24 @@ const personalSettingsRoutes: AppClientRouteContribution =
       componentLoader: () => import('./appearance.js'),
     },
     {
-      // Kiểm tra bảo mật replaces the plugin's "Account and security" page at its own address (client/plugins.ts drops
-      // that route). The first page of the Bảo mật group (the framework's `integrations` category).
-      parent: PERSONAL_SETTINGS_CATEGORIES.integrations,
+      // Bảo mật replaces the plugin's "Account and security" page at its own address (client/plugins.ts drops that
+      // route). The menu is one group: every page sits in the account category, ordered here and in client/plugins.ts.
+      parent: PERSONAL_SETTINGS_CATEGORIES.account,
       name: 'personalSecurity',
       path: '/security',
       navigation: {
         title: 'personal.me.check.title',
         icon: ShieldCheck,
-        order: 100,
+        order: 400,
       },
       breadcrumb: { title: 'personal.me.check.title' },
       componentLoader: () => import('./security.js'),
     },
     {
-      parent: PERSONAL_SETTINGS_CATEGORIES.integrations,
+      // No menu entry: Thiết bị đăng nhập is part of Bảo mật, and the address forwards there.
       name: 'personalDevices',
       path: '/devices',
-      navigation: {
-        title: 'personal.me.devices.title',
-        icon: Laptop,
-        order: 200,
-      },
-      breadcrumb: { title: 'personal.me.devices.title' },
+      breadcrumb: { title: 'personal.me.check.title' },
       componentLoader: () => import('./devices.js'),
     },
     {

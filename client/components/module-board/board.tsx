@@ -120,19 +120,19 @@ const NUMERIC: ReadonlySet<Column> = new Set([
 ]);
 
 const WIDTHS: Partial<Record<Column, string>> = {
-  date: 'w-27',
+  date: 'w-29 @max-[800px]/board:w-25',
   party: 'w-64 @max-[1150px]/board:w-40',
-  qty: 'w-28 @max-[800px]/board:w-24',
+  qty: 'w-28 @max-[800px]/board:w-22',
   uom: 'w-15 @max-[800px]/board:w-12',
-  usedFor: 'w-48',
-  received: 'w-40 @max-[800px]/board:w-32',
+  usedFor: 'w-48 @max-[800px]/board:w-32',
+  received: 'w-40 @max-[800px]/board:w-28',
   have: 'w-36 @max-[800px]/board:w-28',
   value: 'w-36',
-  total: 'w-36',
+  total: 'w-36 @max-[800px]/board:w-32',
   paid: 'w-36',
-  outstanding: 'w-36',
+  outstanding: 'w-36 @max-[800px]/board:w-32',
   reason: 'w-44',
-  suggest: 'w-36',
+  suggest: 'w-36 @max-[800px]/board:w-28',
 };
 
 const DAY = 86_400_000;
@@ -154,7 +154,7 @@ function DateChip({
     <span
       title={dayText(row.date)}
       className={cn(
-        'flex h-11.5 w-22 flex-col items-center justify-center rounded-[9px] bg-muted',
+        'flex h-11.5 w-22 @max-[800px]/board:w-18 flex-col items-center justify-center rounded-[9px] bg-muted',
         dueStep && days < 0 && 'bg-destructive/10 text-destructive',
         dueStep &&
           days === 0 &&
@@ -181,12 +181,15 @@ function ItemCell({
   row,
   numbered,
   party,
+  below,
 }: {
   readonly row: Row;
   /** The paper's number stands here when no party column carries it. */
   readonly numbered: boolean;
   /** Who it is for, under the item on a board too narrow for a column of its own. */
   readonly party?: string;
+  /** What a column says, under the item on a board too narrow for that column. */
+  readonly below?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
   return (
@@ -196,7 +199,8 @@ function ItemCell({
           itemId={row.item.id}
           fileId={row.item.imageFileId}
           size={44}
-          className='rounded-[10px]'
+          // A narrow table gives the picture's room to the name.
+          className='rounded-[10px] @min-[700px]/board:@max-[800px]/board:hidden'
         />
       ) : null}
       <span className='min-w-0'>
@@ -224,9 +228,42 @@ function ItemCell({
             {party}
           </span>
         ) : null}
+        {below ? (
+          <span className='block text-[13px] @min-[1000px]/board:hidden'>
+            {below}
+          </span>
+        ) : null}
       </span>
     </span>
   );
+}
+
+/** Whether a row has something to show in a column; the date, the party ("not chosen"), the item and paper always do. */
+function filled(row: Row, column: Column): boolean {
+  switch (column) {
+    case 'qty':
+      return row.qty !== null;
+    case 'uom':
+      return Boolean(row.uom);
+    case 'usedFor':
+      return Boolean(row.warehouse);
+    case 'received':
+      return Boolean(row.received);
+    case 'have':
+      return row.have !== undefined && row.qty !== null;
+    case 'value':
+    case 'outstanding':
+      return row.amount !== undefined;
+    case 'total':
+    case 'suggest':
+      return row.total !== undefined;
+    case 'paid':
+      return row.paid !== undefined;
+    case 'reason':
+      return Boolean(row.note);
+    default:
+      return true;
+  }
 }
 
 export function ModuleBoard({
@@ -346,7 +383,13 @@ export function ModuleBoard({
   const stocked = board?.rows.some((row) => row.have !== undefined);
   const columns: readonly Column[] = (
     view?.columns ?? (['date', 'party', 'item', 'qty', 'uom'] as const)
-  ).map((column) => (column === 'have' && !stocked ? 'received' : column));
+  )
+    .map((column) => (column === 'have' && !stocked ? 'received' : column))
+    // A column no row has anything for is not drawn: its room is the item's (#203).
+    .filter(
+      (column) =>
+        !board?.rows.length || board.rows.some((row) => filled(row, column)),
+    );
   // With no button on any row there is no column for buttons.
   const buttons = Boolean(board?.rows.some((row) => row.action));
   const title = (column: Column): string =>
@@ -373,6 +416,17 @@ export function ModuleBoard({
     columns.includes('item') &&
     '@max-[800px]/board:hidden';
 
+  // A tablet keeps the item's name readable: the note stands under the item (#203).
+  const folded = (column: Column) =>
+    (column === 'reason' &&
+      columns.includes('item') &&
+      '@max-[1000px]/board:hidden') ||
+    // Beside the total and what is still owed, what was paid is the one a narrow table can leave out.
+    (column === 'paid' &&
+      columns.includes('total') &&
+      columns.includes('outstanding') &&
+      '@max-[800px]/board:hidden');
+
   const cell = (row: Row, column: Column): ReactNode => {
     switch (column) {
       case 'date':
@@ -387,6 +441,7 @@ export function ModuleBoard({
         return (
           <ItemCell
             row={row}
+            below={columns.includes('reason') ? cell(row, 'reason') : undefined}
             numbered={!columns.includes('party')}
             party={
               columns.includes('party')
@@ -558,6 +613,7 @@ export function ModuleBoard({
         variant={first ? 'default' : 'ghost'}
         className={cn(
           'h-9 w-full pointer-coarse:h-11 @max-[700px]/board:h-11',
+          // A button is one line: a narrow table says "Nhập kho" for "Nhập thành phẩm".
           !first &&
             'font-semibold text-primary @max-[700px]/board:border @max-[700px]/board:border-border',
         )}
@@ -566,7 +622,18 @@ export function ModuleBoard({
           void navigate(row.action!.to);
         }}
       >
-        {t(`homeBoard.actions.${row.action.key}`)}
+        {row.action.key === 'receiveMade' ? (
+          <>
+            <span className='@min-[700px]/board:@max-[800px]/board:hidden'>
+              {t('homeBoard.actions.receiveMade')}
+            </span>
+            <span className='hidden @min-[700px]/board:@max-[800px]/board:inline'>
+              {t('homeBoard.actions.receiveMadeShort')}
+            </span>
+          </>
+        ) : (
+          t(`homeBoard.actions.${row.action.key}`)
+        )}
       </Button>
     ) : null;
 
@@ -770,6 +837,7 @@ export function ModuleBoard({
                             WIDTHS[column],
                             NUMERIC.has(column) && 'text-right',
                             merged(column),
+                            folded(column),
                           )}
                         >
                           {title(column)}
@@ -780,7 +848,7 @@ export function ModuleBoard({
                           className={
                             // "Nhập thành phẩm" needs more room than the other row buttons.
                             module === 'manufacturing'
-                              ? 'w-48'
+                              ? 'w-48 @max-[1000px]/board:w-42 @max-[800px]/board:w-36'
                               : 'w-40 @max-[800px]/board:w-34'
                           }
                         />
@@ -792,12 +860,17 @@ export function ModuleBoard({
                       <Fragment key={`${row.step}:${row.id}`}>
                         {groupOf(row, index) ? (
                           <tr className='border-t bg-muted/40'>
-                            <th
-                              colSpan={columns.length + Number(buttons)}
-                              className='h-9 px-3.5 text-left text-xs font-semibold text-muted-foreground'
-                            >
+                            {/* One cell per column, not a span: a folded column spanned over would still take its share. */}
+                            <th className='h-9 px-3.5 text-left text-xs font-semibold whitespace-nowrap text-muted-foreground'>
                               {groupOf(row, index)}
                             </th>
+                            {columns.slice(1).map((column) => (
+                              <td
+                                key={column}
+                                className={cn(merged(column), folded(column))}
+                              />
+                            ))}
+                            {buttons ? <td /> : null}
                           </tr>
                         ) : null}
                         <tr
@@ -808,9 +881,10 @@ export function ModuleBoard({
                             <td
                               key={column}
                               className={cn(
-                                'overflow-hidden border-r border-(--table-column-line) px-3.5',
+                                'overflow-hidden border-r border-(--table-column-line) px-3.5 py-2',
                                 NUMERIC.has(column) && 'text-right',
                                 merged(column),
+                                folded(column),
                               )}
                             >
                               {column === 'item' || column === 'record' ? (

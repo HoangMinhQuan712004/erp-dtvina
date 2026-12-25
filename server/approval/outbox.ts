@@ -28,7 +28,8 @@ export type NoticeSource =
   | 'systemStatus'
   | 'pushReminder'
   | 'reorder'
-  | 'machineStopped';
+  | 'machineStopped'
+  | 'customerReply';
 
 /** Notices per row: a job of 200 people takes a few seconds and keeps one failure small. */
 export const OUTBOX_BATCH = 200;

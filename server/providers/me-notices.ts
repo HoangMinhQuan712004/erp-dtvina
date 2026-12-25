@@ -2,6 +2,7 @@ import {
   notificationServiceToken,
   type NotificationConfigInput,
 } from '@nocobase/app-plugin-notification/server';
+import { webPushServiceToken } from '@nocobase/app-plugin-notification-web-push/server';
 import type { Application } from '@nocobase/app-server/application';
 import { i18nToken } from '@nocobase/app-server/i18n';
 import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
@@ -44,9 +45,9 @@ export default class MeNoticesProvider extends ServiceProvider<Application> {
     const container = this.app.container;
     container.singleton(meNotifierToken, () => {
       const config = this.app.config;
-      const inbox = channelsOf(
+      const { inbox, push } = channelsOf(
         config.get<NotificationConfigInput>('notification'),
-      ).inbox;
+      );
       const logger = this.optional(loggingToken)?.getLogger('me-notices');
       return new MeNotifier({
         notifications: () => this.optional(notificationServiceToken),
@@ -56,6 +57,10 @@ export default class MeNoticesProvider extends ServiceProvider<Application> {
           config.get<{ defaultLocale?: string }>('i18n')?.defaultLocale ??
           'en-US',
         ...(inbox ? { inbox } : {}),
+        ...(push ? { push } : {}),
+        webPush: () => this.optional(webPushServiceToken),
+        basePath:
+          config.get<{ publicBasePath?: string }>('app')?.publicBasePath ?? '',
         ...(logger ? { logger } : {}),
       });
     });

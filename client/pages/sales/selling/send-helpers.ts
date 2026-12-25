@@ -20,13 +20,17 @@ export interface SentFile {
   readonly retry: () => void;
 }
 
-export function useSentFile(path: string, version: number): SentFile {
+export function useSentFile(
+  path: string | undefined,
+  version: number,
+): SentFile {
   const api = useApiClient();
   const [attempt, setAttempt] = useState(0);
   const key = `${path}#${version}#${attempt}`;
   const [stored, setStored] = useState<{ key: string; blob?: Blob }>();
   useEffect(() => {
     let cancelled = false;
+    if (path === undefined) return undefined;
     void (async () => {
       try {
         const blob = await new Response(await api.stream({ path })).blob();

@@ -333,6 +333,19 @@ const quotation = (): DocumentTypeDefinition => ({
     lostAt: q.at('lostAt'),
     lostNote: { ...q.txt('lostNote'), noCopy: true },
     isExpired: q.flag('isExpired', { filterable: true, noCopy: true }),
+    // The newest letter with the customer (server/sales/quotation-mails.ts writes them; no person does).
+    mailState: {
+      ...q.choice('mailState', ['none', 'sending', 'sent', 'replied', 'failed'], 'none'),
+      noCopy: true,
+      derived: true,
+      serverOnly: true,
+    },
+    mailAt: { ...q.at('mailAt'), derived: true, serverOnly: true },
+    mailUnread: {
+      ...q.flag('mailUnread', { noCopy: true }),
+      derived: true,
+      serverOnly: true,
+    },
   },
   fieldGroups: [priceGroup([])],
   lines: [

@@ -1,7 +1,7 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
-import { KeyRound, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { KeyRound, Plus, RefreshCw, Settings, Trash2 } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -34,31 +34,27 @@ import { ToneChip } from '#components/tone-chip';
 import { Button } from '#components/ui/button';
 
 import { agoText, daysUntil } from '../../settings/technical/format.js';
-import { ScopeChip, Suggestion, TitleWithScope } from '../parts.js';
 import { useFigure } from '../use-figure.js';
+import { personalWorkChanged } from '../use-personal-work.js';
 import { useTitle } from '../../settings/permissions/data.js';
-import type { AccessModule } from './create-model.js';
-import { ceilingParts } from './create-model.js';
+import { classOf, type GrantableEntry } from './create-model.js';
 import { RotatedDialog } from './rotated-dialog.js';
 import {
   countPermissions,
+  EXPIRES_SOON_DAYS,
   keyState,
   useKeysApi,
-  useKeyUsage,
   type CreatedKey,
   type KeyState,
   type PersonalKey,
 } from './shared.js';
 
 /**
- * Personal settings › API key (storage/ui-workflow/vong-3/ca-nhan-v4/ghi-chu.md). It replaces the API keys plugin's
- * personal list at the same route (`API_KEY_ROUTES.personal`, `client/route-overrides.ts`) and reads the same
- * `/api/apiKeys` routes. The question is "do my keys still work, is there one to tidy". A Sức khoẻ column follows the
- * name and the keys are ordered by it: Thiếu quyền (refused in the last 7 days), Sắp hết hạn or Hết hạn, Lâu chưa dùng,
- * then Khoẻ. A row with something to do has exactly one button; a healthy row only opens the key. The refused requests
- * are the page's one suggestion (`GET me/apiKeyDenials`, M5): one tap adds exactly the missing permission, which the
- * server offers only when the person holds it. The 7-day chart column is gone, a healthy key keeps the call count in its
- * health cell. The create and detail pages are the list's child routes and take its place while open.
+ * Personal settings › API key (mock `storage/ui-workflow/qt-bo-o/mau-ca-nhan/cn-5`, approved 25/12/2026). It replaces
+ * the API keys plugin's personal list at the same route (`client/route-overrides.ts`) and reads the same `/api/apiKeys`
+ * routes. A row says what the key may do, when it was last used and how long it has; a key refused in the last 7 days
+ * says so on its row, and pressing that adds exactly the missing permission (`GET me/apiKeyDenials`), which the server
+ * offers only when the person holds it. The create and detail pages are the list's child routes and take its place.
  */
 
 interface Denial {
@@ -82,10 +78,10 @@ const ORDER: Record<Health, number> = {
   ok: 4,
 };
 const HEALTH_TONE: Record<Health, Tone> = {
-  denied: 'amber',
+  denied: 'orange',
   expired: 'rose',
-  expiresSoon: 'amber',
-  idle: 'amber',
+  expiresSoon: 'orange',
+  idle: 'orange',
   ok: 'green',
 };
 
@@ -115,14 +111,12 @@ function KeyList({ revision }: { readonly revision: number }): ReactElement {
   const [rotating, setRotating] = useState<PersonalKey | undefined>();
   const [rotated, setRotated] = useState<CreatedKey | undefined>();
   const [busy, setBusy] = useState(false);
-  const [now] = useState(Date.now);
+  const [now, setNow] = useState(Date.now);
   const denials = useFigure<Denial[]>('me/apiKeyDenials', {
     query: { v: String(local + revision) },
   });
-  const usage = useKeyUsage(
-    state?.keys.map((key) => key.id) ?? [],
-    local + revision,
-  );
+  const [adding, setAdding] = useState<Denial | undefined>();
+  const { allows, named } = useAllows((state?.keys.length ?? 0) > 0);
 
   useEffect(() => {
     let active = true;
@@ -130,6 +124,7 @@ function KeyList({ revision }: { readonly revision: number }): ReactElement {
       (result) => {
         if (active) {
           setFailed(false);
+          setNow(Date.now());
           setState({ keys: result.data, mayCreate: result.meta.mayCreate });
         }
       },
@@ -155,20 +150,16 @@ function KeyList({ revision }: { readonly revision: number }): ReactElement {
         : keyState(key, now),
     [deniedBy, now],
   );
-  const suggestions = useMemo(
-    () =>
-      (denials.data ?? [])
-        .filter(
-          (row) =>
-            row.suggestion !== null &&
-            state?.keys.some(
-              (key) => key.id === row.keyId && key.permissions !== null,
-            ),
-        )
-        .sort((a, b) => b.count - a.count),
-    [denials.data, state],
-  );
-  const suggestion = suggestions[0];
+  // The most frequent refusal of each key that one permission would settle.
+  const fixes = useMemo(() => {
+    const map = new Map<string, Denial>();
+    for (const row of [...(denials.data ?? [])].sort(
+      (a, b) => b.count - a.count,
+    ))
+      if (row.suggestion !== null && !map.has(row.keyId))
+        map.set(row.keyId, row);
+    return map;
+  }, [denials.data]);
 
   const addPermission = async (row: Denial): Promise<void> => {
     if (!row.suggestion) return;
@@ -183,6 +174,8 @@ function KeyList({ revision }: { readonly revision: number }): ReactElement {
         type: 'success',
         title: t('personal.me.apiKeys.added'),
       });
+      setAdding(undefined);
+      personalWorkChanged();
       setLocal((value) => value + 1);
     } catch {
       toaster.show({ type: 'error', title: t('personal.apiKeys.failed') });
@@ -227,21 +220,61 @@ function KeyList({ revision }: { readonly revision: number }): ReactElement {
     [state, healthOf],
   );
 
-  const expiryText = useCallback(
-    (item: PersonalKey): string => {
+  const expiry = useCallback(
+    (item: PersonalKey): ReactElement => {
       const left = daysUntil(item.expiresAt, now);
-      if (left === undefined) return t('personal.apiKeys.never');
+      if (left === undefined)
+        return <ToneChip tone='slate'>{t('personal.apiKeys.never')}</ToneChip>;
       if (left <= 0)
-        return t('personal.apiKeys.expiredOn', {
-          date: new Intl.DateTimeFormat(i18n.language, {
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric',
-          }).format(new Date(item.expiresAt ?? '')),
-        });
-      return t('personal.apiKeys.daysLeft', { count: left });
+        return (
+          <ToneChip tone='rose'>
+            {t('personal.apiKeys.expiredOn', {
+              date: new Intl.DateTimeFormat(i18n.language, {
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric',
+              }).format(new Date(item.expiresAt ?? '')),
+            })}
+          </ToneChip>
+        );
+      return (
+        <ToneChip tone={left <= EXPIRES_SOON_DAYS ? 'orange' : 'green'}>
+          {t('personal.apiKeys.daysLeft', { count: left })}
+        </ToneChip>
+      );
     },
     [t, i18n.language, now],
+  );
+
+  const refused = useCallback(
+    (item: PersonalKey): ReactElement | null => {
+      const count = deniedBy.get(item.id);
+      if (!count) return null;
+      const fix = item.permissions === null ? undefined : fixes.get(item.id);
+      const text = t('personal.me.apiKeys.deniedCount', { count });
+      return fix ? (
+        <button
+          type='button'
+          onClick={() => setAdding(fix)}
+          className='text-13 text-tone-orange-foreground flex min-h-8 items-center text-left font-semibold underline underline-offset-2 pointer-coarse:min-h-11'
+        >
+          {text}
+        </button>
+      ) : (
+        <span className='text-13 text-tone-orange-foreground font-semibold'>
+          {text}
+        </span>
+      );
+    },
+    [t, deniedBy, fixes],
+  );
+
+  const lastUsed = useCallback(
+    (item: PersonalKey): string =>
+      item.lastUsedAt
+        ? agoText(item.lastUsedAt, i18n.language)
+        : t('personal.apiKeys.neverUsedShort'),
+    [t, i18n.language],
   );
 
   const columns = useMemo<ColumnDef<PersonalKey>[]>(
@@ -249,20 +282,22 @@ function KeyList({ revision }: { readonly revision: number }): ReactElement {
       {
         id: 'name',
         size: 260,
+        accessorFn: (row) => ORDER[healthOf(row)],
         header: ({ column }) => (
           <DataTableColumnHeader
             column={column}
-            title={t('personal.apiKeys.columns.name')}
+            title={t('personal.me.apiKeys.columns.key')}
           />
         ),
         meta: {
-          label: t('personal.apiKeys.columns.name'),
+          label: t('personal.me.apiKeys.columns.key'),
           wrap: true,
-          minWidth: 200,
+          minWidth: 220,
         },
         enableHiding: false,
         cell: ({ row }) => (
-          <span className='flex items-center gap-3'>
+          // The padding is equal above and below, so two lines stand in the middle of the row.
+          <span className='flex items-center gap-3 py-1'>
             <IconTile
               icon={KeyRound}
               tone={HEALTH_TONE[healthOf(row.original)]}
@@ -273,57 +308,21 @@ function KeyList({ revision }: { readonly revision: number }): ReactElement {
               primary={
                 <Link
                   to={encodeURIComponent(row.original.id)}
-                  className='font-semibold hover:underline'
+                  className='text-primary font-semibold hover:underline'
                 >
                   {row.original.name}
                 </Link>
               }
               secondary={
                 // The first characters of the key, then a mark that more follows: a hint, not a cut name.
-                <>
-                  <span>{row.original.start ?? ''}</span>
+                <span className='font-normal'>
+                  {row.original.start ?? ''}
                   <span aria-hidden>…</span>
-                </>
+                </span>
               }
             />
           </span>
         ),
-      },
-      {
-        id: 'health',
-        accessorFn: (row) => ORDER[healthOf(row)],
-        header: ({ column }) => (
-          <DataTableColumnHeader
-            column={column}
-            title={t('personal.me.apiKeys.columns.health')}
-          />
-        ),
-        meta: {
-          label: t('personal.me.apiKeys.columns.health'),
-          minWidth: 190,
-        },
-        cell: ({ row }) => {
-          const health = healthOf(row.original);
-          const calls = usage?.[row.original.id]?.total;
-          return (
-            <CellStack
-              primary={
-                <ToneChip tone={HEALTH_TONE[health]}>
-                  {t(`personal.me.apiKeys.health.${health}`)}
-                </ToneChip>
-              }
-              secondary={
-                health === 'denied'
-                  ? t('personal.me.apiKeys.deniedCount', {
-                      count: deniedBy.get(row.original.id) ?? 0,
-                    })
-                  : health === 'ok' && calls !== undefined
-                    ? t('personal.me.apiKeys.calls7', { count: calls })
-                    : undefined
-              }
-            />
-          );
-        },
       },
       {
         id: 'permissions',
@@ -332,31 +331,20 @@ function KeyList({ revision }: { readonly revision: number }): ReactElement {
         header: ({ column }) => (
           <DataTableColumnHeader
             column={column}
-            title={t('personal.apiKeys.columns.permissions')}
+            title={t('personal.me.apiKeys.columns.allows')}
           />
         ),
         meta: {
-          label: t('personal.apiKeys.columns.permissions'),
-          minWidth: 120,
+          label: t('personal.me.apiKeys.columns.allows'),
+          wrap: true,
+          minWidth: 220,
         },
-        cell: ({ row }) =>
-          row.original.permissions
-            ? t('personal.apiKeys.permissionCount', {
-                count: countPermissions(row.original.permissions).actions,
-              })
-            : t('personal.apiKeys.sameAsMe'),
-      },
-      {
-        id: 'expires',
-        accessorFn: (row) => row.expiresAt ?? '9999',
-        header: ({ column }) => (
-          <DataTableColumnHeader
-            column={column}
-            title={t('personal.apiKeys.columns.expires')}
-          />
+        cell: ({ row }) => (
+          <span className='flex flex-col items-start'>
+            <span>{allows(row.original)}</span>
+            {refused(row.original)}
+          </span>
         ),
-        meta: { label: t('personal.apiKeys.columns.expires'), minWidth: 120 },
-        cell: ({ row }) => expiryText(row.original),
       },
       {
         id: 'lastUsed',
@@ -368,10 +356,19 @@ function KeyList({ revision }: { readonly revision: number }): ReactElement {
           />
         ),
         meta: { label: t('personal.apiKeys.columns.lastUsed'), minWidth: 130 },
-        cell: ({ row }) =>
-          row.original.lastUsedAt
-            ? agoText(row.original.lastUsedAt, i18n.language)
-            : t('personal.apiKeys.neverUsedShort'),
+        cell: ({ row }) => lastUsed(row.original),
+      },
+      {
+        id: 'expires',
+        accessorFn: (row) => row.expiresAt ?? '9999',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('personal.apiKeys.columns.expires')}
+          />
+        ),
+        meta: { label: t('personal.apiKeys.columns.expires'), minWidth: 130 },
+        cell: ({ row }) => expiry(row.original),
       },
       {
         id: 'actions',
@@ -381,59 +378,40 @@ function KeyList({ revision }: { readonly revision: number }): ReactElement {
         meta: { label: '' },
         cell: ({ row }) => {
           const item = row.original;
-          const health = healthOf(item);
-          const reissue = {
-            key: 'rotate',
-            label: t('personal.me.apiKeys.reissue'),
-            disabled: busy || !mayCreate,
-            onClick: () => setRotating(item),
-          };
-          const revoke = {
-            key: 'revoke',
-            label: t('personal.apiKeys.revoke'),
-            destructive: true,
-            disabled: busy,
-            onClick: () => setRevoking(item),
-          };
-          // The one button of a row with work: a key that ended or ends soon is re-issued, one nobody uses is revoked.
-          const exposed =
-            health === 'expired' || health === 'expiresSoon'
-              ? mayCreate
-                ? 'rotate'
-                : 'revoke'
-              : health === 'idle'
-                ? 'revoke'
-                : undefined;
           return (
             <RowActions
               label={t('personal.me.apiKeys.rowActions', { name: item.name })}
-              exposed={exposed ? [exposed] : []}
-              exposedVariant='outline'
+              exposed={[]}
               actions={[
                 {
                   key: 'open',
                   label: t('personal.me.apiKeys.open'),
                   onClick: () => void navigate(encodeURIComponent(item.id)),
                 },
-                ...(mayCreate ? [reissue] : []),
-                revoke,
+                ...(mayCreate
+                  ? [
+                      {
+                        key: 'rotate',
+                        label: t('personal.me.apiKeys.reissue'),
+                        disabled: busy,
+                        onClick: () => setRotating(item),
+                      },
+                    ]
+                  : []),
+                {
+                  key: 'revoke',
+                  label: t('personal.apiKeys.revoke'),
+                  destructive: true,
+                  disabled: busy,
+                  onClick: () => setRevoking(item),
+                },
               ]}
             />
           );
         },
       },
     ],
-    [
-      t,
-      i18n.language,
-      healthOf,
-      usage,
-      deniedBy,
-      expiryText,
-      busy,
-      mayCreate,
-      navigate,
-    ],
+    [t, healthOf, allows, refused, lastUsed, expiry, busy, mayCreate, navigate],
   );
 
   if (failed && !state)
@@ -458,141 +436,87 @@ function KeyList({ revision }: { readonly revision: number }): ReactElement {
   if (!state) return <Loading />;
 
   const { keys } = state;
-  const naming = (row: Denial): string => row.keyName ?? '';
 
   return (
-    <PageContainer>
-      <PageHeader
-        title={
-          <TitleWithScope
-            title={t('personal.apiKeys.title')}
-            scope={
-              <ScopeChip
-                rule={t('personal.me.apiKeys.scopeRule')}
-                admin={{
-                  path: '/settings/api-keys',
-                  label: t('personal.me.apiKeys.scopeAdmin'),
-                }}
-              />
-            }
-          />
-        }
-        description={t('personal.apiKeys.lead')}
-        // One main button per page: when a suggestion is shown it carries the main button, and "Khoá mới" steps back.
-        primaryAction={
-          mayCreate && !suggestion
-            ? {
-                label: t('personal.apiKeys.new'),
-                icon: Plus,
-                render: <Link to='create' />,
-              }
-            : undefined
-        }
-        actions={
-          mayCreate && suggestion ? (
-            <Button
-              variant='outline'
-              className='pointer-coarse:min-h-11'
-              render={<Link to='create' />}
-              nativeButton={false}
-            >
-              <Plus aria-hidden />
-              {t('personal.apiKeys.new')}
-            </Button>
-          ) : undefined
-        }
-      />
-      {suggestion?.suggestion ? (
-        <Suggestion
-          id={`apikey.${suggestion.keyId}.${suggestion.suggestion.action}`}
-          headline={t('personal.me.apiKeys.denialHeadline', {
-            name: naming(suggestion),
-            count: suggestion.count,
-            route: suggestion.route,
-          })}
-          effect={t('personal.me.apiKeys.denialEffect', {
-            action: suggestion.suggestion.action,
-            resource: suggestion.suggestion.resource.id,
-          })}
-          primary={{
-            label: t('personal.me.apiKeys.addPermission'),
-            busy,
-            onClick: () => void addPermission(suggestion),
-          }}
-          more={suggestions.length - 1}
-          onMore={() => undefined}
-        />
-      ) : null}
-      {keys.length === 0 ? (
-        <EmptyState
-          icon={KeyRound}
-          tone='blue'
-          title={
-            mayCreate
-              ? t('personal.apiKeys.empty')
-              : t('personal.apiKeys.emptyCannotCreate')
-          }
-          description={
-            mayCreate ? (
-              <>
-                <span className='block'>
-                  {`${t('personal.apiKeys.emptyText')} ${t('personal.me.apiKeys.emptyExample')}`}
+    <div className='@container flex w-full flex-col gap-[18px] p-3.5 @[640px]:px-[29px] @[640px]:py-[22px]'>
+      <h1 className='sr-only'>{t('personal.apiKeys.title')}</h1>
+      <KeysBanner mayCreate={mayCreate} />
+      <section aria-label={t('personal.me.apiKeys.held')} className='min-w-0'>
+        <h2 className='text-16 mb-2 font-semibold tracking-tight @[640px]:text-[14.5px]'>
+          {t('personal.me.apiKeys.held')}
+        </h2>
+        {keys.length === 0 ? (
+          <p className='bg-card text-muted-foreground text-14 rounded-[14px] border px-4 py-5'>
+            {t('personal.apiKeys.empty')}
+          </p>
+        ) : (
+          <DataTable<PersonalKey>
+            tableId='me.apiKeys'
+            columns={columns}
+            data={sorted}
+            getRowId={(item) => item.id}
+            pagination={false}
+            renderCard={(row, card) => (
+              <div
+                data-testid='api-key-row'
+                className='bg-card flex flex-col gap-2 rounded-lg border p-3'
+              >
+                <span className='flex items-center gap-3'>
+                  <IconTile
+                    icon={KeyRound}
+                    tone={HEALTH_TONE[healthOf(row.original)]}
+                    size={32}
+                  />
+                  <Link
+                    to={encodeURIComponent(row.original.id)}
+                    className='text-14 text-primary flex min-w-0 flex-1 items-center font-semibold break-words hover:underline pointer-coarse:min-h-11'
+                  >
+                    {row.original.name}
+                  </Link>
+                  {card.actions}
                 </span>
-                <CeilingLine />
-              </>
-            ) : undefined
-          }
-          action={
-            mayCreate ? (
-              <Button render={<Link to='create' />} nativeButton={false}>
-                <Plus aria-hidden />
-                {t('personal.apiKeys.first')}
-              </Button>
-            ) : undefined
-          }
-        />
-      ) : (
-        <DataTable<PersonalKey>
-          tableId='me.apiKeys'
-          columns={columns}
-          data={sorted}
-          getRowId={(item) => item.id}
-          pagination={false}
-          renderCard={(row, card) => (
-            <div
-              data-testid='api-key-row'
-              className='bg-card flex flex-col gap-2 rounded-lg border p-3'
-            >
-              <span className='flex items-center gap-2'>
-                <IconTile
-                  icon={KeyRound}
-                  tone={HEALTH_TONE[healthOf(row.original)]}
-                  size={32}
-                />
-                <Link
-                  to={encodeURIComponent(row.original.id)}
-                  className='text-14 flex min-w-0 flex-1 items-center font-semibold break-words hover:underline pointer-coarse:min-h-11'
-                >
-                  {row.original.name}
-                </Link>
-                <ToneChip tone={HEALTH_TONE[healthOf(row.original)]}>
-                  {t(`personal.me.apiKeys.health.${healthOf(row.original)}`)}
-                </ToneChip>
-              </span>
-              <span className='text-12 text-muted-foreground'>
-                {expiryText(row.original)}
-              </span>
-              {card.actions}
-            </div>
-          )}
-        />
-      )}
-      {!mayCreate && keys.length > 0 ? (
+                <span className='text-14'>{allows(row.original)}</span>
+                {refused(row.original)}
+                <span className='text-13 text-muted-foreground flex flex-wrap items-center justify-between gap-2'>
+                  <span>
+                    {t('personal.apiKeys.columns.lastUsed')}:{' '}
+                    {lastUsed(row.original)}
+                  </span>
+                  {expiry(row.original)}
+                </span>
+              </div>
+            )}
+          />
+        )}
+      </section>
+      {!mayCreate ? (
         <p className='text-14 text-muted-foreground'>
           {t('personal.apiKeys.cannotCreate')}
         </p>
       ) : null}
 
+      <ConfirmDialog
+        open={adding !== undefined}
+        onClose={() => setAdding(undefined)}
+        title={t('personal.me.apiKeys.denialHeadline', {
+          name: adding?.keyName ?? '',
+          count: adding?.count ?? 0,
+          route: adding?.route ?? '',
+        })}
+        lead={<TileLead icon={KeyRound} tone='orange' />}
+        description={t('personal.me.apiKeys.denialEffect', {
+          action: t(
+            `personal.me.apiKeys.verb.${classOf(adding?.suggestion?.action ?? '')}`,
+          ),
+          resource: named(adding?.suggestion?.resource.id ?? ''),
+        })}
+        confirmLabel={t('personal.me.apiKeys.addPermission')}
+        tone='neutral'
+        busy={busy}
+        onConfirm={() => {
+          if (adding) void addPermission(adding);
+        }}
+      />
       <ConfirmDialog
         open={revoking !== undefined}
         onClose={() => setRevoking(undefined)}
@@ -622,50 +546,129 @@ function KeyList({ revision }: { readonly revision: number }): ReactElement {
         onConfirm={() => void confirmRotate()}
       />
       <RotatedDialog created={rotated} onClose={() => setRotated(undefined)} />
-    </PageContainer>
+    </div>
   );
 }
 
-/**
- * The true sentence of the empty screen (ca-nhan-v4, 04-api-key-trong): "Với vai trò …, khoá làm được tối đa: Kế toán
- * (Xem, Lập)". It is built from the person's roles (`me/profile`) and modules (`me/access`) and shows nothing until both
- * are read, so it never says a thing the server did not.
- */
-function CeilingLine(): ReactElement | null {
+interface Grantable {
+  readonly grants: readonly GrantableEntry[];
+}
+
+/** What a key may do in words: "Xem Mặt hàng, Kho. Lập hoặc sửa Báo giá". */
+function useAllows(wanted: boolean): {
+  readonly allows: (key: PersonalKey) => string;
+  /** The person's word for a resource; its id when the server offers none. */
+  readonly named: (id: string) => string;
+} {
   const { t } = useTranslation();
   const title = useTitle();
-  const profile = useFigure<{
-    roles: readonly {
-      key: string;
-      title?: string | { key: string; ns?: string };
-    }[];
-  }>('me/profile');
-  const access = useFigure<{
-    unrestricted: boolean;
-    modules: readonly AccessModule[];
-  }>('me/access');
-  if (!profile.data || !access.data) return null;
-  const roles = profile.data.roles.map((role) => title(role.title, role.key));
-  if (roles.length === 0) return null;
-  const parts = access.data.unrestricted
-    ? []
-    : ceilingParts(access.data.modules).map(
-        (part) =>
-          `${t(`docs.subsystems.${part.module}`, { defaultValue: part.module })} (${part.classes
-            .map((name) => t(`personal.me.apiKeys.create.cls.${name}`))
-            .join(', ')})`,
+  const grantable = useFigure<Grantable>('apiKeys/grantable', {
+    skip: !wanted,
+  });
+  const names = useMemo(
+    () =>
+      new Map(
+        (grantable.data?.grants ?? []).map((entry) => [
+          entry.resource.id,
+          title(
+            (entry.title ?? undefined) as Parameters<typeof title>[0],
+            entry.resource.id,
+          ),
+        ]),
+      ),
+    [grantable.data, title],
+  );
+  const named = useCallback((id: string) => names.get(id) ?? id, [names]);
+  const allows = useCallback(
+    (key: PersonalKey): string => {
+      if (!key.permissions) return t('personal.apiKeys.sameAsMe');
+      const parts = (['view', 'write', 'delete', 'other'] as const).flatMap(
+        (kind) => {
+          const found = key.permissions?.grants.filter((grant) =>
+            grant.actions.some((entry) => classOf(entry.action) === kind),
+          );
+          if (!found?.length) return [];
+          const known = found.flatMap(
+            (grant) => names.get(grant.resource.id) ?? [],
+          );
+          const shown = known.slice(0, 3);
+          const rest = found.length - shown.length;
+          const list = [
+            ...shown,
+            ...(rest ? [t('personal.me.apiKeys.more', { count: rest })] : []),
+          ].join(', ');
+          return [`${t(`personal.me.apiKeys.verb.${kind}`)} ${list}`];
+        },
       );
-  if (!access.data.unrestricted && parts.length === 0) return null;
+      return parts.join('. ');
+    },
+    [t, names],
+  );
+  return { allows, named };
+}
+
+function KeysBanner({
+  mayCreate,
+}: {
+  readonly mayCreate: boolean;
+}): ReactElement {
+  const { t } = useTranslation();
   return (
-    <span data-testid='key-ceiling' className='mt-2 block text-xs'>
-      {access.data.unrestricted
-        ? t('personal.me.apiKeys.create.emptyCeilingAdmin', {
-            roles: roles.join(', '),
-          })
-        : t('personal.me.apiKeys.create.emptyCeiling', {
-            roles: roles.join(', '),
-            modules: parts.join(', '),
-          })}
-    </span>
+    <section className='from-tone-teal-surface to-tone-blue-surface flex items-center gap-4 overflow-hidden rounded-[14px] border bg-linear-to-r px-4 py-4 @[640px]:min-h-[140px] @[640px]:px-6'>
+      <div className='min-w-0 flex-1'>
+        <p className='text-[20px] leading-tight font-bold tracking-tight @[640px]:text-[22px]'>
+          {t('personal.me.apiKeys.bannerTitle')}
+        </p>
+        <p className='text-muted-foreground mt-1 text-[15px] @[640px]:text-14'>
+          {t('personal.me.apiKeys.bannerText')}
+        </p>
+        {mayCreate ? (
+          <div className='mt-3 flex flex-col @[640px]:flex-row'>
+            <Button
+              className='h-[46px] gap-2 rounded-[9px] px-3.5 font-semibold @[640px]:h-[36px] pointer-coarse:h-11'
+              render={<Link to='create' />}
+              nativeButton={false}
+            >
+              <Plus aria-hidden />
+              {t('personal.apiKeys.new')}
+            </Button>
+          </div>
+        ) : null}
+      </div>
+      <svg
+        aria-hidden
+        viewBox='0 0 390 90'
+        className='text-primary/60 mr-6 hidden h-[86px] w-[372px] shrink-0 @[860px]:block'
+        fill='none'
+        stroke='currentColor'
+        strokeWidth='2'
+        strokeLinecap='round'
+        strokeLinejoin='round'
+      >
+        <rect
+          x='2'
+          y='10'
+          width='88'
+          height='62'
+          rx='8'
+          className='fill-card'
+        />
+        <path d='M2 28h88M11 19h4M22 19h4M16 60l18-20 12 9 26-13' />
+        <path d='M102 44h52M232 44h50' strokeDasharray='6 5' />
+        <path d='m276 38 8 6-8 6' />
+        <circle cx='174' cy='44' r='18' className='fill-card' />
+        <circle cx='174' cy='44' r='7' />
+        <path d='M192 44h42M214 44v11M228 44v11' />
+        <rect
+          x='298'
+          y='2'
+          width='88'
+          height='80'
+          rx='10'
+          className='fill-card'
+        />
+        <Settings x='318' y='18' width='48' height='48' strokeWidth='1.2' />
+      </svg>
+    </section>
   );
 }

@@ -1,4 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { Link, useSearchParams } from 'react-router';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
 import { RecordLink } from '#components/record-link';
@@ -247,6 +248,7 @@ function Sentence({
 }): ReactElement {
   const { t, i18n } = useTranslation();
   const { bundle, fieldLabel } = useRecordPage();
+  const [params] = useSearchParams();
   const { action, work, object } = activity;
   const number = (value: number) =>
     new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 6 }).format(
@@ -390,6 +392,14 @@ function Sentence({
     }
     return <span>{say('create')}</span>;
   }
+  // A row of a letter opens it: an answer by its id, what we sent by the moment (the page reads `?mail=`).
+  const mailId = activity.changes?.details?.mailId;
+  const letterLink =
+    action === 'record.emailSent'
+      ? `at:${activity.occurredAt}`
+      : action === 'record.emailReceived' && typeof mailId === 'string'
+        ? mailId
+        : null;
   // The other actions (printing, sending, giving away, holding a payment, work) keep their own sentences.
   const said = activityLines(
     activity,
@@ -402,7 +412,22 @@ function Sentence({
     .join(', ');
   return (
     <span>
-      {said}
+      {letterLink && !object && bundle.type.key === 'quotation' ? (
+        <Link
+          to={{
+            search: `?${new URLSearchParams([
+              ...[...params].filter(([name]) => name !== 'mail'),
+              ['mail', letterLink],
+            ])}`,
+          }}
+          replace
+          className='text-primary hover:underline pointer-coarse:inline-block pointer-coarse:py-2'
+        >
+          {said}
+        </Link>
+      ) : (
+        said
+      )}
       {object ? (
         <>
           {', '}

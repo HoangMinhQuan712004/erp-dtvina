@@ -187,6 +187,7 @@ const PendingWork = z.object({
 });
 const RecordPageSchema = z.object({
   record: z.record(z.string(), z.unknown()),
+  extras: z.record(z.string(), z.unknown()).optional(),
   refs: z.object({
     users: z.record(z.string(), z.string()),
     units: z.record(z.string(), z.string()),

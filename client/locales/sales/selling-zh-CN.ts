@@ -3,6 +3,9 @@ export const selling = {
   docs: {
     quotation: {
       fields: {
+        mailState: '发给客户',
+        mailAt: '发给客户时间',
+        mailUnread: '未读回复',
         additionalDiscountPercentage: '附加折扣（%）',
         applyDiscountOn: '折扣适用于',
         baseDiscountAmount: '折扣（本位币）',
@@ -197,6 +200,13 @@ export const selling = {
       price: '价格',
     },
     options: {
+      mailState: {
+        none: '未发送',
+        sending: '发送中',
+        sent: '已发送',
+        replied: '客户已回复',
+        failed: '未送达',
+      },
       applyDiscountOn: {
         grandTotal: '合计',
         netTotal: '净额',
@@ -386,6 +396,7 @@ export const selling = {
         draft: '草稿',
       },
       list: {
+        mail: '发给客户',
         number: '报价单号',
         customer: '客户',
         status: '状态',
@@ -401,6 +412,45 @@ export const selling = {
       empty: {
         title: '暂无报价单',
         description: '创建报价单发给客户。客户同意后可直接从报价单下单。',
+      },
+      mail: {
+        title: '发给客户的邮件',
+        titleBoth: '与客户的邮件',
+        all: '查看全部 {{count}} 封邮件',
+        sending: '发送中',
+        failed: '未送达',
+        replied: '客户回复 {{moment}}',
+        autoReplied: '自动回复 {{moment}}',
+        sentAt: '已发送 {{moment}}',
+        sentOn: '已于 {{day}} {{time}} 发送',
+        notArrived: '邮件尚未送达客户',
+        errors: {
+          recipient: '地址 {{email}} 无法接收邮件。',
+          mailboxFull: '邮箱 {{email}} 已满。',
+          rejected: '客户的服务器拒收了发给 {{email}} 的邮件。',
+          authentication: '公司邮箱无法登录。请告知管理员。',
+          content: '邮件因内容或附件被拒收。',
+          connection: '无法连接邮件服务器。',
+          unknown: '不确定邮件是否已发出。重新发送前请先询问客户。',
+          other: '邮件服务器未接收发给 {{email}} 的邮件。',
+        },
+        from: '发件人',
+        when: '发送时间',
+        sender: '发送人',
+        again: '重新发送',
+        whole: '查看完整邮件',
+        replyTo: '客户回复至 {{email}}',
+        replyCompany: '客户回复至公司邮箱',
+        alsoInEmail: '这封邮件也在 {{name}} 的邮箱中',
+        noPrices: '您无权查看价格，因此无法查看邮件内容。',
+        seeInEmail: '在邮箱中查看',
+        list: {
+          none: '未发送',
+          sending: '发送中',
+          sent: '已发送 {{day}}',
+          replied: '客户已回复',
+          failed: '未送达',
+        },
       },
       send: {
         button: '发送给客户',
@@ -425,7 +475,10 @@ export const selling = {
         retry: '重试',
         loadFailed: '无法打开发送窗口。',
         noMailTitle: '系统还没有用于发信的邮箱',
-        noMailText: '安装人员配置一次公司邮箱后，即可在此直接发送。在此之前，请下载 PDF 发给客户。',
+        noMailText:
+          '尚未设置公司邮箱，无法从这里发送。请下载 PDF 后用您自己的邮箱发送。',
+        noMailWhere:
+          '在系统设置的“通知”中的“发送渠道”里设置。',
         offTitle: '邮件发送已关闭',
         offText: '请在系统设置的“通知”中开启。在此之前，请下载 PDF 发给客户。',
         replyYours: '客户的回复将发到您的邮箱',

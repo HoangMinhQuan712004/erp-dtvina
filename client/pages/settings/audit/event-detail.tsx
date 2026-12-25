@@ -240,7 +240,9 @@ function EventBody({
         <Section title={t('audit.detail.changes')}>
           <p className='text-sm'>
             {t('audit.detail.secretsChanged', {
-              names: changes.secrets.join(', '),
+              names: changes.secrets
+                .map((secret) => labelOf(labels.known, secret))
+                .join(', '),
             })}
           </p>
         </Section>

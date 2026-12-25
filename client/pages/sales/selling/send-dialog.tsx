@@ -1,4 +1,5 @@
 import { createUuid, useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
+import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ClockAlert, Download, Loader2, Mailbox, Send } from 'lucide-react';
 import { useEffect, useMemo, useState, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
@@ -22,6 +23,7 @@ import {
 } from '#hooks/use-submissions';
 
 import { QUOTATION_KEY } from './config.js';
+import type { MailAgain } from './mail-reader.js';
 import { addressList, isAddress, saveBlob, useSentFile, type SentFile } from './send-helpers.js';
 import { FileRow, FileViewer, PreviewPane } from './send-preview.js';
 import { AddressField } from './send-to.js';
@@ -57,6 +59,8 @@ interface DialogProps {
   readonly number: string;
   readonly onClose: () => void;
   readonly onDone: () => void;
+  /** "Gửi lại": the box opens filled with a letter already sent. */
+  readonly again?: MailAgain;
 }
 
 /**
@@ -199,6 +203,7 @@ function Letter({
   onView,
   onDateChanged,
   onDone,
+  again,
 }: DialogProps & {
   readonly view: MailView;
   readonly wide: boolean;
@@ -214,16 +219,17 @@ function Letter({
   const toaster = useToaster();
   const submission = useSubmission();
   const dating = useSubmission();
+  const admin = useCan({ resource: { type: 'settings', id: 'notification.settings' }, action: 'read' }).can;
   const { requestClose } = useOverlayClose();
   const first = useMemo(
-    () => addressList(view.contactEmail, view.customerEmail),
-    [view.contactEmail, view.customerEmail],
+    () => (again ? addressList(...again.to) : addressList(view.contactEmail, view.customerEmail)),
+    [again, view.contactEmail, view.customerEmail],
   );
   const [to, setTo] = useState<string[]>(first);
   const [typed, setTyped] = useState('');
   // `null`: untouched, so a new last day brings the new words.
-  const [subject, setSubject] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [subject, setSubject] = useState<string | null>(again?.subject ?? null);
+  const [message, setMessage] = useState<string | null>(again?.message ?? null);
   const [keep, setKeep] = useState<boolean>();
   const [picking, setPicking] = useState(false);
   const [failure, setFailure] = useState<string>();
@@ -243,8 +249,8 @@ function Letter({
   const dirty =
     typed !== '' ||
     to.join() !== first.join() ||
-    (subject !== null && subject !== view.subject) ||
-    (message !== null && message !== view.message);
+    (subject !== null && subject !== (again?.subject ?? view.subject)) ||
+    (message !== null && message !== (again?.message ?? view.message));
   useEffect(() => setDirty(dirty), [dirty, setDirty]);
 
   const reasonOf = (error: unknown, fallback: string): string => {
@@ -409,6 +415,9 @@ function Letter({
             </span>
             <b className='text-[15px] font-semibold'>{word(locked === 'switchedOff' ? 'offTitle' : 'noMailTitle')}</b>
             <p className='text-13 text-muted-foreground'>{word(locked === 'switchedOff' ? 'offText' : 'noMailText')}</p>
+            {locked === 'notConfigured' && admin ? (
+              <p className='text-13 text-muted-foreground'>{word('noMailWhere')}</p>
+            ) : null}
           </div>
         ) : (
           <div
@@ -420,7 +429,7 @@ function Letter({
               typed={typed}
               onChange={setTo}
               onTyping={setTyped}
-              focus={first.length === 0}
+              focus={first.length === 0 || again?.focusTo === true}
               placeholder={word(profile.length ? 'toPlaceholder' : 'noCustomerEmail')}
             >
               {offerKeep && wide ? <SaveTick checked={keeping} onChange={setKeep} label={word('save')} /> : null}

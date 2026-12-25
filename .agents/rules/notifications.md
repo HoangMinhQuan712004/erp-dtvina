@@ -155,6 +155,10 @@ are not personal and are left out. A channel the administrator closed or the kin
 Every notifier that has a recipient passes the person to `gate(kind, userId)` / `gateOf(..., userId)`; a new notifier
 must do the same, or its notices ignore the person's choice.
 
+## A person's choices
+
+A `ScenarioSpec` decides what a choice means. A channel in `optIn` is off until the person turns it on; the others are on until turned off. `notificationUserChoices` holds only the choices that differ from that default, so changing `optIn` of a live scenario flips what existing rows mean. `administratorsOnly` hides a scenario from the choices of people who never receive it.
+
 ## The reminder to turn on push (Thông báo › Kênh gửi)
 
 `POST /api/notificationSettings/channels/push/reminder` (settings item `notification.settings` `update`; `GET` on the same path, `read`, says who is missing, when the last one went and when the next may go). It puts one Inbox message into the Inbox of every enabled person with no enabled Web Push device, for the whole company, never only the caller. The message is the kind `erp2.push.reminder` (`server/notification-settings/push-reminder.ts`): registered with the template registry (`'in-app': 'required'`) and sent with `notify()`, so each person's language and choices apply; it also has a `ScenarioSpec` (Inbox only, required), so it shows in Loại thông báo. It opens `/me/push-devices`.

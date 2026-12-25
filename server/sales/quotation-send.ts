@@ -4,6 +4,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 
 import {
   addressesOf,
+  filesMessageKey,
   isAddress,
   type AccountingMailer,
 } from '../accounting/accounting-mail.js';
@@ -19,6 +20,12 @@ import {
   quotationLetterValues,
   type QuotationLetterValues,
 } from './quotation-mail.js';
+import {
+  addOutgoingMail,
+  dropOutgoingMail,
+  followMail,
+  type MailStatusSource,
+} from './quotation-mails.js';
 import { refuse, today, type Row } from './shared.js';
 
 /**
@@ -28,6 +35,8 @@ import { refuse, today, type Row } from './shared.js';
  */
 
 export interface QuotationSendDeps {
+  /** The company mailbox answers are read from; null when they are not read. */
+  readonly inboxAddress?: () => string | null;
   readonly connection: () => DatabaseConnection;
   readonly print: () => PrintService;
   readonly mailer: () => AccountingMailer | undefined;
@@ -39,6 +48,9 @@ export interface QuotationSendDeps {
   readonly audit: () => AuditService | undefined;
   /** What the person may see and do: the letter holds no figure they are not sent. */
   readonly documents: () => DocumentService;
+  /** What becomes of a queued message; absent, the letter is kept and the sweep finds its end. */
+  readonly delivery?: () => MailStatusSource | undefined;
+  readonly warn?: (error: unknown) => void;
   /** The application's language, which the file for a customer is printed in. */
   readonly language: () => PrintLanguage;
   /** The words of the letter, in the application's language. */
@@ -406,26 +418,66 @@ export async function sendQuotation(
   }
   const sender = await senderOf(connection, actor.userId);
   const { letter } = await letterOf(deps, actor, id, header, customer.name, sender.name);
-  const replyTo = sender.email;
+  // An email with no real domain is no place to answer to.
+  const replyTo =
+    sender.email && !/\.(invalid|local)$/iu.test(sender.email)
+      ? sender.email
+      : undefined;
+  // The customer's answer goes to both: the company mailbox the application reads, and the person as before.
+  const replyHeader = [...new Set([deps.inboxAddress?.(), replyTo])]
+    .filter(Boolean)
+    .join(', ');
   const sent: string[] = [];
   const already: string[] = [];
+  // One moment for every address of this request: the quotation shows them as one send.
+  const createdAt = new Date().toISOString();
+  const subject = input.subject?.trim() || letter.subject;
+  const body = input.message?.trim() || letter.body;
   for (const address of addresses) {
-    const queued = await mailer.sendFiles(QUOTATION_SCENARIO, {
-      key: `${id}:${request}`,
-      referenceId: id,
-      to: address,
-      subject: input.subject?.trim() || letter.subject,
-      text: input.message?.trim() || letter.body,
-      ...(replyTo ? { replyTo } : {}),
-      attachments: [
-        {
-          filename: fileName,
-          contentType: 'application/pdf',
-          size: bytes.byteLength,
-          file: { key: file },
-        },
-      ],
+    const messageKey = `${id}:${request}`;
+    const notificationKey = filesMessageKey(QUOTATION_SCENARIO, messageKey, address);
+    // Kept before it is queued: a crash between the two leaves a letter the sweep can name, never one nobody saw.
+    const kept = await addOutgoingMail(connection, {
+      quotationId: id,
+      createdAt,
+      notificationKey,
+      senderId: actor.userId,
+      senderName: sender.name,
+      toAddress: address,
+      toName: customer.contact || null,
+      replyTo: replyTo ?? null,
+      subject,
+      body,
+      fileKey: file,
+      fileName,
     });
+    let queued: boolean;
+    try {
+      queued = await mailer.sendFiles(QUOTATION_SCENARIO, {
+        key: messageKey,
+        referenceId: id,
+        to: address,
+        subject,
+        text: body,
+        ...(replyHeader ? { replyTo: replyHeader } : {}),
+        attachments: [
+          {
+            filename: fileName,
+            contentType: 'application/pdf',
+            size: bytes.byteLength,
+            file: { key: file },
+          },
+        ],
+      });
+    } catch (error) {
+      if (kept) await dropOutgoingMail(connection, id, kept);
+      throw error;
+    }
+    const source = deps.delivery?.();
+    if (queued && source)
+      followMail(deps.connection, source, notificationKey, (error) =>
+        deps.warn?.(error),
+      );
     (queued ? sent : already).push(address);
   }
   if (sent.length)

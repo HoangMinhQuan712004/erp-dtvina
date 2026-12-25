@@ -44,6 +44,8 @@ import { excelServiceToken, type ExcelActor } from '../excel/service.js';
 import { organizationServiceToken } from '../organization/service.js';
 import { descendantsOf } from '../organization/tree.js';
 import { AUDIT_SETTINGS } from '../providers/audit.js';
+import { WORK_STEPS } from '../assignment/steps.js';
+import { fieldValues } from '../audit/field-values.js';
 import { auditRefs } from '../audit/refs.js';
 import { approvalServiceToken } from '../approval/service.js';
 import { normalizeSearch, searchWords } from '../documents/search.js';
@@ -221,6 +223,16 @@ export const auditRoutes: AppApiRouteContribution<Application> =
      * names them: `fieldTitles` is box name → translation key, so no reader of the trail meets `validTill`.
      */
     const withFieldTitles = <T extends AuditEventRow>(row: T) => {
+      // A work step is filed under its id (`purchaseReceipt.invoice`): read as the step is named on its own page.
+      if (row.objectType === 'work.step') {
+        const step = WORK_STEPS.find(
+          (item) => `${item.sourceType}.${item.partKey}` === row.objectLabel,
+        );
+        return step ? { ...row, objectTitle: step.title } : row;
+      }
+      // Filed with an English label of its own.
+      if (row.objectType === 'companyType')
+        return { ...row, objectTitle: 'audit.codes.companyType' };
       if (!row.objectType || !app.container.has(documentRegistryToken))
         return row;
       const type = registry().get(row.objectType);
@@ -632,9 +644,25 @@ export const auditRoutes: AppApiRouteContribution<Application> =
                 )
               : new Map(),
         });
+        // A record's boxes that name a catalog record or a choice, whether or not the record's page shows them.
+        const values = app.container.has(documentRegistryToken)
+          ? await fieldValues(
+              app.container.resolve(databaseManagerToken).connection(),
+              registry(),
+              event.objectType,
+              event.changes,
+            )
+          : undefined;
         return context.json({
           data: withFieldTitles(event),
-          meta: { refs, details },
+          meta: {
+            refs: {
+              ...refs,
+              records: { ...refs.records, ...values?.records },
+              options: values?.options ?? {},
+            },
+            details,
+          },
         });
       },
     );

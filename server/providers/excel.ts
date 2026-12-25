@@ -11,6 +11,7 @@ import {
   notificationTemplateRegistryToken,
   type NotificationConfigInput,
 } from '@nocobase/app-plugin-notification/server';
+import { webPushServiceToken } from '@nocobase/app-plugin-notification-web-push/server';
 import type { Application } from '@nocobase/app-server/application';
 import { driveManagerToken } from '@nocobase/app-server/drive';
 import { i18nToken } from '@nocobase/app-server/i18n';
@@ -121,6 +122,19 @@ export default class ExcelProvider extends ServiceProvider<Application> {
               ).inbox,
             }
           : {}),
+        ...(channelsOf(config.get<NotificationConfigInput>('notification')).push
+          ? {
+              push: channelsOf(
+                config.get<NotificationConfigInput>('notification'),
+              ).push,
+            }
+          : {}),
+        webPush: () =>
+          container.has(webPushServiceToken)
+            ? container.resolve(webPushServiceToken)
+            : undefined,
+        basePath:
+          config.get<{ publicBasePath?: string }>('app')?.publicBasePath ?? '',
         locale,
         translator,
         settings: () =>
@@ -368,10 +382,14 @@ export default class ExcelProvider extends ServiceProvider<Application> {
       const notifier = this.notifier;
       const notification =
         this.app.config.get<NotificationConfigInput>('notification');
-      const inbox = channelsOf(notification).inbox;
+      const names = channelsOf(notification);
       const registry = container.resolve(notificationTemplateRegistryToken);
       for (const definition of excelTemplateDefinitions(notifier, () =>
-        inbox ? [describeNotificationTemplateChannel(notification, inbox)] : [],
+        [names.inbox, names.push]
+          .filter((name): name is string => !!name)
+          .map((name) =>
+            describeNotificationTemplateChannel(notification, name),
+          ),
       ))
         this.releases.push(registry.register(definition));
     }

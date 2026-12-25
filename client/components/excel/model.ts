@@ -91,6 +91,8 @@ export interface PreviewPage {
     readonly title: string;
     readonly line?: string;
   }[];
+  /** How a person reads each id the changes hold (a customer, an item, a unit). */
+  readonly names?: Readonly<Record<string, string>>;
 }
 
 export interface ImportRecord {

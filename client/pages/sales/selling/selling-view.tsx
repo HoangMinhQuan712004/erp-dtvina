@@ -64,6 +64,8 @@ import { OrderSourceLink, ReturnSourceLink } from '../return/notice.js';
 import { useCreditStatus } from './credit-status.js';
 import { documentTax } from './document-tax.js';
 import { CustomerDebt, PartySub } from './view-bits.js';
+import { MailCard } from './mail-card.js';
+import { mailsOf } from './mail-words.js';
 
 export type ViewKind = 'quotation' | 'order' | 'delivery';
 const KEYS = { quotation: QUOTATION_KEY, order: ORDER_KEY, delivery: DELIVERY_KEY };
@@ -108,9 +110,12 @@ const refName = (
 export function SellingViewLeft({
   kind,
   page,
+  onMail,
 }: {
   readonly kind: ViewKind;
   readonly page: RecordPageContextValue;
+  /** Opens a letter of a quotation. */
+  readonly onMail?: (id: string) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const record = page.bundle.record;
@@ -319,6 +324,9 @@ export function SellingViewLeft({
         />
       </ShortFacts>
       )}
+      {kind === 'quotation' && onMail ? (
+        <MailCard mails={mailsOf(page.bundle.extras)} onOpen={onMail} />
+      ) : null}
       <RecordPeopleGroup />
     </>
   );

@@ -2071,3 +2071,10 @@ việc, giữa chừng nút không được sáng lại. Ô thuế ở dải t�
 - Hộp chỉ có "Đóng": nút viền, không nhãn phím. Thẻ dòng trên điện thoại mở bằng nút chữ "Chi tiết".
 - A moment under a minute old reads "vừa xong" (`justNow`), never "bây giờ": after a verb it reads as an order (#175).
 - A module name wider than the rail gets a short caption in that locale (`<title>Rail`), never a cut word (#174).
+- A module overview table keeps the item's name readable on a tablet (#203): below 1000px of board the unit moves behind the
+  quantity and the note under the item; a group row has one cell per column, never a `colSpan` over folded ones.
+- A list of papers opens the paper wherever the row is pressed (#204): `DocumentListPage` does it itself, a hand-made
+  `DataTable` uses `#hooks/use-row-open`.
+- Overview tables (#203): a column no row has a value for is not drawn; the unit keeps its own column; a cell has at least
+  8px above and below; a button is one line (a narrow table takes a shorter word, "Nhập kho"); a step's name in the flow
+  wraps to two lines, never cut.

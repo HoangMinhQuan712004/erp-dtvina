@@ -98,6 +98,7 @@ export const PENDING_WORK_CAP = 5;
 
 export interface RecordPageBundle {
   readonly record: DocumentRecord;
+  readonly extras?: Readonly<Record<string, unknown>>;
   readonly refs: DocumentRefs;
   readonly type: {
     readonly key: string;
@@ -233,8 +234,22 @@ export interface RecordPageDependencies {
   ) => Promise<ReadonlyMap<string, string>>;
 }
 
+/** What a type adds to its record page's bundle, so the page asks for nothing more (the letters of a quotation). */
+export type BundleExtra = (
+  caller: DocumentCaller,
+  id: string,
+  record: DocumentRecord,
+) => Promise<Readonly<Record<string, unknown>>>;
+
 export class RecordPageService {
+  private readonly extras = new Map<string, BundleExtra>();
+
   constructor(private readonly deps: RecordPageDependencies) {}
+
+  useExtra(typeKey: string, extra: BundleExtra): () => void {
+    this.extras.set(typeKey, extra);
+    return () => this.extras.delete(typeKey);
+  }
 
   /**
    * `GET /documents/:type/records/:id/page`. 404 outside the view scope, exactly as reading the record. The reads do
@@ -323,7 +338,9 @@ export class RecordPageService {
     const approval = approvalService
       ? await approvalService.documentSummary(caller.userId, typeKey, id)
       : { taskId: null, hasRuns: false };
+    const extra = await this.extras.get(typeKey)?.(caller, id, record);
     return {
+      ...(extra ? { extras: extra } : {}),
       // What a save is compared with (`documents/content-mark.ts`).
       record: {
         ...record,

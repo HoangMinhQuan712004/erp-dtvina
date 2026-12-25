@@ -62,10 +62,14 @@ export interface EmailFacts {
   /** Messages of the last 24 hours the mail service accepted, and those that failed for good. */
   readonly sent: number;
   readonly failed: number;
+  /** The company mailbox refuses the password, so answers are not read. */
+  readonly inboxPassword?: boolean;
 }
 
 export function emailFinding(facts: EmailFacts): Finding {
   if (!facts.configured) return { level: 'warn', code: 'notConfigured' };
+  // The customers' answers are not being read at all: said before a single failed letter.
+  if (facts.inboxPassword) return { level: 'down', code: 'inboxPassword' };
   const { sent, failed } = facts;
   if (sent === 0 && failed >= EMAIL_ALL_FAILED_MIN)
     return { level: 'down', code: 'allFailed', params: { count: failed } };

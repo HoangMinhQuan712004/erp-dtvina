@@ -1,4 +1,5 @@
 import type { NotificationService } from '@nocobase/app-plugin-notification/server';
+import type { WebPushService } from '@nocobase/app-plugin-notification-web-push/server';
 import type { I18nRuntime } from '@nocobase/i18n';
 
 import {
@@ -6,6 +7,7 @@ import {
   isIdempotencyConflict,
   type Translate,
 } from '../approval/notify.js';
+import { pushMessage } from '../notification-settings/push-message.js';
 import type {
   ChannelKey,
   NotificationSettingsService,
@@ -22,22 +24,20 @@ import { APP_NAMESPACE } from '../providers/audit.js';
  * - M11 `erp2.account.adminReport`: "Báo quản trị" from a person who is in no unit, to the system administrators, at
  *   most one a day for the same person (the key carries the day).
  *
- * Both go to the Inbox only. They are plain kinds of System settings › Thông báo, so an administrator can switch them
- * off or reword them; a person's own "off" for the Inbox is honoured by `gateOf`.
+ * They go to the Inbox and by web push; none carries a password, a code, an address or an amount. They are plain kinds
+ * of System settings › Thông báo, so an administrator can switch them off or reword them; a person's own "off" is
+ * honoured by `gateOf`.
  */
 export const EXPIRING_ID = 'erp2.apiKey.expiring';
 export const ADMIN_REPORT_ID = 'erp2.account.adminReport';
-export const NOTICE_CHANNELS: readonly ChannelKey[] = ['inbox'];
+export const NOTICE_CHANNELS: readonly ChannelKey[] = ['inbox', 'push'];
 /** A key is reminded of this many days before it expires. */
 export const EXPIRY_NOTICE_DAYS = 7;
 export const KEYS_PATH = '/me/api-keys';
 export const USERS_PATH = '/settings/organization';
 
 export type MeNoticeEvent =
-  | 'apiKeyExpiring'
-  | 'adminReport'
-  | 'passwordReset'
-  | 'emailChanged';
+  'apiKeyExpiring' | 'adminReport' | 'passwordReset' | 'emailChanged';
 
 export interface MeNotice {
   /** The idempotency key: one notice per key. */
@@ -77,6 +77,11 @@ export interface MeNotifierDependencies {
   readonly i18n: () => I18nRuntime | undefined;
   /** The configured in-app channel. */
   readonly inbox?: string;
+  /** The configured web push channel. */
+  readonly push?: string;
+  readonly webPush?: () => WebPushService | undefined;
+  /** `/main`: web push URLs carry it. */
+  readonly basePath?: string;
   readonly locale: string;
   readonly settings?: () => NotificationSettingsService | undefined;
   readonly logger?: { warn(bindings: object, message: string): void };
@@ -120,22 +125,38 @@ export class MeNotifier {
           NOTICE_CHANNELS,
           notice.userId,
         );
-        if (!open.inbox) continue;
+        const push = open.push ? this.deps.push : undefined;
+        if (!open.inbox && !push) continue;
         const content = renderMeNotice(notice.event, notice.variables, t);
+        const messages: Record<string, object> = {};
+        if (open.inbox)
+          messages[inbox] = {
+            to: notice.userId,
+            title: content.title,
+            body: content.body,
+            target: { type: 'route', path: notice.path },
+          };
+        if (push) {
+          const message = await pushMessage(
+            this.deps.webPush?.(),
+            notice.userId,
+            {
+              title: content.title,
+              body: content.body,
+              url: `${this.deps.basePath ?? ''}${notice.path}`,
+              dedupeKey: notice.key,
+            },
+          );
+          if (message) messages[push] = message;
+        }
+        if (!Object.keys(messages).length) continue;
         await service.send({
           idempotencyKey: notice.key,
           source: {
             type: scenarioIdOf(notice.event),
             referenceId: notice.reference,
           },
-          messages: {
-            [inbox]: {
-              to: notice.userId,
-              title: content.title,
-              body: content.body,
-              target: { type: 'route', path: notice.path },
-            },
-          },
+          messages,
         });
         sent.push(notice.key);
       } catch (error) {
@@ -207,6 +228,7 @@ export function meNoticeScenarios(): ScenarioSpec[] {
     group: 'account',
     ...words(event),
     channels: NOTICE_CHANNELS,
+    ...(event === 'adminReport' ? { administratorsOnly: true } : {}),
     content: {
       titleKey: `meNotices.notices.${event}.title`,
       bodyKey: `meNotices.notices.${event}.body`,

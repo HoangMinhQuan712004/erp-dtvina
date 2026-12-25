@@ -277,6 +277,17 @@ const zhCN: AppServerResource = {
   systemStatus,
   meNotices,
   salesDocs: {
+    customerReply: {
+      reply: { title: '{{customer}} 回复了报价单 {{number}}', body: '打开查看回复。' },
+      bounce: { title: '报价单 {{number}} 的邮件未送达', body: '{{customer}} 未收到邮件。打开查看原因。' },
+    },
+    customerReplyTemplates: {
+      category: '销售',
+      name: '客户回复邮件',
+      trigger: '客户回复了邮件发送的报价单，或邮件被退回',
+      recipients: '发送邮件的人；该账户停用时为报价单负责人',
+      variables: { number: '报价单编号', customer: '客户名称' },
+    },
     quotationMail: {
       subject: '{{company}}报价单 {{number}}',
       body: '尊敬的{{customer}}：\n\n{{company}}谨向贵方发送{{date}}的 {{number}} 号报价单。\n\n总金额：{{total}}{{taxNote}}\n报价有效期：至 {{validTill}}\n\n货物清单、数量及单价详见附件。如需确认订单或调整内容，请直接回复本邮件。\n\n此致\n敬礼\n{{sender}}\n{{company}}',
