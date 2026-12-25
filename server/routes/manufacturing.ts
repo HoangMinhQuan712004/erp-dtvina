@@ -44,6 +44,7 @@ import {
 } from '../manufacturing/work-order-make.js';
 import { shortItems } from '../manufacturing/work-order-products.js';
 import {
+  checkReceive,
   receiveGoods,
   reportOutput,
   runOperation,
@@ -1026,6 +1027,32 @@ export const manufacturingRoutes: AppApiRouteContribution<Application> =
         );
         markReplayed(context, receipt);
         return context.json({ data });
+      },
+    );
+
+    router.post(
+      '/manufacturing/workOrders/:id/receive/check',
+      describeRoute({
+        tags,
+        summary: 'Whether the finished goods of these rows can be brought in',
+        description:
+          'The same write as `receive`, rolled back: nothing is kept. A refusal (a material short in stock, more than made) answers as `receive` would. Same rights.',
+        operationId: 'checkWorkOrderReceipt',
+        responses: {
+          '200': dataResponse(z.object({ ok: z.boolean() })),
+          ...errors,
+        },
+      }),
+      apiValidator('param', Params),
+      apiValidator('json', ReceiveGoods),
+      async (context) => {
+        const { id: orderId } = context.req.valid('param');
+        const body = context.req.valid('json');
+        const caller = callerOf(context);
+        await translate(() =>
+          checkReceive(database(), documents(), caller, orderId, body.rows),
+        );
+        return context.json({ data: { ok: true } });
       },
     );
 

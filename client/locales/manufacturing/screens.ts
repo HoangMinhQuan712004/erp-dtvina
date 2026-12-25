@@ -2437,6 +2437,30 @@ const ROWS: readonly Row[] = [
     '仅剩 {{qty}} {{uom}} 待生产',
   ],
   [
+    'manufacturingScreens.multi.overDone',
+    'Chỉ còn nhập được {{qty}} {{uom}}',
+    'Only {{qty}} {{uom}} can still be received',
+    '最多还可入库 {{qty}} {{uom}}',
+  ],
+  [
+    'manufacturingScreens.multi.shortTitle',
+    'Chưa đủ nguyên liệu trong kho để nhập',
+    'Not enough material in stock to receive',
+    '库存原料不足，无法入库',
+  ],
+  [
+    'manufacturingScreens.multi.shortLine',
+    '{{item}} ở {{warehouse}}: đang có {{have}}, cần {{need}} {{uom}}',
+    '{{item}} in {{warehouse}}: {{have}} there, {{need}} {{uom}} needed',
+    '{{warehouse}}中的{{item}}：现有 {{have}}，需要 {{need}} {{uom}}',
+  ],
+  [
+    'manufacturingScreens.multi.shortBy',
+    '{{item}} ở {{warehouse}}: thiếu {{qty}} {{uom}} (ngày {{day}})',
+    '{{item}} in {{warehouse}}: {{qty}} {{uom}} short on {{day}}',
+    '{{warehouse}}中的{{item}}：{{day}} 缺少 {{qty}} {{uom}}',
+  ],
+  [
     'manufacturingScreens.multi.receive',
     'Nhập thành phẩm',
     'Receive finished goods',

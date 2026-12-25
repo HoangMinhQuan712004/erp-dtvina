@@ -355,6 +355,7 @@ const zhCN: AppResource = {
     statStrip: '概览',
     filteredTitle: '没有符合筛选条件的结果',
     clearFilters: '清除筛选',
+    automatic: '系统自动',
     unnamedPerson: '未命名用户',
   },
   // Phase 6i (build-plan.md): titles of the common columns `GET /api/documents/:type` describes.
@@ -6928,7 +6929,7 @@ const zhCN: AppResource = {
       loadFailed: '无法加载动态。',
       empty: '还没有任何动态。',
       more: '查看更早的动态',
-      system: '系统',
+      system: '系统自动',
       someone: '某人',
       onBehalfOf: '{{name}} 代 {{other}}',
       changed: '将{{field}}从 {{from}} 改为 {{to}}',

@@ -47,7 +47,7 @@ const numberColumn = (t: TFunction): Column =>
     width: 132,
     pinned: true,
     text: (l) => (l.v.number ? str(l.v.number) : t('reportsUi.openingBalance')),
-    link: (l) => (l.first.doc && l.v.number ? { type: str(l.first.docType), id: str(l.first.doc) } : undefined),
+    link: (l) => (l.first.doc && !l.first.closed && l.v.number ? { type: str(l.first.docType), id: str(l.first.doc) } : undefined),
   });
 
 interface Shape {

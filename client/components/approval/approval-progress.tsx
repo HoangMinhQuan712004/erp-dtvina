@@ -10,6 +10,7 @@ import {
 
 import { EmptyState } from '#components/empty-state';
 import { PersonAvatar } from '#components/person-avatar';
+import { useShownName } from '#components/shown-name';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
@@ -199,6 +200,7 @@ function RoundHeader({
   readonly rounds: readonly ProgressRound[];
   readonly onRound: (runId: string) => void;
 }): ReactElement {
+  const shownName = useShownName();
   const { t, i18n } = useTranslation();
   return (
     <div className='grid gap-2'>
@@ -223,13 +225,14 @@ function RoundHeader({
       <div className='flex min-w-0 items-center gap-2 text-sm'>
         <PersonAvatar
           id={round.submitter?.id ?? 'unknown'}
-          name={round.submitter?.name}
+          name={shownName(round.submitter)}
           size={24}
           decorative
         />
         <p className='min-w-0 text-muted-foreground'>
           {t('approval.progress.submitted', {
-            name: personName(round.submitter, t('approval.progress.someone')),
+            name:
+              shownName(round.submitter) || t('approval.progress.someone'),
             when: relativeTime(round.submittedAt, i18n.language),
           })}
           {round.sentBy ? (

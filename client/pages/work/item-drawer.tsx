@@ -23,6 +23,7 @@ import {
 import type { ProgressRound } from '#components/approval/model';
 import { IconTile } from '#components/icon-tile';
 import { PersonAvatar } from '#components/person-avatar';
+import { useShownName } from '#components/shown-name';
 import { Button } from '#components/ui/button';
 import {
   Sheet,
@@ -126,6 +127,7 @@ function Body({
   readonly onSplit: (itemId: string, unitId: string) => void;
   readonly now: number;
 }): ReactElement {
+  const shownName = useShownName();
   const { t, i18n } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
@@ -270,7 +272,7 @@ function Body({
         </Link>
       </>
     ),
-    name: round?.submitter?.name ?? undefined,
+    name: shownName(round?.submitter) || undefined,
     under: approvers.length
       ? t('workPage.drawer.approvedBy', { name: approvers.join(', ') })
       : undefined,

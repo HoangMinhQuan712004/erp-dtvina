@@ -319,6 +319,7 @@ const viVN: AppResource = {
     statStrip: 'Tóm tắt',
     filteredTitle: 'Không có kết quả khớp bộ lọc',
     clearFilters: 'Xoá bộ lọc',
+    automatic: 'Tự động',
     unnamedPerson: 'Người dùng chưa có tên',
   },
   // Phase 6i (build-plan.md): titles of the common columns `GET /api/documents/:type` describes.
@@ -7346,7 +7347,7 @@ const viVN: AppResource = {
       loadFailed: 'Không tải được hoạt động.',
       empty: 'Chưa có hoạt động nào.',
       more: 'Xem hoạt động cũ hơn',
-      system: 'Hệ thống',
+      system: 'Tự động',
       someone: 'Một người',
       onBehalfOf: '{{name}} thay {{other}}',
       changed: 'đã đổi {{field}} từ {{from}} sang {{to}}',

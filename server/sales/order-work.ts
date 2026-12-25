@@ -14,6 +14,7 @@ import { makeWorkOrders } from '../manufacturing/work-order-sales.js';
 import { PRODUCTS } from '../manufacturing/work-order-products.js';
 import { refreshSalesOrderLine } from '../manufacturing/work-order-steps.js';
 import { docKey } from '../documents/registry.js';
+import { asSourceChange, sourceChange } from '../documents/system-write.js';
 import { lockEntries } from '../process/progress.js';
 import { MATERIAL_REQUEST } from '../purchasing/request-types.js';
 import {
@@ -61,6 +62,8 @@ export interface WorkOrderImpact {
   readonly floor: number;
   /** The caller may lower, stop or cancel it. */
   readonly allowed: boolean;
+  /** It makes other goods too, so "stop" takes only this good off it. */
+  readonly shared: boolean;
 }
 
 export interface LineImpact {
@@ -164,6 +167,86 @@ async function floorOf(tx: DatabaseConnection, head: Row): Promise<number> {
       0,
     );
   return roundTo(floor, 9);
+}
+
+/**
+ * What "đã làm" says: the pieces through the last operation, or those already in the warehouse when more. For a line of an
+ * order of several items, no more than that line asks.
+ */
+async function madeOf(tx: DatabaseConnection, head: Row): Promise<number> {
+  const productId = text(head.productId);
+  let query = tx.query
+    .selectFrom('workOrderOperations')
+    .select(['completedQty'])
+    .where('documentId', '=', String(head.id));
+  if (productId) query = query.where('workOrderProductId', '=', productId);
+  const operations = await query.execute<Row>();
+  const through = operations.length
+    ? Math.min(...operations.map((row) => numberOf(row.completedQty)))
+    : 0;
+  const made = Math.max(numberOf(head.producedQty), through);
+  return productId ? Math.min(made, numberOf(head.qty)) : made;
+}
+
+/**
+ * The lines of a confirmed order that still wait on a work order not yet approved, and those short of stock: what the
+ * "Đã sản xuất" column says instead of "Không cần làm".
+ */
+export async function linesWaiting(
+  tx: DatabaseConnection,
+  orderId: string,
+): Promise<{
+  readonly waiting: Record<string, { number: string; status: string }[]>;
+  readonly short: string[];
+}> {
+  const lines = await tx.query
+    .selectFrom('salesOrderItems')
+    .select([
+      'id',
+      'itemCode',
+      'warehouse',
+      'stockQty',
+      'deliveredQty',
+      'conversionFactor',
+    ])
+    .where('documentId', '=', orderId)
+    .execute<Row>();
+  const waiting: Record<string, { number: string; status: string }[]> = {};
+  for (const order of await liveOrders(
+    tx,
+    lines.map((line) => String(line.id)),
+  )) {
+    const status = String(order.status);
+    if (![...UNCONFIRMED, 'review'].includes(status)) continue;
+    (waiting[String(order.salesOrderLineId)] ??= []).push({
+      number: text(order.number) ?? '',
+      status,
+    });
+  }
+  const short: string[] = [];
+  for (const line of lines) {
+    const owed =
+      numberOf(line.stockQty) -
+      numberOf(line.deliveredQty) * (numberOf(line.conversionFactor) || 1);
+    const item = await tx.query
+      .selectFrom('items')
+      .select(['isStockItem'])
+      .where('id', '=', String(line.itemCode))
+      .executeTakeFirst<Row>();
+    if (!(owed > EPSILON) || !item?.isStockItem) continue;
+    let bins = tx.query
+      .selectFrom('stockBins')
+      .select(['actualQty'])
+      .where('itemCode', '=', String(line.itemCode));
+    const warehouse = text(line.warehouse);
+    if (warehouse) bins = bins.where('warehouse', '=', warehouse);
+    const there = (await bins.execute<Row>()).reduce(
+      (sum, bin) => sum + numberOf(bin.actualQty),
+      0,
+    );
+    if (there < owed - EPSILON) short.push(String(line.id));
+  }
+  return { waiting, short };
 }
 
 /** The lines of the order and what each would become; `to` null: the whole order is stopped. */
@@ -326,8 +409,16 @@ async function may(
 ): Promise<boolean> {
   const type = deps.registry.get(WORK_ORDER);
   if (!type) return false;
-  const action = UNCONFIRMED.includes(status) ? 'update' : 'submit';
-  return deps.documents().canAct(caller, type, id, action);
+  // One waiting for approval goes back to its maker and is rewritten: it takes both rights.
+  const actions = UNCONFIRMED.includes(status)
+    ? ['update']
+    : status === 'review'
+      ? ['submit', 'update']
+      : ['submit'];
+  for (const action of actions)
+    if (!(await deps.documents().canAct(caller, type, id, action)))
+      return false;
+  return true;
 }
 
 /** A change written straight to a work order asks the same right as confirming it. */
@@ -390,7 +481,7 @@ export async function orderImpact(
         owner: owner ? { id: owner, name: names.get(owner) ?? '' } : null,
         status: String(order.status),
         qty: numberOf(order.qty),
-        made: numberOf(order.producedQty),
+        made: await madeOf(tx, order),
         floor: await floorOf(tx, order),
         allowed: await may(
           deps,
@@ -398,6 +489,7 @@ export async function orderImpact(
           String(order.id),
           String(order.status),
         ),
+        shared: (await sizeOf(tx, String(order.id))).products > 1,
       });
     }
     lines.push({ ...change, workOrders });
@@ -503,6 +595,7 @@ async function lowerProduct(
   await trimCards(tx, deps, caller, id, left.qty, operations);
   await settleProducts(tx, id, left.productId, left.qty, caller.userId);
   await deps.audit()?.record(tx, {
+    ...(sourceChange() ? { reason: sourceChange() } : {}),
     category: 'data',
     action: 'record.update',
     objectType: WORK_ORDER,
@@ -609,6 +702,7 @@ async function lower(
     .where('id', '=', id)
     .execute();
   await deps.audit()?.record(tx, {
+    ...(sourceChange() ? { reason: sourceChange() } : {}),
     category: 'data',
     action: 'record.update',
     objectType: WORK_ORDER,
@@ -831,15 +925,15 @@ export async function updateOrderWithWork(
         .where('id', '=', String(order.id))
         .execute();
   }
+  const head = await tx.query
+    .selectFrom('salesOrders')
+    .select(['number'])
+    .where('id', '=', orderId)
+    .executeTakeFirst<Row>();
+  const why = `Đơn bán ${text(head?.number) ?? ''} đổi số lượng`;
   return deps.documents().join(tx, async () => {
-    const touched = await applyLines(
-      tx,
-      deps,
-      caller,
-      orderId,
-      changes,
-      choice,
-      'Đơn bán đổi số lượng',
+    const touched = await asSourceChange(why, () =>
+      applyLines(tx, deps, caller, orderId, changes, choice, why),
     );
     await lowerRequests(tx, deps, caller, requests, choice.requests ?? []);
     for (const change of changes)
@@ -871,7 +965,7 @@ export async function endOrderWithWork(
   const requests = chosenRequests.length
     ? await requestsOf(tx, orderId, null)
     : [];
-  return deps.documents().join(tx, async () => {
+  const end = async (): Promise<string[]> => {
     const touched: string[] = [];
     for (const [id, mine] of new Map(
       orders.map((order) => [
@@ -925,6 +1019,10 @@ export async function endOrderWithWork(
     await lowerRequests(tx, deps, caller, requests, chosenRequests);
     for (const change of changes)
       await refreshSalesOrderLine(tx, change.lineId);
+    return touched;
+  };
+  return deps.documents().join(tx, async () => {
+    const touched = await asSourceChange(reason, end);
     await deps
       .documents()
       .transition(caller, SALES_ORDER, orderId, step, { reason });

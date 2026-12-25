@@ -87,6 +87,12 @@ interface Delay {
 }
 
 interface OrderViewMoney {
+  /** Lines with a work order not yet approved. */
+  readonly waiting?: Readonly<
+    Record<string, readonly { number: string; status: string }[]>
+  >;
+  /** Lines the stock does not cover. */
+  readonly short?: readonly string[];
   readonly invoices?: number;
   readonly billed?: number;
   readonly unbilled?: number;
@@ -423,6 +429,24 @@ export function SellingViewMain({
   // The order is made in the workshop once a work order was raised for it.
   const making =
     kind === 'order' && !manufacturingOff && lines.some((line) => numberOf(line.workOrderQty) > 0);
+  const waiting = figures?.waiting ?? {};
+  const waited = Object.keys(waiting).length > 0;
+  // "Chờ duyệt LSX-…, Nháp LSX-…": the work orders not yet approved, by the step they are at.
+  const waitingWords = (held: readonly { number: string; status: string }[]): string =>
+    [
+      ['review', 'waitingWork'],
+      ['draft', 'draftWork'],
+      ['returned', 'returnedWork'],
+    ]
+      .flatMap(([status, key]) => {
+        const numbers = [
+          ...new Set(held.filter((order) => order.status === status).map((order) => order.number)),
+        ];
+        return numbers.length
+          ? [t(`shortForms.view.${key}`, { numbers: numbers.join(', ') })]
+          : [];
+      })
+      .join(', ');
   const quotation = related.find((item) => item.type === 'quotation');
   const notes = related.filter(
     (item) => item.type === 'deliveryNote' && item.status !== 'cancelled',
@@ -529,7 +553,8 @@ export function SellingViewMain({
       percent: 100,
       tone: 'done',
     });
-  if (making) {
+  if (making || (kind === 'order' && !manufacturingOff && waited)) {
+    const held = Object.values(waiting).flat();
     const wanted = lines.reduce((sum, line) => sum + numberOf(line.workOrderQty), 0);
     const made = lines.reduce((sum, line) => sum + numberOf(line.producedQty), 0);
     const percent = share(made, wanted);
@@ -539,9 +564,20 @@ export function SellingViewMain({
       label: t('shortForms.view.production'),
       link: workOrders.length
         ? { text: t('shortForms.view.workOrders', { count: workOrders.length }), to: `?detailTab=links` }
-        : undefined,
+        : held.length
+          ? {
+              text: t('shortForms.view.workOrders', {
+                count: new Set(held.map((order) => order.number)).size,
+              }),
+              tone: 'plain',
+            }
+          : undefined,
       title: number(made),
-      aside: made < wanted ? t('shortForms.view.rest', { amount: number(wanted - made) }) : undefined,
+      aside: !making
+        ? waitingWords(held)
+        : made < wanted
+          ? t('shortForms.view.rest', { amount: number(wanted - made) })
+          : undefined,
       percent,
       tone: percent >= 100 ? 'done' : percent > 0 ? 'part' : 'none',
     });
@@ -652,7 +688,7 @@ export function SellingViewMain({
     ...(running && kind === 'quotation'
       ? [figure('ordered', t('sales.screens.quotation.orderedColumn'), 'text', 'var(--col-done,112px)')]
       : []),
-    ...(running && making
+    ...(running && (making || (kind === 'order' && !manufacturingOff && waited))
       ? [figure('made', t('sales.screens.order.producedColumn'), 'text', 'var(--col-done,112px)')]
       : []),
     ...(running && kind === 'order' && !noStock && record.skipDeliveryNote !== true
@@ -789,8 +825,20 @@ export function SellingViewMain({
       }
       case 'made': {
         const wanted = numberOf(line.workOrderQty);
-        if (wanted <= 0)
-          return <span className='text-muted-foreground'>{t('shortForms.view.noWork')}</span>;
+        if (wanted <= 0) {
+          const held = waiting[textOf(line.id)];
+          if (held)
+            return <span className='text-tone-amber-foreground'>{waitingWords(held)}</span>;
+          return (
+            <span className='text-muted-foreground'>
+              {t(
+                figures?.short?.includes(textOf(line.id))
+                  ? 'shortForms.view.noOrderYet'
+                  : 'shortForms.view.noWork',
+              )}
+            </span>
+          );
+        }
         const made = numberOf(line.producedQty);
         return (
           <ViewDone

@@ -34,6 +34,11 @@ export const reportsUi = {
   pageOf: '第 {{page}}/{{pages}} 页',
   asked: '已申请',
   askedAs: '已申请 {{number}}',
+  range: {
+    order: '结束日期必须晚于开始日期。',
+    missing: '请选择开始和结束日期。',
+    broken: '日期无法识别，请重新选择。',
+  },
   nav: '报表',
   title: {
     sales: '销售报表',
@@ -43,6 +48,7 @@ export const reportsUi = {
     assets: '资产报表',
   },
   tab: {
+    'sales-sold': '销售额',
     'sales-profit': '销售额与毛利',
     'sales-orders': '待交付订单',
     'sales-debt': '客户欠款',
@@ -256,6 +262,7 @@ export const reportsUi = {
     qty: '数量',
     price: '单价',
     amount: '金额',
+    beforeAmount: '上期金额',
     cost: '成本',
     profit: '毛利',
     rate: '毛利率',

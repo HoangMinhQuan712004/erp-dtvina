@@ -148,7 +148,7 @@ import {
   unpricedLine,
 } from './source-reach.js';
 import { dateText } from '../accounting/records.js';
-import { asSystemWrite, isSystemWrite } from './system-write.js';
+import { asSystemWrite, isSystemWrite, sourceChange } from './system-write.js';
 
 // Moved to `values.ts` to break the import cycle with `server/process/documents.ts`; re-exported so every importer of
 // this module keeps working, with one `DocumentError` class.
@@ -1389,6 +1389,52 @@ export class DocumentService {
         ...units.map((unit) => f.string('workUnits').includes(token(unit))),
       ]),
     );
+  }
+
+  /**
+   * The people whose work the role's view of a type reaches, for a report that follows the seller of a line rather than
+   * who wrote the paper (#232): "của mình" is the person, "cùng đơn vị" the people of those units. Read off the view
+   * scope itself; anything else in it adds nobody, and "tất cả" needs no list.
+   */
+  async reachedPeople(
+    caller: DocumentCaller,
+    typeKey: string,
+  ): Promise<ReadonlySet<string>> {
+    const found = new Set<string>();
+    const scope = await this.roleScope(caller, this.type(typeKey), 'view');
+    if (typeof scope === 'boolean') return found;
+    const snapshot = await this.organization().snapshot();
+    const unitsOf = new Map<string, string[]>();
+    const belongs = (userId: string, unitId: string): void => {
+      unitsOf.set(unitId, [...(unitsOf.get(unitId) ?? []), userId]);
+    };
+    for (const [userId, rows] of snapshot.membershipsOf)
+      for (const row of rows) belongs(userId, row.unitId);
+    for (const list of [snapshot.headOf, snapshot.deputyOf])
+      for (const [userId, units] of list)
+        for (const unitId of units) belongs(userId, unitId);
+    const tokens = new Map(
+      [...unitsOf.keys()].map((unitId) => [token(unitId), unitId]),
+    );
+    const walk = (node: FilterNode): void => {
+      if (node.kind === 'group') {
+        // A scope narrowed by another condition is left alone: only what stands by itself, or beside it with "or".
+        if (node.logic === 'or' || node.items.length === 1)
+          node.items.forEach(walk);
+        return;
+      }
+      if (node.kind !== 'condition' || typeof node.value !== 'string') return;
+      const field = JSON.stringify(node.path);
+      if (field.includes('scopeUsers') && node.value === token(caller.userId))
+        found.add(caller.userId);
+      const unit = field.includes('scopeUnits')
+        ? tokens.get(node.value)
+        : undefined;
+      for (const userId of unit ? (unitsOf.get(unit) ?? []) : [])
+        found.add(userId);
+    };
+    walk(scope.root);
+    return found;
   }
 
   /** Whether a type's part is switched on: nobody opens a type of a part that is off. */
@@ -4871,6 +4917,7 @@ export class DocumentService {
           objectId: id,
           objectLabel:
             typeof before.number === 'string' ? before.number : undefined,
+          ...(sourceChange() ? { reason: sourceChange() } : {}),
           changes: {
             fields: diffFields(
               before,
@@ -6177,6 +6224,7 @@ export class DocumentService {
     type: DocumentType,
     id: string,
   ): Promise<void> {
+    if (sourceChange()) return;
     const maker = await this.returnedTo(caller, type, id);
     if (maker)
       throw new DocumentError(

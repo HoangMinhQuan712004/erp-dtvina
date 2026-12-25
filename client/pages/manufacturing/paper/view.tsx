@@ -22,6 +22,7 @@ import {
 import { ViewSlotsContext } from '#components/short-form/view-slots';
 import { ViewDone, ViewFact } from '#components/short-form/view';
 import { useListData } from '#hooks/use-list-data';
+import { ItemThumb } from '#components/item-photo';
 import { dayText } from '#lib/day-text';
 import { useFeatureOff } from '#lib/features';
 
@@ -30,7 +31,7 @@ import { numberOf } from '../../purchasing/model.js';
 import { useCatalogRows } from '../../stock/catalog-rows.js';
 import { WarehouseRow } from '../../stock/entry/short.js';
 import { MadeHead } from '../short/parts.js';
-import { WORK_ORDER_PATH } from '../work-order/model.js';
+import { itemsLabel, WORK_ORDER_PATH } from '../work-order/model.js';
 import {
   ENTRY_KEY,
   kindOfRecord,
@@ -109,12 +110,13 @@ export function PaperViewLeft({
   };
   const day = (value: unknown): string =>
     textOf(value) ? dayText(textOf(value).slice(0, 10)) : '';
-  return (
-    <>
-      <MadeHead itemId={itemId}>
+  // An order of several goods keeps their names on separate lines and their pictures on its products (#219).
+  const goods = entry || !order ? [] : linesOf(order, 'products');
+  const several = goods.length > 1;
+  const made = (
         <div data-mfg-made className='grid gap-0.5'>
           <b className='text-xl'>
-            {items.name(itemId) || textOf(order?.itemName)}
+            {items.name(itemId) || itemsLabel(order?.itemName, t)}
           </b>
           <span className='text-13 text-muted-foreground'>
             {t('manufacturingShort.paperView.forOrder')}{' '}
@@ -129,7 +131,30 @@ export function PaperViewLeft({
               : null}
           </span>
         </div>
-      </MadeHead>
+  );
+  return (
+    <>
+      {several ? (
+        <div data-mfg-head>
+          <div data-mfg-picture className='flex! justify-center gap-3 p-3'>
+            {goods.slice(0, 3).map((row) => {
+              const picture = items.byId.get(textOf(row.itemId))?.imageFileId;
+              return (
+                <ItemThumb
+                  key={textOf(row.id)}
+                  itemId={textOf(row.itemId)}
+                  fileId={typeof picture === 'string' ? picture : null}
+                  size={84}
+                  className='rounded-xl'
+                />
+              );
+            })}
+          </div>
+          {made}
+        </div>
+      ) : (
+        <MadeHead itemId={itemId}>{made}</MadeHead>
+      )}
       {transfer ? (
         <section data-short-party>
           <div className='grid gap-3'>

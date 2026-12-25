@@ -58,6 +58,7 @@ import {
 } from '../sales/commands.js';
 import {
   endOrderWithWork,
+  linesWaiting,
   orderImpact,
   updateOrderWithWork,
 } from '../sales/order-work.js';
@@ -215,6 +216,10 @@ const Requote = z
     validTill: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
   })
   .strict();
+/** What is really quoted again: no line given away (#238); the preview alone works out a price of nothing. */
+const RequoteMade = Requote.extend({
+  rates: z.array(z.number().positive().finite()).min(1).max(500),
+});
 
 const forbidden = () =>
   new ApiError({
@@ -1083,7 +1088,7 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'The money of the progress strip of a sales order',
         description:
-          'Billed, still to bill, collected and due. Needs view on the order; the figures are left out without view of its "price" group or of sales invoices.',
+          'Billed, still to bill, collected and due, and the lines that wait on a work order or are short of stock. Needs view on the order; the figures are left out without view of its "price" group or of sales invoices.',
         operationId: 'getSalesOrderViewFigures',
         responses: {
           '200': dataResponse(z.record(z.string(), z.unknown())),
@@ -1103,7 +1108,12 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
             (await documents.groupLevels(caller, type)).get('price') !==
               'hidden' &&
             (await documents.viewsAny(caller, ['salesInvoice']));
-          return priced ? orderViewMoney(database(), orderId) : {};
+          // Where its goods stand in the workshop is the same for everyone who opens the order (#223): of a work
+          // order only the number and the step go out, nothing else.
+          return {
+            ...(priced ? await orderViewMoney(database(), orderId) : {}),
+            ...(await linesWaiting(database(), orderId)),
+          };
         });
         return context.json({ data });
       },
@@ -1490,7 +1500,7 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
         },
       }),
       apiValidator('param', Params),
-      apiValidator('json', Requote),
+      apiValidator('json', RequoteMade),
       async (context) => {
         const { id: quotationId } = context.req.valid('param');
         const body = context.req.valid('json');

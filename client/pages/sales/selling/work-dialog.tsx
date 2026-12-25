@@ -75,6 +75,22 @@ function Cards({
   );
 }
 
+/** Sums what the work orders of one line brought and have made. */
+const sums = (line: OrderImpact['lines'][number]) => ({
+  brought: line.workOrders.reduce((sum, order) => sum + order.qty, 0),
+  made: line.workOrders.reduce((sum, order) => sum + order.made, 0),
+  floor: line.workOrders.reduce((sum, order) => sum + order.floor, 0),
+});
+
+/** Which answers change something on fewer: one that ends as "keep" does is not offered (#231). */
+const useful = (line: OrderImpact['lines'][number]) => {
+  const { brought, made, floor } = sums(line);
+  return {
+    reduce: line.to > 0 && Math.max(line.to, floor) < brought,
+    stop: brought - made > 0,
+  };
+};
+
 export function WorkDialog({
   mode,
   number,
@@ -103,9 +119,14 @@ export function WorkDialog({
         line.lineId,
         line.to > line.from
           ? 'add'
-          : line.workOrders.every((order) => order.allowed)
-            ? 'reduce'
-            : 'keep',
+          : !line.workOrders.every((order) => order.allowed)
+            ? 'keep'
+            : useful(line).reduce
+              ? 'reduce'
+              : // A line taken off the order: nothing to lower to, only stop or keep (#222).
+                line.to === 0 && useful(line).stop
+                ? 'stop'
+                : 'keep',
       ]),
     ),
   );
@@ -121,11 +142,19 @@ export function WorkDialog({
   const t_ = (key: string, values?: Record<string, unknown>): string =>
     String(t(`shortForms.orderWork.${key}`, values));
 
+  // A work order that makes other goods too: "stop" takes only this good off it (#222).
+  const sharedLine = (line: OrderImpact['lines'][number]): boolean =>
+    line.workOrders.some((order) => order.shared);
+  // Every line being stopped leaves its work order running for the other goods.
+  const onlyGoods = impact.lines
+    .filter((line) => actions[line.lineId] === 'stop')
+    .every(sharedLine);
+
   const first = impact.lines[0];
   const title = ending
     ? t_(mode === 'cancel' ? 'cancelTitle' : 'closeTitle', { number })
     : impact.lines.length === 1
-      ? t_(first.to > first.from ? 'moreTitle' : 'fewerTitle', {
+      ? t_(first.to === 0 ? 'droppedTitle' : first.to > first.from ? 'moreTitle' : 'fewerTitle', {
           item: first.itemName,
           from: n(first.from),
           to: n(first.to),
@@ -137,7 +166,9 @@ export function WorkDialog({
       ? t_('saveAdd')
       : Object.values(actions).includes('reduce')
         ? t_('saveReduce')
-        : t_('save');
+        : Object.values(actions).includes('stop')
+          ? t_(onlyGoods ? 'saveDropGood' : 'saveStop')
+          : t_('save');
 
   return (
     <DocDialog
@@ -181,18 +212,9 @@ export function WorkDialog({
           </p>
         ) : null}
         {impact.lines.map((line) => {
-          const brought = line.workOrders.reduce(
-            (sum, order) => sum + order.qty,
-            0,
-          );
-          const made = line.workOrders.reduce(
-            (sum, order) => sum + order.made,
-            0,
-          );
-          const floor = line.workOrders.reduce(
-            (sum, order) => sum + order.floor,
-            0,
-          );
+          const { brought, made, floor } = sums(line);
+          const offer = useful(line);
+          const several = sharedLine(line);
           const more = line.to > line.from;
           const scale = Math.max(brought, line.to, 1);
           const still =
@@ -203,6 +225,7 @@ export function WorkDialog({
               ? line.to - brought
               : brought - made - still;
           const allowed = line.workOrders.every((order) => order.allowed);
+          const dropped = !ending && line.to === 0;
           const action = actions[line.lineId];
           return (
             <section key={line.lineId} className='grid gap-3'>
@@ -223,12 +246,14 @@ export function WorkDialog({
                         {t_('owner', { name: order.owner.name })}
                       </span>
                     ) : null}
-                    <span className='ml-auto text-13 font-semibold'>
-                      {t_('progress', {
-                        made: n(order.made),
-                        qty: n(order.qty),
-                      })}
-                    </span>
+                    {dropped && !order.made ? null : (
+                      <span className='ml-auto text-13 font-semibold'>
+                        {t_('progress', {
+                          made: n(order.made),
+                          qty: n(order.qty),
+                        })}
+                      </span>
+                    )}
                     {order.status === 'review' ? (
                       <span className='w-full text-13 text-tone-amber-foreground'>
                         {t_(ending ? 'inReviewEnd' : 'inReview')}
@@ -263,13 +288,17 @@ export function WorkDialog({
                   ) : null}
                 </div>
                 <div className='flex flex-wrap gap-x-5 text-12 text-muted-foreground'>
-                  <span>
-                    {t_('made')} <b className='text-tone-green-foreground'>{n(made)}</b>
-                  </span>
-                  <span>
-                    {t_(ending ? 'notMade' : more ? 'making' : 'stillToMake')}{' '}
-                    <b className='text-foreground'>{n(still)}</b>
-                  </span>
+                  {dropped && !made ? null : (
+                    <span>
+                      {t_('made')} <b className='text-tone-green-foreground'>{n(made)}</b>
+                    </span>
+                  )}
+                  {dropped || (!more && !still) ? null : (
+                    <span>
+                      {t_(ending ? 'notMade' : more ? 'making' : 'stillToMake')}{' '}
+                      <b className='text-foreground'>{n(still)}</b>
+                    </span>
+                  )}
                   {rest > 0 ? (
                     <span>
                       {t_(more ? 'noOrder' : 'notWanted')}{' '}
@@ -285,16 +314,30 @@ export function WorkDialog({
                   onChange={(next) =>
                     setActions((held) => ({ ...held, [line.lineId]: next }))
                   }
-                  options={
-                    more
+                  options={(
+                    dropped
                       ? [
                           {
-                            value: 'add',
+                            value: 'keep' as const,
+                            title: t_('keep', { qty: n(brought) }),
+                            hint: t_('keepHint', { qty: n(brought) }),
+                          },
+                          {
+                            value: 'stop' as const,
+                            title: t_(several ? 'dropGood' : 'stopDrop'),
+                            hint: t_(several ? 'dropGoodHint' : made > 0 ? 'endStopHint' : 'stopDropHint'),
+                            disabled: !allowed,
+                          },
+                        ]
+                      : more
+                      ? [
+                          {
+                            value: 'add' as const,
                             title: t_('add', { qty: n(line.to - brought) }),
                             hint: t_('addHint'),
                           },
                           {
-                            value: 'later',
+                            value: 'later' as const,
                             title: t_('later'),
                             hint: t_('laterHint', {
                               qty: n(line.to - brought),
@@ -303,7 +346,7 @@ export function WorkDialog({
                         ]
                       : [
                           {
-                            value: 'reduce',
+                            value: 'reduce' as const,
                             title: t_('reduce', {
                               qty: n(Math.max(line.to, floor)),
                             }),
@@ -316,24 +359,31 @@ export function WorkDialog({
                             disabled: !allowed,
                           },
                           {
-                            value: 'keep',
+                            value: 'keep' as const,
                             title: t_('keep', { qty: n(brought) }),
                             hint: t_('keepHint', { qty: n(brought - line.to) }),
                           },
                           {
-                            value: 'stop',
-                            title: t_('stop'),
-                            hint: t_('stopHint', {
-                              made: n(made),
-                              short: n(Math.max(line.to - made, 0)),
-                            }),
+                            value: 'stop' as const,
+                            title: t_(several ? 'dropGood' : 'stop'),
+                            hint: [
+                              t_('stopHint', {
+                                made: n(made),
+                                short: n(Math.max(line.to - made, 0)),
+                              }),
+                              ...(several ? [t_('dropGoodHint')] : []),
+                            ].join('. '),
                             disabled: !allowed,
                           },
                         ]
-                  }
+                  ).filter(
+                    (option: Option) =>
+                      (option.value !== 'reduce' || offer.reduce) &&
+                      (option.value !== 'stop' || offer.stop),
+                  )}
                 />
               ) : null}
-              {!allowed ? (
+              {!allowed && (ending || more || offer.reduce || offer.stop) ? (
                 <p className='text-12 text-muted-foreground'>
                   {t_('notAllowed')}
                 </p>

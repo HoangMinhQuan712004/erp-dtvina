@@ -52,6 +52,8 @@ export interface Column {
   readonly link?: (line: Line) => { type: string; id: string } | undefined;
   /** Left out until the person turns it on in the column settings. */
   readonly hidden?: boolean;
+  /** May give way when the room is short: its own line's text runs on over the empty figures beside it. */
+  readonly spill?: boolean;
   /** Takes whatever room its cell has (the drawer's names). */
   readonly fill?: boolean;
   /** A button: what it says and where it goes. */

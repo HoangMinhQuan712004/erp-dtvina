@@ -1728,6 +1728,11 @@ export function DataTable<TData, TValue = unknown>({
         growColumns(
           fitted,
           [
+            // A column the squeeze cut gets its own text back before any column grows past its text: the name first,
+            // then the others evenly, so the one that lacks little is whole (#227, #233). The squeeze takes more than it
+            // must where narrow columns count at the flexible floor.
+            { ids: wrapIds.slice(0, 1), cap: (id) => next[id] ?? 0 },
+            { ids: wrapIds.slice(1), cap: (id) => next[id] ?? 0 },
             {
               ids: wrapIds,
               cap: (id) =>

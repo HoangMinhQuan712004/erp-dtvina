@@ -243,7 +243,7 @@ export const purchasingScreens = {
     shortLeft: 'Còn {{qty}}',
     drafted: 'Đang ở phiếu nháp',
     full: 'Đủ',
-    auto: 'Máy tự lập',
+    auto: 'Tự động',
     autoNote:
       'Máy tự lập lúc {{time}} ngày {{date}} vì {{count}} mặt hàng xuống dưới mức đặt lại',
     makeOrder: 'Lập đơn mua',

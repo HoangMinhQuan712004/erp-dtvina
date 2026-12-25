@@ -68,11 +68,17 @@ export async function salesProfit(ctx: ReportContext, query: ReportQuery): Promi
       )
       .orderBy('i.posting_date'),
   );
-  lines = await visible(ctx, 'salesInvoice', lines);
-  const [items, notes, orders] = await Promise.all([
+  const orders = await mapById(knex, 'sales_orders', lines.map((row) => row.sales_order), ['owner_id']);
+  const sellerOf = (row: Row) => str(orders.get(String(row.sales_order))?.owner_id) ?? str(row.owner_id);
+  // A seller counts what they sold even when somebody else wrote the invoice (#232); its number then opens nothing.
+  const [opened, people] = await Promise.all([
+    ctx.documents.viewable(ctx.caller, 'salesInvoice', unique(lines.map((row) => String(row.doc)))),
+    ctx.documents.reachedPeople(ctx.caller, 'salesInvoice'),
+  ]);
+  lines = lines.filter((row) => opened.has(String(row.doc)) || people.has(sellerOf(row) ?? ''));
+  const [items, notes] = await Promise.all([
     itemInfo(knex, lines.map((row) => row.item_code)),
     mapById(knex, 'delivery_note_items', lines.map((row) => row.dn_detail), ['incoming_rate']),
-    mapById(knex, 'sales_orders', lines.map((row) => row.sales_order), ['owner_id']),
   ]);
   // A service has no goods behind it: nothing it sells costs stock, so all of it is margin.
   const services = new Set(
@@ -85,7 +91,6 @@ export async function salesProfit(ctx: ReportContext, query: ReportQuery): Promi
       )
     ).map((row) => String(row.id)),
   );
-  const sellerOf = (row: Row) => str(orders.get(String(row.sales_order))?.owner_id) ?? str(row.owner_id);
   const sellers = await namesById(knex, 'user', lines.map(sellerOf));
   const facts = lines.map((row): Fact => {
     const sign = row.is_return ? -1 : 1;
@@ -103,6 +108,7 @@ export async function salesProfit(ctx: ReportContext, query: ReportQuery): Promi
       doc: str(row.doc),
       docType: 'salesInvoice',
       number: str(row.number),
+      closed: !opened.has(String(row.doc)),
       date,
       month: date.slice(0, 7),
       current: date >= current.from && date <= current.to,

@@ -430,6 +430,9 @@ export interface Shortage {
   readonly shortBy: number;
   readonly voucherType: string;
   readonly voucherNo: string;
+  /** What the pair held before the voucher and what the voucher takes of it; set when a posting is refused. */
+  readonly have?: number;
+  readonly need?: number;
 }
 
 /** What a pair's rows come to when valued: the updates to write and where negative stock was found. */
@@ -809,13 +812,63 @@ export function changed(row: SleRow, values: Record<string, unknown>): boolean {
   );
 }
 
-const shortageError = (shortages: readonly Shortage[]) =>
-  stockError(
+/** The refusal names each short item and warehouse as a person knows them, with what is there and what is asked. */
+async function shortageError(knex: Knex, shortages: readonly Shortage[]) {
+  const pairs = new Map<string, Shortage>();
+  for (const shortage of shortages) {
+    const key = pairKey(shortage.itemCode, shortage.warehouse);
+    if (!pairs.has(key)) pairs.set(key, shortage);
+  }
+  const found = [...pairs.values()];
+  const items = await knex('items')
+    .leftJoin('uoms', 'uoms.id', 'items.uom')
+    .whereIn(
+      'items.id',
+      found.map((shortage) => shortage.itemCode),
+    )
+    .select<{ id: string; name: string; uomName: string | null }[]>(
+      'items.id',
+      'items.name',
+      'uoms.name as uomName',
+    );
+  const warehouses = await knex('warehouses')
+    .whereIn(
+      'id',
+      found.map((shortage) => shortage.warehouse),
+    )
+    .select<{ id: string; name: string }[]>('id', 'name');
+  const round = (value: number): number => Math.round(value * 1e6) / 1e6;
+  const named = found.map((shortage) => {
+    const item = items.find((row) => row.id === shortage.itemCode);
+    return {
+      ...shortage,
+      shortBy: round(shortage.shortBy),
+      itemName: item?.name ?? shortage.itemCode,
+      uom: item?.uomName ?? '',
+      warehouseName:
+        warehouses.find((row) => row.id === shortage.warehouse)?.name ??
+        shortage.warehouse,
+    };
+  });
+  const figure = (value: number): string =>
+    round(value).toLocaleString('vi-VN', { maximumFractionDigits: 6 });
+  // The same in every language, so a screen's own sentence can carry it: "item, warehouse: there / asked unit".
+  const detail = named
+    .map((row) => {
+      const amounts =
+        row.have !== undefined && row.need !== undefined && row.have < row.need
+          ? `${figure(row.have)} / ${figure(row.need)}`
+          : `-${figure(row.shortBy)} (${row.postingDate})`;
+      return `${row.itemName}, ${row.warehouseName}: ${amounts} ${row.uom}`.trim();
+    })
+    .join('; ');
+  return stockError(
     'ACCOUNTING_STOCK_NEGATIVE',
-    `The stock of ${[...new Set(shortages.map((shortage) => shortage.itemCode))].join(', ')} would go below zero.`,
+    `Not enough stock: ${detail}.`,
     'entries',
-    { shortages: shortages.map((shortage) => ({ ...shortage })) },
+    { shortages: named, detail },
   );
+}
 
 export interface WrittenRow {
   readonly id: string;
@@ -1442,7 +1495,16 @@ export class StockLedgerService {
           incomingPieces,
         },
       );
-      shortages.push(...valued.shortages);
+      if (valued.shortages.length) {
+        const have = previous?.qtyAfterTransaction ?? 0;
+        const need = -rows.reduce(
+          (sum, row) => sum + Math.min(row.actualQty, 0),
+          0,
+        );
+        shortages.push(
+          ...valued.shortages.map((shortage) => ({ ...shortage, have, need })),
+        );
+      }
       let delta = 0;
       for (const update of valued.updates) {
         const values: Record<string, unknown> = { ...update.values };
@@ -1547,7 +1609,7 @@ export class StockLedgerService {
       if (item.hasBatchNo)
         await refreshBatchBins(knex, first.itemCode, first.warehouse);
     }
-    if (shortages.length) throw shortageError(shortages);
+    if (shortages.length) throw await shortageError(knex, shortages);
     for (const pair of repost)
       await enqueueRepost(tx, {
         itemCode: pair.item,
@@ -1732,7 +1794,7 @@ export class StockLedgerService {
       if (item?.hasBatchNo)
         await refreshBatchBins(knex, pair.item, pair.warehouse);
     }
-    if (shortages.length) throw shortageError(shortages);
+    if (shortages.length) throw await shortageError(knex, shortages);
     await this.moveBatchCosts(knex, context, rows, -1);
     await cancelSerialMoves(knex, ref);
     return rows.length;

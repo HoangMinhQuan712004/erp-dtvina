@@ -438,13 +438,20 @@ export function MultiViewMain({
       </span>
     </ShortItem>
   );
-  const amountCell = (made: number, wanted: number): ReactElement => {
-    const left = Math.max(wanted - made, 0);
+  // What was spoiled is not made again: it counts towards what was wanted (#220).
+  const amountCell = (made: number, wanted: number, lost = 0): ReactElement => {
+    const left = Math.max(wanted - made - lost, 0);
     return (
       <ViewDone
         done={figure(made)}
-        left={left <= 1e-9 ? view('full') : view('rest', { qty: figure(left) })}
-        percent={wanted > 0 ? Math.min((made / wanted) * 100, 100) : 0}
+        left={
+          left > 1e-9
+            ? view('rest', { qty: figure(left) })
+            : lost > 0
+              ? view('fullLost', { qty: figure(lost) })
+              : view('full')
+        }
+        percent={wanted > 0 ? Math.min(((wanted - left) / wanted) * 100, 100) : 0}
       />
     );
   };
@@ -532,13 +539,24 @@ export function MultiViewMain({
         );
       }
       case 'received':
-        return amountCell(numberOf(row.producedQty), numberOf(row.qty));
+        return amountCell(
+          numberOf(row.producedQty),
+          numberOf(row.qty),
+          lostOf(row),
+        );
       default: {
         const step = steps.find((one) => `step:${one.key}` === column.key);
         if (!step) return '';
         return amountCell(
           numberOf(rowOf(step, row)?.completedQty),
           numberOf(row.qty),
+          // What an earlier operation spoiled never arrives here either.
+          steps
+            .slice(0, steps.indexOf(step) + 1)
+            .reduce(
+              (sum, one) => sum + numberOf(rowOf(one, row)?.processLossQty),
+              0,
+            ),
         );
       }
     }

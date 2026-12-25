@@ -36,9 +36,11 @@ import {
   DataTableColumnHeader,
   type DataTableCardParts,
 } from '#components/data-table';
+import { SortSlotContext } from '#components/data-table/sort-slot';
 import { EmptyState } from '#components/empty-state';
 import { useMediaQuery } from '#components/list-detail/layout';
 import { PersonAvatar } from '#components/person-avatar';
+import { useShownName } from '#components/shown-name';
 import { Button } from '#components/ui/button';
 import {
   Dialog,
@@ -158,6 +160,7 @@ export function ApprovalsTab({
   readonly counts: { readonly waiting: number | undefined };
   readonly now: number;
 }): ReactElement {
+  const shownName = useShownName();
   const { t, i18n } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
@@ -170,6 +173,7 @@ export function ApprovalsTab({
   const sent = useApprovalRows('sent').rows;
   const [returning, setReturning] = useState<Row | null>(null);
   const [bulk, setBulk] = useState<readonly Row[] | null>(null);
+  const [sortSlot, setSortSlot] = useState<HTMLElement | null>(null);
   const rows = (all ?? []).filter(
     (row) => !row.task || view !== 'waiting' || !deferred.waiting.has(row.key),
   );
@@ -246,16 +250,17 @@ export function ApprovalsTab({
 
   const senderCell = (row: Row) => {
     const sender = row.task?.submitter;
+    const name = shownName(sender);
     return sender ? (
       <span className='flex min-w-0 items-center gap-2.5'>
         <PersonAvatar
           id={sender.id}
-          name={sender.name}
+          name={name}
           size={24}
           className='size-[26px]'
           decorative
         />
-        <span className='truncate'>{sender.name}</span>
+        <span className='truncate'>{name}</span>
       </span>
     ) : null;
   };
@@ -457,7 +462,7 @@ export function ApprovalsTab({
             'sender',
             t('workPage.columns.sender'),
             180,
-            (row) => row.task?.submitter?.name ?? '',
+            (row) => shownName(row.task?.submitter),
             senderCell,
           ),
         ]
@@ -540,70 +545,76 @@ export function ApprovalsTab({
   );
   return (
     <>
-      <ViewSwitch
-        value={view}
-        onChange={onView}
-        options={[
-          {
-            value: 'waiting',
-            label: t('workPage.views.waiting'),
-            count: counts.waiting,
-          },
-          {
-            value: 'sent',
-            label: t('workPage.views.sent'),
-            count:
-              sent?.filter((row) => row.run?.status === 'running').length ||
-              undefined,
-          },
-          { value: 'handled', label: t('workPage.views.handled') },
-        ]}
-      />
+      {/* The phone's sort button stands beside the switch, not on a band of its own above the cards (#230). */}
+      <div className='flex flex-wrap items-center gap-2'>
+        <ViewSwitch
+          value={view}
+          onChange={onView}
+          options={[
+            {
+              value: 'waiting',
+              label: t('workPage.views.waiting'),
+              count: counts.waiting,
+            },
+            {
+              value: 'sent',
+              label: t('workPage.views.sent'),
+              count:
+                sent?.filter((row) => row.run?.status === 'running').length ||
+                undefined,
+            },
+            { value: 'handled', label: t('workPage.views.handled') },
+          ]}
+        />
+        <div ref={setSortSlot} className='contents' />
+      </div>
       {query.isError && !all ? (
         <Failed onRetry={() => void query.refetch()} />
       ) : !all ? (
         <Skeleton className='h-72 w-full' />
       ) : (
-        <DataTable
-          key={view}
-          tableId={`work.approvals.${view}`}
-          tableLabel={t('workPage.tabs.approvals')}
-          columns={columns}
-          data={rows}
-          className={TABLE_CLASS}
-          getRowId={(row) => row.key}
-          pagination={false}
-          getColumnLabel={(held) => held.columnDef.meta?.label ?? held.id}
-          renderCard={card}
-          // The decision buttons and the pinned "…" do not fit a tablet beside the sidebar (#184).
-          cardsBelow='xl'
-          onRowClick={(row) => void navigate(openPath(row.original))}
-          {...(view === 'waiting'
-            ? {
-                bulkActions: (held: readonly { original: Row }[]) => [
-                  {
-                    key: 'approve',
-                    label: t('workPage.actions.approve'),
-                    icon: FileCheck2,
-                    onSelect: () => setBulk(held.map((row) => row.original)),
-                  },
-                ],
-              }
-            : {})}
-          emptyState={
-            <EmptyState
-              icon={FileCheck2}
-              tone='blue'
-              title={t(
-                view === 'waiting'
-                  ? 'workPage.empty.approvals'
-                  : view === 'sent'
-                    ? 'workPage.empty.sent'
-                    : 'workPage.empty.handled',
-              )}
-            />
-          }
-        />
+        <SortSlotContext.Provider value={sortSlot}>
+          <DataTable
+            key={view}
+            tableId={`work.approvals.${view}`}
+            tableLabel={t('workPage.tabs.approvals')}
+            columns={columns}
+            data={rows}
+            className={TABLE_CLASS}
+            getRowId={(row) => row.key}
+            pagination={false}
+            getColumnLabel={(held) => held.columnDef.meta?.label ?? held.id}
+            renderCard={card}
+            // The decision buttons and the pinned "…" do not fit a tablet beside the sidebar (#184).
+            cardsBelow='xl'
+            onRowClick={(row) => void navigate(openPath(row.original))}
+            {...(view === 'waiting'
+              ? {
+                  bulkActions: (held: readonly { original: Row }[]) => [
+                    {
+                      key: 'approve',
+                      label: t('workPage.actions.approve'),
+                      icon: FileCheck2,
+                      onSelect: () => setBulk(held.map((row) => row.original)),
+                    },
+                  ],
+                }
+              : {})}
+            emptyState={
+              <EmptyState
+                icon={FileCheck2}
+                tone='blue'
+                title={t(
+                  view === 'waiting'
+                    ? 'workPage.empty.approvals'
+                    : view === 'sent'
+                      ? 'workPage.empty.sent'
+                      : 'workPage.empty.handled',
+                )}
+              />
+            }
+          />
+        </SortSlotContext.Provider>
       )}
       {query.hasNextPage ? (
         <Button

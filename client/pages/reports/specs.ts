@@ -54,12 +54,13 @@ export interface TabSpec {
   readonly card: CardSpec;
 }
 
-/** A phone's card: the name, one figure large, and one line in words under it. */
+/** A phone's card (`note` stands on its own foot row beside the line's button, as written): the name, one figure large, and one line in words under it. */
 export interface CardSpec {
   readonly main: string;
   readonly side?: string;
   /** Columns named on the line under, when `words` is not given. */
   readonly sub?: readonly string[];
+  readonly note?: (line: Line, say: Say) => string | null;
   readonly words?: (line: Line, say: Say) => readonly (string | { text: string; tone: 'bad' | 'warn' } | null)[];
 }
 export interface Say {
@@ -238,7 +239,7 @@ const salesProfit: TabSpec = {
         : []),
       ...(money
         ? [
-            col('beforeAmount', 'money', { title: 'reportsUi.col.amount', group: beforeTitle(ctx), total: true, drill: true }),
+            col('beforeAmount', 'money', { group: beforeTitle(ctx), total: true, drill: true }),
             changeColumn('change', { group: beforeTitle(ctx), total: true }),
           ]
         : []),
@@ -274,10 +275,11 @@ const salesOrders: TabSpec = {
     value: sumKnown(facts, 'value'),
   }),
   columns: (ctx) => [
-    { ...nameColumn(), width: 180 },
+    // Its goods are the thing to read; the customer may run on over the empty figures of the order's line.
+    { ...nameColumn(), width: 180, minWidth: 250 },
     uomColumn,
     docColumn('order'),
-    col('customerName', 'text', { width: 160, link: (l) => (l.v.customerName ? { type: 'customer', id: str(l.first.customer) } : undefined) }),
+    col('customerName', 'text', { width: 160, spill: true, link: (l) => (l.v.customerName ? { type: 'customer', id: str(l.first.customer) } : undefined) }),
     col('qty', 'number', { title: 'reportsUi.col.ordered' }),
     col('done', 'number', { title: 'reportsUi.col.delivered', hidden: true }),
     col('left', 'number', { title: 'reportsUi.col.left', total: true }),
@@ -697,7 +699,7 @@ const stockLots: TabSpec = {
       col('made', 'date', { hidden: true }),
       col('expiry', 'date', { tone }),
       col('left', 'days', { title: 'reportsUi.col.daysLeft', tone }),
-      col('supplierName', 'text', { title: 'reportsUi.col.supplier', width: 200, minWidth: 140 }),
+      col('supplierName', 'text', { title: 'reportsUi.col.supplier', width: 200 }),
       ...(ctx.data.can.money ? [col('value', 'money', { total: true, bar: true })] : []),
     ];
   },
@@ -767,8 +769,10 @@ const stockLow: TabSpec = {
     words: (l, say) => [
       say.cell('warehouseName'),
       word(say, 'min', say.qty('min')),
-      num(l.v.need) > 0 ? word(say, 'need', say.qty('need')) : say.cell('need').toLocaleLowerCase() || null,
+      num(l.v.need) > 0 ? word(say, 'need', say.qty('need')) : null,
     ],
+    // "Đã yêu cầu YCVT-2026-00039" keeps its capitals and stands beside its button (#235).
+    note: (l, say) => (num(l.v.need) > 0 ? null : say.cell('need') || null),
   },
 };
 

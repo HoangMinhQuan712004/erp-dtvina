@@ -25,6 +25,30 @@
 .report-table table.table-fixed .report-cut {
   max-width: 100% !important;
 }
+/* While the table measures itself a heading asks only for its own words: the box around the heading menu fills the
+   cell, and counted as it is, no column could ever give way to the names (#227). */
+.report-table table:not(.table-fixed) [data-slot='data-table-heading'] {
+  display: block;
+  width: max-content;
+}
+/* The customer or supplier of a document's own line may run on over the empty figures to its right (#227). */
+.report-table table.table-fixed [data-line='group'] > td:is([data-column='customerName'], [data-column='supplierName']):has(+ td:empty) {
+  position: relative;
+  z-index: 1;
+  overflow: visible;
+}
+.report-table table.table-fixed [data-line='group'] > td:is([data-column='customerName'], [data-column='supplierName']):has(+ td:empty) .report-cut {
+  width: max-content;
+  max-width: calc(100% + 56px) !important;
+  background: color-mix(in srgb, var(--muted) 50%, var(--table-surface));
+}
+.report-table table.table-fixed [data-line='group'] > td:is([data-column='customerName'], [data-column='supplierName']):has(+ td:empty + td:empty) .report-cut {
+  max-width: calc(100% + 120px) !important;
+}
+/* Its column line would cross the running text. */
+.report-table table.table-fixed [data-line='group'] > td:is([data-column='customerName'], [data-column='supplierName']):has(+ td:empty)::after {
+  display: none;
+}
 .report-table:focus {
   outline: none;
 }
@@ -136,10 +160,6 @@
 }
 .report-table [data-slot='data-table'] [data-slot='table-head'],
 .report-table [data-slot='data-table'] [data-slot='table-cell'] {
-  padding-inline: 0.5rem;
-}
-/* The drawer is narrower than the page: a little less air, so a row of documents is whole. */
-[data-slot='sheet-content'] .report-table [data-slot='data-table'] :is([data-slot='table-head'], [data-slot='table-cell']) {
   padding-inline: 0.375rem;
 }
 .report-empty {

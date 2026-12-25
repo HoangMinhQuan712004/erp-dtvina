@@ -61,8 +61,8 @@ export function excelBody(sheet: Printed, title: string, subtitle: string, t: TF
         const text = lineText(row, column, at, t, fmt);
         if (!text) return null;
         const value = row.line.v[column.id];
-        // Figures go in as figures; words (new, unchanged, days late) as words.
-        const numeric = isFigure(column) && typeof value === 'number' && !(column.kind === 'days' && column.text);
+        // Figures go in as figures; words (new, unchanged, days late, already asked for) as the screen says them.
+        const numeric = isFigure(column) && typeof value === 'number' && column.text?.(row.line) === undefined;
         if (!numeric || (at === 0 && row.level !== 'row')) return text;
         if (column.kind === 'change' && (value === Number.MAX_SAFE_INTEGER || value === -1 || value === 0)) return text;
         return value;

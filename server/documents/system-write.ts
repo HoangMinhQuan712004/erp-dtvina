@@ -17,3 +17,21 @@ export function asSystemWrite<T>(
 export function isSystemWrite(type: string): boolean {
   return writing.getStore()?.has(type) ?? false;
 }
+
+/**
+ * A change the server makes to a document because another one changed (a sales order lowering its work order): the
+ * person holds the right to the action, but the document need not be theirs, so "only the maker edits a returned one"
+ * does not apply. `reason` is written in the document's log.
+ */
+const following = new AsyncLocalStorage<string>();
+
+export function asSourceChange<T>(
+  reason: string,
+  work: () => Promise<T>,
+): Promise<T> {
+  return following.run(reason, work);
+}
+
+export function sourceChange(): string | undefined {
+  return following.getStore();
+}

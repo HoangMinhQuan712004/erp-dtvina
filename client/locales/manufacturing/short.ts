@@ -1625,6 +1625,7 @@ export const SHORT_ROWS: readonly (readonly [
   ['manufacturingShort.view.returned', 'Đã trả', 'Returned', '已退'],
   ['manufacturingShort.view.full', 'đủ', 'complete', '齐'],
   ['manufacturingShort.view.rest', 'còn {{qty}}', '{{qty}} left', '差 {{qty}}'],
+  ['manufacturingShort.view.fullLost', 'đủ, hỏng {{qty}}', 'complete, {{qty}} spoiled', '齐，报废 {{qty}}'],
   [
     'manufacturingShort.view.kinds',
     '{{count}} loại',
