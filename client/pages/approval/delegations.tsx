@@ -32,6 +32,7 @@ import {
   settleSubmission,
   useSubmissions,
 } from '#hooks/use-submissions';
+import { dayTimeText } from '#lib/day-text';
 
 import { UserPicker } from '../settings/organization/user-picker.js';
 import type { OrgPerson } from '../settings/organization/model.js';
@@ -45,6 +46,8 @@ export interface Delegation {
   readonly startsAt: string;
   readonly endsAt: string;
   readonly types: readonly string[] | null;
+  /** The name of each of `types`, a locale key, in the same order. */
+  readonly typeTitles?: readonly string[];
   readonly moveExisting: boolean;
   readonly state: 'scheduled' | 'active' | 'ended' | 'cancelled';
   readonly cancelledAt: string | null;
@@ -137,11 +140,16 @@ export function DelegationList({
     }
   }
   const items = list.data?.data ?? [];
+  // The day as the app writes every day; the clock only when it says something (not midnight).
   const when = (value: string) =>
-    new Date(value).toLocaleString(i18n.language, {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    });
+    dayTimeText(localInput(new Date(value))).replace(/ 00:00$/u, '');
+  const typeNames = (item: Delegation): string =>
+    (item.types ?? [])
+      .map((type, index) => {
+        const title = item.typeTitles?.[index] ?? type;
+        return typeTitle?.(type) ?? t(title, { defaultValue: type });
+      })
+      .join(', ');
   const columns = useMemo<ColumnDef<Delegation>[]>(
     () => [
       ...(showFrom
@@ -244,9 +252,7 @@ export function DelegationList({
           <span className='text-muted-foreground whitespace-normal wrap-anywhere'>
             {row.original.types?.length
               ? t('approval.delegation.onlyTypes', {
-                  types: row.original.types
-                    .map((type) => typeTitle?.(type) ?? type)
-                    .join(', '),
+                  types: typeNames(row.original),
                 })
               : t('approval.delegation.allTypes')}
             {row.original.moveExisting
@@ -379,7 +385,8 @@ export function DelegationList({
                   />
                 </>
               ) : (
-                <span className='text-sm text-muted-foreground'>
+                // It opens the line, so it starts with a capital.
+                <span className='inline-block text-sm text-muted-foreground first-letter:uppercase'>
                   {t('approval.delegation.to')}
                 </span>
               )}
@@ -408,9 +415,7 @@ export function DelegationList({
             <p className='text-sm text-muted-foreground'>
               {item.types?.length
                 ? t('approval.delegation.onlyTypes', {
-                    types: item.types
-                      .map((type) => typeTitle?.(type) ?? type)
-                      .join(', '),
+                    types: typeNames(item),
                   })
                 : t('approval.delegation.allTypes')}
               {item.moveExisting

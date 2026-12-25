@@ -33,6 +33,9 @@ const refuse = (
 const time = (value: unknown): number =>
   value instanceof Date ? value.getTime() : new Date(String(value)).getTime();
 
+/** The minute of a moment: the form's boxes hold no seconds, a movement written by the system does. */
+const minute = (at: number): number => Math.floor(at / 60_000);
+
 /** A moment as a person of the company reads it: "25/12/2026 03:35". */
 const momentWords = (at: number): string =>
   new Intl.DateTimeFormat('vi-VN', {
@@ -56,6 +59,8 @@ export async function validateMovement(
   header: Row,
   items: readonly Row[],
   selfId?: string,
+  /** Told the moment of the latest approved movement of each card. */
+  onPrevious?: (at: number) => void,
 ): Promise<Row[]> {
   const purpose = text(header.purpose);
   if (items.length === 0)
@@ -173,7 +178,12 @@ export async function validateMovement(
       .orderBy(`${ASSET_MOVEMENT_COLLECTION}.transactionDate`, 'desc')
       .limit(1)
       .executeTakeFirst<Row>();
-    if (latest && time(latest.transactionDate) > time(header.transactionDate))
+    if (latest) onPrevious?.(time(latest.transactionDate));
+    if (
+      latest &&
+      minute(time(latest.transactionDate)) >
+        minute(time(header.transactionDate))
+    )
       refuse(
         'ACCOUNTING_ASSET_MOVEMENT_DATE_BEFORE',
         "Transaction date can't be earlier than previous movement date.",
@@ -264,7 +274,19 @@ export async function movementOnStep(
     .orderBy('sort')
     .execute<Row>();
   // validate runs again on submit in Frappe (the card may have moved since the draft was saved); not on cancel.
-  if (step.to === 'approved') await validateMovement(tx, header, items, step.id);
+  if (step.to === 'approved') {
+    let previous = 0;
+    await validateMovement(tx, header, items, step.id, (at) => {
+      previous = Math.max(previous, at);
+    });
+    // Same minute, typed without seconds: it still stands after the one before it, in the history and as who holds it.
+    if (previous >= time(header.transactionDate))
+      await tx.query
+        .updateTable(ASSET_MOVEMENT_COLLECTION)
+        .set({ transactionDate: new Date(previous + 1) })
+        .where('id', '=', step.id)
+        .execute();
+  }
   await applyLatestMovements(
     tx,
     items.map((item) => String(item.asset)),

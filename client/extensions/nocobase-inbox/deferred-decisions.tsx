@@ -20,7 +20,7 @@ import {
 } from 'react';
 
 import { operationKey } from '#lib/server-clock';
-import { taskPath } from '#components/approval/model';
+import { refusalOf, taskPath } from '#components/approval/model';
 import { announceDecision } from '#components/approval/decided';
 import {
   DeferredContext,
@@ -28,6 +28,49 @@ import {
   type DeferredApi,
   type DeferredApproval,
 } from './deferred-context.js';
+
+/** Why one approval of a batch did not go through, and whether its task has left the list. */
+interface Failure {
+  readonly taskId: string;
+  readonly title: string;
+  readonly error: unknown;
+}
+
+/** What a run that ended says of its paper (`metadata.why` of `TASK_NOT_PENDING`). */
+const ENDED = new Set([
+  'withdrawn',
+  'cancelled',
+  'returned',
+  'rejected',
+  'approved',
+]);
+
+function failureLine(
+  t: (key: string, values?: Record<string, unknown>) => string,
+  failure: Failure,
+): string {
+  const refusal = refusalOf(failure.error);
+  const metadata = (
+    (failure.error as { payload?: unknown } | undefined)?.payload as
+      { error?: { metadata?: Record<string, string> } } | undefined
+  )?.error?.metadata;
+  const title =
+    failure.title.charAt(0).toLocaleUpperCase() + failure.title.slice(1);
+  const why = metadata?.why ?? '';
+  if (refusal.reason === 'TASK_NOT_PENDING') {
+    if (why === 'decided')
+      return t('inboxPage.decide.why.decided', {
+        title,
+        name: metadata?.decidedByName ?? '',
+      });
+    return t(`inboxPage.decide.why.${ENDED.has(why) ? why : 'changed'}`, {
+      title,
+    });
+  }
+  if (refusal.key)
+    return t('inboxPage.decide.why.refused', { title, reason: t(refusal.key) });
+  return t('inboxPage.decide.why.unsent', { title });
+}
 
 interface Group {
   readonly id: string;
@@ -68,7 +111,7 @@ export function DeferredApprovalsProvider({
       groups.current.delete(group.id);
       if (group.timer) clearTimeout(group.timer);
       if (group.toast) toaster.close(group.toast);
-      const failed: string[] = [];
+      const failed: Failure[] = [];
       await Promise.all(
         group.items.map(async (item) => {
           const body = item.comment ? { comment: item.comment } : {};
@@ -88,7 +131,7 @@ export function DeferredApprovalsProvider({
                   body: JSON.stringify(body),
                 },
               );
-              if (!response.ok) failed.push(item.taskId);
+              if (!response.ok) failed.push({ ...item, error: undefined });
               return;
             }
             await api.request({
@@ -97,8 +140,8 @@ export function DeferredApprovalsProvider({
               json: body,
               headers: { 'Idempotency-Key': item.key },
             });
-          } catch {
-            failed.push(item.taskId);
+          } catch (error) {
+            failed.push({ taskId: item.taskId, title: item.title, error });
           }
         }),
       );
@@ -116,10 +159,12 @@ export function DeferredApprovalsProvider({
               : t('inboxPage.decide.failedSome', {
                   done: group.items.length - failed.length,
                   total: group.items.length,
-                  failed: failed.length,
                 }),
+          description: failed
+            .map((failure) => failureLine(t, failure))
+            .join(' '),
         });
-        failedRef.current?.(failed);
+        failedRef.current?.(failed.map((failure) => failure.taskId));
       }
     },
     [api, queryClient, release, t, toaster],

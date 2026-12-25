@@ -27,6 +27,8 @@ export interface OverlayPrimary {
   readonly pendingLabel?: string;
   /** A red button for an action that removes or locks something. */
   readonly destructive?: boolean;
+  /** Only closes a message ("Đóng"): outlined and without the key hint, so the screen keeps its one solid button. */
+  readonly quiet?: boolean;
 }
 
 export interface OverlayFooterProps {
@@ -161,19 +163,19 @@ export function OverlayFooter({
     // A destructive primary is a solid red button that names the task (Atlassian "danger"), never the pale tinted
     // `destructive` variant of the primitive, which reads as disabled. The variant stays `default` and the colours are
     // overridden here, so `client/components/ui/` is untouched.
-    variant: 'default',
+    variant: primary.quiet ? 'outline' : 'default',
     ...(primary.form
       ? { type: 'submit' as const, form: primary.form }
       : { type: 'button' as const, onClick: primary.onClick }),
     children: (
       <>
         {primary.label}
-        <Kbd
+        {primary.quiet ? null : <Kbd
           aria-hidden
           className='ml-1 hidden bg-primary-foreground/20 text-current pointer-fine:inline-flex max-sm:pointer-fine:hidden'
         >
           {mac ? '⌘ ↵' : 'Ctrl ↵'}
-        </Kbd>
+        </Kbd>}
       </>
     ),
   };

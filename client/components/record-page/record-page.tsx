@@ -661,15 +661,21 @@ function ErrorPage({
   const { t } = useTranslation();
   const origin = useReturnOrigin();
   const goOrigin = useGoOrigin();
+  const head = useDrawerHeadControls();
   const status = (error as { status?: number } | null)?.status;
   const key =
     status === 404 ? 'notFound' : status === 403 ? 'forbidden' : 'failed';
   return (
-    <div role='alert' className='grid max-w-xl gap-3 p-4 sm:p-6'>
-      <h1 className='font-heading text-xl font-semibold'>
-        {t(`recordPage.errors.${key}.title`)}
-      </h1>
-      <p className='text-sm text-muted-foreground'>
+    <div role='alert' className='grid gap-3 p-4 sm:p-6'>
+      {/* A bare drawer's buttons stand in this row, not over the first words of the title (bug #153). */}
+      <div className='flex items-center gap-2'>
+        {head?.start}
+        <h1 className='min-w-0 flex-1 font-heading text-xl font-semibold'>
+          {t(`recordPage.errors.${key}.title`)}
+        </h1>
+        {head?.end}
+      </div>
+      <p className='max-w-xl text-sm text-muted-foreground'>
         {t(`recordPage.errors.${key}.description`)}
       </p>
       <div className='flex flex-wrap gap-2'>

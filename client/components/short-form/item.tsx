@@ -105,7 +105,8 @@ export function ShortItem({
             {closed.descriptionSlot && onDescription && itemCode
               ? createPortal(
                   <label data-line-sheet-row>
-                    <span>{descriptionLabel}</span>
+                    {/* The row number tells the boxes apart for a screen reader; in one line's sheet it says nothing. */}
+                    <span>{descriptionLabel?.replace(/ \d+$/u, '')}</span>
                     <input
                       value={own}
                       placeholder={t('shortForms.frame.addDescription')}

@@ -120,7 +120,7 @@ function CreateForm({
 
   const amend = useAmendDraft(COUNT_KEY);
   // The time the form was opened: the clock is not read while drawing.
-  const [openedAt] = useState(() => new Date().toTimeString().slice(0, 5));
+  const [openedAt] = useState(() => new Date().toTimeString().slice(0, 8));
   let initial =
     description && !amend.pending
       ? amend.draft

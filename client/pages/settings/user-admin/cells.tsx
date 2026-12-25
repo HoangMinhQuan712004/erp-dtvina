@@ -276,7 +276,8 @@ export function useUserCells(reload: () => void): {
           changed={edits.changed(`${user.id}:roles`)}
           readOnly={!canAssign || Boolean(user.disabledAt)}
           content={
-            <span className='min-w-0'>
+            // Several role names wrap inside their cell (rule 22, bug #165).
+            <span className='min-w-0 break-words whitespace-normal'>
               {value.length ? (
                 value.map((key) => roles.title(key)).join(', ')
               ) : (

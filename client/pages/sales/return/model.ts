@@ -103,6 +103,8 @@ export const soldOf = (line: SourceLine): number =>
 export function draftOfSource(source: ReturnSource): CatalogDraft {
   return {
     values: {
+      // Held with the boxes: a refusal asks for every starred box that is empty, and "Trả từ" is filled.
+      returnAgainst: source.id,
       postingDate: today(),
       returnKind: 'goods',
       returnReason: '',

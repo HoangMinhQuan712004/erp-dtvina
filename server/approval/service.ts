@@ -3616,13 +3616,20 @@ export class ApprovalService implements ApprovalGate {
           .list({ userIds: [by], pageSize: 1, kind: 'all' })
       : undefined;
     const name = page?.items[0]?.name;
+    // What happened to the paper, so a list of many decisions can say it of each one.
+    const why =
+      work.run.status !== 'running'
+        ? work.run.status
+        : name
+          ? 'decided'
+          : 'changed';
     return new ApprovalError(
       'TASK_NOT_PENDING',
       name
         ? `${name} has already decided this step.`
         : 'This task has been decided or is no longer needed.',
       undefined,
-      name ? { decidedById: by, decidedByName: name } : undefined,
+      { why, ...(name ? { decidedById: by, decidedByName: name } : {}) },
     );
   }
 
@@ -4297,6 +4304,9 @@ export class ApprovalService implements ApprovalGate {
       startsAt: iso(row.startsAt),
       endsAt: iso(row.endsAt),
       types: (json(row.types) as string[] | null) ?? null,
+      typeTitles: ((json(row.types) as string[] | null) ?? []).map(
+        (type) => this.deps.registry.get(type)?.title ?? type,
+      ),
       moveExisting: bool(row.moveExisting),
       createdById: String(row.createdById),
       startedAt: isoOrNull(row.startedAt),

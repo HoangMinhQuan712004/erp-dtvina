@@ -2062,3 +2062,10 @@ Mỗi điều dưới đây từ một chỗ chủ dự án đã chê. Đọc tr
 Form tạo phiếu gửi qua `useOneRun` (`client/hooks/use-one-run.ts`), `busy` gồm cả `once.running`: tạo, xác nhận, mở phiếu là một
 việc, giữa chừng nút không được sáng lại. Ô thuế ở dải tổng ghi mức các dòng đang chịu (`appliedTaxName`), không ghi mức chọn
 đầu phiếu khi dòng khác.
+
+## Sửa lỗi 25/12/2026
+
+- Quyết định duyệt, trả lại báo một chỗ (`#components/approval/decided`): duyệt cấp 1 không đổi trạng thái phiếu, không báo thì dải bước đứng yên.
+- Nhật ký và dải "sửa và gửi lại" bỏ trường khai `derived` (`server/documents/shown-changes.ts`); `'shortEntry'` là trường gõ tay được ở form đầy đủ.
+- Báo cáo trên điện thoại: ô đầu, "Lọc", nút sắp xếp một hàng (`PhoneReportFilters`, `SortSlotContext`).
+- Hộp chỉ có "Đóng": nút viền, không nhãn phím. Thẻ dòng trên điện thoại mở bằng nút chữ "Chi tiết".
