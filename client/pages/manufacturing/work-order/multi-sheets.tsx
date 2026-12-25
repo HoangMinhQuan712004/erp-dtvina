@@ -2,11 +2,11 @@
  * "Ghi sản lượng" of one operation for every item still to do there, and "Nhập thành phẩm" of every item done but not yet in the
  * warehouse (mock `tc-3`). One write, one transaction.
  */
-import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
+import { useApiClient, useSubmission } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
-import { X } from 'lucide-react';
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { PackageMinus, X } from 'lucide-react';
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 
 import { ItemThumb } from '#components/item-photo';
 import { FormDialog, OverlayFooter, OverlayHeader } from '#components/overlay';
@@ -29,16 +29,127 @@ import {
 } from './multi-model.js';
 
 interface Refusal {
-  /** The index, in the rows sent, of the one refused. */
+  /** The index, in the rows sent, of the one refused; -1 when it is the whole sheet. */
   readonly at: number;
   readonly text: string;
+  /** The materials short in stock, when that is why. */
+  readonly shortages?: readonly Shortage[];
+}
+
+interface Shortage {
+  readonly itemCode: string;
+  readonly warehouse: string;
+  readonly itemName: string;
+  readonly warehouseName: string;
+  readonly uom: string;
+  readonly shortBy: number;
+  readonly have?: number;
+  readonly need?: number;
+  readonly postingDate: string;
+}
+
+/** What a refused write says, in the reader's words. */
+function useRefusal(): (error: unknown) => Refusal {
+  const { t } = useTranslation();
+  return (error: unknown): Refusal => {
+    const { reason, field, payload } = error as {
+      reason?: string;
+      field?: string;
+      payload?: {
+        error?: {
+          metadata?: Record<string, unknown>;
+          fieldViolations?: readonly { field?: string }[];
+        };
+      };
+    };
+    const metadata = payload?.error?.metadata;
+    const failed = t('manufacturingScreens.multi.failed');
+    const text = reason
+      ? t(`accounting.errors.${reason}`, {
+          ...metadata,
+          defaultValue: t(`docs.errors.${reason}`, {
+            ...metadata,
+            defaultValue: failed,
+          }),
+        })
+      : failed;
+    const path = field ?? payload?.error?.fieldViolations?.[0]?.field ?? '';
+    const at = /^rows\.(\d+)\./u.exec(path)?.[1];
+    return {
+      at: at === undefined ? -1 : Number(at),
+      text,
+      ...(Array.isArray(metadata?.shortages)
+        ? { shortages: metadata.shortages as readonly Shortage[] }
+        : {}),
+    };
+  };
+}
+
+/** A refusal of the whole sheet, or the materials it is short of, said on the sheet itself. */
+function SheetRefusal({
+  refused,
+  onIssue,
+}: {
+  readonly refused: Refusal;
+  readonly onIssue?: () => void;
+}): ReactElement {
+  const { t, words, figure } = useWords();
+  const day = useDayText();
+  return (
+    <div
+      role='alert'
+      data-slot='multi-sheet-refusal'
+      className='grid gap-2 rounded-xl border border-destructive p-3 text-13 text-destructive'
+    >
+      {refused.shortages?.length ? (
+        <>
+          <b className='text-sm'>{words('shortTitle')}</b>
+          <ul className='grid gap-1'>
+            {refused.shortages.map((row) => (
+              <li key={`${row.itemCode}:${row.warehouse}`}>
+                {row.have !== undefined &&
+                row.need !== undefined &&
+                row.have < row.need
+                  ? words('shortLine', {
+                      item: row.itemName,
+                      warehouse: row.warehouseName,
+                      have: figure(row.have),
+                      need: figure(row.need),
+                      uom: row.uom.toLocaleLowerCase(),
+                    })
+                  : words('shortBy', {
+                      item: row.itemName,
+                      warehouse: row.warehouseName,
+                      qty: figure(row.shortBy),
+                      uom: row.uom.toLocaleLowerCase(),
+                      day: day(row.postingDate),
+                    })}
+              </li>
+            ))}
+          </ul>
+          {onIssue ? (
+            <Button
+              type='button'
+              variant='outline'
+              className='justify-self-start text-foreground pointer-coarse:min-h-11'
+              onClick={onIssue}
+            >
+              <PackageMinus data-icon='inline-start' />
+              {t('manufacturingScreens.workOrder.overview.issue')}
+            </Button>
+          ) : null}
+        </>
+      ) : (
+        refused.text
+      )}
+    </div>
+  );
 }
 
 function useWrite(path: string, onDone: () => void) {
-  const { t } = useTranslation();
   const api = useApiClient();
   const submission = useSubmission();
-  const toaster = useToaster();
+  const refusalOf = useRefusal();
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<Refusal>();
   const write = async (body: Record<string, unknown>): Promise<void> => {
@@ -67,24 +178,7 @@ function useWrite(path: string, onDone: () => void) {
       onDone();
     } catch (error) {
       settleSubmission(submission, error);
-      const { reason, field, metadata } = error as {
-        reason?: string;
-        field?: string;
-        metadata?: Record<string, unknown>;
-      };
-      const failed = t('manufacturingScreens.multi.failed');
-      const text = reason
-        ? t(`accounting.errors.${reason}`, {
-            ...metadata,
-            defaultValue: t(`docs.errors.${reason}`, {
-              ...metadata,
-              defaultValue: failed,
-            }),
-          })
-        : failed;
-      const at = /^rows\.(\d+)\./u.exec(field ?? '')?.[1];
-      if (at === undefined) toaster.show({ type: 'error', title: text });
-      else setRefused({ at: Number(at), text });
+      setRefused(refusalOf(error));
     } finally {
       setBusy(false);
     }
@@ -137,10 +231,15 @@ function Card({
   );
 }
 
+function useDayText(): (day: string) => string {
+  return (day) => day.split('-').reverse().join('/');
+}
+
 function useWords() {
   const { t, i18n } = useTranslation();
   const uoms = useCatalogRows('uom');
   return {
+    t,
     words: (key: string, options?: Record<string, unknown>): string =>
       t(`manufacturingScreens.multi.${key}`, options),
     figure: (value: number): string =>
@@ -254,6 +353,9 @@ export function OutputSheet({
       }
     >
       <div className='grid gap-3'>
+        {refused && (refused.at < 0 || refused.shortages) ? (
+          <SheetRefusal refused={refused} />
+        ) : null}
         {rows.map((product, index) => (
           <Card
             key={textOf(product.id)}
@@ -265,6 +367,7 @@ export function OutputSheet({
             error={
               over(product) ??
               (refused &&
+              !refused.shortages &&
               written[refused.at] &&
               written[refused.at].id === product.id
                 ? refused.text
@@ -303,9 +406,12 @@ export function OutputSheet({
 export function ReceiveSheet({
   record,
   onClose,
+  onIssue,
 }: {
   readonly record: Row;
   readonly onClose: () => void;
+  /** "Xuất nguyên liệu", for whoever may issue. */
+  readonly onIssue?: () => void;
 }): ReactElement {
   const { words, figure, unit } = useWords();
   const [rows, setRows] = useState(() =>
@@ -314,10 +420,8 @@ export function ReceiveSheet({
     ),
   );
   const [typed, setTyped] = useState<Readonly<Record<string, string>>>({});
-  const { busy, refused, write, clear } = useWrite(
-    `manufacturing/workOrders/${encodeURIComponent(textOf(record.id))}/receive`,
-    onClose,
-  );
+  const path = `manufacturing/workOrders/${encodeURIComponent(textOf(record.id))}/receive`;
+  const { busy, refused, write, clear } = useWrite(path, onClose);
   const valueOf = (product: Row): string =>
     typed[textOf(product.id)] ?? String(toReceive(record, product));
   const written = rows.filter((product) => numberOf(valueOf(product)) > 0);
@@ -326,6 +430,55 @@ export function ReceiveSheet({
     0,
   );
   const uom = oneUnit(written);
+  // More than was made and is waiting: said at the box, and nothing is sent.
+  const over = (product: Row): string | undefined =>
+    numberOf(valueOf(product)) > toReceive(record, product) + 1e-9
+      ? words('overDone', {
+          qty: figure(toReceive(record, product)),
+          uom: unit(product.uomId),
+        })
+      : undefined;
+  const blocked = rows.some((product) => over(product));
+  // The write is tried on the server and rolled back, so a short material is said before the button is pressed.
+  const asked =
+    written.length && !blocked
+      ? JSON.stringify({
+          rows: written.map((product) => ({
+            productId: textOf(product.id),
+            qty: numberOf(valueOf(product)),
+          })),
+        })
+      : '';
+  const api = useApiClient();
+  const refusalOf = useRefusal();
+  const [checked, setChecked] = useState<{
+    readonly error: unknown;
+    readonly asked: string;
+  }>();
+  useEffect(() => {
+    if (!asked) return;
+    const request = new AbortController();
+    const timer = window.setTimeout(() => {
+      api
+        .request({
+          path: `${path}/check`,
+          method: 'POST',
+          json: JSON.parse(asked) as unknown,
+          signal: request.signal,
+        })
+        .then(() => setChecked(undefined))
+        .catch((error: unknown) => {
+          if (!request.signal.aborted) setChecked({ error, asked });
+        });
+    }, 400);
+    return () => {
+      window.clearTimeout(timer);
+      request.abort();
+    };
+  }, [api, path, asked]);
+  const shown =
+    refused ??
+    (checked?.asked === asked ? refusalOf(checked.error) : undefined);
 
   return (
     <FormDialog
@@ -342,7 +495,7 @@ export function ReceiveSheet({
             label: uom
               ? words('receiveQty', { qty: figure(total), uom: unit(uom) })
               : words('receive'),
-            disabled: !written.length,
+            disabled: !written.length || blocked || Boolean(shown?.shortages),
             busy,
             onClick: () =>
               void write({
@@ -361,6 +514,9 @@ export function ReceiveSheet({
             {words('nothingToReceive')}
           </p>
         )}
+        {shown && (shown.at < 0 || shown.shortages) ? (
+          <SheetRefusal refused={shown} onIssue={onIssue} />
+        ) : null}
         {rows.map((product) => (
           <Card
             key={textOf(product.id)}
@@ -370,9 +526,10 @@ export function ReceiveSheet({
               uom: unit(product.uomId),
             })}
             error={
-              refused && written[refused.at]?.id === product.id
-                ? refused.text
-                : undefined
+              over(product) ??
+              (shown && !shown.shortages && written[shown.at]?.id === product.id
+                ? shown.text
+                : undefined)
             }
             aside={
               <Button

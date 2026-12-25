@@ -98,6 +98,11 @@ export function ReportTable(props: ReportTableProps): ReactElement {
 
   const defs = useMemo(() => {
     type Def = Parameters<typeof DataTable<Line, unknown>>[0]['columns'][number];
+    // Only the name of the goods (and a customer whose line may run on) gives way and grows; every other column is as
+    // wide as its own longest text, heading included (#227, #234).
+    // With no name among them (the grouping says it), the columns of words take the room left instead.
+    const named = shown.some((column) => column.kind === 'name' && !column.hidden);
+    const gives = (column: Column) => column.kind === 'name' || !!column.spill || (!named && column.kind === 'text' && column.id !== 'uom');
     const leaf = (column: Column): Def => ({
       id: column.id,
       accessorFn: (line) => line.v[column.id],
@@ -128,10 +133,12 @@ export function ReportTable(props: ReportTableProps): ReactElement {
         ownHead: true,
         plain: true,
         defaultPinned: column.pinned,
-        fitWidth: column.width,
-        minWidth: column.kind === 'name' ? Math.min(column.width ?? 180, 180) : column.minWidth,
+        // A column that says what it needs is never squeezed below it (#233).
+        fitWidth: column.width ?? 60,
+        minWidth: column.minWidth ?? (column.kind === 'name' ? Math.min(column.width ?? 180, 180) : column.spill ? 140 : gives(column) ? 180 : undefined),
         defaultHidden: column.hidden,
-        tight: column.kind !== 'name' && column.kind !== 'text',
+        wrap: gives(column),
+        tight: !gives(column),
       },
     });
     const number: Def = {
@@ -195,6 +202,7 @@ export function ReportTable(props: ReportTableProps): ReactElement {
   const groupLine = (group: Group): DataTableLine => {
     const closed = collapsed.has(group.key);
     const main = columns.find((column) => column.id === card.main);
+    const action = columns.find((column) => column.kind === 'action');
     // A phone's group row is one line: the name and the figure, no count (#211).
     const headingOf = (phone: boolean) => (
       <span className='flex min-w-0 items-center gap-2'>
@@ -232,11 +240,18 @@ export function ReportTable(props: ReportTableProps): ReactElement {
       cells: lineCells(group.line, true),
       onClick: () => toggle(group.key),
       card: (
-        <button type='button' aria-expanded={!closed} className='report-group-card flex w-full items-center gap-2 px-3 text-left' onClick={() => toggle(group.key)}>
-          <Chevron aria-hidden className='size-4 shrink-0' />
-          <span className='min-w-0 flex-1'>{headingOf(true)}</span>
-          {main ? <span className='font-semibold tabular-nums'>{cellText(main, group.line, t, fmt)}</span> : null}
-        </button>
+        <div className='report-group-card flex flex-wrap items-center justify-end'>
+          <button type='button' aria-expanded={!closed} className='flex min-h-11 min-w-0 flex-1 items-center gap-2 px-3 text-left' onClick={() => toggle(group.key)}>
+            <Chevron aria-hidden className='size-4 shrink-0' />
+            <span className='min-w-0 flex-1'>{headingOf(true)}</span>
+            {main ? <span className='font-semibold tabular-nums'>{cellText(main, group.line, t, fmt)}</span> : null}
+          </button>
+          {byDocument && action?.action?.(group.line) ? (
+            <div className='flex shrink-0 py-1 pr-2'>
+              <CellValue column={action} line={group.line} t={t} fmt={fmt} linkTo={linkTo} />
+            </div>
+          ) : null}
+        </div>
       ),
     };
   };
@@ -301,7 +316,10 @@ export function ReportTable(props: ReportTableProps): ReactElement {
           table.getVisibleLeafColumns().map((column) => column.id),
         ) : undefined}
         noPhoneSort
-        renderCard={(row) => <ReportCard line={row.original} columns={columns} card={card} max={mainMax} t={t} fmt={fmt} onOpen={setOpen} />}
+        // A line's button stands on the card's foot, never over its words (#235).
+        renderCard={(row, parts) => (
+          <ReportCard line={row.original} columns={columns} card={card} max={mainMax} t={t} fmt={fmt} onOpen={setOpen} actions={parts.actions} once={byDocument} />
+        )}
       />
       {view.rows.length ? (
         <Foot view={view} countWords={props.countWords} t={t} fmt={fmt} statsRef={statsRef}>
@@ -363,7 +381,12 @@ function ReportCard({
   t,
   fmt,
   onOpen,
+  actions,
+  once,
 }: {
+  readonly actions: ReactNode;
+  /** The document's line holds the button, not each of its lines. */
+  readonly once: boolean;
   readonly line: Line;
   readonly columns: readonly Column[];
   readonly card: CardSpec;
@@ -394,9 +417,13 @@ function ReportCard({
   );
   const title = cellText(name, line, t, fmt);
   const share = main && max && typeof line.v[main.id] === 'number' ? Math.min(1, Math.abs(num(line.v[main.id])) / max) : 0;
+  const note = card.note?.(line, say);
+  const button = !once && !!columns.find((column) => column.kind === 'action')?.action?.(line);
+  const pictured = 'image' in line.first && !!line.first.item;
   return (
-    <button type='button' className='report-card flex w-full items-center gap-3 px-3 py-2 text-left' onClick={() => onOpen(line)}>
-      {'image' in line.first && line.first.item ? (
+    <div className='report-card'>
+    <button type='button' className='flex w-full items-center gap-3 px-3 py-2 text-left' onClick={() => onOpen(line)}>
+      {pictured ? (
         <ItemThumb itemId={String(line.first.item)} fileId={line.first.image as string | null} size={32} />
       ) : null}
       <span className='min-w-0 flex-1'>
@@ -418,6 +445,13 @@ function ReportCard({
         {share ? <span aria-hidden className='report-card-bar' style={{ width: `${share * 100}%` }} /> : null}
       </span>
     </button>
+      {note || button ? (
+        <div className={cn('-mt-1 flex items-center justify-between gap-3 pr-3 pb-2', pictured ? 'pl-14' : 'pl-3')}>
+          <span className='min-w-0 text-12 text-muted-foreground'>{note}</span>
+          {button ? actions : null}
+        </div>
+      ) : null}
+    </div>
   );
 }
 

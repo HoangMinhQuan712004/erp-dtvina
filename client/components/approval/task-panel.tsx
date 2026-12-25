@@ -11,6 +11,7 @@ import { useState, type ReactElement, type ReactNode } from 'react';
 import { documentTypeTone } from '#components/command-palette-model';
 import { IconTile } from '#components/icon-tile';
 import { PersonAvatar } from '#components/person-avatar';
+import { useShownName } from '#components/shown-name';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
@@ -61,6 +62,7 @@ export function ApprovalTaskPanel({
   /** What the pane puts above, such as the Inbox's back button on a narrow screen. */
   readonly header?: ReactNode;
 }): ReactElement {
+  const shownName = useShownName();
   const { t, i18n } = useTranslation();
   const detail = useListData<{ data: TaskDetail }>(taskPath(taskId));
   const [revision, setRevision] = useState(0);
@@ -144,16 +146,14 @@ export function ApprovalTaskPanel({
           <dd className='flex min-w-0 items-center gap-2'>
             <PersonAvatar
               id={task.submitter?.id ?? 'unknown'}
-              name={task.submitter?.name}
+              name={shownName(task.submitter)}
               size={24}
               decorative
             />
             <span className='min-w-0 break-words'>
               {t('approval.task.submittedBy', {
-                name: personName(
-                  task.submitter,
-                  t('approval.progress.someone'),
-                ),
+                name:
+                  shownName(task.submitter) || t('approval.progress.someone'),
                 when: relativeTime(task.submittedAt, i18n.language),
               })}
             </span>

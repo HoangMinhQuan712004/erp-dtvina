@@ -34,6 +34,11 @@ export const reportsUi = {
   pageOf: 'Page {{page}} of {{pages}}',
   asked: 'Requested',
   askedAs: 'Requested {{number}}',
+  range: {
+    order: 'The end date must be after the start date.',
+    missing: 'Pick both a start date and an end date.',
+    broken: 'The date cannot be read, pick it again.',
+  },
   nav: 'Reports',
   title: {
     sales: 'Sales reports',
@@ -43,6 +48,7 @@ export const reportsUi = {
     assets: 'Asset reports',
   },
   tab: {
+    'sales-sold': 'Sales',
     'sales-profit': 'Sales and margin',
     'sales-orders': 'Orders to deliver',
     'sales-debt': 'Customers owing',
@@ -256,6 +262,7 @@ export const reportsUi = {
     qty: 'Quantity',
     price: 'Price',
     amount: 'Amount',
+    beforeAmount: 'Amount, period before',
     cost: 'Cost',
     profit: 'Margin',
     rate: 'Margin %',

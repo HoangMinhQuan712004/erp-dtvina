@@ -705,6 +705,19 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
         <ReceiveSheet
           record={bundle.record}
           onClose={() => setReceiving(false)}
+          {...(writes(TRANSFER_KEY)
+            ? {
+                onIssue: () => {
+                  setReceiving(false);
+                  void navigate(
+                    newPaperPath(
+                      needsMaterial(bundle.record) ? 'transfer' : 'additional',
+                      textOf(bundle.record.id),
+                    ),
+                  );
+                },
+              }
+            : {})}
         />
       ) : null}
     </>

@@ -374,6 +374,7 @@ const enUS = {
     statStrip: 'Summary',
     filteredTitle: 'Nothing matches these filters',
     clearFilters: 'Clear filters',
+    automatic: 'Automatic',
     unnamedPerson: 'Unnamed user',
   },
   // Phase 6i (build-plan.md): titles of the common columns `GET /api/documents/:type` describes.
@@ -7407,7 +7408,7 @@ const enUS = {
       loadFailed: 'Activity could not be loaded.',
       empty: 'Nothing has happened yet.',
       more: 'Show older activity',
-      system: 'System',
+      system: 'Automatic',
       someone: 'Someone',
       onBehalfOf: '{{name}} for {{other}}',
       changed: 'changed {{field}} from {{from}} to {{to}}',

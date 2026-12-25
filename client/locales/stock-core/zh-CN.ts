@@ -10,7 +10,8 @@ export const errors = {
   UOM_CONVERSION_SAME: '请选择另一个单位。',
   UOM_CONVERSION_DUPLICATE: '{{from}} 与 {{to}} 之间已有换算。',
   UOM_CONVERSION_NOT_FOUND: '该换算已不存在。',
-  ACCOUNTING_STOCK_NEGATIVE: '库存将低于零。',
+  ACCOUNTING_STOCK_NEGATIVE:
+    '库存不足（现有 / 需要）：{{detail}}。',
   ACCOUNTING_STOCK_FROZEN: '该日期的库存交易已冻结。',
   ACCOUNTING_STOCK_BACKDATED: '您无权创建或修改过去日期的库存交易。',
   ACCOUNTING_STOCK_CLOSED: '该日期的库存交易已被库存结账单关闭。',

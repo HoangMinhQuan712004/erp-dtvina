@@ -14,7 +14,7 @@ export const errors = {
   UOM_CONVERSION_DUPLICATE:
     'There is already a conversion between {{from}} and {{to}}.',
   UOM_CONVERSION_NOT_FOUND: 'This conversion no longer exists.',
-  ACCOUNTING_STOCK_NEGATIVE: 'Stock would go below zero.',
+  ACCOUNTING_STOCK_NEGATIVE: 'Not enough stock (there / needed): {{detail}}.',
   ACCOUNTING_STOCK_FROZEN: 'Stock transactions on this date are frozen.',
   ACCOUNTING_STOCK_BACKDATED:
     'You are not allowed to create or change stock transactions with a past date.',

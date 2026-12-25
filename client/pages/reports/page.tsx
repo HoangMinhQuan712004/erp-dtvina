@@ -21,11 +21,13 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '#components/ui/she
 import { Spinner } from '#components/ui/spinner';
 import { useIsMobile } from '../../hooks/use-mobile.js';
 import { buildListPath, useListData } from '../../hooks/use-list-data.js';
+import { itemsLabel } from '../manufacturing/work-order/model.js';
 
 import { useReportLinks } from './words.js';
 import { Choose, type Option } from './choose.js';
 import { Drill, type DrillRequest } from './drill.js';
 import { excelBody, printed, type Printed } from './output.js';
+import { usePlace } from './place.js';
 import { PrintSheet } from './print-sheet.js';
 import { formats, type ColumnFilter, type Fact, type ReportData } from './model.js';
 import { SPECS, type TabSpec, type TFunction } from './specs.js';
@@ -37,6 +39,10 @@ const PERIODS = ['month', 'lastMonth', 'quarter', 'year', 'range'] as const;
 
 const moduleOf = (path: string): string => path.split('/')[1] ?? '';
 const KIND: Record<string, string> = { 'fixed-assets': 'assets', purchasing: 'buying' };
+
+/** A day the address holds that is a real one. */
+const isDay = (value: string): boolean =>
+  /^\d{4}-\d{2}-\d{2}$/u.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().startsWith(value);
 
 const read = (key: string): string | null => {
   try {
@@ -60,7 +66,8 @@ export default function ReportPage(): ReactElement {
   const { t } = useTranslation();
   const { session } = useAuthentication();
   const spec = Object.values(SPECS).find((item) => pathname.endsWith(item.path));
-  const allowed = useListData<{ data: string[] }>('reports', { remember: true });
+  const allowed = useListData<{ data: string[]; cost?: boolean }>('reports', { remember: true });
+  const tabKey = (key: string): string => `reportsUi.tab.${key === 'sales-profit' && allowed.data?.cost === false ? 'sales-sold' : key}`;
   // The module's own address (/sales/reports) has no tab of its own: it opens the first one the roles admit (#210).
   const module = moduleOf(spec?.path ?? pathname);
   const tabs = useMemo(
@@ -98,7 +105,7 @@ export default function ReportPage(): ReactElement {
       ) : !open ? (
         <p className='text-sm text-muted-foreground'>{t('reportsUi.closed')}</p>
       ) : (
-        <Tab key={spec.key} spec={spec} tabs={tabs} memory={`${memory}:tab:${spec.key}`} />
+        <Tab key={spec.key} spec={spec} tabs={tabs} memory={`${memory}:tab:${spec.key}`} tabKey={tabKey} />
       )}
     </PageContainer>
   );
@@ -112,6 +119,8 @@ function worded(key: string, rows: readonly Fact[], t: TFunction): readonly Fact
       const band = left === null ? null : left < 0 ? 'late' : left <= 7 ? 'week' : 'later';
       return { ...fact, dueBand: band, dueBandName: band ? t(`reportsUi.due.${band}`) : null };
     });
+  if (key === 'mfg-material')
+    return rows.map((fact) => ({ ...fact, product: itemsLabel(fact.product, t) }));
   if (key === 'assets-place')
     return rows.map((fact) => ({
       ...fact,
@@ -120,7 +129,7 @@ function worded(key: string, rows: readonly Fact[], t: TFunction): readonly Fact
   return rows;
 }
 
-function Tab({ spec, tabs, memory }: { readonly spec: TabSpec; readonly tabs: readonly TabSpec[]; readonly memory: string }): ReactElement {
+function Tab({ spec, tabs, memory, tabKey }: { readonly spec: TabSpec; readonly tabs: readonly TabSpec[]; readonly memory: string; readonly tabKey: (key: string) => string }): ReactElement {
   const { t, i18n } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
@@ -172,9 +181,19 @@ function Tab({ spec, tabs, memory }: { readonly spec: TabSpec; readonly tabs: re
     (spec.filters ?? []).map((item) => [item.id, param(item.id) || (item.id === 'customer' ? param('parties') : '')]),
   );
 
-  const rangeReady = period !== 'range' || (!!from && !!to && from <= to);
+  // A range that cannot be read shows no figures at all: another period's numbers would pass for its own (#236).
+  const rangeProblem =
+    !spec.periodic || period !== 'range'
+      ? undefined
+      : !from || !to
+        ? ('missing' as const)
+        : !isDay(from) || !isDay(to)
+          ? ('broken' as const)
+          : from > to
+            ? ('order' as const)
+            : undefined;
   const query: Record<string, string | undefined> = {
-    ...(spec.periodic ? (rangeReady ? { period, ...(period === 'range' ? { from, to } : {}) } : { period: 'month' }) : {}),
+    ...(spec.periodic ? (!rangeProblem ? { period, ...(period === 'range' ? { from, to } : {}) } : { period: 'month' }) : {}),
     ...Object.fromEntries((spec.filters ?? []).filter((item) => item.server && filterValues[item.id]).map((item) => [item.id, filterValues[item.id]])),
     ...(spec.key === 'stock-summary' && group === 'warehouse' ? { by: 'warehouse' } : {}),
   };
@@ -183,9 +202,11 @@ function Tab({ spec, tabs, memory }: { readonly spec: TabSpec; readonly tabs: re
   const data = useMemo<ReportData>(
     () =>
       raw
-        ? { ...raw, rows: worded(spec.key, raw.rows, t) }
+        ? rangeProblem
+          ? { ...raw, rows: [], span: null, before: null }
+          : { ...raw, rows: worded(spec.key, raw.rows, t) }
         : { rows: [], span: null, before: null, today: '', can: { money: false, cost: false, create: false } },
-    [raw, spec.key, t],
+    [raw, spec.key, t, rangeProblem],
   );
 
   const columns = useMemo(() => (raw ? spec.columns({ t, data, day: fmt.date, years: fmt.years }) : []), [spec, t, data, fmt, raw]);
@@ -196,7 +217,7 @@ function Tab({ spec, tabs, memory }: { readonly spec: TabSpec; readonly tabs: re
     [spec, data, columns, group, search, filterKey, columnFilters, sortText],
   );
 
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  const { root, collapsed, setCollapsed, onScrollCapture } = usePlace(!!raw);
   const [drill, setDrill] = useState<DrillRequest>();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -208,7 +229,7 @@ function Tab({ spec, tabs, memory }: { readonly spec: TabSpec; readonly tabs: re
   const countWords = t(`reportsUi.count.${spec.count}`, { count: view.count });
   const span = data.span;
   const subtitle = [
-    t(`reportsUi.tab.${spec.key}`),
+    t(tabKey(spec.key)),
     span ? t('reportsUi.fromTo', { from: fmt.date(span.from), to: fmt.date(span.to) }) : t('reportsUi.asOf', { date: fmt.date(data.today) }),
   ].join(', ');
   const sheet = () => printed(view, columns, visible.current, collapsed, `${t('reportsUi.total')} ${countWords}`);
@@ -228,7 +249,7 @@ function Tab({ spec, tabs, memory }: { readonly spec: TabSpec; readonly tabs: re
     setBusy(true);
     try {
       const stream = await api.stream({ path: 'reports/export', method: 'POST', json: excelBody(sheet(), title, subtitle, t, fmt) });
-      await saveBlob(await new Response(stream).blob(), `${t(`reportsUi.tab.${spec.key}`)} ${data.today}.xlsx`);
+      await saveBlob(await new Response(stream).blob(), `${t(tabKey(spec.key))} ${data.today}.xlsx`);
     } catch {
       toaster.show({ type: 'error', title: t('reportsUi.exportFailed') });
     } finally {
@@ -250,11 +271,16 @@ function Tab({ spec, tabs, memory }: { readonly spec: TabSpec; readonly tabs: re
 
   const pickPeriod = (item: string) =>
     set(item === 'range' ? { period: item, from: from || span?.from, to: to || span?.to } : { period: item, from: undefined, to: undefined });
+  const wrongDay = {
+    from: !!rangeProblem && rangeProblem !== 'order' && !isDay(from),
+    to: rangeProblem === 'order' || (!!rangeProblem && !isDay(to)),
+  };
+  const dayBox = (wrong: boolean) => cn('w-48 shrink-0', wrong && '[&_button[aria-haspopup]]:border-destructive');
   const rangeBar =
     spec.periodic && period === 'range' ? (
       <>
-        <DatePicker className='w-48 shrink-0' value={from} onChange={(value) => set({ from: value })} label={t('reportsUi.menu.from')} prefix={t('reportsUi.menu.from')} />
-        <DatePicker className='w-48 shrink-0' value={to} onChange={(value) => set({ to: value })} label={t('reportsUi.menu.to')} prefix={t('reportsUi.menu.to')} />
+        <DatePicker className={dayBox(wrongDay.from)} value={from} onChange={(value) => set({ from: value })} label={t('reportsUi.menu.from')} prefix={t('reportsUi.menu.from')} />
+        <DatePicker className={dayBox(wrongDay.to)} value={to} onChange={(value) => set({ to: value })} label={t('reportsUi.menu.to')} prefix={t('reportsUi.menu.to')} />
       </>
     ) : null;
   // A phone has no room for five buttons, nor has a narrow toolbar with date boxes: the period is then one box.
@@ -397,6 +423,11 @@ function Tab({ spec, tabs, memory }: { readonly spec: TabSpec; readonly tabs: re
             )}
           </FitRow>
         )}
+        {rangeProblem ? (
+          <p role='alert' className='text-sm text-destructive'>
+            {t(`reportsUi.range.${rangeProblem}`)}
+          </p>
+        ) : null}
         {chips.length ? <div className='flex flex-wrap items-center gap-2'>{chips}</div> : null}
         {data.truncated ? <p className='text-sm text-muted-foreground'>{t('reportsUi.truncated')}</p> : null}
       </div>
@@ -404,7 +435,9 @@ function Tab({ spec, tabs, memory }: { readonly spec: TabSpec; readonly tabs: re
   };
 
   const filtered = !!search || activeBoxes > 0 || Object.keys(columnFilters).length > 0;
-  const empty = !raw ? null : (
+  const empty = !raw ? null : rangeProblem ? (
+    <div className='py-10' />
+  ) : (
     <div className='flex flex-col items-center gap-3 py-10 text-center text-sm text-muted-foreground'>
       <p>
         {filtered
@@ -440,7 +473,7 @@ function Tab({ spec, tabs, memory }: { readonly spec: TabSpec; readonly tabs: re
   );
 
   return (
-    <div className='report-page flex min-w-0 flex-col gap-3' data-module={KIND[module] ?? module}>
+    <div ref={root} onScrollCapture={onScrollCapture} className='report-page flex min-w-0 flex-col gap-3' data-module={KIND[module] ?? module}>
       <PageHeader
         compact
         inlineActions
@@ -463,7 +496,7 @@ function Tab({ spec, tabs, memory }: { readonly spec: TabSpec; readonly tabs: re
       <nav aria-label={title} className='report-tabs'>
         {tabs.map((item) => (
           <Link key={item.key} to={item.path} state={{ tab: true }} aria-current={item.key === spec.key ? 'page' : undefined}>
-            {t(`reportsUi.tab.${item.key}`)}
+            {t(tabKey(item.key))}
           </Link>
         ))}
       </nav>

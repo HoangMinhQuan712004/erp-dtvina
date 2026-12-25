@@ -1,10 +1,11 @@
 import type { ReactElement, ReactNode } from 'react';
 import { useTranslation } from '@nocobase/i18n/client';
-import { UserRoundIcon } from 'lucide-react';
+import { RefreshCwIcon, UserRoundIcon } from 'lucide-react';
 import { cn } from 'cn';
 
 import { OverflowPopover } from '#components/overflow-popover';
 import { initialsOf, type PersonAvatarSize } from '#components/person-initials';
+import { SOFTWARE } from '#components/shown-name';
 import { TONE_CLASSES, toneOf } from '#components/tone';
 import { Avatar, AvatarFallback, AvatarImage } from '#components/ui/avatar';
 
@@ -45,8 +46,11 @@ export function PersonAvatar({
   className,
 }: PersonAvatarProps): ReactElement {
   const { t } = useTranslation();
-  const label = name?.trim() || t('identity.unnamedPerson');
-  const initials = name ? initialsOf(name) : '';
+  const software = id === SOFTWARE;
+  const label = software
+    ? t('identity.automatic')
+    : name?.trim() || t('identity.unnamedPerson');
+  const initials = name && !software ? initialsOf(name) : '';
   const tone = toneOf(id);
   return (
     <Avatar
@@ -64,7 +68,12 @@ export function PersonAvatar({
           TONE_CLASSES[tone].soft,
         )}
       >
-        {initials || <UserRoundIcon aria-hidden />}
+        {initials ||
+          (software ? (
+            <RefreshCwIcon aria-hidden />
+          ) : (
+            <UserRoundIcon aria-hidden />
+          ))}
       </AvatarFallback>
     </Avatar>
   );

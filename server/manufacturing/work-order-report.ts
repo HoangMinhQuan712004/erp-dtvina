@@ -375,6 +375,28 @@ export async function reportOutput(
   });
 }
 
+class DryRun extends Error {}
+
+/**
+ * Whether `receiveGoods` would go through: written for real and rolled back, so a short material or any other refusal
+ * is said before the button is pressed.
+ */
+export async function checkReceive(
+  connection: DatabaseConnection,
+  ...args: Parameters<typeof receiveGoods> extends [unknown, ...infer Rest]
+    ? Rest
+    : never
+): Promise<void> {
+  try {
+    await connection.transaction(async (tx) => {
+      await receiveGoods(tx, ...args);
+      throw new DryRun();
+    });
+  } catch (error) {
+    if (!(error instanceof DryRun)) throw error;
+  }
+}
+
 /** The finished goods of several items brought in at once: one confirmed entry for each. */
 export async function receiveGoods(
   tx: DatabaseConnection,

@@ -10,6 +10,7 @@ import { cn } from 'cn';
 
 import type { DocumentTypeDescription } from '#components/document-list';
 import { PersonAvatar } from '#components/person-avatar';
+import { useShownName } from '#components/shown-name';
 import { Input } from '#components/ui/input';
 import { useListData } from '#hooks/use-list-data';
 
@@ -82,6 +83,7 @@ interface Box {
 
 /** The boxes of the newest round, then where the document goes once everyone has agreed. */
 function useBoxes(road: DocumentRoad): Box[] {
+  const shownName = useShownName();
   const { t } = useTranslation();
   const when = useWhen();
   const round: RoadRound | undefined = road.rounds[0];
@@ -95,7 +97,7 @@ function useBoxes(road: DocumentRoad): Box[] {
           ? t('docRoad.times', { count: round.round })
           : t('docRoad.sentAt', { time: when(round.submittedAt) }),
       person: round.submitter,
-      name: round.submitter?.name ?? '',
+      name: shownName(round.submitter),
       // The corner already says when; a later round says it here, the corner holding the round.
       note: round.sentBy
         ? t(round.round > 1 ? 'docRoad.resentBy' : 'docRoad.sentBy', {
@@ -193,6 +195,7 @@ export function ReturnedBanner({
   readonly type: string;
   readonly recordId: string;
 }): ReactElement | null {
+  const shownName = useShownName();
   const { t } = useTranslation();
   const { session } = useAuthentication();
   const me = session?.user.id;
@@ -232,7 +235,7 @@ export function ReturnedBanner({
         ) : (
           <span className='mt-1 block font-semibold'>
             {t('docRoad.returnedTo', {
-              name: road.rounds[0]?.submitter?.name ?? '',
+              name: shownName(road.rounds[0]?.submitter),
             })}
           </span>
         )}
@@ -372,6 +375,7 @@ function ChangedBanner({
   readonly road: DocumentRoad;
   readonly type: string;
 }): ReactElement | null {
+  const shownName = useShownName();
   const { t, i18n } = useTranslation();
   const round = road.rounds[0];
   const changes = round?.status === 'running' ? round.changes : null;
@@ -448,7 +452,7 @@ function ChangedBanner({
     >
       <p className='font-semibold'>
         {t('docRoad.changedBy', {
-          name: (round.sentBy ?? round.submitter)?.name ?? '',
+          name: shownName(round.sentBy ?? round.submitter),
         })}
       </p>
       {rows.length ? <p>{rows.join('; ')}</p> : null}

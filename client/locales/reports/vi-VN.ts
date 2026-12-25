@@ -34,6 +34,11 @@ export const reportsUi = {
   pageOf: 'Trang {{page}}/{{pages}}',
   asked: 'Đã yêu cầu',
   askedAs: 'Đã yêu cầu {{number}}',
+  range: {
+    order: 'Ngày đến phải sau ngày từ.',
+    missing: 'Chọn đủ ngày từ và ngày đến.',
+    broken: 'Ngày không đọc được, hãy chọn lại.',
+  },
   nav: 'Báo cáo',
   title: {
     sales: 'Báo cáo bán hàng',
@@ -43,6 +48,7 @@ export const reportsUi = {
     assets: 'Báo cáo tài sản',
   },
   tab: {
+    'sales-sold': 'Doanh số',
     'sales-profit': 'Doanh số và lãi',
     'sales-orders': 'Đơn còn phải giao',
     'sales-debt': 'Khách còn nợ',
@@ -256,6 +262,7 @@ export const reportsUi = {
     qty: 'Số lượng',
     price: 'Giá bán',
     amount: 'Doanh số',
+    beforeAmount: 'Doanh số kỳ trước',
     cost: 'Giá vốn',
     profit: 'Lãi gộp',
     rate: 'Tỷ lệ lãi',

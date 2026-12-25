@@ -227,11 +227,29 @@ export async function mfgMaterial(ctx: ReportContext, query: ReportQuery): Promi
   );
   const items = await itemInfo(knex, lines.map((row) => row.item_id));
   const byOrder = new Map(orders.map((row) => [String(row.doc), row]));
+  // An order of several goods shares its materials out: each one is called for only by the goods that use it.
+  const [shares, goods] = await Promise.all(
+    ['work_order_item_shares', 'work_order_products'].map((table) =>
+      byIds(orders.map((row) => row.doc), (part) => knex(table).whereIn('document_id', part)),
+    ),
+  );
+  const goodsById = new Map(goods.map((row) => [String(row.id), row]));
+  const madeShare = (row: Row): number => {
+    const made = num(row.produced_qty) + num(row.process_loss_qty);
+    return num(row.qty) ? Math.min(made / num(row.qty), 1) : 0;
+  };
   const facts = lines.map((row): Fact => {
     const order = byOrder.get(String(row.document_id))!;
-    const made = num(order.produced_qty) + num(order.process_loss_qty);
-    const share = num(order.qty) ? Math.min(made / num(order.qty), 1) : 0;
-    const standard = round(num(row.required_stock_qty) * share, 3);
+    const parts = shares.flatMap((part) => {
+      const good = part.work_order_item_id === row.id ? goodsById.get(String(part.product_id)) : undefined;
+      return good ? [{ part, good }] : [];
+    });
+    const standard = round(
+      parts.length
+        ? parts.reduce((sum, { part, good }) => sum + num(part.required_stock_qty) * madeShare(good), 0)
+        : num(row.required_stock_qty) * madeShare(order),
+      3,
+    );
     const actual = num(row.consumed_qty);
     return {
       ...itemFields(items, row.item_id, row.item_name),
@@ -239,7 +257,8 @@ export async function mfgMaterial(ctx: ReportContext, query: ReportQuery): Promi
       doc: str(order.doc),
       docType: 'workOrder',
       number: str(order.number),
-      product: str(order.item_name),
+      // One name to a line; the screen says "… và N mã nữa" for more.
+      product: parts.length ? unique(parts.map(({ good }) => str(good.item_name))).join('\n') : str(order.item_name),
       standard,
       actual,
       diffAmount: money ? round((actual - standard) * num(row.rate), 0) : null,

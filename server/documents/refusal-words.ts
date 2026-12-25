@@ -170,12 +170,46 @@ const REASONS: Readonly<Record<string, Words>> = {
   ],
 };
 
+/** Which goods are short, where, how much is there and how much is asked (the stock ledger's refusal). */
+function shortageWords(
+  metadata: Readonly<Record<string, unknown>> | undefined,
+  at: 0 | 1,
+): string | undefined {
+  const rows = metadata?.shortages;
+  if (!Array.isArray(rows) || !rows.length) return undefined;
+  const figure = (value: unknown): string =>
+    Number(value).toLocaleString('vi-VN', { maximumFractionDigits: 6 });
+  const said = (rows as Record<string, unknown>[]).map((row) => {
+    const item = String(row.itemName ?? row.itemCode);
+    const place = String(row.warehouseName ?? row.warehouse);
+    const uom = typeof row.uom === 'string' ? row.uom : '';
+    if (
+      typeof row.have === 'number' &&
+      typeof row.need === 'number' &&
+      row.have < row.need
+    )
+      return at === 0
+        ? `${item} ở ${place} đang có ${figure(row.have)}, cần ${figure(row.need)} ${uom}`.trim()
+        : `${place}中的${item}现有${figure(row.have)}，需要${figure(row.need)} ${uom}`.trim();
+    return at === 0
+      ? `${item} ở ${place} thiếu ${figure(row.shortBy)} ${uom}`.trim()
+      : `${place}中的${item}缺少${figure(row.shortBy)} ${uom}`.trim();
+  });
+  return at === 0
+    ? `Không đủ hàng trong kho: ${said.join('; ')}.`
+    : `库存不足：${said.join('；')}。`;
+}
+
 /**
  * The refusal in the reader's language; an English reader gets it as written. `column` is the title of the box it is
  * about, said when the sentence has no words here.
  */
 export function refusalWords(
-  error: { readonly reason?: unknown; readonly message: string },
+  error: {
+    readonly reason?: unknown;
+    readonly message: string;
+    readonly metadata?: Readonly<Record<string, unknown>>;
+  },
   locale: string,
   column?: string,
 ): string {
@@ -184,6 +218,10 @@ export function refusalWords(
   const coded =
     typeof error.reason === 'string' ? REASONS[error.reason] : undefined;
   if (coded) return coded[at];
+  if (error.reason === 'ACCOUNTING_STOCK_NEGATIVE') {
+    const short = shortageWords(error.metadata, at);
+    if (short) return short;
+  }
   // "Row 3: …" and "Item name: …" keep their lead; the rest is the sentence to word.
   const lead = /^(?:Row #?(\d+)|([^:.]+)): (.+)$/u.exec(error.message);
   const sentence = lead ? capital(lead[3]) : error.message;

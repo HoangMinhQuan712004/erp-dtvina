@@ -9,6 +9,7 @@ import { DataTable, usePeriodPresets } from '#components/data-table';
 import { DateRangeField } from '#components/date-range-panel';
 import { PHONE_QUERY, useMediaQuery } from '#components/list-detail/layout';
 import { PersonAvatar } from '#components/person-avatar';
+import { SOFTWARE } from '#components/shown-name';
 import { ToneChip } from '#components/tone-chip';
 import { Button } from '#components/ui/button';
 import { useListData } from '#hooks/use-list-data';
@@ -58,14 +59,16 @@ function Actor({
   const { t } = useTranslation();
   return (
     <span className='flex min-w-0 items-center gap-2 font-semibold'>
-      {activity.actor.type === 'system' ? null : (
-        <PersonAvatar
-          id={activity.actor.id ?? activity.id}
-          name={activity.actor.name ?? undefined}
-          size={32}
-          decorative
-        />
-      )}
+      <PersonAvatar
+        id={
+          activity.actor.type === 'system'
+            ? SOFTWARE
+            : (activity.actor.id ?? activity.id)
+        }
+        name={activity.actor.name ?? undefined}
+        size={32}
+        decorative
+      />
       <span className='min-w-0 break-words'>{activityActor(activity, t)}</span>
     </span>
   );

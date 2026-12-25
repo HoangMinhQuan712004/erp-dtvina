@@ -24,16 +24,27 @@ import { readCompany } from '../accounting/company.js';
 import { companyToday } from '../accounting/company-today.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
-import { PERIODS, type ReportContext } from '../reports/common.js';
+import { PERIODS, type ReportContext, seesCost } from '../reports/common.js';
 import { stockDrill } from '../reports/stock.js';
 import { REPORT_TABS, TAB_KEYS, type TabKey } from '../reports/tabs.js';
 import { callerOf } from './documents.js';
 
 const tags = ['Reports'];
 const errors = { '400': apiErrorResponse(400), '401': apiErrorResponse(401), '403': apiErrorResponse(403) };
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/u);
+const day = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/u)
+  .refine((value) => !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().startsWith(value), 'Not a date.');
+/** A range that cannot be read is refused, never answered with another period (#236). */
+const checkRange = (query: { period: string; from?: string; to?: string }, ctx: z.RefinementCtx): void => {
+  if (query.period !== 'range') return;
+  for (const key of ['from', 'to'] as const)
+    if (!query[key]) ctx.addIssue({ code: 'custom', path: [key], message: 'A range needs both days.' });
+  if (query.from && query.to && query.from > query.to)
+    ctx.addIssue({ code: 'custom', path: ['to'], message: 'The end date is before the start date.' });
+};
 const id = z.string().min(1).max(64);
-const Query = z
+const QueryShape = z
   .object({
     period: z.enum(PERIODS).default('month'),
     from: day.optional(),
@@ -43,7 +54,8 @@ const Query = z
     by: z.string().max(30).optional(),
   })
   .strict();
-const DrillQuery = Query.extend({ item: id, place: id.optional() }).strict();
+const Query = QueryShape.superRefine(checkRange);
+const DrillQuery = QueryShape.extend({ item: id, place: id.optional() }).strict().superRefine(checkRange);
 const Params = z.object({ tab: z.enum(TAB_KEYS) });
 const Cell = z.union([z.string().max(2000), z.number(), z.null()]);
 const ExportBody = z
@@ -99,7 +111,8 @@ export const reportRoutes: AppApiRouteContribution<Application> = defineApiRoute
     async (context) => {
       const ctx = await contextOf(context);
       const found = await Promise.all(TAB_KEYS.map(async (tab) => ((await open(ctx, tab)) ? tab : null)));
-      return context.json({ data: found.filter(Boolean) });
+      // Without the cost the profit tab holds sales only and is named so.
+      return context.json({ data: found.filter(Boolean), cost: await seesCost(ctx) });
     },
   );
 

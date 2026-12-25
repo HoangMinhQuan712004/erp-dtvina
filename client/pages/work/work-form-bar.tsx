@@ -15,6 +15,7 @@ import {
 } from '#components/approval/road-model';
 import type { WorkItem } from '#components/assignment/model';
 import { PersonAvatar } from '#components/person-avatar';
+import { useShownName } from '#components/shown-name';
 import { Button } from '#components/ui/button';
 import { useListData } from '#hooks/use-list-data';
 import { cn } from 'cn';
@@ -43,6 +44,7 @@ export function WorkFormBar({
 }
 
 function Bar({ item }: { readonly item: WorkItem }): ReactElement {
+  const shownName = useShownName();
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { road } = useDocumentRoad(item.source.type, item.source.id, true);
@@ -67,7 +69,7 @@ function Bar({ item }: { readonly item: WorkItem }): ReactElement {
     nodes.push({
       key: 'made',
       person: round.submitter,
-      name: round.submitter.name ?? '',
+      name: shownName(round.submitter),
       under: t('workPage.formBar.made'),
     });
   for (const level of round?.levels ?? []) {

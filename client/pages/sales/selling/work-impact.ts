@@ -19,6 +19,8 @@ export interface WorkOrderImpact {
   readonly made: number;
   readonly floor: number;
   readonly allowed: boolean;
+  /** It makes other goods too. */
+  readonly shared?: boolean;
 }
 
 export interface OrderImpact {

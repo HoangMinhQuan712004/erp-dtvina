@@ -226,14 +226,18 @@ export function goodsText(
             uom: summary.uom,
           })
         : name;
+  // Lines in different units (no one `uom`) do not add up: then words only, never a sum of pieces, kilos and sets (#218).
+  const adds = more === 0 || Boolean(summary.uom);
   const progress =
     summary.done && summary.left
       ? t(
-          item.stepId === 'salesOrder.deliver'
-            ? 'workPage.goods.progress'
-            : item.stepId === 'purchaseOrder.receive'
-              ? 'workPage.goods.progressReceived'
-              : 'workPage.goods.progressOther',
+          `workPage.goods.${
+            item.stepId === 'salesOrder.deliver'
+              ? 'progress'
+              : item.stepId === 'purchaseOrder.receive'
+                ? 'progressReceived'
+                : 'progressOther'
+          }${adds ? '' : 'Some'}`,
           {
             done: numberText(summary.done, language),
             left: numberText(summary.left, language),
@@ -250,7 +254,7 @@ export function goodsText(
       : !supply.ready
         ? t('workPage.goods.waiting')
         : supply.can < supply.left
-          ? t('workPage.goods.partReady', {
+          ? t(`workPage.goods.${adds ? 'partReady' : 'partReadyMany'}`, {
               can: numberText(supply.can, language),
               left: numberText(supply.left, language),
             })

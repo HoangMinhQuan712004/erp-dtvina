@@ -12,7 +12,8 @@ export const errors = {
   UOM_CONVERSION_SAME: 'Chọn một đơn vị khác.',
   UOM_CONVERSION_DUPLICATE: 'Đã có quy đổi giữa {{from}} và {{to}}.',
   UOM_CONVERSION_NOT_FOUND: 'Quy đổi này không còn nữa.',
-  ACCOUNTING_STOCK_NEGATIVE: 'Tồn kho sẽ xuống dưới 0.',
+  ACCOUNTING_STOCK_NEGATIVE:
+    'Không đủ hàng trong kho (đang có / cần): {{detail}}.',
   ACCOUNTING_STOCK_FROZEN: 'Giao dịch kho ở ngày này đã bị đóng băng.',
   ACCOUNTING_STOCK_BACKDATED:
     'Bạn không được tạo hoặc sửa giao dịch kho có ngày trong quá khứ.',

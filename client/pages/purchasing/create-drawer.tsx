@@ -374,7 +374,9 @@ export function PurchaseCreateDrawer({
     announceDataChange({ scopes: [`documents/${typeKey}`] });
     savedRef.current = true;
     leave.allow();
-    if (!sendOn || !(await send(created.id)))
+    // A refused send says why by itself; a "created" notice over it would hide the reason.
+    if (sendOn) await send(created.id);
+    else
       toaster.show({
         type: 'success',
         title: t('purchasingScreens.created', { number: created.number ?? '' }),
