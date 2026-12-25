@@ -235,13 +235,16 @@ export const selling = {
     SALES_QUOTATION_EXPIRED:
       'Quotation {{number}} has expired. Extend it, or allow orders from expired quotations in selling settings.',
     SALES_QUOTATION_LOST:
-      'Quotation {{number}} is marked lost and takes no order.',
+      'Quotation {{number}} was reported lost and takes no order.',
     SALES_QUOTATION_MISMATCH:
       'The order does not match quotation {{number}}: another customer or currency.',
     SALES_QUOTATION_LOST_NEEDS_REASON: 'Choose at least one lost reason.',
-    SALES_QUOTATION_NOT_OPEN: 'Only an open quotation can be marked lost.',
+    SALES_QUOTATION_NOT_OPEN: 'Only an open quotation can be reported lost.',
     SALES_QUOTATION_HAS_ORDER:
-      'Quotation {{number}} already has an order and cannot be marked lost.',
+      'Quotation {{number}} already has an order and cannot be reported lost.',
+    SALES_REPLY_EMPTY: 'Write the answer before sending it.',
+    SALES_REPLY_FILES_TOO_LARGE:
+      'The files are too large: 10 MB a file, 20 MB a letter.',
     SALES_ORDER_NOT_APPROVED:
       'The order is not confirmed yet: edit it directly.',
     SALES_ORDER_CLOSED: 'Order {{number}} is closed and cannot be changed.',
@@ -511,10 +514,29 @@ export const selling = {
         failed: 'The quotation was not sent.',
         saveFailed: 'The email was sent, but the address was not kept on the customer.',
       },
+      chat: {
+        you: 'You',
+        sentOne: 'Sent quotation: {{name}}, {{qty}}, at {{rate}}',
+        sentMore: 'Sent quotation: {{name}} and {{count}} more items',
+        sentPlain: 'Sent quotation',
+        earlier: 'Show {{count}} earlier letters',
+        whole: 'Show the whole letter',
+        less: 'Show less',
+        to: 'To {{email}}',
+        auto: 'Automatic reply',
+        placeholder: 'Write back to {{name}}…',
+        send: 'Send reply',
+        sending: 'Sending',
+        failed: 'Not sent.',
+        attach: 'Attach files',
+        remove: 'Remove {{name}}',
+        tooLarge: 'The files are too large: 10 MB a file, 20 MB a letter.',
+      },
       lost: {
-        menu: 'Mark as lost',
-        title: 'Mark quotation {{number}} as lost',
-        text: 'The quotation leaves the open ones. Pick the reasons to see later why customers were lost.',
+        menu: 'Report lost',
+        title: 'Report {{number}} lost',
+        cancel: 'Cancel',
+        notePlaceholder: 'For example: the customer bought elsewhere at 850',
         reasons: 'Reasons',
         reason: {
           priceHigher: 'Price higher than elsewhere',
@@ -524,8 +546,8 @@ export const selling = {
           other: 'Other',
         },
         note: 'Note',
-        confirm: 'Mark as lost',
-        done: 'Quotation {{number}} marked as lost',
+        confirm: 'Report lost',
+        done: 'Quotation {{number}} reported lost',
         failed: 'Could not mark it as lost',
       },
     },

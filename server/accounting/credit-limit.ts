@@ -5,7 +5,7 @@ import type { Knex } from 'knex';
 import { AccountingError } from './errors.js';
 import { DocumentError } from '../documents/values.js';
 import { GL_TABLE } from './ledger-sql.js';
-import { numberOf, roundTo } from './posting-math.js';
+import { numberOf, precisionOf, roundTo } from './posting-math.js';
 import { readCompany } from './company.js';
 import { dateText, flag, text } from './records.js';
 
@@ -232,7 +232,12 @@ export async function customerOutstanding(
     options.exclude,
   );
   const deliveries = await deliveryOutstanding(tx, customerId, options.exclude);
-  return ledger + orders + deliveries;
+  // Given out to the dong (or the company currency's smallest unit): shares of orders leave fractions.
+  const company = await readCompany(tx);
+  return roundTo(
+    ledger + orders + deliveries,
+    precisionOf(company.defaultCurrency),
+  );
 }
 
 /**

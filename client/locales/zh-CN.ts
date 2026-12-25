@@ -6930,6 +6930,7 @@ const zhCN: AppResource = {
       moved: '将状态从 {{from}} 改为 {{to}}',
       ownerChanged: '将负责人从 {{from}} 改为 {{to}}',
       emailSent: '已将{{what}}发送给 {{to}}',
+      emailReply: '已回复客户 {{to}}',
       emailReceived: '{{from}} 回复了邮件',
       printed: '已打印',
       printedWith: '已按模板 {{template}} 打印',

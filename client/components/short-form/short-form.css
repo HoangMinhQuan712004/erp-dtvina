@@ -1284,7 +1284,11 @@
   }
   /* The phone shows the last figure; a box that must be filled ("10% cả đơn") stays, and so do the goods and the total
      when money paid ahead comes off them. */
-  [data-short-total]:not([data-short-grand], [data-phone], :has(input, button)) {
+  [data-short-total]:not(
+    [data-short-grand],
+    [data-phone],
+    :has(input, button)
+  ) {
     display: none;
   }
   [data-short-total] {
@@ -1969,10 +1973,7 @@
   height: 40px;
   font-size: var(--text-13);
 }
-.short-pay-sales
-  [data-slot='data-table']
-  tbody
-  td:not([data-column='payNow']) {
+.short-pay-sales [data-slot='data-table'] tbody td:not([data-column='payNow']) {
   /* The filler cell too (it names no column): left white it read as a patch of the editable cell sticking out. */
   background: var(--short-quiet);
 }
@@ -3307,41 +3308,28 @@
     button[data-picker-button] {
     padding-inline: 8px !important;
   }
-  /* "You confirm, then they receive" stays on one row: long names are cut, not wrapped. */
-  [data-short-form] [data-slot='send-strip'] ol {
-    flex-wrap: nowrap;
-    width: 100%;
-    min-width: 0;
+}
+/* A phone: who approves stands with the total, over the buttons, edge to edge (mock dd-4). 116px is the total (52px)
+   over the foot's bar (64px). */
+@container doc (max-width: 639px) {
+  [data-short-right] > [data-slot='send-strip'] {
+    position: sticky;
+    bottom: 116px;
+    z-index: 5;
+    order: 1;
+    margin: auto -12px -12px;
+    border-width: 1px 0 0;
+    border-radius: 0;
   }
-  [data-short-form] [data-slot='send-strip'] li {
-    min-width: 0;
-    gap: 6px;
+  [data-short-right]:has(> [data-slot='send-strip'])
+    > :is([data-short-totals], [data-slot='pay-totals'])
+    > [data-short-grand] {
+    order: 2;
+    margin-top: 0;
   }
-  [data-short-form] [data-slot='send-strip'] li:first-child {
-    flex: none;
-  }
-  [data-short-form] [data-slot='send-strip'] ol {
-    column-gap: 6px;
-  }
-  [data-short-form] [data-slot='send-strip'] li > [data-slot='avatar'],
-  [data-short-form] [data-slot='send-strip'] li > [data-slot='person-avatar'] {
-    display: none;
-  }
-  [data-short-form] [data-slot='send-strip'] [data-slot='send-strip-branch'] {
-    flex: none;
-    white-space: nowrap;
-  }
-  [data-short-form] [data-slot='send-strip'] li > span[aria-hidden].h-0\.5 {
-    width: 12px;
-    flex: none;
-  }
-  [data-short-form] [data-slot='send-strip'] li > span.grid {
-    min-width: 0;
-  }
-  [data-short-form] [data-slot='send-strip'] li > span.grid > * {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  /* A paper with no total (material request): the strip stands on the bar itself. */
+  [data-short-right]:not(:has([data-short-grand])) > [data-slot='send-strip'] {
+    bottom: 64px;
   }
 }
 /* The head of a drawer stays above the controls that scroll under it (a picker's clear button showed through). */
@@ -3965,38 +3953,6 @@
       [data-short-total-value]
       > div:not([data-slot='short-tax']) {
       width: 10rem;
-    }
-    /* Who receives it: one line. */
-    [data-short-form]:not([data-short-form='view']) [data-slot='send-strip'] {
-      min-height: 40px;
-      padding-block: 3px;
-    }
-    /* With the refusal under the road the strip keeps room round both lines. */
-    [data-short-form]:not([data-short-form='view'])
-      [data-slot='send-strip']:has(> p) {
-      flex-shrink: 0;
-      padding-block: 8px;
-    }
-    [data-short-form]:not([data-short-form='view'])
-      [data-slot='send-strip']
-      li
-      > span.grid {
-      display: flex;
-      gap: 8px;
-      align-items: baseline;
-    }
-    /* A narrow column beside the form: the small words go first, the names stay whole. */
-    [data-short-form]:not([data-short-form='view']) [data-slot='send-strip'] {
-      container: send-road / inline-size;
-    }
-    @container send-road (max-width: 960px) {
-      [data-short-form]:not([data-short-form='view'])
-        [data-slot='send-strip']
-        li
-        > span.grid
-        > span:not(.text-tone-amber-foreground) {
-        display: none;
-      }
     }
     [data-short-form]:not([data-short-form='view']) [data-short-choices='row'] {
       gap: 4px;

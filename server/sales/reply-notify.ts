@@ -57,6 +57,15 @@ export interface ReplyNotifyDeps {
   readonly webPush: () => WebPushService | undefined;
   readonly basePath: string;
   readonly warn?: (bindings: object, message: string) => void;
+  /**
+   * The first words of the customer's letter, for the Hộp thư of a recipient who is sent prices; null otherwise. A push
+   * never carries them: it shows on a locked screen.
+   */
+  readonly words?: (
+    userId: string,
+    quotationId: string,
+    mailId: string,
+  ) => Promise<string | null>;
 }
 
 async function recipient(
@@ -98,13 +107,21 @@ export async function deliverReplyNotices(
       const content = render(notice.event, notice, t);
       const path = `/sales/quotations/${notice.quotationId}?mail=${notice.mailId}`;
       const messages: Record<string, object> = {};
-      if (userId && inbox && open.inbox)
+      if (userId && inbox && open.inbox) {
+        // An answer in Hộp thư reads as a letter: who wrote, then what they wrote.
+        const own =
+          notice.event === 'reply'
+            ? await deps
+                .words?.(userId, notice.quotationId, notice.mailId)
+                .catch(() => null)
+            : null;
         messages[inbox] = {
           to: userId,
-          title: content.title,
-          body: content.body,
+          title: notice.event === 'reply' ? notice.customer : content.title,
+          body: own || content.body,
           target: { type: 'route', path },
         };
+      }
       if (userId && push && open.push) {
         const devices = await deps
           .webPush()

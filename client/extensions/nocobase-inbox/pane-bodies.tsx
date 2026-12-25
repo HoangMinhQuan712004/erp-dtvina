@@ -15,7 +15,13 @@ import {
   MailOpenIcon,
   Trash2Icon,
 } from 'lucide-react';
-import { useState, type ReactElement, type ReactNode } from 'react';
+import {
+  lazy,
+  Suspense,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 
 import { momentDay, momentText } from '#lib/day-text';
 import { ApprovalProgress } from '#components/approval/approval-progress';
@@ -157,6 +163,11 @@ export interface PaneHeadProps {
    */
   readonly bar?: ReactNode;
 }
+
+// Sales' conversation with a customer, fetched only when such a message is opened.
+const ReplyMessage = lazy(
+  () => import('../../pages/sales/selling/inbox-conversation.js'),
+);
 
 /**
  * Below 1024 px (the drawer) the main button takes the whole line on a phone and may wrap its words, and the other
@@ -407,6 +418,19 @@ export function PaneBody({
           />
         </div>
       </PaneFrame>
+    );
+  if (row.kind === 'reply' && row.href)
+    return (
+      <Suspense fallback={null}>
+        <ReplyMessage
+          key={row.key}
+          row={row}
+          onGo={onGo}
+          onRead={onRead}
+          onDelete={onDelete}
+          bar={bar}
+        />
+      </Suspense>
     );
   if (row.kind === 'mention' && row.href)
     return (

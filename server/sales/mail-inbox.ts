@@ -433,6 +433,8 @@ const names = (subject: string, number: string): boolean => {
 /** The letter an answer answers: by the ids it names, else by the quotation's number from an address that got it. */
 function answered(head: Head, letters: readonly Sent[]): Sent | undefined {
   return (
+    // The letter it answers first (`In-Reply-To` leads `refs`), else the newest of ours in the thread.
+    letters.find((letter) => letter.messageId === head.refs[0]) ??
     letters.find(
       (letter) => !!letter.messageId && head.refs.includes(letter.messageId),
     ) ??

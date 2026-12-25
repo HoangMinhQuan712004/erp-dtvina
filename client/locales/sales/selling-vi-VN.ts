@@ -235,13 +235,16 @@ export const selling = {
     SALES_QUOTATION_EXPIRED:
       'Báo giá {{number}} đã hết hạn. Gia hạn báo giá, hoặc cho phép đặt đơn từ báo giá hết hạn trong thiết lập bán hàng.',
     SALES_QUOTATION_LOST:
-      'Báo giá {{number}} đã đánh dấu mất, không đặt đơn được.',
+      'Báo giá {{number}} đã báo mất, không đặt đơn được.',
     SALES_QUOTATION_MISMATCH:
       'Đơn không khớp với báo giá {{number}}: khác khách hàng hoặc tiền tệ.',
     SALES_QUOTATION_LOST_NEEDS_REASON: 'Chọn ít nhất một lý do mất.',
-    SALES_QUOTATION_NOT_OPEN: 'Chỉ báo giá đang mở mới đánh dấu mất được.',
+    SALES_QUOTATION_NOT_OPEN: 'Chỉ báo giá đang mở mới báo mất được.',
     SALES_QUOTATION_HAS_ORDER:
-      'Báo giá {{number}} đã có đơn bán, không đánh dấu mất được.',
+      'Báo giá {{number}} đã có đơn bán, không báo mất được.',
+    SALES_REPLY_EMPTY: 'Gõ lời trả lời trước khi gửi.',
+    SALES_REPLY_FILES_TOO_LARGE:
+      'Tệp quá lớn: mỗi tệp tối đa 10 MB, cả thư tối đa 20 MB.',
     SALES_ORDER_NOT_APPROVED: 'Đơn chưa xác nhận, sửa trực tiếp trên đơn.',
     SALES_ORDER_CLOSED: 'Đơn {{number}} đã đóng, không sửa được.',
     SALES_QTY_BELOW_DELIVERED:
@@ -507,10 +510,29 @@ export const selling = {
         failed: 'Không gửi được báo giá.',
         saveFailed: 'Thư đã gửi, nhưng chưa lưu được email cho khách.',
       },
+      chat: {
+        you: 'Bạn',
+        sentOne: 'Gửi báo giá: {{name}}, {{qty}}, giá {{rate}}',
+        sentMore: 'Gửi báo giá: {{name}} và {{count}} mặt hàng nữa',
+        sentPlain: 'Gửi báo giá',
+        earlier: 'Xem {{count}} thư trước',
+        whole: 'Xem cả thư',
+        less: 'Thu gọn',
+        to: 'Tới {{email}}',
+        auto: 'Thư tự động',
+        placeholder: 'Viết trả lời {{name}}…',
+        send: 'Gửi trả lời',
+        sending: 'Đang gửi',
+        failed: 'Chưa gửi được.',
+        attach: 'Đính kèm tệp',
+        remove: 'Bỏ {{name}}',
+        tooLarge: 'Tệp quá lớn: mỗi tệp tối đa 10 MB, cả thư tối đa 20 MB.',
+      },
       lost: {
-        menu: 'Đánh dấu mất',
-        title: 'Đánh dấu mất báo giá {{number}}',
-        text: 'Báo giá sẽ không còn nằm trong số báo giá đang mở. Chọn lý do để sau này xem vì sao mất khách.',
+        menu: 'Báo mất',
+        title: 'Báo mất {{number}}',
+        cancel: 'Thôi',
+        notePlaceholder: 'Ví dụ: khách mua bên khác giá 850',
         reasons: 'Lý do mất',
         reason: {
           priceHigher: 'Giá cao hơn nơi khác',
@@ -520,9 +542,9 @@ export const selling = {
           other: 'Lý do khác',
         },
         note: 'Ghi chú',
-        confirm: 'Đánh dấu mất',
-        done: 'Đã đánh dấu mất báo giá {{number}}',
-        failed: 'Chưa đánh dấu mất được',
+        confirm: 'Báo mất',
+        done: 'Đã báo mất báo giá {{number}}',
+        failed: 'Chưa báo mất được',
       },
     },
     order: {

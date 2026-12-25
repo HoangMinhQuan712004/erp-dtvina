@@ -73,12 +73,19 @@ import { settingsFigures } from '../sales/figures.js';
 import { salesHome } from '../sales/home.js';
 import { renderQuotationMail } from '../sales/quotation-mail.js';
 import {
-  mailFile,
   markMailRead,
   readQuotationMail,
   attachmentsOf,
+  mailFile,
 } from '../sales/quotation-mails.js';
-import { ownWords } from '../sales/mail-text.js';
+import {
+  mailContent,
+  quotationConversation,
+  REPLY_MAX_BYTES,
+  REPLY_MAX_FILES,
+  replyToCustomer,
+  type ReplyDeps,
+} from '../sales/quotation-conversation.js';
 import { configuredInbox } from '../sales/mail-inbox.js';
 import {
   quotationFile,
@@ -184,6 +191,10 @@ const MailFileParams = MailParams.extend({
   index: z.coerce.number().int().min(0).max(99),
 });
 
+const ConversationQuery = z.object({
+  mail: z.string().min(1).max(64).optional(),
+});
+
 const SendQuotation = z
   .object({
     to: z.array(z.string().trim().min(3).max(320)).min(1).max(20),
@@ -266,6 +277,36 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
         return found
           ? renderQuotationMail(values, await found.translator())
           : { subject: values.number, body: '' };
+      },
+    };
+    const replyDeps: ReplyDeps = {
+      ...sendDeps,
+      // The last three lines of the letter of a quotation, in the company's own wording, sign an answer too.
+      signature: async (senderName) => {
+        const found = mailer();
+        if (!found) return senderName;
+        const company = await database()
+          .query.selectFrom('companies')
+          .select(['companyName'])
+          .executeTakeFirst<{ companyName: string | null }>();
+        const letter = renderQuotationMail(
+          {
+            number: '',
+            company: company?.companyName ?? '',
+            customer: '',
+            date: '',
+            total: '',
+            taxed: false,
+            validTill: '',
+            sender: senderName,
+          },
+          await found.translator(),
+        );
+        return letter.body
+          .split('\n')
+          .filter((line) => line.trim() !== '')
+          .slice(-3)
+          .join('\n');
       },
     };
     const authzOf = (context: Context) =>
@@ -1392,14 +1433,123 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
       },
     );
 
-    /** A letter of a quotation the caller may see; `priced` false leaves its words and files with the server. */
-    const bodyOf = (row: Record<string, unknown>) => {
-      const body = typeof row.body === 'string' ? row.body : null;
-      if (body === null || row.direction !== 'in') return { body, full: null };
-      const own = ownWords(body);
-      return { body: own, full: own === body.trim() ? null : body };
+    /** May the caller write to the customer of this quotation? */
+    const maySend = async (context: Context, quotationId: string) => {
+      try {
+        await assertMayCorrect(deps, callerOf(context), QUOTATION, quotationId);
+        return true;
+      } catch {
+        return false;
+      }
     };
 
+    router.get(
+      '/sales/quotations/:id/conversation',
+      describeRoute({
+        tags,
+        summary: 'The conversation with the customer of a quotation',
+        description:
+          'Every letter, oldest first, with the words of the newest (or of `mail`); what the caller may do next. Needs view on the quotation; for who is not sent prices `priced` is false and no words are sent.',
+        operationId: 'getSalesQuotationConversation',
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
+      }),
+      apiValidator('param', Params),
+      apiValidator('query', ConversationQuery),
+      async (context) => {
+        const { id: quotationId } = context.req.valid('param');
+        const { mail } = context.req.valid('query');
+        const caller = callerOf(context);
+        const data = await translate(async () => {
+          const record = await deps.documents().get(caller, QUOTATION, quotationId);
+          const total = record.grandTotal;
+          return quotationConversation(
+            database(),
+            caller.userId,
+            quotationId,
+            {
+              priced: total !== undefined,
+              total: total === undefined ? null : Number(total),
+              maySend: await maySend(context, quotationId),
+            },
+            mail,
+          );
+        });
+        return context.json({ data });
+      },
+    );
+
+    router.post(
+      '/sales/quotations/:id/reply',
+      describeRoute({
+        tags,
+        summary: 'Answer the customer of a quotation',
+        description:
+          "`multipart/form-data` with `text` and up to 10 `files` (10 MB each, 20 MB together). Leaves from the company mailbox to the address the customer last wrote from, in the same thread, signed like the letter of a quotation. Needs view and submit on the quotation and its price group. Requires an `Idempotency-Key` header: the same words on the same key are sent once. Refusals are `SALES_REPLY_*`, `SALES_MAIL_*`, `SALES_QUOTATION_NO_EMAIL`.",
+        operationId: 'replySalesQuotationCustomer',
+        responses: {
+          '200': dataResponse(z.object({ sent: z.boolean() })),
+          '413': apiErrorResponse(413, 'The body is too large.'),
+          ...errors,
+        },
+      }),
+      apiValidator('param', Params),
+      async (context) => {
+        const { id: quotationId } = context.req.valid('param');
+        const caller = callerOf(context);
+        const key = context.req.header('Idempotency-Key')?.trim();
+        if (!key || key.length > 200)
+          throw new ApiError({
+            status: 'INVALID_ARGUMENT',
+            reason: 'IDEMPOTENCY_KEY_REQUIRED',
+            domain: 'sales',
+            message: 'An Idempotency-Key header is required.',
+          });
+        await translate(async () => {
+          await assertMayCorrect(deps, caller, QUOTATION, quotationId);
+          const record = await deps.documents().get(caller, QUOTATION, quotationId);
+          if (record.grandTotal === undefined) throw forbidden();
+        });
+        // Refused before a byte of an oversized body is read.
+        const length = Number(context.req.header('Content-Length') ?? NaN);
+        if (!(length <= REPLY_MAX_BYTES + 1024 * 1024))
+          throw new ApiError({
+            status: 'INVALID_ARGUMENT',
+            reason: 'SALES_REPLY_FILES_TOO_LARGE',
+            domain: 'sales',
+            message: 'The files are too large.',
+          });
+        const form = await context.req.formData().catch(() => null);
+        const words = form?.get('text');
+        const files = await Promise.all(
+          (form?.getAll('files') ?? [])
+            .filter((part): part is File => typeof part !== 'string')
+            .slice(0, REPLY_MAX_FILES + 1)
+            .map(async (file) => ({
+              name: file.name,
+              contentType: file.type,
+              bytes: new Uint8Array(await file.arrayBuffer()),
+            })),
+        );
+        const data = await translate(() =>
+          replyToCustomer(
+            replyDeps,
+            caller,
+            quotationId,
+            {
+              text: typeof words === 'string' ? words.slice(0, 20_000) : '',
+              files,
+            },
+            key,
+          ),
+        );
+        return context.json({ data });
+      },
+    );
+
+    /** A letter of a quotation the caller may see; `priced` false leaves its words and files with the server. */
     const openedMail = async (context: Context, quotationId: string, mailId: string) => {
       const record = await deps.documents().get(callerOf(context), QUOTATION, quotationId);
       const row = await readQuotationMail(database(), quotationId, mailId);
@@ -1425,21 +1575,7 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
         const data = await translate(async () => {
           const { row, priced } = await openedMail(context, quotationId, mailId);
           if (!priced) return { id: mailId, priced, subject: null, body: null, full: null, fileName: null, attachments: [] };
-          const file = await mailFile(database(), row);
-          return {
-            id: mailId,
-            priced,
-            subject: typeof row.subject === 'string' ? row.subject : null,
-            // An answer shows what the customer wrote this time; `full` is the whole letter when that cut something.
-            ...bodyOf(row),
-            fileName: file?.name ?? null,
-            attachments: attachmentsOf(row).map(({ name, size, key }, index) => ({
-              index,
-              name,
-              size,
-              kept: key !== null,
-            })),
-          };
+          return { priced, ...(await mailContent(database(), row)) };
         });
         return context.json({ data });
       },

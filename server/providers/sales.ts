@@ -21,6 +21,7 @@ import { expireQuotations } from '../sales/commands.js';
 import {
   listQuotationMails,
   sweepQuotationMails,
+  readQuotationMail,
 } from '../sales/quotation-mails.js';
 import { salesDeps } from '../sales/deps.js';
 import {
@@ -77,6 +78,7 @@ import {
   deliverReplyNotices,
   type CustomerReplyNotice,
 } from '../sales/reply-notify.js';
+import { ownWords } from '../sales/mail-text.js';
 import { appText } from './audit.js';
 
 /**
@@ -209,6 +211,31 @@ export default class SalesProvider extends ServiceProvider<Application> {
                     ? container.resolve(webPushServiceToken)
                     : undefined,
                 basePath: app?.publicBasePath ?? '',
+                words: async (userId, quotationId, mailId) => {
+                  if (!container.has(authorizationToken)) return null;
+                  const record = await container
+                    .resolve(documentServiceToken)
+                    .get(
+                      {
+                        authz: container
+                          .resolve(authorizationToken)
+                          .for({ principal: { type: 'user', id: userId } }),
+                        userId,
+                      },
+                      QUOTATION,
+                      quotationId,
+                    );
+                  if (record.grandTotal === undefined) return null;
+                  const row = await readQuotationMail(
+                    container.resolve(databaseManagerToken).connection(),
+                    quotationId,
+                    mailId,
+                  );
+                  return ownWords(typeof row.body === 'string' ? row.body : '')
+                    .replace(/\s+/gu, ' ')
+                    .trim()
+                    .slice(0, 200);
+                },
               },
               notices as unknown as readonly CustomerReplyNotice[],
             ),

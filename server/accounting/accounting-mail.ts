@@ -219,6 +219,9 @@ export class AccountingMailer {
       readonly text: string;
       /** The address an answer goes to (the person who sends), when it is not the mailbox's own. */
       readonly replyTo?: string;
+      /** The thread an answer belongs to: `<id>` of the letter answered, and `<id> <id>` of those before it. */
+      readonly inReplyTo?: string;
+      readonly references?: string;
       readonly attachments: readonly AccountingMailAttachment[];
     },
   ): Promise<boolean> {
@@ -232,7 +235,11 @@ export class AccountingMailer {
             subject: input.subject,
             text: input.text,
             ...(input.replyTo ? { replyTo: input.replyTo } : {}),
-            attachments: input.attachments,
+            ...(input.inReplyTo ? { inReplyTo: input.inReplyTo } : {}),
+            ...(input.references ? { references: input.references } : {}),
+            ...(input.attachments.length
+              ? { attachments: input.attachments }
+              : {}),
           },
         },
       });

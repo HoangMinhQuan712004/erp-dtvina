@@ -1,5 +1,5 @@
 diff --git a/dist/resend.js b/dist/resend.js
-index 6acfb48..508a179 100644
+index 6acfb487c45cfc9f31c933fcda5c874e356f55ad..b9c739f9c5ee6cea6d9dce57aede25df70431fe8 100644
 --- a/dist/resend.js
 +++ b/dist/resend.js
 @@ -2,6 +2,7 @@ import { mailErrorCode as providerErrorCode } from './error.js';
@@ -27,10 +27,14 @@ index 6acfb48..508a179 100644
              const execution = executions.submit(async (deadline) => {
                  const requestOptions = {
                      idempotencyKey: options.idempotencyKey,
-@@ -52,6 +63,12 @@ export function createResendTransport(config) {
+@@ -52,6 +63,16 @@ export function createResendTransport(config) {
                          text: message.text ?? '',
                          html: message.html,
                          replyTo: message.replyTo ?? config.replyTo,
++                        // ERP patch: the thread of an answer.
++                        ...(message.inReplyTo
++                            ? { headers: { 'In-Reply-To': message.inReplyTo, References: message.references ?? message.inReplyTo } }
++                            : {}),
 +                        // ERP patch: the Resend API takes the files as base64; the SDK encodes the bytes.
 +                        attachments: message.attachments?.map((file) => ({
 +                            filename: file.filename,
@@ -41,7 +45,7 @@ index 6acfb48..508a179 100644
                      if (!result.error)
                          return { status: 'accepted', providerMessageId: result.data.id };
 diff --git a/dist/smtp.js b/dist/smtp.js
-index 242fc67..88cb16b 100644
+index 242fc678e555d5dc7bebcab17bda96707b5e6f5b..37e26951b9bc71d37da237552cbc6f7f4d507885 100644
 --- a/dist/smtp.js
 +++ b/dist/smtp.js
 @@ -4,12 +4,23 @@ import { connect as connectTls } from 'node:tls';
@@ -68,10 +72,13 @@ index 242fc67..88cb16b 100644
              const execution = executions.submit(async (deadline) => {
                  const signal = options.signal
                      ? AbortSignal.any([deadline, options.signal])
-@@ -70,6 +81,12 @@ export function createSmtpTransport(config) {
+@@ -70,6 +81,15 @@ export function createSmtpTransport(config) {
                          text: message.text,
                          html: message.html,
                          replyTo: message.replyTo ?? config.replyTo,
++                        // ERP patch: the thread of an answer.
++                        inReplyTo: message.inReplyTo,
++                        references: message.references,
 +                        // ERP patch: nodemailer takes the files as they are.
 +                        attachments: message.attachments?.map((file) => ({
 +                            filename: file.filename,
@@ -81,7 +88,7 @@ index 242fc67..88cb16b 100644
                      });
                      return { status: 'accepted', providerMessageId: info.messageId };
                  }
-@@ -130,6 +147,13 @@ export function createSmtpTransport(config) {
+@@ -130,6 +150,13 @@ export function createSmtpTransport(config) {
          },
      };
  }
@@ -96,7 +103,7 @@ index 242fc67..88cb16b 100644
      const responseCode = smtpResponseCode(error);
      if (responseCode !== undefined) {
 diff --git a/dist/types.d.ts b/dist/types.d.ts
-index bc37267..e13b286 100644
+index bc37267a1bc331de064a6d7fe23e617b65373620..e9f8f1b5687c8e05138d6f6f3274f472bf563f81 100644
 --- a/dist/types.d.ts
 +++ b/dist/types.d.ts
 @@ -1,3 +1,11 @@
@@ -111,17 +118,20 @@ index bc37267..e13b286 100644
  export interface EmailMessage {
      readonly subject: string;
      readonly to: string | readonly [string, ...string[]];
-@@ -5,6 +13,8 @@ export interface EmailMessage {
+@@ -5,6 +13,11 @@ export interface EmailMessage {
      readonly html?: string;
      readonly from?: string;
      readonly replyTo?: string;
++    /** ERP patch: the thread of an answer. */
++    readonly inReplyTo?: string;
++    readonly references?: string;
 +    /** ERP patch. */
 +    readonly attachments?: readonly EmailAttachment[];
  }
  export interface SmtpProviderConfig {
      readonly provider: 'smtp';
 diff --git a/dist/types.js b/dist/types.js
-index 718fd38..c22122e 100644
+index 718fd38ae40c67ea23b242517cf9919f602c5a3e..c22122ea0f4007798871f1d9c33c8d7b89baefcd 100644
 --- a/dist/types.js
 +++ b/dist/types.js
 @@ -1,2 +1,3 @@
@@ -129,4 +139,3 @@ index 718fd38..c22122e 100644
 +// ERP patch: attachments. 18 MiB of files grow to 24 MiB in base64, under the 25 MB of Gmail; Resend allows 40 MB.
 +export const MAIL_ATTACHMENTS_MAX_BYTES = 18 * 1024 * 1024;
  //# sourceMappingURL=types.js.map
-\ No newline at end of file

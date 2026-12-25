@@ -220,7 +220,7 @@ function ListRow({
     'grid min-w-0 flex-1 cursor-pointer gap-1 text-left outline-none',
     overlay,
   );
-  const main = row.href ? (
+  const main = row.href && row.kind !== 'reply' ? (
     <Link
       to={row.href}
       data-slot='row-link'
@@ -329,7 +329,7 @@ function ListRow({
       {main}
       <div className='flex shrink-0 flex-col items-end gap-1.5 self-center md:min-w-[9.5rem] md:self-center'>
         {timeNode}
-        {row.href ? (
+        {row.href && row.kind !== 'reply' ? (
           // A phone's way to read the message of a row whose tap opens its page (owner 2026-12-04): one button of a
           // touch size at the end of the row; the same peek the desktop arrow does.
           <Button
@@ -406,6 +406,8 @@ function RowAction({
   ) : null;
   // A notice with a page of its own: "Mở" leads there (the row does too); the arrow shows the message in the drawer
   // for the one that is long, without leaving the list.
+  // A customer's answer is read and answered here: the row opens it, with nothing else to press.
+  if (row.kind === 'reply') return null;
   if (row.href)
     return (
       <>

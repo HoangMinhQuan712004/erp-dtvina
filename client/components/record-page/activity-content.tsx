@@ -395,10 +395,11 @@ function Sentence({
   // A row of a letter opens it: an answer by its id, what we sent by the moment (the page reads `?mail=`).
   const mailId = activity.changes?.details?.mailId;
   const letterLink =
-    action === 'record.emailSent'
-      ? `at:${activity.occurredAt}`
-      : action === 'record.emailReceived' && typeof mailId === 'string'
-        ? mailId
+    (action === 'record.emailSent' || action === 'record.emailReceived') &&
+    typeof mailId === 'string'
+      ? mailId
+      : action === 'record.emailSent'
+        ? `at:${activity.occurredAt}`
         : null;
   // The other actions (printing, sending, giving away, holding a payment, work) keep their own sentences.
   const said = activityLines(

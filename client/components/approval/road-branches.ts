@@ -12,6 +12,8 @@ export interface Branch {
   readonly label?: string;
   readonly active: boolean;
   readonly next: string;
+  /** "Đi hết nhánh thì": go on, approve now, or refuse sending. */
+  readonly end?: 'continue' | 'approve' | 'refuse';
   /** A rules branch: every condition must hold; the last one ("Còn lại") has none. */
   readonly when?: readonly BranchCondition[];
 }
@@ -109,9 +111,25 @@ export function useBranchNames(
         : typeof value === 'boolean'
           ? t(value ? 'approval.task.yes' : 'approval.task.no')
           : (graph?.names?.[value] ?? value);
-    return amount >= 1e6 && amount % 1e5 === 0
+    return inMillions(amount)
       ? t('docRoad.million', { n: number.format(amount / 1e6) })
       : number.format(amount);
+  };
+  const inMillions = (amount: number): boolean =>
+    amount >= 1e6 && amount % 1e5 === 0;
+  /** Two figures in millions name the unit once: "Từ 100 đến dưới 500 triệu". */
+  const lowBound = (
+    name: string | undefined,
+    low: number | string,
+    high: number | string,
+  ): string => {
+    const field = fieldNamed(name);
+    return field &&
+      isMoneyField(field) &&
+      inMillions(Number(low)) &&
+      inMillions(Number(high))
+      ? number.format(Number(low) / 1e6)
+      : bound(name, low);
   };
   /** "Từ 50 triệu", "Phòng Kinh doanh", "Số lượng trên 10": one condition in words; empty when it cannot be said. */
   const conditionWords = (item: BranchCondition): string => {
@@ -121,12 +139,15 @@ export function useBranchNames(
       : [item.value as string | number | boolean];
     const said = list.map((value) => bound(item.field, value));
     // An id nobody gave a name says nothing to a reader.
-    if (said.some((word) => /^[0-9]{12,}$|^[0-9a-f]{8}-[0-9a-f]{4}-/u.test(word)))
+    if (
+      said.some((word) => /^[0-9]{12,}$|^[0-9a-f]{8}-[0-9a-f]{4}-/u.test(word))
+    )
       return '';
     const value = said.join(', ');
     const field = fieldNamed(item.field);
     const money = Boolean(field && isMoneyField(field));
-    const unit = item.field === 'unitId' || Boolean(graph?.names?.[String(list[0])]);
+    const unit =
+      item.field === 'unitId' || Boolean(graph?.names?.[String(list[0])]);
     const op = item.op === 'in' || item.op === 'within' ? 'eq' : item.op;
     if (!['eq', 'ne', 'gt', 'gte', 'lt', 'lte'].includes(op)) return '';
     const words = t(`luongDuyet.cond.${op}`, { value });
@@ -165,7 +186,7 @@ export function useBranchNames(
           : index >= bounds.length
             ? t('docRoad.from', { value: bound(field, bounds[index - 1]) })
             : t('luongDuyet.range.between', {
-                low: bound(field, bounds[index - 1]),
+                low: lowBound(field, bounds[index - 1], bounds[index]),
                 high: bound(field, bounds[index]),
               });
     } else if (node.rule?.kind === 'rules') {

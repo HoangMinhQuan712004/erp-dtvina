@@ -283,3 +283,10 @@ Doors (`useFlowAiDoor` in `flow/ai.tsx`): "Hỏi AI", "Tả bằng lời…", th
 - Entry form: `send-strip.tsx` + `send-preview.ts`, or `pages/work/work-form-bar.tsx` when opened from a work item, put under the lines through `AboveBarContext` (`short-form/above-bar.ts`).
 - The note of a resending is the submit step's `reason` (`resend-note.ts`); the run keeps it as its message and `rounds[].changes` holds what was changed.
 - A sent-back order is edited like a draft (`live` in the sales and purchase order fields).
+
+## The strip under an entry form (#206, 2026-12-25)
+
+- Whoever approves and whoever receives the work must be told apart at a glance: two differently drawn lines ("Cần duyệt" with faces, then "Duyệt xong, **Thủ kho** giao hàng"), never one chain of names with arrows.
+- Only departments that really get work are named: the form sends the goods on its lines (`items`, `goodsOf` in `send-preview.ts`) and each work step answers for them (`applies` in `assignment/steps.ts`, the rule of its `measure` without quantities). No goods chosen: nobody is named. A new work step whose work depends on the kind of goods declares `applies`.
+- Nobody approves: "Không cần duyệt" with the condition met, then the receivers, and NO button that opens a box.
+- "Xem mức duyệt" opens the steps as numbered cards and, for a flow that splits on a condition, every road (`send-levels.ts`) with this paper's marked. The trailing "duyệt" of an automatic step name is dropped there. The flow diagram (`road-diagram.tsx`) stays with the sent document only.

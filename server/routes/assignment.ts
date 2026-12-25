@@ -178,6 +178,7 @@ const PreviewInput = z
     type: typeKey,
     id: id.optional(),
     values: z.record(z.string(), z.unknown()).optional(),
+    items: z.array(z.string().max(64)).max(1000).optional(),
   })
   .strict();
 const StepInput = z
@@ -402,7 +403,7 @@ export const assignmentRoutes: AppApiRouteContribution<Application> =
         tags: ['Work'],
         summary: 'The road of a document before it is sent',
         description:
-          '`type`, the header `values` being typed and, for a saved document, `id`. Needs create on the type, or submit/update on the record. `approval` is what Gửi duyệt would do (the same computation): steps with their people and stand-ins, the flow diagram and the branch taken; `blocked`/`problems` what would refuse it; `downstream` the departments that get work afterwards; `fields` the header fields to ask again on. Figures of a hidden information group are left out. Reads only.',
+          '`type`, the header `values` being typed, the goods on its lines (`items`, so only the steps they give work to are named) and, for a saved document, `id`. Needs create on the type, or submit/update on the record. `approval` is what Gửi duyệt would do (the same computation): steps with their people and stand-ins, the flow diagram and the branch taken; `blocked`/`problems` what would refuse it; `downstream` the departments that get work afterwards; `fields` the header fields to ask again on. Figures of a hidden information group are left out. Reads only.',
         operationId: 'previewDocumentRoute',
         responses: { '200': dataResponse(Anything), ...errors },
       }),
@@ -416,6 +417,7 @@ export const assignmentRoutes: AppApiRouteContribution<Application> =
               type: input.type,
               ...(input.id ? { id: input.id } : {}),
               ...(input.values ? { values: input.values } : {}),
+              ...(input.items ? { items: input.items } : {}),
             }),
           ),
         });

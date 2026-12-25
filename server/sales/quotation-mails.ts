@@ -130,18 +130,21 @@ export const attachmentsOf = (row: Row): MailAttachment[] => {
   }
 };
 
-/** The file of a letter: its own, or for an answer that of the letter it answers (the newest one sent before it). */
+/**
+ * The file of a letter: its own, or for an answer (ours or theirs) that of the letter with the file before it.
+ */
 export async function mailFile(
   connection: DatabaseConnection,
   row: Row,
 ): Promise<{ key: string; name: string } | null> {
   let source: Row | undefined = row;
-  if (row.direction === 'in' && !text(row.fileKey)) {
+  if (!text(row.fileKey)) {
     const before = await connection.query
       .selectFrom('quotationMails')
       .select(['fileKey', 'fileName'])
       .where('quotationId', '=', String(row.quotationId))
       .where('direction', '=', 'out')
+      .where('fileKey', 'is not', null)
       .where('createdAt', '<=', iso(row.createdAt))
       .orderBy('quotationMails.createdAt', 'desc')
       .limit(1)
@@ -202,8 +205,11 @@ export interface OutgoingMail {
   readonly replyTo: string | null;
   readonly subject: string;
   readonly body: string;
-  readonly fileKey: string;
-  readonly fileName: string;
+  /** The quotation's file; null for an answer in words. */
+  readonly fileKey: string | null;
+  readonly fileName: string | null;
+  /** `MailAttachment[]` as stored. */
+  readonly attachments?: string | null;
 }
 
 /** Writes the letter about to be queued; a repeat of the same request finds it written. Returns its id when new. */
@@ -365,21 +371,29 @@ export async function sweepQuotationMails(
   }
 }
 
-/** The first person who reads an answer marks it; the quotation stops showing it in bold. */
+/**
+ * The first person who reads an answer marks it, and those before it, which the same screen shows; the quotation stops
+ * showing it in bold.
+ */
 export async function markMailRead(
   connection: DatabaseConnection,
   quotationId: string,
   mailId: string,
 ): Promise<boolean> {
   const row = await readQuotationMail(connection, quotationId, mailId);
-  if (row.direction !== 'in' || row.readAt) return false;
+  if (row.direction !== 'in') return false;
+  let changed = false;
   await connection.transaction(async (tx) => {
-    await tx.query
+    const marked = await tx.query
       .updateTable('quotationMails')
       .set({ readAt: new Date().toISOString() })
-      .where('id', '=', mailId)
+      .where('quotationId', '=', quotationId)
+      .where('direction', '=', 'in')
+      .where('readAt', 'is', null)
+      .where('createdAt', '<=', iso(row.createdAt))
       .execute();
-    await summarizeQuotationMails(tx, quotationId);
+    changed = !!marked.updatedCount;
+    if (changed) await summarizeQuotationMails(tx, quotationId);
   });
-  return true;
+  return changed;
 }

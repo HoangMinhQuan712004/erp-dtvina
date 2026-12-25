@@ -7,12 +7,17 @@ import type { RouteGraph, TakenRoute } from './road-branches.js';
 interface Member {
   readonly id: string;
   readonly name: string | null;
-  readonly delegate: { readonly name: string | null } | null;
+  readonly delegate: {
+    readonly id?: string;
+    readonly name: string | null;
+  } | null;
 }
 
 export interface SendPreview {
   /** The type asked about (added here; the answer does not repeat it). */
   readonly type: string;
+  /** What the kind of paper is called: a translation key or the words themselves. */
+  readonly typeTitle?: string;
   readonly submitter: { readonly id: string; readonly name: string | null };
   readonly approval: {
     readonly steps: readonly {
@@ -21,9 +26,14 @@ export interface SendPreview {
       readonly title: string;
       readonly status: string;
       readonly error: { readonly message: string } | null;
+      readonly after?: readonly number[];
       readonly dueAfterHours?: number | null;
-      readonly returnTo?: string | null;
-      readonly groups: readonly { readonly members: readonly Member[] }[];
+      readonly returnTo?: string | number | null;
+      readonly groups: readonly {
+        readonly mode?: string;
+        readonly quorum?: number | null;
+        readonly members: readonly Member[];
+      }[];
     }[];
     readonly graph?: RouteGraph | null;
     readonly route?: TakenRoute | null;
@@ -35,6 +45,7 @@ export interface SendPreview {
     readonly node: string | null;
   }[];
   readonly downstream: readonly {
+    readonly stepId: string;
     readonly title: string;
     readonly unit: { readonly id: string; readonly title: string } | null;
   }[];
@@ -65,6 +76,8 @@ export function useSendEstimate(
 export function useSendPreview(
   type: string,
   values: Readonly<Record<string, unknown>> | undefined,
+  /** The goods on the lines (`goodsOf`): asked again when the list changes, not when a quantity does. */
+  items?: string,
 ): SendPreview | undefined {
   const api = useApiClient();
   const [found, setFound] = useState<SendPreview>();
@@ -77,7 +90,13 @@ export function useSendPreview(
         .request<{ data: SendPreview }>({
           path: 'work/route/preview',
           method: 'POST',
-          json: { type, values: JSON.parse(asked) as unknown },
+          json: {
+            type,
+            values: JSON.parse(asked) as unknown,
+            ...(items === undefined
+              ? {}
+              : { items: JSON.parse(items) as unknown }),
+          },
           signal: request.signal,
         })
         .then((answer) => setFound({ ...answer.data, type }))
@@ -88,8 +107,33 @@ export function useSendPreview(
       window.clearTimeout(timer);
       request.abort();
     };
-  }, [api, type, asked]);
+  }, [api, type, asked, items]);
   return found;
+}
+
+/**
+ * The goods a paper being typed is about, as one comparable word: its lines' and, for a work order, its own. Undefined
+ * for a paper that names none anywhere.
+ */
+export function goodsOf(draft: {
+  readonly values: Readonly<Record<string, unknown>>;
+  readonly lines: Readonly<
+    Record<
+      string,
+      readonly { readonly values: Readonly<Record<string, unknown>> }[]
+    >
+  >;
+}): string | undefined {
+  const tables = Object.values(draft.lines);
+  if (!tables.length) return undefined;
+  const rows = tables.flat();
+  const found = [draft.values, ...rows.map((row) => row.values)].flatMap(
+    (values) => {
+      const id = values.itemCode ?? values.itemId;
+      return typeof id === 'string' && id ? [id] : [];
+    },
+  );
+  return JSON.stringify([...new Set(found)].sort());
 }
 
 /**
