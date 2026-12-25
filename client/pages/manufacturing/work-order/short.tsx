@@ -231,7 +231,7 @@ export function WorkOrderShortForm({
           invalid={Boolean(problems[name])}
           clearable={name === 'expectedEndDate'}
           bare
-          clamp={1}
+          clamp={name.endsWith('WarehouseId') ? 2 : 1}
           className='w-full min-w-0'
         />
       </ShortFact>
@@ -271,7 +271,7 @@ export function WorkOrderShortForm({
             key: 'after',
             header: text('after'),
             role: 'text' as const,
-            width: '14.5rem',
+            width: '12.5rem',
           },
           {
             key: 'warehouse',
@@ -280,7 +280,7 @@ export function WorkOrderShortForm({
             width: SHORT_WIDTH.own,
           },
         ]),
-    ...(mayBuy
+    ...(mayBuy && buyable.size > 0
       ? [{ key: 'buy', header: '', role: 'text' as const, width: '8.5rem' }]
       : []),
   ];

@@ -167,6 +167,16 @@
 .mfg-short [data-mfg-after] b {
   color: var(--status-success);
 }
+/* The figure that opens the breakdown is a word of the line, not a box that fills the cell. */
+.mfg-short.mfg-wo
+  [data-short-table]
+  [data-doc-cell]
+  [data-mfg-after]
+  button[aria-haspopup] {
+  width: auto;
+  height: auto !important;
+  padding-inline: 0;
+}
 .mfg-short [data-mfg-after] > i {
   display: block;
   height: 8px;
@@ -668,6 +678,7 @@
 
 /* A draft order read in its drawer: the stock column keeps a margin, and the arrow stands clear of the thing made. */
 .mfg-short.mfg-wo [data-short-table] [role='cell'] > [data-mfg-after] {
+  align-content: center;
   padding-inline: 10px;
 }
 .mfg-short [data-mfg-made] button[role='combobox'] {

@@ -153,6 +153,16 @@ export function FlowCanvas({
 
   const frame = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(1);
+  const [room, setRoom] = useState(0);
+  useLayoutEffect(() => {
+    const box = frame.current;
+    if (!box) return;
+    const seen = new ResizeObserver(() => setRoom(box.clientWidth));
+    seen.observe(box);
+    return () => seen.disconnect();
+  }, []);
+  // The zoom buttons take a row of their own once the boxes reach their corner.
+  const crowded = columns > 1 && room > 0 && width * zoom > room - 130;
   const [linking, setLinking] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   useEffect(() => {
@@ -289,7 +299,10 @@ export function FlowCanvas({
   return (
     <div
       data-slot='flow-canvas'
-      className='relative min-w-0 rounded-xl border bg-muted/40'
+      className={cn(
+        'relative min-w-0 rounded-xl border bg-muted/40',
+        crowded && 'pb-12 pointer-coarse:pb-15',
+      )}
     >
       <div
         ref={frame}

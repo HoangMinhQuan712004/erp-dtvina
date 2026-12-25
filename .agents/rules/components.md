@@ -2065,6 +2065,8 @@ việc, giữa chừng nút không được sáng lại. Ô thuế ở dải t�
 
 ## Sửa lỗi 25/12/2026
 
+- A figure that opens a popover inside a line cell is a word, not a box (#207): give it `height: auto`, else the cell's box
+  rule stretches it and pushes the bar under it onto the row's border. A column of buttons no row has is not drawn.
 - Quyết định duyệt, trả lại báo một chỗ (`#components/approval/decided`): duyệt cấp 1 không đổi trạng thái phiếu, không báo thì dải bước đứng yên.
 - Nhật ký và dải "sửa và gửi lại" bỏ trường khai `derived` (`server/documents/shown-changes.ts`); `'shortEntry'` là trường gõ tay được ở form đầy đủ.
 - Báo cáo trên điện thoại: ô đầu, "Lọc", nút sắp xếp một hàng (`PhoneReportFilters`, `SortSlotContext`).
