@@ -29,11 +29,21 @@ const moved = (name: string, path: string, to: string): AppClientRouteDefinition
   componentLoader: () => import('./moved.js').then((page) => ({ default: page.movedTo(to) })),
 });
 
+/** The module's "reports" address: the page sends on to the first tab the person may see (`page.tsx`). */
+const home = (name: string): AppClientRouteDefinition => ({
+  name,
+  path: 'reports',
+  auth: 'required',
+  authz: 'skip',
+  componentLoader: () => import('./page.js'),
+});
+
 const sales = setting('sales.reports');
 const buying = setting('purchasing.reports');
 const stock = setting('stock.ledger', 'read');
 
 export const SALES_TABS: readonly AppClientRouteDefinition[] = [
+  home('reportSalesHome'),
   tab('reportSalesProfit', 'profit', 'sales-profit', sales),
   tab('reportSalesOrders', 'orders', 'sales-orders', documentView('salesOrder')),
   tab('reportSalesDebt', 'debt', 'sales-debt', sales),
@@ -56,6 +66,7 @@ export const PURCHASING_TABS: readonly AppClientRouteDefinition[] = [
 ];
 
 export const STOCK_TABS: readonly AppClientRouteDefinition[] = [
+  home('reportStockHome'),
   tab('reportStockSummary', 'summary', 'stock-summary', stock),
   tab('reportStockLedger', 'ledger', 'stock-ledger', stock),
   tab('reportStockLots', 'lots', 'stock-lots', stock),
@@ -67,6 +78,7 @@ export const STOCK_TABS: readonly AppClientRouteDefinition[] = [
 ];
 
 export const MANUFACTURING_TABS: readonly AppClientRouteDefinition[] = [
+  home('reportMfgHome'),
   tab('reportMfgOpen', 'open', 'mfg-open', documentView('workOrder')),
   tab('reportMfgOutput', 'output', 'mfg-output', documentView('jobCard')),
   tab('reportMfgMaterial', 'material', 'mfg-material', documentView('workOrder')),
@@ -74,6 +86,7 @@ export const MANUFACTURING_TABS: readonly AppClientRouteDefinition[] = [
 ];
 
 export const ASSET_TABS: readonly AppClientRouteDefinition[] = [
+  home('reportAssetsHome'),
   tab('reportAssetsPlace', 'equipment', 'assets-place', setting('assets.reports')),
   moved('movedAssetsByLocation', 'reports/assets-by-location', '/fixed-assets/reports/equipment'),
 ];

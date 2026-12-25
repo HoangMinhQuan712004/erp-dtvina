@@ -15,11 +15,38 @@ import { lineTaxName, shortTaxName } from './tax-names.js';
 
 type Detail = { readonly itemRow: unknown; readonly rate: unknown };
 
-/** The tax each line carries itself, by line key; blank lines do not count. */
+// A line counts once it names an item: the empty line waiting at the end may already hold defaults (#214).
+const counts = (row: LineDraft) =>
+  !isBlankLine(row) && Boolean(row.values.itemCode || row.values.itemName);
+
+/** The tax each line carries itself, by line key. */
 const levels = (items: readonly LineDraft[]) =>
   items
-    .filter((row) => !isBlankLine(row))
+    .filter(counts)
     .map((row) => [row.key, row.values.itemTaxTemplate ?? ''] as const);
+
+/** Where the card's title stands above the box, the note starts after the title's words, on their line. */
+function afterTitle(note: HTMLElement | null): void {
+  const box = note?.parentElement;
+  const title = box
+    ?.closest('[data-short-total]')
+    ?.querySelector(':scope > [data-short-total-label]');
+  if (!note || !box || !title) return;
+  const words = document.createRange();
+  words.selectNodeContents(title);
+  // A test document has no layout.
+  const text = words.getBoundingClientRect?.();
+  const frame = box.getBoundingClientRect();
+  if (!text?.width || !frame.width || text.bottom > frame.top + 2) return;
+  // Screen pixels back to the style's own: the app may be drawn scaled.
+  const scale = box.offsetWidth / frame.width;
+  note.style.left = `${Math.max(0, (text.right - frame.left) * scale + 10)}px`;
+  // Its words stand level with the title's, however far the title is from the box.
+  note.style.transform = '';
+  words.selectNodeContents(note.firstChild ?? note);
+  const own = words.getBoundingClientRect();
+  note.style.transform = `translateY(${((text.top + text.bottom - own.top - own.bottom) / 2) * scale}px)`;
+}
 
 /** The one level every line carries, or '' when they differ or none has its own. */
 function commonOf(found: readonly (readonly [string, string])[]): string {
@@ -84,7 +111,7 @@ export function QuickTax({
       });
   const write = (level: (key: string) => string): LineDraft[] =>
     items.map((row) =>
-      isBlankLine(row)
+      !counts(row)
         ? row
         : {
             ...row,
@@ -177,9 +204,12 @@ export function QuickTax({
       {shown ? (
         <span
           data-slot='tax-changed'
+          // A new callback each render, so it measures again once the phone's choosing sheet is gone.
+          ref={(node) => afterTitle(node)}
           role='status'
-          // Out of the flow, so the box and the tax figure stay where they are (the totals leave room below on a phone).
-          className='flex items-center gap-2 text-13 leading-4 font-normal whitespace-nowrap text-muted-foreground absolute top-full left-0'
+          // Above the box, out of the flow: the box and the figure stay where they are, and a strip 56px high would cut
+          // off anything hung below the box (#213).
+          className='absolute bottom-full left-0 flex items-center gap-2 pb-0.5 text-13 leading-4 font-normal whitespace-nowrap text-muted-foreground'
         >
           {t('shortForms.frame.taxChanged', {
             count: shown.count,
@@ -189,7 +219,7 @@ export function QuickTax({
             type='button'
             variant='link'
             size='sm'
-            className='h-auto p-0 text-13 text-primary pointer-coarse:min-h-11'
+            className='h-auto p-0 text-13 leading-4 text-primary pointer-coarse:-mt-7 pointer-coarse:min-h-11 pointer-coarse:pt-7'
             onClick={() => {
               onItems(write((key) => shown.before.get(key) ?? ''));
               setChanged(undefined);

@@ -873,6 +873,7 @@ export const messages = {
     priceUp: '上涨 {{amount}}',
     priceDown: '下降 {{amount}}',
     docDiscount: '整单折扣',
+    docDiscountAfterTax: '税后折扣',
     taxByLine: '按行计税',
     taxWhole: '整单 {{rate}}',
     taxChanged: '已将 {{count}} 行改为 {{name}}',

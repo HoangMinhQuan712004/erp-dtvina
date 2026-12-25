@@ -17,6 +17,7 @@ import { APP_NAMESPACE } from '../providers/audit.js';
 import type { ReorderFailure } from './reorder.js';
 import { MATERIAL_REQUEST_COLLECTION } from './request-types.js';
 import type { Row } from './shared.js';
+import { refusalWords } from '../documents/refusal-words.js';
 
 /**
  * What the nightly reorder tells people (dot-3, mục 2.4): one message a person listing the requests just made, and one
@@ -132,7 +133,10 @@ export class ReorderNotices {
     const users = await this.deps.recipients('failed');
     if (!users.length) return;
     const list = listOf(
-      failures.map((one) => `${one.warehouseName}: ${one.message}`),
+      failures.map(
+        (one) =>
+          `${one.warehouseName}: ${refusalWords(one, this.deps.notifier().locale)}`,
+      ),
     );
     const run = `${failures[0].day}:${failures.map((one) => `${one.purpose}.${one.warehouse}`).join(',')}`;
     await this.deps.connection().transaction((tx) =>

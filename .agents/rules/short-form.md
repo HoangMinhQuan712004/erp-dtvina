@@ -152,6 +152,8 @@ By the width of the pane, not of the screen (container queries in `short-form.cs
   then the three that are not a rate; picking one writes every line with an item, clearing empties them and drops the
   document's template. Its words come from the lines ("8% cả đơn", "Theo từng dòng", "Chưa chọn thuế"), never from
   `taxesAndCharges`. The full form keeps the template picker.
-- Opening a document writes nothing. "Đã đổi N dòng… Hoàn tác" hangs under the box, out of the flow: the box and the tax
+- Opening a document writes nothing. "Đã đổi N dòng… Hoàn tác" stands above the box, after the card's title when that is above the box too (a 56px strip cuts off anything under the box), out of the flow, and N counts only lines naming an item: the box and the tax
   figure never move.
 - A line nothing taxes says "Chọn thuế"; one taxed by the document's template shows that rate.
+- A short document's drawer cannot be narrowed below its two columns (1182px) on a screen that gives them: a kept
+  narrower width is raised to it (`drawer-resize.tsx`).

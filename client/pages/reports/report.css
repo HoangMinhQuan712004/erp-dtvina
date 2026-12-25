@@ -20,6 +20,11 @@
   --report-accent: var(--tone-violet);
   --report-accent-fg: var(--tone-violet-foreground);
 }
+/* The declared width only stops a long text from widening its column while the table measures itself; once the widths
+   are set, the text fills its cell before it is cut (#209). */
+.report-table table.table-fixed .report-cut {
+  max-width: 100% !important;
+}
 .report-table:focus {
   outline: none;
 }
@@ -101,7 +106,7 @@
   background: var(--muted) !important;
 }
 /* The toolbar sits on the page's own ground, and the table scrolls inside itself, so it need not stick. */
-.report-table [data-slot='data-table'] [data-slot='data-table-toolbar'][data-sticky] {
+.report-table [data-slot='data-table-toolbar'][data-sticky] {
   position: static;
   background: transparent;
 }

@@ -47,7 +47,7 @@ export function CellValue({ column, line, t, fmt, linkTo, max }: CellProps): Rea
   if (column.kind === 'name') {
     const image = target?.type === 'item' && 'image' in line.first;
     return (
-      <span className='flex min-w-0 items-center gap-2' style={{ maxWidth: width }}>
+      <span className='report-cut flex min-w-0 items-center gap-2' style={{ maxWidth: width }}>
         {image ? <ItemThumb itemId={target.id} fileId={line.first.image as string | null} size={24} /> : null}
         {to ? (
           <Link to={to} className='min-w-0 truncate font-medium hover:text-primary hover:underline' title={text}>
@@ -79,7 +79,7 @@ export function CellValue({ column, line, t, fmt, linkTo, max }: CellProps): Rea
   // A long name is cut at the column's width, whole on hover, so the figures stay on screen.
   if (column.kind === 'text')
     return (
-      <span className={cn('block truncate', tone && TONE_TEXT[tone])} style={{ maxWidth: column.fill ? '100%' : (column.width ?? 180) }} title={text}>
+      <span className={cn('report-cut block truncate', tone && TONE_TEXT[tone])} style={{ maxWidth: column.fill ? '100%' : (column.width ?? 180) }} title={text}>
         {body}
       </span>
     );

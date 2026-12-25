@@ -93,8 +93,15 @@ export async function auditRefs(
   }
   for (const role of roles)
     if (wanted.has(role.key)) refs.roles[role.key] = role.title ?? role.key;
+  // A type named by its process ("doc.assetMovement.v1") is that type too.
+  const processes = new Set(
+    [...wanted].map(
+      (value) => /^doc\.([A-Za-z]+)(?:\.v\d+)?$/u.exec(value)?.[1],
+    ),
+  );
   for (const type of sources.types?.() ?? [])
-    if (wanted.has(type.key)) refs.types[type.key] = type.title;
+    if (wanted.has(type.key) || processes.has(type.key))
+      refs.types[type.key] = type.title;
   const ids = new Set([...wanted].filter((value) => RECORD_ID.test(value)));
   if (ids.size)
     for (const [id, number] of (await sources.records?.(ids)) ?? [])

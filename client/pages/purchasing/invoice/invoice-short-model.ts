@@ -23,6 +23,10 @@ export function usesShortInvoice(
 export const taxRowsOf = (rows: readonly LineDraft[]): readonly LineDraft[] =>
   rows.filter((row) => !isBlankLine(row));
 
+/** What a tax row adds to the bill: a discount taken off the total lowers the tax after `taxAmount` was worked out. */
+export const shownTax = (values: LineDraft['values']): number =>
+  amountOf(values.taxAmountAfterDiscountAmount || values.taxAmount);
+
 /**
  * The one tax row the totals block edits: a tax by rate that adds to the bill, or one whose amount was typed over the rate.
  * Anything else (several rows, a deduction, an amount with no rate) is read, one row each, and nothing of it is changed.

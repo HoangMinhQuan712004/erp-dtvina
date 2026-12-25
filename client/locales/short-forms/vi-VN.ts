@@ -884,6 +884,7 @@ export const messages = {
     priceUp: 'tăng {{amount}}',
     priceDown: 'giảm {{amount}}',
     docDiscount: 'Giảm giá',
+    docDiscountAfterTax: 'Giảm sau thuế',
     taxByLine: 'Theo từng dòng',
     taxWhole: '{{rate}} cả đơn',
     taxChanged: 'Đã đổi {{count}} dòng sang {{name}}',

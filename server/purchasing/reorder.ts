@@ -42,6 +42,8 @@ export interface ReorderFailure {
   readonly warehouse: string;
   readonly warehouseName: string;
   readonly message: string;
+  /** The refusal's code, when it has one: the notice words it in its reader's language. */
+  readonly reason?: string;
 }
 
 export interface ReorderResult {
@@ -230,7 +232,7 @@ async function makeRequest(
   day: string,
   group: Group,
   lines: readonly Row[],
-): Promise<{ id: string; refused?: string } | null> {
+): Promise<{ id: string; refused?: Error } | null> {
   const documents = deps.documents();
   const caller = deps.caller();
   try {
@@ -283,7 +285,7 @@ async function makeRequest(
             await documents.transition(caller, MATERIAL_REQUEST, id, 'submit');
           } catch (error) {
             // The request stays as a draft, which the projected quantity counts, and somebody is told.
-            return { id, refused: (error as Error).message };
+            return { id, refused: error as Error };
           }
           return { id };
         }),
@@ -318,13 +320,16 @@ export async function runReorder(
 
   const created: string[] = [];
   const failures: ReorderFailure[] = [];
-  const failed = (group: Group, message: string) => {
+  const failed = (group: Group, error: Error) => {
+    const { message } = error;
+    const { reason } = error as { reason?: string };
     failures.push({
       day,
       purpose: group.purpose,
       warehouse: group.warehouse,
       warehouseName: group.warehouseName,
       message,
+      ...(reason ? { reason } : {}),
     });
     deps.logger?.warn(
       { purpose: group.purpose, warehouse: group.warehouse, error: message },
@@ -346,7 +351,7 @@ export async function runReorder(
         created.push(made.id);
         if (made.refused) failed(group, made.refused);
       } catch (error) {
-        failed(group, (error as Error).message);
+        failed(group, error as Error);
       }
     }
   await connection.query

@@ -51,6 +51,7 @@ export interface Profile {
   }[];
   readonly rights: readonly Right[];
   readonly held: readonly string[];
+  readonly creates: readonly string[];
 }
 
 /** Stands for the person's name in `signature` (server/routes/me-profile.ts). */

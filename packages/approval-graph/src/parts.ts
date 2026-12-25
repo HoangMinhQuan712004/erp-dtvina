@@ -241,6 +241,30 @@ const same = (actual: unknown, expected: unknown): boolean => {
 /** Whether `unitId` is the unit `rootId` or below it: the organisation answers, so this package knows no tree. */
 export type WithinUnit = (unitId: string, rootId: string) => boolean;
 
+/**
+ * What a condition reads from the document. A discount typed as money leaves `additionalDiscountPercentage` empty,
+ * so its share of the figure it was taken off, as that figure stood before the discount, is read instead: nothing
+ * is written back to the document.
+ */
+export function conditionValue(
+  record: Readonly<Record<string, unknown>>,
+  field: string,
+): unknown {
+  const actual = record[field];
+  if (field !== 'additionalDiscountPercentage' || Number(actual))
+    return actual;
+  const off = Number(record.discountAmount);
+  if (!off) return actual;
+  const after = Number(
+    record.applyDiscountOn === 'netTotal'
+      ? record.netTotal
+      : record.grandTotal,
+  );
+  const before = after + off;
+  if (!Number.isFinite(before) || !before) return actual;
+  return Math.round(Math.abs(off / before) * 1e6) / 1e4;
+}
+
 /** Whether every condition holds on the document as submitted. Pure: `within` answers the unit conditions. */
 export function conditionsHold(
   conditions: readonly FlowCondition[],
@@ -248,7 +272,7 @@ export function conditionsHold(
   within: WithinUnit,
 ): boolean {
   return conditions.every((condition) => {
-    const actual = record[condition.field];
+    const actual = conditionValue(record, condition.field);
     switch (condition.op) {
       case 'empty':
         return actual === null || actual === undefined || actual === '';

@@ -208,6 +208,21 @@ async function translate<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
+/** The boxes a deleted record's copy holds, those of its tables' rows included. */
+function snapshotNames(snapshot: unknown): string[] {
+  if (!snapshot || typeof snapshot !== 'object') return [];
+  const lines = (snapshot as { lines?: Record<string, unknown> }).lines ?? {};
+  return [
+    ...Object.keys(snapshot),
+    ...Object.entries(lines).flatMap(([relation, rows]) => [
+      relation,
+      ...(Array.isArray(rows)
+        ? rows.flatMap((row) => Object.keys((row ?? {}) as object))
+        : []),
+    ]),
+  ];
+}
+
 export const auditRoutes: AppApiRouteContribution<Application> =
   defineApiRoutes((app) => {
     const router = new Hono();
@@ -240,13 +255,15 @@ export const auditRoutes: AppApiRouteContribution<Application> =
       const afterApproval: unknown = row.changes?.details?.afterApproval;
       const names = [
         ...Object.keys(row.changes?.fields ?? {}),
+        ...snapshotNames(row.changes?.snapshot),
         ...(Array.isArray(afterApproval) ? afterApproval.map(String) : []),
       ];
       const fieldTitles = Object.fromEntries(
         names.flatMap((name) => {
           const title =
             type.fields[name]?.title ??
-            type.lines?.find((line) => line.key === name)?.title;
+            type.lines?.find((line) => line.key === name)?.title ??
+            type.lines?.find((line) => line.fields[name])?.fields[name]?.title;
           return title ? [[name, title]] : [];
         }),
       );

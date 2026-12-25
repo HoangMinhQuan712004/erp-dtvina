@@ -4,6 +4,7 @@ import { dayText, dayTimeText } from '#lib/day-text';
 /** Detail keys that only tracing needs: shown under "Thông tin kỹ thuật", never in the reader's list. */
 export const TECHNICAL_DETAIL_KEYS: ReadonlySet<string> = new Set([
   'route',
+  'mailId',
   'backend',
   'queue',
   'jobId',

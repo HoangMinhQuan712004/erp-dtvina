@@ -10,7 +10,7 @@ import {
   shortTaxName,
 } from '#components/short-form/tax-names';
 import { QuickTax } from '#components/short-form/quick-tax';
-import { amountOf, plain } from '../../accounting/invoices/calc.js';
+import { plain } from '../../accounting/invoices/calc.js';
 import type { FieldKit } from '../../accounting/invoices/doc-fields.js';
 import { NumberCell } from '../../accounting/invoices/number-cell.js';
 import { DocControl } from '../../accounting/payments/doc-control.js';
@@ -22,6 +22,7 @@ import {
   isTyped,
   machineTax,
   rateBases,
+  shownTax,
   taxRowsOf,
   typedTax,
 } from './invoice-short-model.js';
@@ -91,7 +92,7 @@ export function ShortTax({
   const picked = now.values.taxesAndCharges ?? '';
   const chosen = String(refs?.[field?.catalog ?? '']?.[picked]?.name ?? '');
   const signed = (row: LineDraft): number =>
-    amountOf(row.values.taxAmount) *
+    shownTax(row.values) *
     (row.values.addDeductTax === 'deduct' ? -1 : 1);
   const picker = field ? (
     <DocControl

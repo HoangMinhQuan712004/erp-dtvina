@@ -106,6 +106,11 @@ function useWords(
     },
     [i18n, refs.roles, t],
   );
+  const typeTitle = useCallback(
+    (key: string | undefined): string | undefined =>
+      key && refs.types?.[key] ? tr(refs.types[key], key) : undefined,
+    [refs.types, tr],
+  );
   const name = useCallback(
     (value: string): string =>
       refs.people?.[value] ??
@@ -116,6 +121,8 @@ function useWords(
       refs.units?.[value] ??
       roleTitle(value) ??
       (refs.types?.[value] ? tr(refs.types[value], value) : undefined) ??
+      // A document type's process ("doc.assetMovement.v1") reads as the type.
+      typeTitle(/^doc\.([A-Za-z]+)(?:\.v\d+)?$/u.exec(value)?.[1]) ??
       // A unit's queue ("@<unit id>") reads as the unit.
       (value.startsWith('@')
         ? (refs.units?.[value.slice(1)] ?? roleTitle(value.slice(1)))
@@ -124,7 +131,7 @@ function useWords(
       (/^[a-z][A-Za-z]*(\.[A-Za-z0-9]+)+$/u.test(value)
         ? tr(value, value)
         : value),
-    [event.objectId, event.objectLabel, refs, roleTitle, tr],
+    [event.objectId, event.objectLabel, refs, roleTitle, tr, typeTitle],
   );
   const linkTo = useLinkTo();
   const isDocument = useCallback(
@@ -181,6 +188,15 @@ const CODE_WORDS: Readonly<Record<string, string>> = {
   rule: 'audit.detail.rule',
   language: 'audit.detail.language',
 };
+
+/** A record id nothing gave a name to (a line's own id): it tells a reader nothing. */
+function isOpaque(value: unknown, words: Words): boolean {
+  return (
+    typeof value === 'string' &&
+    /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/u.test(value) &&
+    words.name(value) === value
+  );
+}
 
 /** A value that is still a code after its names were looked up (`roundRobin`, `manufacturing`) reads in words. */
 function codeWords(words: Words, value: string): string {
@@ -393,11 +409,21 @@ export function ChangeLines({
   const words = useWords(refs, event, shape);
   return (
     <dl className='divide-y divide-border'>
-      {Object.entries(fields).map(([key, change]) => (
-        <DetailLine key={key} label={words.label(key)}>
-          <FromTo from={change.from} to={change.to} words={words} field={key} />
-        </DetailLine>
-      ))}
+      {Object.entries(fields)
+        .filter(
+          ([, change]) =>
+            !isOpaque(change.from, words) && !isOpaque(change.to, words),
+        )
+        .map(([key, change]) => (
+          <DetailLine key={key} label={words.label(key)}>
+            <FromTo
+              from={change.from}
+              to={change.to}
+              words={words}
+              field={key}
+            />
+          </DetailLine>
+        ))}
     </dl>
   );
 }
@@ -465,6 +491,39 @@ export function RowLines({
   );
 }
 
+/**
+ * What a deleted record held, box by box: its own id, the order of its lines and ids nothing names are left to the raw
+ * data; the rows of each table stand under the table's name, with the boxes that held something.
+ */
+function snapshotEntries(
+  snapshot: Readonly<Record<string, unknown>>,
+  words: Words,
+): readonly (readonly [string, unknown])[] {
+  const kept = (row: Readonly<Record<string, unknown>>) =>
+    Object.entries(row).filter(
+      ([key, value]) =>
+        key !== 'id' && key !== 'sort' && !isOpaque(value, words),
+    );
+  return kept(snapshot).flatMap(([key, value]) =>
+    key === 'lines' && isRecord(value)
+      ? Object.entries(value)
+          .filter(([, rows]) => Array.isArray(rows) && rows.length > 0)
+          .map(([relation, rows]): readonly [string, unknown] => [
+            relation,
+            (rows as readonly unknown[]).map((row) =>
+              isRecord(row)
+                ? Object.fromEntries(
+                    kept(row).filter(
+                      ([, item]) => item !== null && item !== '',
+                    ),
+                  )
+                : row,
+            ),
+          ])
+      : [[key, value] as const],
+  );
+}
+
 /** A snapshot (what a deleted record held), labelled line by line. */
 export function SnapshotLines({
   snapshot,
@@ -480,7 +539,7 @@ export function SnapshotLines({
   const words = useWords(refs, event, shape);
   return (
     <dl className='divide-y divide-border'>
-      {Object.entries(snapshot).map(([key, value]) => (
+      {snapshotEntries(snapshot, words).map(([key, value]) => (
         <DetailLine key={key} label={words.label(key)}>
           <ValueWords value={value} words={words} field={key} />
         </DetailLine>
@@ -517,11 +576,15 @@ function DocumentLines({
   readonly words: Words;
 }): ReactElement {
   const { t, name } = words;
-  const actions = (list: readonly string[] | undefined) =>
+  const actions = (type: string, list: readonly string[] | undefined) =>
     list?.length
       ? list
           .map((action) =>
-            words.tr(`docs.actions.${action}`, prettyKey(action)),
+            words.tr(
+              `docs.actions.${action}`,
+              // A type's own actions ("Thu tiền khách" of a payment) carry their words with the type.
+              words.tr(`${type}.actions.${action}`, prettyKey(action)),
+            ),
           )
           .join(', ')
       : null;
@@ -536,8 +599,8 @@ function DocumentLines({
       {changes.map((change) => (
         <DetailLine key={change.type} label={name(change.type)}>
           <FromTo
-            from={actions(change.before?.actions)}
-            to={actions(change.after?.actions)}
+            from={actions(change.type, change.before?.actions)}
+            to={actions(change.type, change.after?.actions)}
             words={words}
           />
         </DetailLine>
@@ -647,7 +710,38 @@ export function DetailsLines({
           {content}
         </DetailLine>,
       );
-    if (key === 'levels' && isRecord(value)) {
+    if (
+      (key === 'levels' || key === 'prices') &&
+      Array.isArray(value) &&
+      value.every(isRecord)
+    ) {
+      // The level screen's columns ("Bán hàng", "Thu tiền") and whose prices are shown, before and after.
+      const side = (item: unknown) =>
+        isRecord(item) && typeof item.level === 'string'
+          ? words.tr(`permissionMatrix.levels.${item.level}`, item.level)
+          : item;
+      for (const change of value) {
+        const column =
+          typeof change.column === 'string' ? change.column : undefined;
+        const which = column ?? String(change.side);
+        lines.push(
+          <DetailLine
+            key={`${key}.${which}`}
+            label={`${words.label(key)}: ${
+              column
+                ? words.tr(`shortForms.rolePage.column.${column}`, column)
+                : words.tr(`audit.codes.${which}`, which)
+            }`}
+          >
+            <FromTo
+              from={side(change.from)}
+              to={side(change.to)}
+              words={words}
+            />
+          </DetailLine>,
+        );
+      }
+    } else if (key === 'levels' && isRecord(value)) {
       // A role's level per subsystem, before and after, by the names the role's own page uses.
       const level = (side: unknown) =>
         isRecord(side) && typeof side.level === 'string'

@@ -122,20 +122,37 @@ function useMenuPages(): (subsystem: string) => readonly string[] {
 export function RightsCard({
   rights,
   held,
+  creates,
 }: {
   readonly rights: readonly Right[];
   readonly held: readonly string[];
+  readonly creates: readonly string[];
 }): ReactElement | null {
   const { t } = useTranslation();
   const firstPage = useFirstPage();
   const menuPages = useMenuPages();
-  const seen = SUBSYSTEMS.flatMap((subsystem): Right[] =>
-    rights.some((right) => right.subsystem === subsystem) ||
-    !menuPages(subsystem).length
-      ? []
-      : [{ subsystem, level: 'view', types: held, items: [], own: false }],
+  const seen = SUBSYSTEMS.flatMap((subsystem): Right[] => {
+    if (
+      rights.some((right) => right.subsystem === subsystem) ||
+      !menuPages(subsystem).length
+    )
+      return [];
+    const row = { subsystem, items: [], own: false };
+    // A right on one paper ("Đề nghị mua vật tư") gives no level, yet the person does make that paper.
+    const made = moduleTypes({ ...row, level: 'work', types: creates }).filter(
+      (type) => type !== 'item',
+    );
+    return [
+      made.length
+        ? { ...row, level: 'work', types: made }
+        : { ...row, level: 'view', types: held },
+    ];
+  });
+  const menuOnly = new Set(
+    seen
+      .filter((right) => right.level === 'view')
+      .map((right) => right.subsystem),
   );
-  const menuOnly = new Set(seen.map((right) => right.subsystem));
   const rows = [...rights, ...seen].sort(
     (a, b) => ORDER.indexOf(a.subsystem) - ORDER.indexOf(b.subsystem),
   );

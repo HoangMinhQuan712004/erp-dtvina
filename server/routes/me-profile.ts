@@ -113,6 +113,8 @@ const Profile = z.object({
   ),
   /** The document types and catalogs the caller holds anything on, closed ones left out. */
   held: z.array(z.string()),
+  /** Those of them the caller may make a new one of. */
+  creates: z.array(z.string()),
   /** Each subsystem the caller has a level in, then System settings (`settings`). */
   rights: z.array(
     z.object({
@@ -330,6 +332,12 @@ export const meProfileRoutes: AppApiRouteContribution<Application> =
           off.permissions,
         );
         const held = new Set(effective.documents.map((entry) => entry.type));
+        const creates = effective.documents
+          .filter((entry) =>
+            entry.actions.some((action) => action.name === 'create'),
+          )
+          .map((entry) => entry.type)
+          .filter((type) => !off.types.has(type));
         const rights = personLevels(
           [...details].map(
             ([key, levels]) => [key, levels.subsystems] as const,
@@ -489,6 +497,7 @@ export const meProfileRoutes: AppApiRouteContribution<Application> =
               ? registry.list().map((type) => type.key)
               : [...held]
             ).filter((type) => !off.types.has(type)),
+            creates,
           },
         });
       },

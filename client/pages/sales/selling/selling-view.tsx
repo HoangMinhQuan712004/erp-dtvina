@@ -877,8 +877,8 @@ export function SellingViewMain({
               discount && {
                 key: 'discount',
                 label: discount.percent
-                  ? `${t('shortForms.frame.docDiscount')} ${discount.percent.toLocaleString('vi-VN')}%`
-                  : t('shortForms.frame.docDiscount'),
+                  ? `${t(record.applyDiscountOn === 'netTotal' ? 'shortForms.frame.docDiscount' : 'shortForms.frame.docDiscountAfterTax')} ${discount.percent.toLocaleString('vi-VN')}%`
+                  : t(record.applyDiscountOn === 'netTotal' ? 'shortForms.frame.docDiscount' : 'shortForms.frame.docDiscountAfterTax'),
                 value: number(-discount.off),
               },
               { key: 'tax', label: t('doc.vat'), value: number(grand - net) },

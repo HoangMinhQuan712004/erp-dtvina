@@ -36,11 +36,13 @@ export function headDiscount(
     return {};
   const percent = source?.additionalDiscountPercentage;
   const amount = source?.discountAmount;
-  if (!percent && !amount) return {};
+  // What the source takes its discount off goes with the paper made from it, discount or not.
+  const base: Record<string, string> = source?.applyDiscountOn
+    ? { applyDiscountOn: source.applyDiscountOn }
+    : {};
+  if (!percent && !amount) return base;
   return {
-    ...(source?.applyDiscountOn
-      ? { applyDiscountOn: source.applyDiscountOn }
-      : {}),
+    ...base,
     ...(percent
       ? { additionalDiscountPercentage: String(percent) }
       : { discountAmount: String(amount) }),

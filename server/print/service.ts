@@ -1836,8 +1836,17 @@ export class PrintService {
       this.deps.registry,
       await this.readDocument(actor, typeKey, id, labels, letterhead, language),
     );
-    if (typeKey === 'paymentEntry' && data.remarks === '')
-      data.remarks = paymentReason(data, language);
+    if (typeKey === 'paymentEntry') {
+      const stored = await this.connection()
+        .query.selectFrom('paymentEntries')
+        .select('customRemarks')
+        .where('id', '=', id)
+        .executeTakeFirst<Record<string, unknown>>();
+      // Nobody wrote the box: the sentence stored there names amounts, not the invoices (`set_remarks`). The paper says
+      // what is paid by number; with nothing to name (an advance), the stored sentence stays.
+      if (data.remarks === '' || !flag(stored?.customRemarks))
+        data.remarks = paymentReason(data, language) || data.remarks;
+    }
     return data;
   }
 

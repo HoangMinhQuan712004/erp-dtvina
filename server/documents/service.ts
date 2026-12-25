@@ -31,6 +31,7 @@ import type { UserDirectory } from '../users/directory.js';
 import { DocumentProcess, type PreparedLines } from '../process/documents.js';
 import { memoizePerRequest } from '../telemetry/request-store.js';
 import { readColumnsOf } from './access.js';
+import { isShortEntry } from '../features/short-entry.js';
 import {
   isBookRefusal,
   setupIncompleteReason,
@@ -1489,6 +1490,32 @@ export class DocumentService {
     if (type.key !== 'item' || !hiddenHeader(hidden, 'itemGroup')) return {};
     const group = await defaultItemGroup(this.database.connection());
     return group ? { itemGroup: group } : {};
+  }
+
+  /**
+   * What a new record of a short form takes its discount off when nothing says it: what the record it comes from did
+   * (duplicate, amendment, return, source), else the goods before tax. The full form keeps the field's own default.
+   */
+  private async discountBase(
+    type: DocumentType,
+    given: Readonly<Record<string, unknown>>,
+    origins: readonly { readonly type: string; readonly id: string }[],
+  ): Promise<Record<string, unknown>> {
+    if (!type.fields.applyDiscountOn || given.applyDiscountOn) return {};
+    const connection = this.database.connection();
+    if (!(await isShortEntry(connection))) return {};
+    for (const origin of origins) {
+      const from = this.registry.get(origin.type);
+      if (!from?.fields.applyDiscountOn) continue;
+      const row = await connection.query
+        .selectFrom(from.collection)
+        .select(['applyDiscountOn'])
+        .where('id', '=', origin.id)
+        .executeTakeFirst<Record<string, unknown>>();
+      if (row?.applyDiscountOn)
+        return { applyDiscountOn: row.applyDiscountOn };
+    }
+    return { applyDiscountOn: 'netTotal' };
   }
 
   /** `hiddenOf`, and for this person the header and line fields of the information groups they do not see. */
@@ -3083,6 +3110,11 @@ export class DocumentService {
         ...(COMMON_REFS[name] ? { ref: COMMON_REFS[name] } : {}),
       }));
     const offered = (await this.rules.get(type.key)?.offeredOptions?.()) ?? {};
+    // The short forms have no box to choose it: a new record takes the discount off the goods, before tax, so the
+    // figures of the totals strip add up (owner, 2026-12-26).
+    const short = await isShortEntry(this.database.connection());
+    const defaultOf = (name: string, field: DocumentFieldDefinition) =>
+      short && name === 'applyDiscountOn' ? 'netTotal' : field.default;
     const business = (
       fields: Readonly<Record<string, DocumentFieldDefinition>>,
       groupOf?: ReadonlyMap<string, string>,
@@ -3113,8 +3145,8 @@ export class DocumentService {
             }
           : {}),
         // A form holds every value as text, so a boolean's default is described as "true" or "false".
-        ...(field.default !== undefined
-          ? { default: String(field.default) }
+        ...(defaultOf(name, field) !== undefined
+          ? { default: String(defaultOf(name, field)) }
           : {}),
       }));
     return {
@@ -4037,6 +4069,16 @@ export class DocumentService {
       {
         ...(await this.hiddenDefaults(type, hidden, input.values, true)),
         ...copied,
+        ...(await this.discountBase(type, { ...copied, ...input.values }, [
+          ...(origin ? [{ type: typeKey, id: origin.duplicateOf }] : []),
+          ...(input.amendedFrom
+            ? [{ type: typeKey, id: input.amendedFrom }]
+            : []),
+          ...(typeof input.values.returnAgainst === 'string'
+            ? [{ type: typeKey, id: input.values.returnAgainst }]
+            : []),
+          ...sources,
+        ])),
         ...input.values,
         // The party may have a billing currency of its own from before the switch: the voucher is in the company's.
         ...(money.base && type.fields.currency ? { currency: money.base } : {}),
