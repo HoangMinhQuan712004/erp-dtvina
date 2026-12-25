@@ -28,7 +28,7 @@ import { INVOICE_PATH } from '../invoice/goods-model.js';
 import { plainNumber } from '../pay/model.js';
 import { useSupplierOverview, type DebtLine } from './model.js';
 
-const HISTORY_PATH = '/purchasing/reports/item-history';
+const HISTORY_PATH = '/purchasing/reports/prices';
 
 const LINK =
   'font-medium text-primary underline-offset-4 hover:underline pointer-coarse:-my-3.5 pointer-coarse:inline-block pointer-coarse:py-3.5';
@@ -449,7 +449,7 @@ export function SupplierGoodsTab({
         months={(report.data?.columns ?? []).map(columnKey)}
         openTo={(row) =>
           overview?.historyLinks
-            ? `${HISTORY_PATH}/${encodeURIComponent(String(row.id))}`
+            ? `${HISTORY_PATH}?item=${encodeURIComponent(String(row.id))}`
             : undefined
         }
         cheaperTo={() => undefined}

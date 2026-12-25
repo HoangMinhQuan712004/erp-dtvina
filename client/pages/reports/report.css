@@ -1,0 +1,294 @@
+/* The report pages (`pages/reports`, .agents/rules/components.md, "Trang Báo cáo"). The table scrolls inside itself,
+   so its headings stay at the top and its total line at the bottom. */
+.report-page {
+  --report-accent: var(--tone-blue);
+  --report-accent-fg: var(--tone-blue-foreground);
+}
+.report-page[data-module='sales'] {
+  --report-accent: var(--tone-orange);
+  --report-accent-fg: var(--tone-orange-foreground);
+}
+.report-page[data-module='stock'] {
+  --report-accent: var(--tone-teal);
+  --report-accent-fg: var(--tone-teal-foreground);
+}
+.report-page[data-module='manufacturing'] {
+  --report-accent: var(--tone-amber);
+  --report-accent-fg: var(--tone-amber-foreground);
+}
+.report-page[data-module='assets'] {
+  --report-accent: var(--tone-violet);
+  --report-accent-fg: var(--tone-violet-foreground);
+}
+.report-table:focus {
+  outline: none;
+}
+.report-table [data-slot='data-table'] [data-slot='table-container'] {
+  max-height: max(22rem, calc(100dvh - 16rem));
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+.report-table [data-slot='data-table'] [data-slot='table-container'] [data-slot='table-header'] [data-slot='table-head'],
+.report-table [data-slot='data-table'] [data-slot='table-container'] [data-slot='table-header'] [data-slot='data-table-filler'] {
+  position: sticky;
+  top: 0;
+  transform: none;
+  background: color-mix(in srgb, var(--report-accent) 8%, var(--card));
+}
+.report-table [data-slot='data-table'] [data-slot='table-container'] [data-slot='table-header'] [data-slot='table-head'][data-head-row='1'] {
+  top: 30px;
+}
+.report-table [data-slot='data-table'] [data-slot='table-header'] [data-slot='table-head'][data-group] {
+  color: var(--report-accent-fg);
+  font-weight: 600;
+}
+.report-table [data-slot='data-table'] [data-line='grand'] > td[data-slot] {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  border-top: 2px solid var(--border);
+  background: var(--muted);
+}
+.report-table [data-slot='data-table'] [data-line='grand'] > td[data-slot][data-pinned] {
+  z-index: 3;
+}
+.report-table [data-slot='data-table-settings-overlay'] {
+  display: none;
+}
+.report-table td[data-column] {
+  user-select: none;
+}
+.report-table td[data-selected] {
+  background: color-mix(in srgb, var(--primary) 12%, var(--card));
+}
+.report-table td[data-focus] {
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+.report-bar {
+  position: absolute;
+  inset-block: -2px;
+  left: 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--report-accent) 22%, transparent);
+}
+.report-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1.5rem;
+  border: 1px solid var(--border);
+  border-top: 0;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  background: var(--muted);
+  padding: 0.5rem 0.875rem;
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+.report-foot b {
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+}
+/* Buttons of a report stay plain (white, grey frame); the theme draws outline buttons blue, which here reads as "on". */
+/* `!important`: the theme's selector for them is long, and copying it here would break when it changes. */
+.report-plain {
+  border-color: var(--border) !important;
+  background: var(--card) !important;
+  color: var(--foreground) !important;
+}
+.report-plain:hover {
+  background: var(--muted) !important;
+}
+/* The toolbar sits on the page's own ground, and the table scrolls inside itself, so it need not stick. */
+.report-table [data-slot='data-table'] [data-slot='data-table-toolbar'][data-sticky] {
+  position: static;
+  background: transparent;
+}
+.report-table [data-slot='data-table-toolbar-main'] {
+  flex-wrap: nowrap;
+}
+.report-table [data-slot='data-table-toolbar-main'] > * {
+  min-width: 0;
+  flex: 1;
+}
+/* One gear, in the toolbar; no arrows that move the table sideways, and no empty strip after the last column. */
+.report-table [data-slot='data-table-scroll-buttons'],
+.report-table [data-slot='table-container'] [data-slot='data-table-settings'] {
+  display: none;
+}
+.report-table [data-slot='data-table'] [data-slot='table-container'][data-scroll-x] col[data-filler] {
+  width: 0;
+}
+.report-table [data-slot='table-container'][data-scroll-x] [data-slot='data-table-filler'] {
+  padding: 0;
+  border: 0;
+}
+/* Headings on one line, square cells, and every line of the body as tall as the total. */
+.report-table [data-slot='data-table'] [data-slot='table-head'] {
+  border-radius: 0;
+  white-space: nowrap;
+}
+.report-table [data-slot='data-table'] [data-slot='table-head'],
+.report-table [data-slot='data-table'] [data-slot='table-cell'] {
+  padding-inline: 0.5rem;
+}
+/* The drawer is narrower than the page: a little less air, so a row of documents is whole. */
+[data-slot='sheet-content'] .report-table [data-slot='data-table'] :is([data-slot='table-head'], [data-slot='table-cell']) {
+  padding-inline: 0.375rem;
+}
+.report-empty {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.report-empty-head {
+  display: flex;
+  overflow: hidden;
+  gap: 1rem;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: color-mix(in srgb, var(--report-accent) 8%, var(--card));
+  padding: 0.5rem 0.875rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+}
+.report-card-bar {
+  display: block;
+  min-width: 1rem;
+  height: 3px;
+  margin-top: 0.25rem;
+  border-radius: 2px;
+  background: var(--report-accent);
+}
+/* A phone lists its rows in one block, one under the other; the total stays solid at the foot of the screen. */
+@media (width < 48rem) {
+  .report-table ul:has(.report-card) {
+    gap: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--card);
+  }
+  .report-table ul:has(.report-card) > li {
+    margin: 0;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    padding: 0;
+    background: var(--card);
+    box-shadow: none;
+  }
+  .report-table ul:has(.report-card) > li:last-child {
+    border-bottom: 0;
+  }
+  .report-table ul:has(.report-card) > li:has(.report-group-card) {
+    background: var(--muted);
+  }
+  .report-group-card {
+    min-height: 2.5rem;
+  }
+  .report-table ul:has(.report-card) > li:has(.report-total-card) {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    border-top: 2px solid var(--border);
+    background: var(--muted);
+  }
+  .report-foot {
+    border-top: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    margin-top: 0.5rem;
+  }
+}
+/* Paper: only the sheet, on A4 lying down, its headings on every page. */
+.report-print {
+  display: none;
+}
+@page report {
+  size: A4 landscape;
+  margin: 10mm;
+}
+@media print {
+  body:has(> .report-print) > :not(.report-print) {
+    display: none !important;
+  }
+  .report-print {
+    display: block;
+    page: report;
+    color: #000;
+    background: #fff;
+    font-size: 8pt;
+  }
+  .report-print h1 {
+    font-size: 13pt;
+    font-weight: 700;
+  }
+  .report-print p {
+    margin-bottom: 6pt;
+  }
+  .report-print table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .report-print thead {
+    display: table-header-group;
+  }
+  .report-print tr {
+    break-inside: avoid;
+  }
+  .report-print th,
+  .report-print td {
+    border: 0.5pt solid #999;
+    padding: 2pt 4pt;
+    text-align: left;
+    vertical-align: top;
+  }
+  .report-print td[data-end] {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .report-print tr[data-level='group'] td,
+  .report-print tr[data-level='total'] td {
+    font-weight: 700;
+    background: #eee;
+    print-color-adjust: exact;
+  }
+}
+/* The tabs: the open one is a card with the module's colour on its top edge (mock hd-ban-bang.png). */
+.report-tabs {
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+}
+.report-tabs a {
+  display: flex;
+  min-height: 2.5rem;
+  flex: none;
+  align-items: center;
+  padding: 0 1rem;
+  border: 1px solid transparent;
+  border-top: 3px solid transparent;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.report-tabs a[aria-current='page'] {
+  border-color: var(--border);
+  border-top-color: var(--report-accent);
+  border-bottom-color: var(--card);
+  background: var(--card);
+  color: var(--foreground);
+}
+
+/* A finger needs a 44px target on the tabs and on the headings that open a menu. */
+@media (pointer: coarse) {
+  .report-tabs a,
+  .report-table [data-slot='report-head'] {
+    min-height: 2.75rem;
+  }
+}

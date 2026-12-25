@@ -608,7 +608,7 @@ export function PeriodClosingCard({
                     </dl>
                     <Link
                       className='w-fit font-medium text-primary hover:underline'
-                      to='/stock/balance'
+                      to='/stock/reports/summary?period=month'
                     >
                       {t('stockUi.closing.viewItems', {
                         count: numberText(preview.itemCount, language),

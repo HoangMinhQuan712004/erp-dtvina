@@ -89,7 +89,7 @@ export const MODULE_PROCESSES: Partial<
         receivables: at(
           4,
           1,
-          ['salesReceivables', 'salesAgingReceivable'],
+          ['salesReceivables', 'reportSalesDebt'],
           step('receivables'),
         ),
       },
@@ -237,8 +237,8 @@ export const MODULE_PROCESSES: Partial<
           ...at(0, 2, 'stockEntries', step('stockMove')),
           search: { stockEntries: '?tab=transfer' },
         },
-        ledger: at(1, 1, 'stockLedger'),
-        balance: at(2, 1, 'stockBalance'),
+        ledger: at(1, 1, 'reportStockLedger'),
+        balance: at(2, 1, 'reportStockSummary'),
         count: at(3, 1, 'stockCounts'),
         period: at(3, 2, 'stockPeriods', undefined, true),
       },
@@ -284,7 +284,7 @@ export const MODULE_PROCESSES: Partial<
         jobCard: at(2, 1, 'manufacturingJobCards'),
         consumption: at(2, 2, 'manufacturingConsumptions'),
         entry: at(3, 1, 'manufacturingEntries'),
-        balance: at(4, 1, 'stockBalance'),
+        balance: at(4, 1, 'reportStockSummary'),
         costing: at(4, 2, 'manufacturingCostings', undefined, true),
       },
       edges: [
@@ -328,7 +328,7 @@ export const MODULE_PROCESSES: Partial<
         movement: at(2, 0, 'accountingAssetMovements'),
         adjustment: at(2, 1, 'accountingAssetValueAdjustments'),
         repair: at(2, 2, 'accountingAssetRepairs'),
-        whereabouts: at(3, 0, 'assetsReportByLocation'),
+        whereabouts: at(3, 0, 'reportAssetsPlace'),
       },
       edges: [
         ['category', 'asset'],

@@ -148,24 +148,6 @@ const also = (name: string): PageRow => ({
 const pages = (names: readonly string[]): PageRow[] =>
   names.map((name) => page(name));
 
-/** A page of any subsystem opened already narrowed, under a name of its own. */
-function view(
-  key: string,
-  name: string,
-  query: Query,
-  icon?: AppClientRouteIcon,
-): PageRow {
-  return {
-    kind: 'page',
-    page: name,
-    guest: true,
-    key,
-    title: `moduleMap.entries.${key}`,
-    query,
-    ...(icon ? { icon } : {}),
-  };
-}
-
 const heading = (key: string): HeadingRow => ({
   kind: 'heading',
   title: `moduleMap.headings.${key}`,
@@ -309,7 +291,10 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
       },
     ],
     reportPages: acc(
-      'BalanceSheet ProfitAndLoss CashFlow Ratios ReportRuns Tt99B01a Tt99B02a Tt99B03a Tt99B01b Tt99B02b Tt99B03b Tt133F01 AuditBooks AgingReceivable AgingPayable PartyLedger PartySummary ForeignPartyBook ForeignPaymentBook GrossNet Profitability DimensionBalance',
+      'AssetRegister AssetDepreciationLedger AssetBalances BalanceSheet ProfitAndLoss CashFlow Ratios ReportRuns Tt99B01a Tt99B02a Tt99B03a Tt99B01b Tt99B02b Tt99B03b Tt133F01 AuditBooks AgingReceivable AgingPayable PartyLedger PartySummary ForeignPartyBook ForeignPaymentBook GrossNet Profitability DimensionBalance',
+    ).concat(
+      // The books of Mua hàng, Kho and Tài sản that are Kế toán's: they show only with it.
+      words('purchasingReportJournal stockBook stockSummary stockComparison stockItemVariantReport'),
     ),
   },
   {
@@ -336,30 +321,22 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
       page('purchasingSuppliers'),
       page('purchasingReturns'),
       group('items', [also('stockItems'), also('stockItemGroups')]),
-      group('reports', [
-        page('purchasingReports'),
-        page('purchasingReportOpenOrders'),
-        page('purchasingReportOpenRequests'),
-        page('purchasingReportUnbilled'),
-        page('purchasingReportItemHistory'),
-        page('purchasingReportAnalysis'),
-        page('purchasingReportComparison'),
-        page('purchasingReportJournal'),
-        also('accountingAgingPayable'),
-        view('supplierLedger', 'accountingPartyLedger', {
-          partyType: 'supplier',
-        }),
-        view('supplierSummary', 'accountingPartySummary', {
-          partyType: 'supplier',
-        }),
-        allReports('purchasing', 'parties'),
-      ]),
+      {
+        kind: 'tabs',
+        key: 'reports',
+        title: 'reportsUi.nav',
+        tabs: ['reportBuyingMoney', 'reportBuyingIncoming', 'reportBuyingRequests', 'reportBuyingUnbilled', 'reportBuyingPrices'],
+      },
       group('setup', [
         page('generalBuyingSettings'),
         heading('catalogs'),
         page('purchasingSupplierGroups'),
         page('purchasingBuyingPlaces'),
       ]),
+    ],
+    unlisted: [
+      { page: 'purchasingReportAnalysis', title: 'purchasingReports.analysis.title', under: 'reportBuyingMoney' },
+      { page: 'purchasingReportComparison', title: 'purchasingReports.quotationComparison.title', under: 'purchasingQuotations' },
     ],
   },
   {
@@ -386,13 +363,12 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
         'subscriptions',
         pages(acc('Subscriptions ProcessSubscriptions SubscriptionPlans')),
       ),
-      group('reports', [
-        // Bán hàng's own receivable reports (`sales.reports`), which open with Kế toán off.
-        page('salesAgingReceivable'),
-        page('salesPartyLedger'),
-        page('salesPartySummary'),
-        allReports('sales', 'parties'),
-      ]),
+      {
+        kind: 'tabs',
+        key: 'reports',
+        title: 'reportsUi.nav',
+        tabs: ['reportSalesProfit', 'reportSalesOrders', 'reportSalesDebt'],
+      },
       group('setup', [
         page('generalSellingSettings'),
         heading('catalogs'),
@@ -402,6 +378,9 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
           ),
         ),
       ]),
+    ],
+    unlisted: [
+      { page: 'salesPartyLedger', title: 'accountingReports.partyLedger.title', under: 'reportSalesDebt' },
     ],
   },
   {
@@ -419,19 +398,12 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
       page('stockSerialNos'),
       page('stockWarehouses'),
       page('stockPeriods'),
-      group('reports', [
-        page('stockLedger'),
-        page('stockBalance'),
-        page('stockBook'),
-        page('stockSummary'),
-        page('stockComparison'),
-        page('stockItemVariantReport'),
-        page('stockBatchBalance'),
-        page('stockBatchExpiryReport'),
-        page('stockTraceReport'),
-        page('stockSerialLedgerReport'),
-        page('stockQualityReport'),
-      ]),
+      {
+        kind: 'tabs',
+        key: 'reports',
+        title: 'reportsUi.nav',
+        tabs: ['reportStockSummary', 'reportStockLedger', 'reportStockLots', 'reportStockLow'],
+      },
       group('setup', [
         page('generalStockSettings'),
         page('stockRetailMargins'),
@@ -442,6 +414,11 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
           ),
         ),
       ]),
+    ],
+    unlisted: [
+      { page: 'stockTraceReport', title: 'k57b.trace.title', under: 'reportStockLots' },
+      { page: 'stockSerialLedgerReport', title: 'k57b.serialLedger.title', under: 'stockSerialNos' },
+      { page: 'stockQualityReport', title: 'stockQuality.report.title', under: 'stockQualityInspections' },
     ],
   },
   {
@@ -460,6 +437,12 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
       page('manufacturingConsumptions'),
       page('manufacturingCostings'),
       page('manufacturingBoms'),
+      {
+        kind: 'tabs',
+        key: 'reports',
+        title: 'reportsUi.nav',
+        tabs: ['reportMfgOpen', 'reportMfgOutput', 'reportMfgMaterial', 'reportMfgMachine'],
+      },
       group('setup', [
         page('generalManufacturingSettings'),
         page('manufacturingFixedOverheads'),
@@ -490,13 +473,14 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
           acc(
             'AssetMaintenances MaintenanceLogs AssetRepairs MaintenanceTeams',
           ),
-        ),
+        ).concat(page('assetsReportMaintenanceDue')),
       ),
-      group('reports', [
-        ...pages(acc('AssetRegister AssetDepreciationLedger AssetBalances')),
-        ...pages(['assetsReportByLocation', 'assetsReportMaintenanceDue']),
-        allReports('fixedAssets', 'assets'),
-      ]),
+      {
+        kind: 'tabs',
+        key: 'reports',
+        title: 'reportsUi.nav',
+        tabs: ['reportAssetsPlace'],
+      },
       group('setup', pages(acc('AssetCategories Locations AssetShiftFactors'))),
     ],
   },

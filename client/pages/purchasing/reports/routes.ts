@@ -2,19 +2,12 @@ import type { AppClientRouteDefinition } from '@nocobase/app-client/plugins';
 import {
   BookText,
   ChartColumn,
-  ClipboardList,
-  FileClock,
-  LayoutList,
   Scale,
-  ShoppingBasket,
-  TrendingUp,
 } from 'lucide-react';
 
 /**
- * The reports of Mua hàng (MH4f): a home page that lists them with the question each answers, and the six reports of
- * `GET /api/purchasing/reports/:report`, all under one right (`purchasing.reports`, which the server checks again) and the journal
- * S03a3, which is a book of Kế toán and opens only with it. The two reports that already stood (Công nợ phải trả and the supplier
- * ledger) keep their own routes.
+ * What Mua hàng keeps beside its "Báo cáo" page (`pages/reports`): the purchase analysis, the quotation comparison and the journal
+ * S03a3 (a book of Kế toán, open only with it). Found by search; none has a row in the menu.
  */
 const authz = (id: string) => ({
   resource: { type: 'settings' as const, id },
@@ -39,70 +32,6 @@ function report(
     componentLoader: loader,
   };
 }
-
-export const PURCHASE_REPORTS_HOME_ROUTE: AppClientRouteDefinition = report(
-  'purchasingReports',
-  'reports',
-  'purchasingReports.home.title',
-  LayoutList,
-  () => import('./home-page.js'),
-);
-
-export const PURCHASE_OPEN_ORDERS_ROUTE = report(
-  'purchasingReportOpenOrders',
-  'reports/open-orders',
-  'purchasingReports.openOrders.title',
-  ShoppingBasket,
-  () =>
-    import('./list-page.js').then((page) => ({ default: page.OpenOrdersPage })),
-);
-
-export const PURCHASE_OPEN_REQUESTS_ROUTE = report(
-  'purchasingReportOpenRequests',
-  'reports/open-requests',
-  'purchasingReports.openRequests.title',
-  ClipboardList,
-  () =>
-    import('./list-page.js').then((page) => ({
-      default: page.OpenRequestsPage,
-    })),
-);
-
-export const PURCHASE_UNBILLED_ROUTE = report(
-  'purchasingReportUnbilled',
-  'reports/unbilled-receipts',
-  'purchasingReports.unbilledReceipts.title',
-  FileClock,
-  () =>
-    import('./list-page.js').then((page) => ({
-      default: page.UnbilledReceiptsPage,
-    })),
-);
-
-/** The history of prices; an item's purchases open in a drawer over it. */
-export const PURCHASE_ITEM_HISTORY_ROUTE: AppClientRouteDefinition = {
-  ...report(
-    'purchasingReportItemHistory',
-    'reports/item-history',
-    'purchasingReports.itemHistory.title',
-    TrendingUp,
-    () => import('./history-page.js'),
-  ),
-  children: [
-    {
-      name: 'purchasingReportItemPurchases',
-      path: ':item',
-      presentation: {
-        kind: 'drawer',
-        title: 'purchasingReports.itemHistory.detail.title',
-      },
-      componentLoader: () =>
-        import('./history-page.js').then((page) => ({
-          default: page.ItemPurchasesDrawer,
-        })),
-    },
-  ],
-};
 
 export const PURCHASE_ANALYSIS_ROUTE = report(
   'purchasingReportAnalysis',
@@ -134,11 +63,6 @@ export const PURCHASE_JOURNAL_ROUTE = report(
 );
 
 export const PURCHASE_REPORT_ROUTES: readonly AppClientRouteDefinition[] = [
-  PURCHASE_REPORTS_HOME_ROUTE,
-  PURCHASE_OPEN_ORDERS_ROUTE,
-  PURCHASE_OPEN_REQUESTS_ROUTE,
-  PURCHASE_UNBILLED_ROUTE,
-  PURCHASE_ITEM_HISTORY_ROUTE,
   PURCHASE_ANALYSIS_ROUTE,
   PURCHASE_COMPARISON_ROUTE,
   PURCHASE_JOURNAL_ROUTE,

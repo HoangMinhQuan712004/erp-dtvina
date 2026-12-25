@@ -107,6 +107,7 @@ import { purchasingRequestRoutes } from './purchasing-requests.js';
 import { purchasingQuoteRoutes } from './purchasing-quotes.js';
 import { purchasingBuyingListRoutes } from './purchasing-buying-lists.js';
 import { purchasingBuyingReportRoutes } from './purchasing-buying-reports.js';
+import { reportRoutes } from './reports.js';
 import { purchasingReturnRoutes } from './purchasing-returns.js';
 import { purchasingLandedRoutes } from './purchasing-landed.js';
 import { salesReturnRoutes } from './sales-returns.js';
@@ -218,6 +219,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   purchasingQuoteRoutes,
   purchasingBuyingListRoutes,
   purchasingBuyingReportRoutes,
+  reportRoutes,
   purchasingReturnRoutes,
   purchasingLandedRoutes,
   salesReturnRoutes,

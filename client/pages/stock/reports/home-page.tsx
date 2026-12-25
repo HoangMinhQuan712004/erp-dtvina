@@ -365,7 +365,7 @@ export function StockHome({
           {t('stockReports.home.value')}
         </h2>
         <Link
-          to='/stock/balance'
+          to='/stock/reports/summary?period=month'
           className='inline-flex items-center gap-1 text-sm text-primary hover:underline pointer-coarse:min-h-11'
         >
           {t('stockReports.home.openBalance')}

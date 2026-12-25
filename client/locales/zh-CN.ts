@@ -29,6 +29,7 @@ import * as purchasingInvoices from './purchasing-invoices/zh-CN.js';
 import { stockUi } from './stock-ui/zh-CN.js';
 import { stockVouchers } from './stock-vouchers/zh-CN.js';
 import { stockReports } from './stock-reports/zh-CN.js';
+import { reportsUi } from './reports/zh-CN.js';
 import { purchasingPay } from './purchasing-pay/zh-CN.js';
 import { salesCollect } from './sales/collect-zh-CN.js';
 import { purchasingLanded } from './purchasing-landed/zh-CN.js';
@@ -359,6 +360,7 @@ const zhCN: AppResource = {
   // Phase 6i (build-plan.md): titles of the common columns `GET /api/documents/:type` describes.
   stockVouchers,
   stockReports,
+  reportsUi,
   purchasingPay,
   salesCollect,
   purchasingLanded,

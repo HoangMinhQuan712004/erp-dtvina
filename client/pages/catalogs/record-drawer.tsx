@@ -483,7 +483,7 @@ function CatalogRecord({
     'accountingAgingReceivable',
     'accountingAgingPayable',
     'salesPartyLedger',
-    'salesAgingReceivable',
+    'reportSalesDebt',
   ]);
   const partyKind =
     type === 'customer' ? 'customer' : type === 'supplier' ? 'supplier' : null;
@@ -515,7 +515,7 @@ function CatalogRecord({
                 : 'accountingAgingPayable',
             ) ??
             (partyKind === 'customer'
-              ? reportPaths.get('salesAgingReceivable')
+              ? reportPaths.get('reportSalesDebt')
               : undefined),
           query: {} as Record<string, string>,
         },
@@ -833,7 +833,7 @@ function CatalogRecord({
                   icon: FileText,
                   onSelect: () =>
                     void navigate(
-                      `/stock/ledger?warehouse=${encodeURIComponent(id)}`,
+                      `/stock/reports/ledger?warehouse=${encodeURIComponent(id)}`,
                     ),
                 },
               ],

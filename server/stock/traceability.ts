@@ -9,6 +9,7 @@ import { numberOf } from '../accounting/posting-math.js';
 import { dateText } from '../accounting/records.js';
 import { readStockContext, methodOfItem } from './context.js';
 import { restrict, type Reach } from './reports-shared.js';
+import { netMoves, voucherMoves } from './movements.js';
 import { readLotSettings } from './lot-settings.js';
 import { SERIAL_MOVE_TABLE, SERIAL_TABLE } from './serials.js';
 
@@ -27,6 +28,26 @@ export const TRACE_CAP = 500;
 const day = (value: string): number => Date.parse(`${value}T00:00:00.000Z`);
 export const daysBetween = (from: string, to: string): number =>
   Math.round((day(to) - day(from)) / DAY);
+/**
+ * What leaves each item a day, over the last 30 days: only what went out of the company or into production. A voucher that
+ * brings the same quantity back elsewhere (a transfer) and a stock count take nothing.
+ */
+export async function outflowPerDay(knex: Knex, items: readonly string[], today: string): Promise<Map<string, number>> {
+  const found = new Map<string, number>();
+  if (!items.length) return found;
+  const moves = await voucherMoves(
+    knex,
+    knex(LEDGER)
+      .whereIn('item_code', [...items])
+      .where('is_cancelled', false)
+      .whereNot('voucher_type', 'stockReconciliation')
+      .where('posting_date', '>=', plusDays(today, -30)),
+  );
+  for (const move of netMoves(moves, undefined, true))
+    if (move.qty < 0) found.set(move.item, (found.get(move.item) ?? 0) - move.qty / 30);
+  return found;
+}
+
 const plusDays = (value: string, days: number): string =>
   new Date(day(value) + days * DAY).toISOString().slice(0, 10);
 
@@ -150,14 +171,16 @@ export async function batchesOfItem(
   // The voucher a lot came in by: the first ledger row that put stock in it.
   const firstIn = new Map<string, { type: string; id: string }>();
   const names = [...byName.keys()];
-  for (let at = 0; at < names.length; at += 500)
-    for (const entry of (await knex(LEDGER)
-      .where({ item_code: itemCode, is_cancelled: false })
-      .whereIn('batch_no', names.slice(at, at + 500))
-      .where('actual_qty', '>', 0)
-      .orderBy('posting_datetime', 'desc')
-      .select('batch_no', 'voucher_type', 'voucher_no')) as Row[])
-      firstIn.set(String(entry.batch_no), { type: String(entry.voucher_type), id: String(entry.voucher_no) });
+  for (let at = 0; at < names.length; at += 500) {
+      const entries: Row[] = await knex(LEDGER)
+        .where({ item_code: itemCode, is_cancelled: false })
+        .whereIn('batch_no', names.slice(at, at + 500))
+        .where('actual_qty', '>', 0)
+        .orderBy('posting_datetime', 'desc')
+        .select('batch_no', 'voucher_type', 'voucher_no');
+      for (const entry of entries)
+        firstIn.set(String(entry.batch_no), { type: String(entry.voucher_type), id: String(entry.voucher_no) });
+    }
   const itemRows = await namesOf(knex, 'items', [itemCode], ['uom']);
   const unit = await labelsOf(knex, [itemCode], [(itemRows.get(itemCode)?.uom as string | null) ?? null]);
   const rows: BatchLine[] = [];
@@ -190,13 +213,7 @@ export async function batchesOfItem(
   const soon = rows.find((row) => row.daysLeft !== null && row.daysLeft >= 0 && row.daysLeft <= 30 && row.qty > 0);
   let soonHint: BatchHints['soon'] = null;
   if (soon) {
-    const gone = await knex(LEDGER)
-      .where({ item_code: itemCode, is_cancelled: false })
-      .where('actual_qty', '<', 0)
-      .where('posting_date', '>=', plusDays(today, -30))
-      .sum({ qty: 'actual_qty' })
-      .first();
-    const perDay = Math.abs(numberOf((gone)?.qty)) / 30;
+    const perDay = (await outflowPerDay(knex, [itemCode], today)).get(itemCode) ?? 0;
     soonHint = {
       batchNo: soon.batchNo,
       qty: soon.qty,
@@ -548,16 +565,7 @@ export async function expiryReport(
     .filter((lot) => lot.expiryDate >= query.from && lot.expiryDate <= query.to)
     .filter((lot) => !query.itemCode || lot.itemCode === query.itemCode)
     .sort((a, b) => a.expiryDate.localeCompare(b.expiryDate) || a.batchNo.localeCompare(b.batchNo));
-  const speeds = new Map<string, number>();
-  for (const itemCode of new Set(shown.map((lot) => lot.itemCode))) {
-    const gone = await knex(LEDGER)
-      .where({ item_code: itemCode, is_cancelled: false })
-      .where('actual_qty', '<', 0)
-      .where('posting_date', '>=', plusDays(today, -30))
-      .sum({ qty: 'actual_qty' })
-      .first();
-    speeds.set(itemCode, Math.abs(numberOf((gone)?.qty)) / 30);
-  }
+  const speeds = await outflowPerDay(knex, [...new Set(shown.map((lot) => lot.itemCode))], today);
   const rows = shown.map((lot) => {
     const perDay = speeds.get(lot.itemCode) ?? 0;
     const cover = perDay > 0 ? Math.round(lot.qty / perDay) : null;

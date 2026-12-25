@@ -49,6 +49,7 @@ import {
   SALES_QUOTATION_ROUTE,
 } from '../sales/selling/routes.js';
 import { SALES_REPORT_ROUTES } from '../sales/reports-routes.js';
+import { ASSET_TABS, MANUFACTURING_TABS, PURCHASING_TABS, SALES_TABS, STOCK_TABS } from '../reports/routes.js';
 import {
   STOCK_PERIODS_ROUTE,
   STOCK_MARGINS_ROUTE,
@@ -258,6 +259,7 @@ export const FIXED_ASSET_CHILDREN: readonly AppClientRouteDefinition[] = [
   },
   ASSET_REPORT_GROUP,
   ASSETS_OWN_REPORT_GROUP,
+  ...ASSET_TABS,
   ...catalogModule('accounting')
     .groups.filter((group) => group.name === 'accountingAssets')
     .flatMap((group) =>
@@ -361,6 +363,7 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
             STOCK_ENTRY_ROUTE,
             STOCK_COUNT_ROUTE,
             STOCK_QUALITY_ROUTE,
+            ...STOCK_TABS,
             ...STOCK_REPORT_ROUTES,
             STOCK_QUALITY_REPORT_ROUTE,
             STOCK_PERIODS_ROUTE,
@@ -385,13 +388,14 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
               ],
             },
             // The receivable reports of Bán hàng, open with Kế toán off (`sales.reports`).
-            ...SALES_REPORT_ROUTES,
+            ...SALES_TABS, ...SALES_REPORT_ROUTES,
           ]
         : []),
       // Sản xuất, dot 1: the documents of the module; each dot adds its own when the screen is real.
       ...(module.key === 'manufacturing'
         ? // Flat entries as in the mock (san-xuat-mau): the documents stand in the menu beside Lệnh, Phiếu công đoạn…
           [
+            ...MANUFACTURING_TABS,
             WORK_ORDER_ROUTE,
             JOB_CARD_ROUTE,
             TRANSFER_ROUTE,
@@ -421,7 +425,7 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
               ],
             },
             // The reports of Mua hàng (MH4f): their home and the six reports, in the menu's "Báo cáo" group.
-            ...PURCHASE_REPORT_ROUTES,
+            ...PURCHASING_TABS, ...PURCHASE_REPORT_ROUTES,
           ]
         : []),
       // The catalogs (docs/design/accounting-ui.md, "Làm lại 4", "Thanh bên"): one "Danh mục" group per module that has

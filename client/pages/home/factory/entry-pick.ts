@@ -12,12 +12,9 @@ export interface Entry {
 /** The pages each module is opened for most, in that order (parts of the address); the rest follow in menu order. */
 const USUAL: Record<ZoneKey, readonly string[]> = {
   stock: [
-    '/stock/balance',
-    '/stock/ledger',
+    '/stock/reports',
     '/stock/items',
     '/stock/warehouses',
-    '/stock/batch-balance',
-    '/stock/batch-expiry',
   ],
   sales: [
     '/sales/orders',
