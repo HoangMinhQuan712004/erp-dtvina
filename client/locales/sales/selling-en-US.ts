@@ -43,6 +43,11 @@ export const selling = {
         total: 'Total',
         totalQty: 'Total quantity',
         totalTaxesAndCharges: 'Taxes and charges',
+        supersedes: 'Replaces',
+        supersedesNumber: 'Replaces',
+        isSuperseded: 'Quoted again',
+        supersededBy: 'Replaced by',
+        supersededByNumber: 'Replaced by',
         isExpired: 'Expired',
         isLost: 'Lost',
         lostAt: 'Lost at',
@@ -239,9 +244,14 @@ export const selling = {
     SALES_QUOTATION_MISMATCH:
       'The order does not match quotation {{number}}: another customer or currency.',
     SALES_QUOTATION_LOST_NEEDS_REASON: 'Choose at least one lost reason.',
-    SALES_QUOTATION_NOT_OPEN: 'Only an open quotation can be reported lost.',
+    SALES_QUOTATION_NOT_OPEN:
+      'Only an open quotation can be marked lost or quoted again.',
     SALES_QUOTATION_HAS_ORDER:
-      'Quotation {{number}} already has an order and cannot be reported lost.',
+      'Quotation {{number}} already has a sales order; it cannot be marked lost or quoted again.',
+    SALES_QUOTATION_SUPERSEDED:
+      'Quotation {{number}} is replaced by {{by}}. Carry on with {{by}}.',
+    SALES_QUOTATION_REQUOTING:
+      'Quotation {{number}} has already been quoted again: {{by}}.',
     SALES_REPLY_EMPTY: 'Write the answer before sending it.',
     SALES_REPLY_FILES_TOO_LARGE:
       'The files are too large: 10 MB a file, 20 MB a letter.',
@@ -411,12 +421,36 @@ export const selling = {
         ordered: 'Ordered',
         lost: 'Lost',
         expired: 'Expired',
+        superseded: 'Quoted again',
+      },
+      replaces: 'Replaces',
+      replacedBy: 'Replaced by',
+      requote: {
+        menu: 'Quote again',
+        percent: 'Lower every line by',
+        validTill: 'Valid until',
+        item: 'Item',
+        qty: 'Quantity',
+        uom: 'Unit',
+        oldPrice: 'Old price',
+        newPrice: 'New price',
+        amount: 'Amount',
+        oldLine: '{{qty}}, old price {{rate}}',
+        total: 'Grand total',
+        edit: 'Edit on the full form',
+        cancel: 'Cancel',
+        make: 'Create and review the email',
+        done: '{{number}} created.',
+        waiting:
+          '{{number}} is waiting for approval. Send it to the customer from that quotation once approved.',
+        failed: 'The new quotation was not created.',
+        loadFailed: 'Could not open. Close and try again.',
       },
       tabs: {
         all: 'All',
         open: 'Open',
         expiring: 'Expiring soon',
-        lost: 'Lost or expired',
+        lost: 'Closed',
         draft: 'Drafts',
       },
       list: {

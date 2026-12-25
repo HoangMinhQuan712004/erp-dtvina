@@ -143,7 +143,9 @@ export function SellingViewLeft({
   const open = ['approved', 'active', 'paused'].includes(textOf(record.status));
   // A day gone by says by how much it is past, unless everything has already left.
   const late = day < today();
-  const waiting = day && open && !(late && numberOf(record.progressDelivered) >= 100);
+  // A replaced or lost quotation has no days left to count.
+  const waiting =
+    day && open && record.isSuperseded !== true && record.isLost !== true && !(late && numberOf(record.progressDelivered) >= 100);
   // A return of goods ("Khách trả hàng") says where it came from and why, in place of the delivery's own facts.
   const back = kind === 'delivery' && record.isReturn === true;
   const related = relatedDocuments(page.bundle).filter((item) => !item.forbidden);
@@ -240,6 +242,16 @@ export function SellingViewLeft({
             {day ? dayText(day) : ''}
           </ViewFact>
         )}
+        {textOf(record.supersededBy) ? (
+          <ViewFact label={t('sales.screens.quotation.replacedBy')}>
+            {linked(QUOTATION_PATH, textOf(record.supersededBy), record.supersededByNumber)}
+          </ViewFact>
+        ) : null}
+        {textOf(record.supersedes) ? (
+          <ViewFact label={t('sales.screens.quotation.replaces')}>
+            {linked(QUOTATION_PATH, textOf(record.supersedes), record.supersedesNumber)}
+          </ViewFact>
+        ) : null}
         {kind === 'quotation' ? (
           <ViewFact label={t('shortForms.view.email')}>
             {textOf(record.contactEmail) ? (

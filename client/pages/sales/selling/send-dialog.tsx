@@ -37,6 +37,8 @@ interface MailView {
   readonly customerEmail: string;
   /** The contact's email written on the quotation; empty when none. */
   readonly contactEmail: string;
+  /** Where the customer last wrote from; empty before any answer. */
+  readonly answeredFrom?: string;
   readonly subject: string;
   readonly message: string;
   readonly mail: 'notConfigured' | 'switchedOff' | null;
@@ -222,8 +224,13 @@ function Letter({
   const admin = useCan({ resource: { type: 'settings', id: 'notification.settings' }, action: 'read' }).can;
   const { requestClose } = useOverlayClose();
   const first = useMemo(
-    () => (again ? addressList(...again.to) : addressList(view.contactEmail, view.customerEmail)),
-    [again, view.contactEmail, view.customerEmail],
+    () =>
+      again
+        ? addressList(...again.to)
+        : view.answeredFrom
+          ? addressList(view.answeredFrom)
+          : addressList(view.contactEmail, view.customerEmail),
+    [again, view.answeredFrom, view.contactEmail, view.customerEmail],
   );
   const [to, setTo] = useState<string[]>(first);
   const [typed, setTyped] = useState('');
@@ -292,7 +299,7 @@ function Letter({
           values: { email: [...profile, ...fresh].join(', ') },
           mark: 'keep',
         },
-        headers: { 'Idempotency-Key': createUuid() },
+        headers: { 'Idempotency-Key': `${Date.now()}.${createUuid()}` },
       });
       announceDataChange({ scopes: ['documents/customer'] });
     } catch {

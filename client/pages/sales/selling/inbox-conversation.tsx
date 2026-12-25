@@ -30,6 +30,7 @@ import { LostDialog } from './lost-dialog.js';
 import type { MailAgain } from './mail-reader.js';
 import { useOrderFromQuotation } from './use-order-from-quotation.js';
 
+const RequoteDialog = lazy(() => import('./requote-dialog.js'));
 const SendQuotationDialog = lazy(async () => ({
   default: (await import('./send-dialog.js')).SendQuotationDialog,
 }));
@@ -75,6 +76,8 @@ export default function ReplyMessage({
   );
   const ordering = useOrderFromQuotation(id, data?.quotation.number ?? '');
   const canSend = useDocumentCan(QUOTATION_KEY, 'submit').can;
+  const canCreate = useDocumentCan(QUOTATION_KEY, 'create').can;
+  const [requoting, setRequoting] = useState(false);
   const [losing, setLosing] = useState<{ words: LostWords | null }>();
   const [sending, setSending] = useState<MailAgain>();
   // A phone opens the message over the whole screen: its own way back and "⋯" stand for the drawer's row and the tools.
@@ -254,6 +257,9 @@ export default function ReplyMessage({
           asked={mail}
           onOrder={ordering.start}
           onLost={(words) => setLosing({ words })}
+          onRequote={
+            canCreate && canSend ? () => setRequoting(true) : undefined
+          }
           onResend={data.can.order && canSend ? setSending : undefined}
           scrollClassName='px-7 pb-2.5 max-lg:px-4'
           footClassName='border-t bg-card px-7 py-3.5 max-lg:px-4 max-lg:pb-[max(0.875rem,env(safe-area-inset-bottom))]'
@@ -276,6 +282,11 @@ export default function ReplyMessage({
         </div>
       )}
       {ordering.dialog}
+      {requoting ? (
+        <Suspense fallback={null}>
+          <RequoteDialog recordId={id} onClose={() => setRequoting(false)} />
+        </Suspense>
+      ) : null}
       {losing && data ? (
         <LostDialog
           recordId={id}

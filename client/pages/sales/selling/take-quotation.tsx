@@ -76,6 +76,7 @@ export function TakeQuotationLines({
   const filter = JSON.stringify([
     { field: 'status', op: 'in', value: ['approved', 'active'] },
     { field: 'isLost', op: 'eq', value: false },
+    { field: 'isSuperseded', op: 'eq', value: false },
     ...(customer ? [{ field: 'customer', op: 'eq', value: customer }] : []),
   ]);
   const read = useListData<{ data: { items: readonly Waiting[] } }>(

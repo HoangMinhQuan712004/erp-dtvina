@@ -2,8 +2,8 @@ import { useApiClient } from '@nocobase/app-client';
 import { useAuthorizationClient } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ClipboardList, FileText, Truck } from 'lucide-react';
-import { useEffect, useState, type ReactElement } from 'react';
-import { Navigate, useSearchParams } from 'react-router';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { Navigate, useLocation, useSearchParams } from 'react-router';
 
 import type { DocumentTypeDescription } from '#components/document-list';
 import { useFeatureOff } from '#lib/features';
@@ -20,6 +20,11 @@ import {
 import { PurchaseCreateDrawer } from '../../purchasing/create-drawer.js';
 import { useSalesDefaults } from './defaults.js';
 import { SellingFields } from './fields.js';
+import {
+  REQUOTE_PARAM,
+  type Requote,
+  type RequoteState,
+} from './requote-dialog.js';
 import {
   DELIVERY_KEY,
   DELIVERY_PATH,
@@ -115,6 +120,62 @@ function withQuotation(made: {
   };
 }
 
+/**
+ * "Sửa thêm trên phiếu" of "Báo giá lại": every line of the quotation replaced, with the prices and the last day typed
+ * in the box. A price typed there stands as typed, without the discount the old line worked it from.
+ */
+function useRequoteFields(
+  description: DocumentTypeDescription | undefined,
+  replaced: string | null,
+): { readonly draft: CatalogDraft | undefined; readonly failed: boolean } {
+  const api = useApiClient();
+  const typed = (useLocation().state as RequoteState | null)?.requote;
+  const asked = useRef(typed);
+  const [made, setMade] = useState<CatalogDraft>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!description || !replaced) return;
+    let live = true;
+    void api
+      .request<{ data: Requote }>({
+        path: `sales/quotations/${encodeURIComponent(replaced)}/requote`,
+      })
+      .then(({ data }) => {
+        if (!live) return;
+        const lines = Object.fromEntries(
+          Object.entries(data.draft.lines).map(([key, rows]) => [
+            key,
+            rows.map((row, at) => {
+              const rate =
+                key === 'items' ? asked.current?.rates[at] : undefined;
+              if (rate === undefined || rate === data.items[at]?.rate)
+                return row.values;
+              const values: Record<string, unknown> = { ...row.values, rate };
+              delete values.discountPercentage;
+              delete values.discountAmount;
+              delete values.marginType;
+              delete values.marginRateOrAmount;
+              delete values.rateWithMargin;
+              return values;
+            }),
+          ]),
+        );
+        setMade(
+          draftOf(description, {
+            ...data.draft.values,
+            ...(asked.current ? { validTill: asked.current.validTill } : {}),
+            lines,
+          }),
+        );
+      })
+      .catch(() => live && setFailed(true));
+    return () => {
+      live = false;
+    };
+  }, [api, description, replaced]);
+  return { draft: made, failed };
+}
+
 /** "Lập báo giá": a drawer over the list; the draft is written on the first save. */
 export function QuotationCreatePage(): ReactElement {
   const { t } = useTranslation();
@@ -127,7 +188,10 @@ export function QuotationCreatePage(): ReactElement {
   );
   const defaults = useSalesDefaults();
   const day = useState(today)[0];
-  const customer = useSearchParams()[0].get('customer');
+  const params = useSearchParams()[0];
+  const customer = params.get('customer');
+  const replaced = params.get(REQUOTE_PARAM);
+  const again = useRequoteFields(description, replaced);
   return (
     <PurchaseCreateDrawer
       typeKey={QUOTATION_KEY}
@@ -136,12 +200,30 @@ export function QuotationCreatePage(): ReactElement {
       eyebrow={t('sales.screens.quotation.kind')}
       title={t('sales.screens.quotation.newTitle')}
       description={description}
-      initial={{
-        transactionDate: day,
-        currency: defaults.companyCurrency,
-        conversionRate: '1',
-        ...(customer ? { customer } : {}),
-      }}
+      {...(replaced
+        ? {
+            body: (made: { readonly values: Record<string, unknown> }) => ({
+              ...made,
+              values: { ...made.values, supersedes: replaced },
+            }),
+          }
+        : {})}
+      notice={
+        again.failed
+          ? t('sales.screens.quotation.requote.loadFailed')
+          : undefined
+      }
+      initial={
+        replaced && !again.failed
+          ? undefined
+          : {
+              transactionDate: day,
+              currency: defaults.companyCurrency,
+              conversionRate: '1',
+              ...(customer ? { customer } : {}),
+            }
+      }
+      initialDraft={again.draft}
     >
       {(form) => (
         <SellingFields

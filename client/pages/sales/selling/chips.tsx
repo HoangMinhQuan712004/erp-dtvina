@@ -30,6 +30,7 @@ const TONED: Partial<
   ordered: 'green',
   lost: 'rose',
   expired: 'amber',
+  superseded: 'slate',
   toDeliver: 'amber',
   toDeliverAndBill: 'amber',
   paused: 'slate',

@@ -35,6 +35,21 @@ export function refuse(
   throw new DocumentError(reason, message, field, undefined, metadata);
 }
 
+/** A quotation replaced by "Báo giá lại" is not ordered, sent, lost or quoted again: its number points to the new one. */
+export function refuseSuperseded(
+  row: Readonly<Record<string, unknown>>,
+  field?: string,
+): never {
+  const number = text(row.number) ?? '';
+  const by = text(row.supersededByNumber) ?? '';
+  refuse(
+    'SALES_QUOTATION_SUPERSEDED',
+    `The quotation ${number} is replaced by ${by}.`,
+    field,
+    { number, by },
+  );
+}
+
 export const today = (): string =>
   new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
 

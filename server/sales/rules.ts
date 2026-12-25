@@ -1,5 +1,6 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
+import { diffFields, type AuditService } from '../audit/service.js';
 import { creditKey } from './credit-override.js';
 import {
   checkCreditLimit,
@@ -11,6 +12,7 @@ import type { PostingPlan } from '../accounting/posting-types.js';
 import { readSettings } from '../accounting/settings.js';
 import { docKey } from '../documents/registry.js';
 import type { DocumentRules } from '../documents/rules.js';
+import type { DocumentCaller } from '../documents/service.js';
 import { DocumentError } from '../documents/values.js';
 import type { ProcessEngine } from '../process/engine.js';
 import { lockEntries } from '../process/progress.js';
@@ -29,6 +31,7 @@ import {
   assertCustomerUsable,
   readCustomer,
   refuse,
+  refuseSuperseded,
   today,
   type Row,
   type SalesDeps,
@@ -296,11 +299,20 @@ async function assertOrderable(
     true;
   const rows = await tx.query
     .selectFrom('quotations')
-    .select(['id', 'number', 'isLost', 'isExpired', 'validTill'])
+    .select([
+      'id',
+      'number',
+      'isLost',
+      'isExpired',
+      'isSuperseded',
+      'supersededByNumber',
+      'validTill',
+    ])
     .where('id', 'in', ids)
     .execute<Row>();
   for (const row of rows) {
     const number = text(row.number) ?? '';
+    if (flag(row.isSuperseded)) refuseSuperseded(row, 'lines');
     if (flag(row.isLost))
       refuse(
         'SALES_QUOTATION_LOST',
@@ -318,19 +330,45 @@ async function assertOrderable(
   }
 }
 
-export function quotationRules(deps: SalesDeps): DocumentRules {
+export function quotationRules(
+  deps: SalesDeps,
+  /** May the person both see and submit this quotation? Asked inside the transaction of the new one. */
+  mayReplace: (
+    tx: DatabaseConnection,
+    caller: DocumentCaller,
+    id: string,
+  ) => Promise<boolean>,
+): DocumentRules {
   return {
     prepare: (caller) => rightsOf(deps, caller.userId),
     lines: linesRule('quotation', deps),
-    beforeCreate: (_context, values) => {
+    beforeCreate: async ({ tx, caller }, values) => {
+      values.supersedesNumber = null;
+      const replaced = text(values.supersedes);
+      if (replaced) {
+        if (!(await mayReplace(tx, caller, replaced)))
+          throw new DocumentError('ACTION_DENIED', 'You may not do this.');
+        values.supersedesNumber = (await assertRequotable(tx, replaced)).number;
+      }
       values.transactionDate ??= today();
+      values.isSuperseded = false;
+      values.supersededBy = null;
+      values.supersededByNumber = null;
       // A new paper, an amendment included, has no letter yet.
       values.mailState = 'none';
       values.mailAt = null;
       values.mailUnread = false;
-      return Promise.resolve();
     },
     beforeUpdate: (_context, { before, values }) => {
+      // What a quotation replaces is said once, when it is made.
+      for (const name of [
+        'supersedes',
+        'supersedesNumber',
+        'isSuperseded',
+        'supersededBy',
+        'supersededByNumber',
+      ])
+        delete values[name];
       delete values.mailState;
       delete values.mailAt;
       delete values.mailUnread;
@@ -409,6 +447,7 @@ export async function orderStep(
       refuse('SALES_NO_ITEMS', 'The order has no item line.', 'lines');
     await lockEntries(tx, [docKey('customer', customerId)]);
     await assertPoFreeAt(tx, record);
+    await assertNotReplaced(tx, lines.items);
     const bypass = plan?.bypassCredit === true;
     // The order's own share is not counted against itself: it is added once, in what it still owes.
     await checkCreditLimit(
@@ -447,6 +486,21 @@ export async function orderStep(
   }
   // The quotations the lines name are read again after any step that moves what the order has taken.
   await writeOrdered(tx, engine, await quotationsOfOrder(tx, step.id));
+}
+
+async function assertNotReplaced(
+  tx: DatabaseConnection,
+  items: readonly Row[],
+): Promise<void> {
+  const ids = [...new Set(items.flatMap((row) => text(row.quotation) ?? []))];
+  if (!ids.length) return;
+  const row = await tx.query
+    .selectFrom('quotations')
+    .select(['number', 'supersededByNumber'])
+    .where('id', 'in', ids)
+    .where('isSuperseded', '=', true)
+    .executeTakeFirst<Row>();
+  if (row) refuseSuperseded(row, 'lines');
 }
 
 async function assertPoFreeAt(
@@ -528,12 +582,157 @@ export async function documentsBelow(
   return below;
 }
 
+/**
+ * A quotation that may be quoted again: confirmed, not lost, not replaced, nothing ordered from it, and no other new one
+ * on its way. Two people asking at once meet at the lock; the second is told the number made.
+ */
+export async function assertRequotable(
+  tx: DatabaseConnection,
+  id: string,
+): Promise<{ readonly number: string }> {
+  await lockEntries(tx, [docKey(QUOTATION, id)]);
+  const row = await tx.query
+    .selectFrom('quotations')
+    .select([
+      'number',
+      'status',
+      'isLost',
+      'isSuperseded',
+      'supersededByNumber',
+    ])
+    .where('id', '=', id)
+    .executeTakeFirst<Row>();
+  if (!row)
+    throw new DocumentError('DOC_NOT_FOUND', 'The document does not exist.');
+  const number = text(row.number) ?? '';
+  if (flag(row.isSuperseded)) refuseSuperseded(row);
+  if (await hasOrder(tx, id))
+    refuse(
+      'SALES_QUOTATION_HAS_ORDER',
+      'An order was made from this quotation.',
+      undefined,
+      { number },
+    );
+  if (String(row.status) !== 'approved' || flag(row.isLost))
+    refuse(
+      'SALES_QUOTATION_NOT_OPEN',
+      'Only an open quotation can be quoted again.',
+      undefined,
+      { number },
+    );
+  const pending = await tx.query
+    .selectFrom('quotations')
+    .select(['number'])
+    .where('supersedes', '=', id)
+    .where('status', '!=', 'cancelled')
+    .executeTakeFirst<Row>();
+  if (pending)
+    refuse(
+      'SALES_QUOTATION_REQUOTING',
+      `${number} is already being quoted again.`,
+      undefined,
+      { number, by: text(pending.number) ?? '' },
+    );
+  return { number };
+}
+
+async function hasOrder(tx: DatabaseConnection, id: string): Promise<boolean> {
+  if ((await documentsBelow(tx, QUOTATION, id)).length) return true;
+  const lines = await tx.query
+    .selectFrom('quotationItems')
+    .select(['orderedQty'])
+    .where('documentId', '=', id)
+    .execute<Row>();
+  return lines.some((line) => numberOf(line.orderedQty) > 0);
+}
+
+/** The old one gives way from the moment the new one is confirmed, and comes back when the new one is cancelled. */
+async function replaceOld(
+  tx: DatabaseConnection,
+  step: Step,
+  audit: AuditService | undefined,
+): Promise<void> {
+  const confirmed =
+    (step.transition === 'submit' || step.transition === 'approve') &&
+    step.to === 'approved';
+  if (!confirmed && step.transition !== 'cancel') return;
+  const mark = async (
+    old: Row,
+    by: { readonly id: string; readonly number: string } | null,
+  ): Promise<void> => {
+    await tx.query
+      .updateTable('quotations')
+      .set({
+        isSuperseded: by !== null,
+        supersededBy: by?.id ?? null,
+        supersededByNumber: by?.number ?? null,
+        updatedAt: new Date(),
+      })
+      .where('id', '=', String(old.id))
+      .execute();
+    await audit?.record(tx, {
+      category: 'data',
+      action: 'record.update',
+      objectType: QUOTATION,
+      objectId: String(old.id),
+      objectLabel: text(old.number) ?? undefined,
+      changes: {
+        fields: diffFields(
+          { supersededByNumber: text(old.supersededByNumber) ?? '' },
+          { supersededByNumber: by?.number ?? '' },
+          ['supersededByNumber'],
+        ),
+      },
+    });
+  };
+  const columns = ['id', 'number', 'supersededByNumber'] as const;
+  if (step.transition === 'cancel') {
+    const old = await tx.query
+      .selectFrom('quotations')
+      .select([...columns])
+      .where('supersededBy', '=', step.id)
+      .executeTakeFirst<Row>();
+    if (old) await mark(old, null);
+    return;
+  }
+  const made = await tx.query
+    .selectFrom('quotations')
+    .select(['number', 'supersedes'])
+    .where('id', '=', step.id)
+    .executeTakeFirst<Row>();
+  const before = text(made?.supersedes);
+  if (!before) return;
+  await lockEntries(tx, [docKey(QUOTATION, before)]);
+  const old = await tx.query
+    .selectFrom('quotations')
+    .select([...columns, 'status', 'isLost', 'isSuperseded'])
+    .where('id', '=', before)
+    .executeTakeFirst<Row>();
+  if (
+    !old ||
+    String(old.status) !== 'approved' ||
+    flag(old.isLost) ||
+    flag(old.isSuperseded) ||
+    (await hasOrder(tx, before))
+  ) {
+    // The old one was ordered from or lost while this one waited: it stays as it is, and this one replaces nothing.
+    await tx.query
+      .updateTable('quotations')
+      .set({ supersedes: null, supersedesNumber: null })
+      .where('id', '=', step.id)
+      .execute();
+    return;
+  }
+  await mark(old, { id: step.id, number: text(made?.number) ?? '' });
+}
+
 /** What a step of a quotation checks: it is not cancelled while an order stands on it. */
 export async function quotationStep(
   tx: DatabaseConnection,
   step: Step,
+  audit?: AuditService,
 ): Promise<void> {
-  if (step.transition !== 'cancel') return;
+  if (step.transition !== 'cancel') return replaceOld(tx, step, audit);
   await lockEntries(tx, [docKey(QUOTATION, step.id)]);
   const below = await documentsBelow(tx, QUOTATION, step.id);
   if (below.length) {
@@ -545,4 +744,5 @@ export async function quotationStep(
       { list },
     );
   }
+  await replaceOld(tx, step, audit);
 }

@@ -38,6 +38,7 @@ export function salesSteps(today: string): StepDef[] {
         open,
         no('isLost'),
         no('isExpired'),
+        no('isSuperseded'),
         { field: 'validTill', op: 'gte', value: today },
       ],
       date: 'validTill',

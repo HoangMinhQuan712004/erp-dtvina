@@ -19,7 +19,7 @@ import {
 import { QUOTATION, SALES_ORDER } from './documents.js';
 import { quotationsOfOrder, writeOrdered } from './ordered.js';
 import { documentsBelow } from './rules.js';
-import { lineField, refuse, today, type Row, type SalesDeps } from './shared.js';
+import { lineField, refuse, today, type Row, type SalesDeps, refuseSuperseded } from './shared.js';
 
 /** "Sửa đơn" of an approved order and "Đánh dấu mất" of a quotation (docs/design/ban-hang-fields/dot-1-bao-gia-va-don.md, mục 2.4 và 1.3). */
 
@@ -333,6 +333,7 @@ export async function markLost(
   const record = await readDocument(tx, 'quotations', id);
   const number = text(record.number) ?? '';
   const status = String(record.status);
+  if (flag(record.isSuperseded)) refuseSuperseded(record);
   if (!['approved', 'active'].includes(status) || flag(record.isLost))
     refuse(
       'SALES_QUOTATION_NOT_OPEN',
@@ -412,6 +413,7 @@ export async function expireQuotations(
     .where('status', '=', 'approved')
     .where('isExpired', '=', false)
     .where('isLost', '=', false)
+    .where('isSuperseded', '=', false)
     .where('validTill', '<', day)
     .execute<Row>();
   let marked = 0;

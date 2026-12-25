@@ -288,7 +288,7 @@ export async function reviveQuotation(
 }
 
 /**
- * The quotation's tabs: `lapsed` is lost or past its last day (the nightly job that sets `isExpired` may not have run
+ * The quotation's tabs: `lapsed` ("Đã đóng") is lost, replaced or past its last day (the nightly job that sets `isExpired` may not have run
  * yet), `current` is a quotation still within it.
  */
 function quotationValidity(
@@ -300,6 +300,7 @@ function quotationValidity(
     return [
       [kept, { field: 'isLost', op: 'eq', value: true }],
       [kept, { field: 'isExpired', op: 'eq', value: true }],
+      [kept, { field: 'isSuperseded', op: 'eq', value: true }],
       [
         { field: 'status', op: 'eq', value: 'approved' },
         { field: 'validTill', op: 'lt', value: day },
@@ -333,6 +334,31 @@ const quotation = (): DocumentTypeDefinition => ({
     lostAt: q.at('lostAt'),
     lostNote: { ...q.txt('lostNote'), noCopy: true },
     isExpired: q.flag('isExpired', { filterable: true, noCopy: true }),
+    // "Báo giá lại" (server/sales/requote.ts): what this one replaces, checked when it is made; an amendment keeps it.
+    supersedes: { ...q.str('supersedes', 64), noCopy: true },
+    supersedesNumber: {
+      ...q.str('supersedesNumber'),
+      noCopy: true,
+      derived: true,
+      serverOnly: true,
+    },
+    // Set once the one that replaces this is confirmed.
+    isSuperseded: {
+      ...q.flag('isSuperseded', { filterable: true }),
+      figure: true,
+      serverOnly: true,
+    },
+    supersededBy: {
+      ...q.str('supersededBy', 64),
+      // Not a `figure`: confirming a record sets its figures to nought, which here would be the text "0.0".
+      noCopy: true,
+      serverOnly: true,
+    },
+    supersededByNumber: {
+      ...q.str('supersededByNumber'),
+      noCopy: true,
+      serverOnly: true,
+    },
     // The newest letter with the customer (server/sales/quotation-mails.ts writes them; no person does).
     mailState: {
       ...q.choice('mailState', ['none', 'sending', 'sent', 'replied', 'failed'], 'none'),

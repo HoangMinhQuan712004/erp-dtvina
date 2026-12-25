@@ -294,6 +294,7 @@ const viVN: AppServerResource = {
     quotationMail: {
       subject: 'Báo giá số {{number}}, {{company}}',
       body: 'Kính gửi: {{customer}}\n\n{{company}} trân trọng gửi đến Quý khách báo giá số {{number}} ngày {{date}}.\n\nTổng giá trị: {{total}}{{taxNote}}\nHiệu lực báo giá: đến hết ngày {{validTill}}\n\nDanh mục hàng, số lượng và đơn giá được trình bày trong tệp đính kèm. Để xác nhận đặt hàng hoặc cần điều chỉnh, Quý khách vui lòng phản hồi thư này.\n\nTrân trọng,\n{{sender}}\n{{company}}',
+      replaces: 'Báo giá này thay cho báo giá số {{number}}.',
       taxIncluded: ', đã bao gồm thuế GTGT',
     },
     quotationMailTemplates: {

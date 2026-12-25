@@ -8,7 +8,8 @@ import { flag, text } from '../accounting/records.js';
 import { DocumentError } from '../documents/values.js';
 import type { PrintActor } from '../print/service.js';
 import { QUOTATION } from './documents.js';
-import { bareId, ownWords } from './mail-text.js';
+import { ownWords } from './mail-text.js';
+import { threadOf } from './mail-thread.js';
 import { QUOTATION_SCENARIO } from './quotation-mail.js';
 import {
   addOutgoingMail,
@@ -17,7 +18,7 @@ import {
   followMail,
   iso,
   mailFile,
-  quotationMailRows,
+  conversationRows,
   type MailAttachment,
   type MailError,
 } from './quotation-mails.js';
@@ -67,6 +68,8 @@ export interface Letter {
   /** The first words; null for a letter with the quotation's file (`items` says it) and without prices. */
   readonly line: string | null;
   readonly files: number;
+  /** Set on a letter of a quotation this one replaced. */
+  readonly number?: string;
 }
 
 export interface Conversation {
@@ -86,6 +89,7 @@ export interface Conversation {
     readonly reply: boolean;
     readonly order: boolean;
     readonly lose: boolean;
+    readonly requote: boolean;
   };
   /** What the quotation asks for, said on the line of a letter that carried it. */
   readonly items: {
@@ -144,7 +148,14 @@ export async function quotationConversation(
 ): Promise<Conversation> {
   const header = await connection.query
     .selectFrom('quotations')
-    .select(['number', 'customerName', 'currency', 'status', 'isLost'])
+    .select([
+      'number',
+      'customerName',
+      'currency',
+      'status',
+      'isLost',
+      'isSuperseded',
+    ])
     .where('id', '=', quotationId)
     .executeTakeFirst<Row>();
   if (!header)
@@ -153,7 +164,26 @@ export async function quotationConversation(
     .selectFrom('companies')
     .select(['defaultCurrency'])
     .executeTakeFirst<Row>();
-  const rows = (await quotationMailRows(connection, quotationId)).reverse();
+  const rows = (await conversationRows(connection, quotationId)).reverse();
+  // Letters of a replaced quotation say which paper they sent.
+  const others = [
+    ...new Set(
+      rows
+        .map((row) => String(row.quotationId))
+        .filter((id) => id !== quotationId),
+    ),
+  ];
+  const numbers = new Map(
+    others.length
+      ? (
+          await connection.query
+            .selectFrom('quotations')
+            .select(['id', 'number'])
+            .where('id', 'in', others)
+            .execute<Row>()
+        ).map((row) => [String(row.id), text(row.number) ?? ''])
+      : [],
+  );
   const lines = await connection.query
     .selectFrom('quotationItems')
     .select(['itemName', 'qty', 'uom', 'rate', 'orderedQty'])
@@ -170,12 +200,17 @@ export async function quotationConversation(
     : undefined;
   const { priced } = rights;
   const status = String(header.status);
-  const open = ['approved', 'active'].includes(status) && !flag(header.isLost);
+  const open =
+    ['approved', 'active'].includes(status) &&
+    !flag(header.isLost) &&
+    !flag(header.isSuperseded);
   const letters: Letter[] = rows.map((row) => {
     const incoming = row.direction === 'in';
     const kind = kindOf(row);
     const body = text(row.body) ?? '';
+    const of = numbers.get(String(row.quotationId));
     return {
+      ...(of ? { number: of } : {}),
       id: String(row.id),
       direction: incoming ? 'in' : 'out',
       kind,
@@ -224,6 +259,12 @@ export async function quotationConversation(
         open &&
         rights.maySend &&
         lines.every((line) => numberOf(line.orderedQty) === 0),
+      requote:
+        priced &&
+        status === 'approved' &&
+        open &&
+        rights.maySend &&
+        lines.every((line) => numberOf(line.orderedQty) === 0),
     },
     items:
       priced && first
@@ -259,16 +300,6 @@ const safeName = (name: string): string =>
 
 const digest = (value: string): string =>
   createHash('sha256').update(value).digest('hex').slice(0, 32);
-
-const RE_PREFIX = /^(\s*(re|fw|fwd|trả lời)\s*:\s*)+/iu;
-
-/** A Message-ID the mail really carries; the stand-in of a letter that had none is not one. */
-const realId = (value: unknown): string | null => {
-  const id = bareId(text(value) ?? '');
-  return id.includes('@') && !id.endsWith('@inbox') && !/[\s<>]/u.test(id)
-    ? id
-    : null;
-};
 
 /**
  * Sends what the person wrote to the address the customer last wrote from, from the company mailbox, inside the same
@@ -306,11 +337,9 @@ export async function replyToCustomer(
     .executeTakeFirst<Row>();
   if (!header)
     throw new DocumentError('DOC_NOT_FOUND', 'The document does not exist.');
-  const rows = await quotationMailRows(connection, quotationId);
-  const answer = rows.find(
-    (row) => row.direction === 'in' && row.status === 'received',
-  );
-  const lastOut = rows.find((row) => row.direction === 'out');
+  const thread = threadOf(await conversationRows(connection, quotationId));
+  const { answer, lastOut, inReplyTo } = thread;
+  const chain = thread.references;
   const to = text(answer?.fromAddress) ?? text(lastOut?.toAddress) ?? '';
   if (!isAddress(to))
     refuse(
@@ -330,19 +359,7 @@ export async function replyToCustomer(
   const replyHeader = [...new Set([deps.inboxAddress?.(), replyTo])]
     .filter(Boolean)
     .join(', ');
-  const subjectOf = text(answer?.subject) ?? text(lastOut?.subject) ?? '';
-  const subject = `Re: ${subjectOf.replace(RE_PREFIX, '').trim() || (text(header.number) ?? '')}`;
-  const inReplyTo = realId(answer?.messageId) ?? realId(lastOut?.messageId);
-  // Oldest first, the letter answered last.
-  const chain = [
-    ...new Set(
-      [...rows]
-        .reverse()
-        .map((row) => realId(row.messageId))
-        .filter((id): id is string => !!id && id !== inReplyTo),
-    ),
-    ...(inReplyTo ? [inReplyTo] : []),
-  ].slice(-20);
+  const subject = `Re: ${thread.subject || (text(header.number) ?? '')}`;
 
   const request = digest(
     JSON.stringify([

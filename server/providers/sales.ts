@@ -255,13 +255,28 @@ export default class SalesProvider extends ServiceProvider<Application> {
     const stockOff = async (tx: Parameters<typeof deps.closed>[0]) =>
       (await deps.closed(tx)).has('stock');
     for (const type of salesDocumentTypes(
-      { quotation: (tx, step) => quotationStep(tx, step) },
+      { quotation: (tx, step) => quotationStep(tx, step, deps.audit?.()) },
       stockOff,
       deliveryAccounting,
     ))
       this.releases.push(registry.add(type));
     this.releases.push(
-      documents.useRules(QUOTATION, quotationRules(deps)),
+      documents.useRules(
+        QUOTATION,
+        quotationRules(deps, (tx, caller, id) =>
+          documents.join(
+            tx,
+            async () =>
+              (await documents.canView(caller, QUOTATION, id)) &&
+              (await documents.canAct(
+                caller,
+                documents.type(QUOTATION),
+                id,
+                'submit',
+              )),
+          ),
+        ),
+      ),
       documents.useRules(SALES_ORDER, orderRules(deps)),
       documents.useRules(DELIVERY_NOTE, deliveryRules(deps)),
       // The checks of a delivery before it is approved, by a person or by the last approver of a flow.

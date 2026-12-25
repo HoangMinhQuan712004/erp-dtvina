@@ -15,17 +15,24 @@ export type QuotationShown =
   | 'partlyOrdered'
   | 'ordered'
   | 'lost'
-  | 'expired';
+  | 'expired'
+  | 'superseded';
 
 export function quotationShown(source: object): QuotationShown {
   const record = source as {
     readonly status?: unknown;
     readonly isLost?: unknown;
     readonly isExpired?: unknown;
+    readonly isSuperseded?: unknown;
     readonly validTill?: unknown;
   };
   const status = textOf(record.status ?? 'draft');
   if (status === 'cancelled') return 'cancelled';
+  if (
+    record.isSuperseded === true &&
+    (status === 'approved' || status === 'active')
+  )
+    return 'superseded';
   if (record.isLost === true && (status === 'approved' || status === 'active'))
     return 'lost';
   // By the day too: the nightly job that sets the flag may not have run yet.

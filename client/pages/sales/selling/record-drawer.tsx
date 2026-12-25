@@ -6,6 +6,7 @@ import {
   Mail,
   PencilLine,
   Receipt,
+  RefreshCw,
   ThumbsDown,
   Truck,
   Undo2,
@@ -21,7 +22,7 @@ import {
   Suspense,
   type ReactElement,
 } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
 import type { DocMetaItem } from '#components/document-form';
 import type { DocumentTypeDescription } from '#components/document-list';
@@ -118,6 +119,7 @@ import { EndOrderWorkDialog } from './work-dialog.js';
 import { useEndImpact } from './work-impact.js';
 import { deliveryShown, orderShown, quotationShown } from './model.js';
 import type { LostWords } from './conversation-data.js';
+import type { RequoteState } from './requote-dialog.js';
 import { LostDialog } from './lost-dialog.js';
 import { useOrderFromQuotation } from './use-order-from-quotation.js';
 
@@ -125,6 +127,7 @@ type Kind = 'quotation' | 'order' | 'delivery';
 
 // Loaded when a letter is first opened: the record page does not carry it.
 const MailReader = lazy(() => import('./mail-reader.js'));
+const RequoteDialog = lazy(() => import('./requote-dialog.js'));
 
 /** `?mail=<id>` opens that letter (card, list, Hộp thư); `?mail=at:<time>` the one nearest a moment (Nhật ký). */
 const MAIL_PARAM = 'mail';
@@ -501,6 +504,26 @@ function InfoTab({
             : undefined
         }
       />
+      {(
+        [
+          ['replacedBy', 'supersededBy', 'supersededByNumber'],
+          ['replaces', 'supersedes', 'supersedesNumber'],
+        ] as const
+      ).map(([label, to, number]) =>
+        textOf(page.bundle.record[to]) ? (
+          <p key={label} className='mt-3 flex gap-2 px-4 text-13 sm:px-5'>
+            <span className='text-muted-foreground'>
+              {t(`sales.screens.quotation.${label}`)}
+            </span>
+            <Link
+              to={`${QUOTATION_PATH}/${encodeURIComponent(textOf(page.bundle.record[to]))}`}
+              className='font-semibold text-primary hover:underline'
+            >
+              {textOf(page.bundle.record[number])}
+            </Link>
+          </p>
+        ) : null,
+      )}
       {kind === 'quotation' && onMail ? (
         <div className='mt-3 max-w-md'>
           <MailCard mails={mailsOf(page.bundle.extras)} onOpen={onMail} />
@@ -554,7 +577,24 @@ function SellingRecord({
   const [ending, setEnding] = useState<'cancel' | 'close'>();
   const [updating, setUpdating] = useState(false);
   const [losing, setLosing] = useState<{ words?: LostWords | null }>();
-  const [sending, setSending] = useState<boolean | MailAgain>(false);
+  const canCreate = useDocumentCan(spec.key, 'create').can;
+  const location = useLocation();
+  const [requoting, setRequoting] = useState(false);
+  // A quotation just made by "Báo giá lại" opens with the box that sends it.
+  const [sending, setSending] = useState<boolean | MailAgain>(
+    () =>
+      kind === 'quotation' &&
+      (location.state as RequoteState | null)?.sendQuotation === true,
+  );
+  // Asked once: coming back or reading the page again does not open the box.
+  useEffect(() => {
+    const state = location.state as RequoteState | null;
+    if (!state?.sendQuotation) return;
+    void navigate(
+      { pathname: location.pathname, search: location.search },
+      { replace: true, state: { ...state, sendQuotation: false } },
+    );
+  }, [location, navigate]);
   const [params, setParams] = usePageSearchParams();
   const openMail = useCallback(
     (mail: string | null): void =>
@@ -791,14 +831,27 @@ function SellingRecord({
     canSubmit &&
     record0 !== undefined &&
     ['approved', 'active', 'completed'].includes(textOf(record0.status)) &&
-    record0.isLost !== true;
+    record0.isLost !== true &&
+    record0.isSuperseded !== true;
   const orderable =
     kind === 'quotation' &&
     canOrder &&
     !orderingOff &&
     record0 !== undefined &&
     ['approved', 'active'].includes(textOf(record0.status)) &&
-    record0.isLost !== true;
+    record0.isLost !== true &&
+    record0.isSuperseded !== true;
+  // "Báo giá lại": a confirmed quotation, still open, that no order was made from, by who may make and confirm one.
+  const requotable =
+    kind === 'quotation' &&
+    canSubmit &&
+    canCreate &&
+    prices &&
+    record0 !== undefined &&
+    textOf(record0.status) === 'approved' &&
+    record0.isLost !== true &&
+    record0.isSuperseded !== true &&
+    !(numberOf(record0.progressOrdered) > 0);
 
   return (
     <>
@@ -896,8 +949,20 @@ function SellingRecord({
                 ]
               : [];
           // "Đánh dấu mất": an open quotation nobody has ordered from.
-          return status === 'approved' && current.record.isLost !== true
+          return status === 'approved' &&
+            current.record.isLost !== true &&
+            current.record.isSuperseded !== true
             ? [
+                ...(requotable
+                  ? [
+                      {
+                        key: 'requote',
+                        label: t('sales.screens.quotation.requote.menu'),
+                        icon: RefreshCw,
+                        onSelect: () => setRequoting(true),
+                      },
+                    ]
+                  : []),
                 {
                   key: 'markLost',
                   label: t('sales.screens.quotation.lost.menu'),
@@ -1023,7 +1088,8 @@ function SellingRecord({
             canOrder &&
             !orderingOff &&
             (status === 'approved' || status === 'active') &&
-            current.isLost !== true
+            current.isLost !== true &&
+            current.isSuperseded !== true
           )
             steps.push({
               key: 'order',
@@ -1038,7 +1104,8 @@ function SellingRecord({
             kind === 'quotation' &&
             canSubmit &&
             ['approved', 'active', 'completed'].includes(status) &&
-            current.isLost !== true
+            current.isLost !== true &&
+            current.isSuperseded !== true
           )
             steps.push({
               key: 'send',
@@ -1194,6 +1261,14 @@ function SellingRecord({
                   },
                 }
               : {})}
+            {...(requotable
+              ? {
+                  onRequote: () => {
+                    openMail(null);
+                    setRequoting(true);
+                  },
+                }
+              : {})}
             onLost={(words) => {
               openMail(null);
               setLosing({ words });
@@ -1202,6 +1277,11 @@ function SellingRecord({
         </Suspense>
       ) : null}
       {ordering.dialog}
+      {requoting ? (
+        <Suspense fallback={null}>
+          <RequoteDialog recordId={id} onClose={() => setRequoting(false)} />
+        </Suspense>
+      ) : null}
       {losing && bundle ? (
         <LostDialog
           recordId={id}
