@@ -3173,7 +3173,8 @@ export class DocumentService {
     return {
       visible: this.visibleFields(type, levels, hidden),
       writable: Object.keys(type.fields).filter((name) => {
-        if (hiddenHeader(hidden, name)) return false;
+        if (hiddenHeader(hidden, name) || type.fields[name].serverOnly)
+          return false;
         const group = type.groupOf.get(name);
         return !group || levels.get(group) === 'edit';
       }),

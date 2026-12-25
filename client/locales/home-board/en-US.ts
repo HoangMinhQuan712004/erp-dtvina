@@ -346,6 +346,7 @@ export const messages = {
     makeOrder: 'Make work order',
     issue: 'Issue material',
     receiveMade: 'Receive goods',
+    receiveMadeShort: 'Receive',
     request: 'Request purchase',
     start: 'Start',
     carryOn: 'Carry on',

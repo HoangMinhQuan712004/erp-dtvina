@@ -1,4 +1,5 @@
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
+import { notificationServiceToken } from '@nocobase/app-plugin-notification/server';
 import type { Application } from '@nocobase/app-server/application';
 import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
 import { databaseManagerToken } from '@nocobase/db';
@@ -14,8 +15,13 @@ import { documentServiceToken } from '../documents/service.js';
 import { featuresServiceToken } from '../features/service.js';
 import { NUMBERING_TIME_ZONE } from '../numbering/service.js';
 import { processEngineToken } from '../process/engine.js';
+import { recordPageServiceToken } from '../record-page/service.js';
 import { SALES_ITEMS } from '../sales/access.js';
 import { expireQuotations } from '../sales/commands.js';
+import {
+  listQuotationMails,
+  sweepQuotationMails,
+} from '../sales/quotation-mails.js';
 import { salesDeps } from '../sales/deps.js';
 import {
   afterDeliveryStep,
@@ -55,6 +61,22 @@ import {
   guardPairedNote,
   pairReturnNotes,
 } from '../sales/return-pair.js';
+import { webPushServiceToken } from '@nocobase/app-plugin-notification-web-push/server';
+import type { AppIdentityConfig } from '@nocobase/app-server/config';
+import { loggingToken } from '@nocobase/app-server/logging';
+import { driveManagerToken } from '@nocobase/app-server/drive';
+import { auditServiceToken } from '../audit/service.js';
+import { noticeOutboxToken } from '../approval/outbox.js';
+import { approvalServiceToken } from '../approval/service.js';
+import {
+  configuredInbox,
+  runInboxPass,
+  type InboxDeps,
+} from '../sales/mail-inbox.js';
+import {
+  deliverReplyNotices,
+  type CustomerReplyNotice,
+} from '../sales/reply-notify.js';
 import { appText } from './audit.js';
 
 /**
@@ -95,13 +117,104 @@ export default class SalesProvider extends ServiceProvider<Application> {
         await expireQuotations(database.connection());
       },
     });
+    if (container.has(notificationServiceToken))
+      await this.expiryJob.addJob({
+        // The end of a letter nobody heard: delivered by another process, or across a restart. One read of one index.
+        name: 'quotationMailSweep',
+        options: { every: 60_000 },
+        payload: {},
+        execute: async () => {
+          await sweepQuotationMails(
+            database.connection(),
+            container.resolve(notificationServiceToken),
+          );
+        },
+      });
+    if (container.has(notificationServiceToken))
+      await this.expiryJob.addJob({
+        // The customers' answers (server/sales/mail-inbox.ts). Nothing sent lately: one read of an index, no connection.
+        name: 'quotationInbox',
+        options: { every: 120_000 },
+        payload: {},
+        execute: async () => {
+          await runInboxPass(this.inboxDeps());
+        },
+      });
     await this.expiryJob.setup();
+  }
+
+  private inboxDeps(): InboxDeps {
+    const container = this.app.container;
+    const config = this.app.config;
+    const logger = container.has(loggingToken)
+      ? container.resolve(loggingToken).getLogger('sales')
+      : undefined;
+    return {
+      connection: () => container.resolve(databaseManagerToken).connection(),
+      account: () => configuredInbox(config),
+      disk: () => container.resolve(driveManagerToken).use(),
+      audit: () =>
+        container.has(auditServiceToken)
+          ? container.resolve(auditServiceToken)
+          : undefined,
+      outbox: () =>
+        container.has(noticeOutboxToken)
+          ? container.resolve(noticeOutboxToken)
+          : undefined,
+      ...(logger
+        ? {
+            warn: (bindings: object, message: string) =>
+              logger.warn(bindings, message),
+          }
+        : {}),
+    };
   }
 
   override async boot(): Promise<void> {
     const container = this.app.container;
     const registry = container.resolve(documentRegistryToken);
     const documents = container.resolve(documentServiceToken);
+    if (container.has(recordPageServiceToken))
+      this.releases.push(
+        container
+          .resolve(recordPageServiceToken)
+          .useExtra(QUOTATION, async (_caller, id, record) => ({
+            mails: await listQuotationMails(
+              container.resolve(databaseManagerToken).connection(),
+              id,
+              record.grandTotal !== undefined,
+            ),
+          })),
+      );
+    if (
+      container.has(noticeOutboxToken) &&
+      container.has(approvalServiceToken)
+    ) {
+      const app = this.app.config.get<AppIdentityConfig>('app');
+      this.releases.push(
+        container
+          .resolve(noticeOutboxToken)
+          .register('customerReply', (notices) =>
+            deliverReplyNotices(
+              {
+                connection: () =>
+                  container.resolve(databaseManagerToken).connection(),
+                base: () => container.resolve(approvalServiceToken).notifier,
+                notifications: () =>
+                  container.has(notificationServiceToken)
+                    ? container.resolve(notificationServiceToken)
+                    : undefined,
+                webPush: () =>
+                  container.has(webPushServiceToken)
+                    ? container.resolve(webPushServiceToken)
+                    : undefined,
+                basePath: app?.publicBasePath ?? '',
+              },
+              notices as unknown as readonly CustomerReplyNotice[],
+            ),
+          ),
+      );
+    }
     const posting = container.resolve(postingServiceToken);
     const deps = salesDeps(container);
     const engine = () =>

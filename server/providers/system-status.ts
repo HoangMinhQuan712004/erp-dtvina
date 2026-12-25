@@ -9,6 +9,7 @@ import {
   notificationTemplateRegistryToken,
   type NotificationConfigInput,
 } from '@nocobase/app-plugin-notification/server';
+import { webPushServiceToken } from '@nocobase/app-plugin-notification-web-push/server';
 import type { Application } from '@nocobase/app-server/application';
 import { driveManagerToken } from '@nocobase/app-server/drive';
 import { i18nToken } from '@nocobase/app-server/i18n';
@@ -83,9 +84,9 @@ export default class SystemStatusProvider extends ServiceProvider<Application> {
   private systemNotifier(): SystemNotifier {
     const config = this.app.config;
     const logger = this.logger();
-    const inbox = channelsOf(
+    const { inbox, push } = channelsOf(
       config.get<NotificationConfigInput>('notification'),
-    ).inbox;
+    );
     this.notifier ??= new SystemNotifier({
       notifications: () => this.optional(notificationServiceToken),
       i18n: () => this.optional(i18nToken),
@@ -94,6 +95,10 @@ export default class SystemStatusProvider extends ServiceProvider<Application> {
         config.get<{ defaultLocale?: string }>('i18n')?.defaultLocale ??
         'en-US',
       ...(inbox ? { inbox } : {}),
+      ...(push ? { push } : {}),
+      webPush: () => this.optional(webPushServiceToken),
+      basePath:
+        config.get<{ publicBasePath?: string }>('app')?.publicBasePath ?? '',
       ...(logger ? { logger } : {}),
     });
     return this.notifier;
@@ -290,9 +295,13 @@ export default class SystemStatusProvider extends ServiceProvider<Application> {
     if (registry) {
       const notification =
         this.app.config.get<NotificationConfigInput>('notification');
-      const inbox = channelsOf(notification).inbox;
+      const names = channelsOf(notification);
       const channels = () =>
-        inbox ? [describeNotificationTemplateChannel(notification, inbox)] : [];
+        [names.inbox, names.push]
+          .filter((name): name is string => !!name)
+          .map((name) =>
+            describeNotificationTemplateChannel(notification, name),
+          );
       for (const definition of systemTemplateDefinitions(
         this.systemNotifier(),
         channels,

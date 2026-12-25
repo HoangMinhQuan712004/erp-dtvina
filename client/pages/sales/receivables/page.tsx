@@ -30,6 +30,7 @@ import {
 import { Link, Outlet } from 'react-router';
 import { cn } from 'cn';
 
+import { useRowOpen } from '#hooks/use-row-open';
 import { ChoiceCombobox } from '#components/choice-combobox';
 import {
   DataTable,
@@ -428,6 +429,9 @@ export default function ReceivablesPage(): ReactElement {
     >
       {row.number}
     </Link>
+  );
+  const openInvoiceRow = useRowOpen<InvoiceRow>(
+    (row) => `${INVOICE_PATH}/${encodeURIComponent(row.voucherId)}`,
   );
   const dueCell = (row: InvoiceRow): ReactElement => (
     <span className='grid'>
@@ -1171,7 +1175,9 @@ export default function ReceivablesPage(): ReactElement {
               renderCard={customerCard}
             />
           ) : (
-            <DataTable<InvoiceRow>
+            <div className='contents' onClickCapture={openInvoiceRow.onClickCapture}>
+<DataTable<InvoiceRow>
+              onRowClick={openInvoiceRow.onRowClick}
               {...shared}
               tableId='sales.receivables.invoices'
               tableLabel={t('salesCollect.payables.title')}
@@ -1196,6 +1202,7 @@ export default function ReceivablesPage(): ReactElement {
               }}
               renderCard={invoiceCard}
             />
+</div>
           )}
         </>
       )}

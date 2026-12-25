@@ -328,6 +328,11 @@
     white-space: normal;
     line-height: 17px;
   }
+  /* A step's name is never cut: it takes a second line. */
+  .mb-name {
+    white-space: normal;
+    line-height: 17px;
+  }
   .mb-side-step {
     flex-direction: column;
     justify-content: center;

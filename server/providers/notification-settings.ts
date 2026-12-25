@@ -36,6 +36,7 @@ import { reorderScenarios } from '../purchasing/reorder-notify.js';
 import { rfqScenarios } from '../purchasing/rfq-mail.js';
 import { quotationScenarios } from '../sales/quotation-mail.js';
 import { mentionScenario } from '../record-page/notify.js';
+import { customerReplyScenario } from '../sales/reply-notify.js';
 import { systemStatusScenarios } from '../system-status/notify.js';
 import { todoScenarios } from '../todo/notify.js';
 import { appText } from './audit.js';
@@ -50,6 +51,8 @@ import {
 import { userDirectoryToken } from '../users/directory.js';
 
 const INVITATION = 'users.invitation';
+
+import { userAdminServiceToken } from '../users/admin.js';
 
 /**
  * System settings › Thông báo (docs/design/notification-settings.md): the service behind the switches, the words and
@@ -96,6 +99,12 @@ export default class NotificationSettingsProvider extends ServiceProvider<Applic
         notifications: () => optional(notificationServiceToken),
         webPush: () => optional(webPushServiceToken),
         users: () => optional(userAdministrationServiceToken),
+        administrator: async (userId) =>
+          (
+            (await optional(
+              userAdminServiceToken,
+            )?.administratorRecipients()) ?? []
+          ).some((person) => person.id === userId),
         directory: async () =>
           (await optional(userDirectoryToken)?.people())?.map((person) => ({
             id: person.id,
@@ -174,6 +183,7 @@ export default class NotificationSettingsProvider extends ServiceProvider<Applic
       ...reorderScenarios(),
       ...rfqScenarios(),
       ...quotationScenarios(),
+      customerReplyScenario(),
       mentionScenario(),
       ...todoScenarios(),
       ...excelScenarios(),

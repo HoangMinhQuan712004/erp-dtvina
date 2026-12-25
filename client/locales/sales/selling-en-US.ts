@@ -3,6 +3,9 @@ export const selling = {
   docs: {
     quotation: {
       fields: {
+        mailState: 'Customer email',
+        mailAt: 'Customer email at',
+        mailUnread: 'Unread reply',
         additionalDiscountPercentage: 'Additional discount (%)',
         applyDiscountOn: 'Apply discount on',
         baseDiscountAmount: 'Discount (company currency)',
@@ -197,6 +200,13 @@ export const selling = {
       price: 'Price',
     },
     options: {
+      mailState: {
+        none: 'Not sent',
+        sending: 'Sending',
+        sent: 'Sent',
+        replied: 'Customer replied',
+        failed: 'Not delivered',
+      },
       applyDiscountOn: {
         grandTotal: 'Grand total',
         netTotal: 'Net total',
@@ -407,6 +417,7 @@ export const selling = {
         draft: 'Drafts',
       },
       list: {
+        mail: 'Customer email',
         number: 'Quotation',
         customer: 'Customer',
         status: 'Status',
@@ -423,6 +434,45 @@ export const selling = {
         title: 'No quotations yet',
         description:
           'Write a quotation to send to a customer. When they agree, create the order from it.',
+      },
+      mail: {
+        title: 'Emails to the customer',
+        titleBoth: 'Emails with the customer',
+        all: 'See all {{count}} emails',
+        sending: 'Sending',
+        failed: 'Not delivered',
+        replied: 'Customer replied {{moment}}',
+        autoReplied: 'Automatic reply {{moment}}',
+        sentAt: 'Sent {{moment}}',
+        sentOn: 'Sent at {{time}} on {{day}}',
+        notArrived: 'The email has not reached the customer',
+        errors: {
+          recipient: 'The address {{email}} does not accept mail.',
+          mailboxFull: 'The mailbox {{email}} is full.',
+          rejected: 'The customer’s server refused the email to {{email}}.',
+          authentication: 'The company mailbox cannot sign in. Tell the administrator.',
+          content: 'The email was refused for its content or attachment.',
+          connection: 'The mail server cannot be reached.',
+          unknown: 'It is not known whether the email left. Ask the customer before sending again.',
+          other: 'The mail server did not take the email to {{email}}.',
+        },
+        from: 'From',
+        when: 'Sent at',
+        sender: 'Sent by',
+        again: 'Send again',
+        whole: 'See the whole letter',
+        replyTo: 'The customer replies to {{email}}',
+        replyCompany: 'The customer replies to the company mailbox',
+        alsoInEmail: 'This email is also in {{name}}’s inbox',
+        noPrices: 'You may not see prices, so the email is not shown.',
+        seeInEmail: 'See it in email',
+        list: {
+          none: 'Not sent',
+          sending: 'Sending',
+          sent: 'Sent {{day}}',
+          replied: 'Customer replied',
+          failed: 'Not delivered',
+        },
       },
       send: {
         button: 'Send to customer',
@@ -447,7 +497,10 @@ export const selling = {
         retry: 'Try again',
         loadFailed: 'The send box could not be opened.',
         noMailTitle: 'There is no mailbox to send from',
-        noMailText: 'Whoever installs the software sets up the company mailbox once; after that you send from here. Until then, download the PDF and send it yourself.',
+        noMailText:
+          'The company mailbox is not set up, so nothing can be sent from here. Download the PDF and send it from your own email.',
+        noMailWhere:
+          'It is set up in System settings, Notifications, Channels.',
         offTitle: 'Sending email is switched off',
         offText: 'Switch it on in System settings, Notifications. Until then, download the PDF and send it yourself.',
         replyYours: 'Replies come to your mailbox',

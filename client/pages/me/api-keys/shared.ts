@@ -36,8 +36,8 @@ export interface CreatedKey {
 
 /** Days a key may sit unused before the list calls it out; the plugin's own limit. */
 export const IDLE_DAYS = 90;
-/** Days left under which an expiry is called out. */
-export const EXPIRES_SOON_DAYS = 7;
+/** An expiry is called out under 14 days left. */
+export const EXPIRES_SOON_DAYS = 13;
 
 export type KeyState = 'expired' | 'expiresSoon' | 'idle' | 'ok';
 

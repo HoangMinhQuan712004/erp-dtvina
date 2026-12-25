@@ -224,7 +224,7 @@ export class AccountingMailer {
   ): Promise<boolean> {
     try {
       await this.deps.notifications()!.send({
-        idempotencyKey: `${scenarioId}:${input.key}:${digest(input.to)}`,
+        idempotencyKey: filesMessageKey(scenarioId, input.key, input.to),
         source: { type: scenarioId, referenceId: input.referenceId },
         messages: {
           [this.deps.channels().email!]: {
@@ -389,6 +389,13 @@ export class AccountingMailer {
     }
   }
 }
+
+/** The idempotency key `sendFiles` queues a message under, to follow what becomes of it. */
+export const filesMessageKey = (
+  scenarioId: string,
+  key: string,
+  to: string,
+): string => `${scenarioId}:${key}:${digest(to)}`;
 
 const digest = (text: string): string =>
   createHash('sha1').update(text.toLowerCase()).digest('hex').slice(0, 12);

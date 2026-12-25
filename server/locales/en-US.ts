@@ -285,6 +285,17 @@ const enUS = {
   systemStatus,
   meNotices,
   salesDocs: {
+    customerReply: {
+      reply: { title: '{{customer}} answered quotation {{number}}', body: 'Open to read the answer.' },
+      bounce: { title: 'The letter of quotation {{number}} did not arrive', body: '{{customer}} did not receive it. Open to see why.' },
+    },
+    customerReplyTemplates: {
+      category: 'Sales',
+      name: 'A customer answered',
+      trigger: 'A customer answers a quotation sent by email, or the letter comes back',
+      recipients: "The person who sent the letter; the quotation's owner when that account is off",
+      variables: { number: 'Quotation number', customer: 'Customer name' },
+    },
     quotationMail: {
       subject: 'Quotation {{number}}, {{company}}',
       body: 'Dear {{customer}},\n\n{{company}} is pleased to send you quotation {{number}} dated {{date}}.\n\nTotal value: {{total}}{{taxNote}}\nValid until: {{validTill}}\n\nThe items, quantities and unit prices are set out in the attached file. To confirm your order or to ask for changes, please reply to this email.\n\nKind regards,\n{{sender}}\n{{company}}',

@@ -9,7 +9,7 @@ import {
   type PushDevice,
 } from '@nocobase/app-plugin-notification-web-push/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useHref } from 'react-router';
 
 /**
@@ -58,6 +58,25 @@ function withTimeout<T>(promise: Promise<T>): Promise<T> {
   ]).finally(() => clearTimeout(timer));
 }
 
+/** "iPhone", "Chrome on Windows": the name the list of receiving machines shows. */
+function machineName(agent: string): string {
+  const phone = /iPhone|iPad|Android/u.exec(agent)?.[0];
+  if (phone) return phone;
+  const browser = /Edg\//u.test(agent)
+    ? 'Edge'
+    : /Firefox\//u.test(agent)
+      ? 'Firefox'
+      : /Chrome\//u.test(agent)
+        ? 'Chrome'
+        : 'Safari';
+  const system = /Windows/u.test(agent)
+    ? 'Windows'
+    : /Mac OS/u.test(agent)
+      ? 'macOS'
+      : 'Linux';
+  return `${browser}, ${system}`;
+}
+
 export type PushBlock = 'unsupported' | 'unavailable' | 'denied' | 'ios' | null;
 
 export interface PushDevices {
@@ -83,10 +102,11 @@ export function usePushDevices(): PushDevices {
   const [devices, setDevices] = useState<readonly PushDevice[]>();
   const [publicKey, setPublicKey] = useState<string | null>();
   const [busy, setBusy] = useState(false);
-  const [standalone] = useState(
+  const standalone = useMemo(
     () =>
       window.matchMedia?.('(display-mode: standalone)').matches === true ||
       (navigator as Navigator & { standalone?: boolean }).standalone === true,
+    [],
   );
   const [denied, setDenied] = useState(
     () =>
@@ -215,7 +235,7 @@ export function usePushDevices(): PushDevices {
           method: 'POST',
           path: 'webPush/subscriptions',
           json: {
-            name: `${navigator.platform || 'Browser'} ${new Date().toLocaleDateString(i18n.language)}`,
+            name: machineName(navigator.userAgent),
             locale: i18n.language,
             subscription: subscription.toJSON(),
           },

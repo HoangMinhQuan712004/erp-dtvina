@@ -20,6 +20,7 @@ const TAG_TONES = {
   edit: 'amber',
   print: 'slate',
   email: 'slate',
+  emailIn: 'blue',
   owner: 'magenta',
   assign: 'magenta',
   approval: 'green',
@@ -83,6 +84,8 @@ export function activityTag(activity: RecordActivity): {
               ? 'print'
               : action === 'record.emailSent'
                 ? 'email'
+                : action === 'record.emailReceived'
+                  ? 'emailIn'
                 : action === 'record.changeOwner'
                   ? 'owner'
                   : action.startsWith('record.assign')

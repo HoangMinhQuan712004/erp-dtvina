@@ -757,8 +757,9 @@ function EntryBadge({
 
 /**
  * The warning icon of an entry that has something to do (`{ flag: 'warn' }`): 14px, at the row's end in the slot the
- * entry's right padding already keeps (`data-has-badge`), so the label never moves when it appears. It carries the
- * warning token, not the brand colour, and no number. The words are on the link (`aria-label`), so it is hidden.
+ * entry's right padding already keeps (`data-has-badge`), so the label never moves when it appears. It is orange,
+ * the selected entry included, as the approved mock draws it, and has no number. The words are on the link
+ * (`aria-label`), so it is hidden.
  */
 function EntryFlag({ hint }: { readonly hint: string }): ReactElement {
   return (
@@ -766,7 +767,7 @@ function EntryFlag({ hint }: { readonly hint: string }): ReactElement {
       aria-hidden
       data-slot='navigation-flag'
       data-hint={hint}
-      className='pointer-events-none absolute top-1.5 right-2 flex h-5 w-5 items-center justify-center text-tone-amber-foreground peer-data-active/menu-button:text-sidebar-primary-foreground group-data-[collapsible=icon]:hidden'
+      className='pointer-events-none absolute top-1.5 right-2 flex h-5 w-5 items-center justify-center text-[color-mix(in_srgb,var(--tone-orange),var(--tone-orange-foreground))] group-data-[collapsible=icon]:hidden'
     >
       <TriangleAlert className='size-3.5' />
     </span>

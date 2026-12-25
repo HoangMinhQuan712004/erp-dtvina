@@ -1,29 +1,50 @@
 # Personal settings (/me)
 
-Design: `storage/ui-workflow/vong-3/ca-nhan-v4/` (`brief-dung.md`, `ghi-chu.md`, the sketches). Server figures: `server/routes/me-figures.ts`, `server/me/`, tests `tests/server/me-figures.test.ts`.
+Screens redrawn 2026-12-25 to the mocks `storage/ui-workflow/qt-bo-o/mau-ca-nhan/cn-1..8.png` (Hồ sơ: `mau-ho-so/`). Server figures: `server/routes/me-figures.ts`, `server/me/`, tests `tests/server/me-figures.test.ts`.
 
 ## Menu and order
 
-Tài khoản: Hồ sơ (`/me/profile`), Giao diện và ngôn ngữ (`/me/preferences`), Thông báo (plugin route `notificationPreferences`), Agent (`agentPreferences`). Bảo mật (the framework's `integrations` category): Kiểm tra bảo mật (`/me/security`), Thiết bị đăng nhập (`/me/devices`), API key (`apiKeysPersonal`). `client/plugins.ts` re-orders and re-parents the plugins' pages with `placePersonalPages`; the old "Account and security" route is dropped there and `/me/security` is the application's own page. `/me/push-devices` and `client/pages/account/push-devices.tsx` only redirect to `/me/notifications`.
+One group without headings: Hồ sơ (`/me/profile`), Giao diện và ngôn ngữ (`/me/preferences`), Thông báo (plugin route `notificationPreferences`), Bảo mật (`/me/security`), Agent (`agentPreferences`), API key (`apiKeysPersonal`). `client/plugins.ts` re-orders and re-parents the plugins' pages with `placePersonalPages`; `personal-settings-menu.tsx` flattens the framework's category groups. `/me/devices`, `/me/push-devices` and `client/pages/account/push-devices.tsx` only redirect.
 
-`/me` is not a page: `personal-settings-home.tsx` opens the first page with work (`use-personal-work.ts`: Kiểm tra bảo mật, Thiết bị, API key, Thông báo), else Hồ sơ. A source that cannot be read counts as "no work".
+Agent is listed only while the person has an agent to talk to; API key only while they may create a key or hold one (`use-absent-pages.ts`, asked when the menu is drawn, never at app open).
+
+`/me` is not a page: `personal-settings-home.tsx` opens the first page with work (`use-personal-work.ts`: Bảo mật, API key, Thông báo), else Hồ sơ. A source that cannot be read counts as "no work".
 
 ## Rules every page follows
 
-- Every page except Hồ sơ (see its section): a page header carries the "Của riêng bạn" chip (`ScopeChip` in `parts.tsx`) and at most one `Suggestion` (the page's one main button; "Khoá mới" and the like step back to an outline button while a suggestion shows). A figure that fails is `null` and shows no suggestion, never a zero (`useFigure`).
-- Channel names are Hộp thư, Thông báo đẩy, Email in every language.
-- Tables are `DataTable`; strings live in `client/locales/personal/me-*.ts` under `personal.me.*` (append sections at `// @@next`). Plural keys need `_one` and `_other` in every language, zh included, because the type is shared.
-- Place column of Thiết bị shows only the address block: there is no address-to-province table, and no address is sent to another service. Never invent a province.
-- Tapping a push notice reports "opened" to `POST /me/notificationOpens` from the service worker (`patches/@nocobase__app-plugin-notification-web-push@*.patch`, tested in `tests/server/push-worker.test.ts`); it applies after `pnpm install`.
-- Devices come with `sessionIds` so one row can sign out every session of the browser (`server/me/device-figures.ts`).
+- No page title under the breadcrumb (keep an `sr-only` h1), no intro sentence, no "Của riêng bạn" chip, no suggestion box. What needs doing is said where it is.
+- A change applies at once, no Save button (Hồ sơ has its save bar); a refused change leaves the control where it was and says so.
+- One solid button per screen. Touch targets 44px on a phone. A figure that fails is `null`, never a zero (`useFigure`).
+- Nothing of a switched-off subsystem is shown.
+- Tables are `DataTable`; strings live in `client/locales/personal/me-*.ts` under `personal.me.*`. Plural keys need `_one` and `_other` in every language, zh included.
 
-## Menu warning icons (ca-nhan-v4)
+## Menu warning icons
 
-A page with work shows a 14px `CircleAlert` in the warning tone (`text-tone-amber-foreground`) at the end of its menu row, never a number: the number is shown once, on the page itself. `NavigationMenu` takes `badges` of `{ flag: 'warn', hint }` beside the usual counts (`navigation-menu.tsx`, `EntryFlag`, the row's `data-has-badge` keeps the room, the icon is absolute, so nothing moves). Only `client/layouts/components/personal-settings-menu.tsx` passes flags; the System settings menu uses `NavigationMenu` without them and is unchanged. The flags come from `usePersonalWork()` (the same figures `/me` uses to choose its first page, no extra request) through `workFlags()` in `pages/me/work-flags.ts`, which also holds the route names (`WORK_ROUTE`). While the figures load there is no icon. The words screen readers hear are `personal.me.menuFlag.<page>`. The flags are read when the menu mounts; they do not refresh after a page fixes its work (a reload does). Tests: `tests/client/navigation-menu.test.tsx` ("entry flags"), `tests/client/personal-work-flags.test.ts`.
+A page with work shows a 14px warning icon at the end of its menu row, never a number. Only `personal-settings-menu.tsx` passes `badges` to `NavigationMenu`; the route names are in `work-flags.ts` (`WORK_ROUTE`). A page that has just dealt with something calls `personalWorkChanged()` so the icon goes at once. Tests: `tests/client/navigation-menu.test.tsx`, `tests/client/personal-work-flags.test.ts`.
+
+## Giao diện và ngôn ngữ
+
+`appearance.tsx` and `appearance-parts/`: background and row density as pictures (this machine), language (the account), "Bảng bạn đã chỉnh cột" with a reset per table. A table is named by `appearance-parts/table-names.ts` (by `tableId`), else by the type title `GET /api/me/tableSettings` returns; a new `DataTable` needs its name there.
+
+## Thông báo
+
+`notifications.tsx` and `notification-parts/`. Banner for this machine (turn on, pause, how to unblock, the two iPhone steps) with a QR code of the page's address drawn here (`uqr`), no QR on a phone. Eight groups gathered from `GET /api/notificationSettings/mine` by id (`groupOf`, `notification-model.ts`); a group, and a kind inside it, shows only when it has a push or email channel. Excel, Tài khoản and Hệ thống are push only (no email): Excel starts off (`optIn`), the other two on; Hệ thống is listed only for someone who receives those messages (`administratorsOnly`). Their push goes to the same person as the Inbox message, through `gateOf` and `pushMessage` (`server/notification-settings/push-message.ts`). The customer quotation letter and the push reminder are hidden (`isHidden`). A group switch has a third, mixed look; a required kind is locked. An email column appears only when some kind may be emailed. Plain names of kinds: `personal.me.notify.kind.*`, else the server's. Until the company turns push on, only the Inbox block and one sentence. Tapping a push notice reports "opened" to `POST /me/notificationOpens` from the service worker (`patches/@nocobase__app-plugin-notification-web-push@*.patch`, `tests/server/push-worker.test.ts`).
+
+## Bảo mật
+
+`security.tsx` and `security-parts/`: a banner of what needs the person now (a new machine, the first password, wrong passwords), the last five sign-ins with the full history in a sheet, and the signed-in machines. Devices come with `sessionIds` so one row signs out every session of the browser (`server/me/device-figures.ts`). Versions are not shown, only the address block is shown (no address is sent to another service, never invent a place).
+
+## Agent
+
+`agent.tsx` and `agent-parts/`: sample questions that send themselves as a new conversation and open the panel (through the chat controller; a refusal puts the question in the composer), the agents as cards (the system default is saved as `null`), "Để agent tự chọn" plus the four-level scale (an older level outside them is one more stop), "30 ngày của bạn" only when used (money only when some run had a price), then the person's own machines. No agent: one sentence, plus a button to the agent page for who manages agents. The application's own agent only reads accounting reports, so the samples about approvals, orders and stock need an agent that can.
+
+## API key
+
+`api-keys/list.tsx`: banner with "Tạo khoá", then the keys: what each may do in words (titles from `apiKeys/grantable`), last used, expiry (orange under 14 days, `EXPIRES_SOON_DAYS`, red once expired). A key refused in the last 7 days says so on its row; pressing it adds exactly the missing permission (`GET me/apiKeyDenials`, `POST me/apiKeys/:id/addPermission`).
 
 ## New API key (ca-nhan-v4, 04-tao-khoa)
 
-`client/pages/me/api-keys/create.tsx` (a page, not the drawer of the sketch) starts at "Chỉ xem": the `view` action on every document type of the modules the person ticks (`me/access` modules matched with `apiKeys/grantable` entries `doc.<type>`, `create-model.ts`), the first module ticked. "Chọn quyền" opens the authorization plugin's table starting from that choice; "Giống tôi" only when `allowSameAsMe`. Expiry is a `SegmentedButtons` that starts on the longest day count the company allows (`maxScopedKeyDays`, else `defaultExpiresInDays`); choices over the limit, and Never, are drawn dimmed and cannot be picked. The right column (under the form below 1024px) is drawn again on every choice: what the key can and cannot do (counts of objects by kind of action, from the grants chosen), the end date, and a `curl` command with `x-api-key: <API_KEY>` against `/swagger` (never a real key). It states nothing the choices do not decide. The empty screen of API key adds "Với vai trò …, khoá làm được tối đa: …" from `me/profile` and `me/access` (`CeilingLine` in `list.tsx`). Tests: `tests/client/api-key-create-model.test.ts`, `tests/client/me-api-key-create.test.tsx`.
+`client/pages/me/api-keys/create.tsx` (a page, not the drawer of the sketch) starts at "Chỉ xem": the `view` action on every document type of the modules the person ticks (`me/access` modules matched with `apiKeys/grantable` entries `doc.<type>`, `create-model.ts`), the first module ticked. "Chọn quyền" opens the authorization plugin's table starting from that choice; "Giống tôi" only when `allowSameAsMe`. Expiry is a `SegmentedButtons` that starts on the longest day count the company allows (`maxScopedKeyDays`, else `defaultExpiresInDays`); choices over the limit, and Never, are drawn dimmed and cannot be picked. The right column (under the form below 1024px) is drawn again on every choice: what the key can and cannot do (counts of objects by kind of action, from the grants chosen), the end date, and a `curl` command with `x-api-key: <API_KEY>` against `/swagger` (never a real key). It states nothing the choices do not decide. Tests: `tests/client/api-key-create-model.test.ts`, `tests/client/me-api-key-create.test.tsx`.
 
 Known gap: non-document grants (settings pages, database collections) are not in any module, so "Chỉ xem" never includes them; the person adds those in "Chọn quyền". The server does not say which module an object belongs to outside `me/access`.
 
@@ -38,11 +59,3 @@ Known gap: non-document grants (settings pages, database collections) are not in
 - Initials everywhere come from `#components/person-initials`.
 - Version lock: `version` is the user's `updatedAt` as `self.version`; a stale one, or a save that changed what was read, answers 409 `VERSION_CONFLICT` and the page reloads. The `UPDATE` condition holds the old values, not `updatedAt`: the stored text of a datetime and the value read back do not always compare equal.
 - Picture: the browser scales a chosen PNG, JPEG or WebP (at most 5 MB) to a 256 px square JPEG (`shrinkPicture`, `profile-model.ts`), a few KB, and sends it as a data URL in the PATCH body only. The server checks the type by its signature (not the declared one), refuses over 96 KB (`AVATAR_MAX_BYTES`: 415 `IMAGE_TYPE_NOT_ALLOWED`, 413 `IMAGE_TOO_LARGE`) and writes the bytes to the Drive's default disk as `avatars/<user>/<sha256-16>.<ext>` (the old object is deleted after the save). `user.image` holds only the short address `<base>/api/me/avatars/<user>?v=<hash>.<ext>`, never the picture: the session and every user list carry `user.image`, so a data URL there would travel with every call. `GET /api/me/avatars/:id` (any signed-in person) answers the bytes with `ETag` (the hash), `Cache-Control: private, max-age=86400` and `nosniff`, 304 on a matching `If-None-Match`, 404 when the person has none; the address changes with the picture, so a day of caching is safe. Test: `tests/server/me-profile-edit.test.ts` (no `data:` in get-session or the user list). A change writes `user.profileUpdate` (category `admin`, `changes.fields`, an image is only "set" or null) to the trail, listed in System settings › Người dùng.
-
-## Agent page (2026-12-13, ca-nhan-v4 07-agent)
-
-`client/pages/me/agent.tsx`, two columns from 768px, one below. Left "Cài đặt": the plugin's `DefaultAgentPreference` (not rewritten), "Mức suy luận" as `SegmentedButtons` (Theo từng agent, Thấp, Vừa, Cao, Rất cao; a level saved earlier outside these, such as Tối đa, is added as a fifth segment so it is not lost) writing `PATCH /api/agents/chatPreferences`, then one row per machine the person connected ("Máy của tôi", status, `lastSeenAt`). Right "30 ngày của bạn": runs, cost and a bar a day from `GET /api/me/agentUsage` (M13), the same read that feeds the one suggestion (`to=medium`). With no run in 30 days the right column is not drawn (no zeros); the cost is drawn only when some run had a price.
-
-## Not built yet
-
-The email "Gửi thử" (no self-send route), the new-user "Mở trợ lý" button.

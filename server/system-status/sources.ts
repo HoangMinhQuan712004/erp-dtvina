@@ -219,11 +219,22 @@ export function createChecks(
     async email() {
       const configured = emailConfigured(deps.notification(), deps.mailers());
       if (!configured) return emailFinding({ configured, sent: 0, failed: 0 });
-      const [sent, failed] = await Promise.all([
+      const [sent, failed, mailbox] = await Promise.all([
         countDeliveries('accepted'),
         countDeliveries('failed'),
+        deps
+          .connection()
+          .query.selectFrom('quotationMailbox')
+          .select(['error'])
+          .where('id', '=', 'inbox')
+          .executeTakeFirst<{ error: unknown }>(),
       ]);
-      return emailFinding({ configured, sent, failed });
+      return emailFinding({
+        configured,
+        sent,
+        failed,
+        inboxPassword: mailbox?.error === 'password',
+      });
     },
 
     async jobs() {

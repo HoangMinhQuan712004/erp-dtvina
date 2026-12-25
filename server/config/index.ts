@@ -31,6 +31,7 @@ import knowledge from './knowledge.js';
 import push from './push.js';
 import agents from './agents.js';
 import features from './features.js';
+import mailInbox from './mail-inbox.js';
 
 const audit = defineAuditConfig();
 
@@ -64,6 +65,7 @@ const defaultConfigs: AppConfigFactory<{
   push: ReturnType<typeof push>;
   agents: ReturnType<typeof agents>;
   features: ReturnType<typeof features>;
+  mailInbox: ReturnType<typeof mailInbox>;
 }> = defaultAppConfigs({
   mailers,
   auth,
@@ -97,6 +99,7 @@ const defaultConfigs: AppConfigFactory<{
   // command line's name and no tarballs (.agents/rules/agents.md, "Runner").
   agents,
   features,
+  mailInbox,
 });
 
 export default defaultConfigs;

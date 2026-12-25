@@ -1,6 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMemo, type ReactElement } from 'react';
 
+import { useAbsentPages } from '../../pages/me/use-absent-pages.js';
 import { usePersonalWork } from '../../pages/me/use-personal-work.js';
 import { workFlags } from '../../pages/me/work-flags.js';
 import type { RouteNavigationItem } from '../../routing/route-navigation.js';
@@ -23,13 +24,36 @@ export function PersonalSettingsMenu({
 }): ReactElement {
   const { t } = useTranslation();
   const work = usePersonalWork();
+  const absent = useAbsentPages().join();
+  // One group without headings (25/12/2026): the pages of every category stand in the menu itself.
+  const pages = useMemo(
+    () =>
+      items
+        .flatMap((item) =>
+          item.route.componentLoader || item.children.length === 0
+            ? [item]
+            : item.children,
+        )
+        .filter(
+          (item) =>
+            !absent
+              .split(',')
+              .some(
+                (name) =>
+                  name !== '' &&
+                  (item.route.name === name ||
+                    item.route.name.endsWith(`:${name}`)),
+              ),
+        ),
+    [items, absent],
+  );
   const badges = useMemo(
-    () => workFlags(work, items, (page) => t(`personal.me.menuFlag.${page}`)),
-    [work, items, t],
+    () => workFlags(work, pages, (page) => t(`personal.me.menuFlag.${page}`)),
+    [work, pages, t],
   );
   return (
     <NavigationMenu
-      items={items}
+      items={pages}
       label={label}
       selectedKey={selectedKey}
       badges={badges}

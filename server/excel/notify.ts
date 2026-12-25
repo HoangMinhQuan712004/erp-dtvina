@@ -2,8 +2,12 @@ import type {
   NotificationService,
   NotificationTemplateDefinition,
 } from '@nocobase/app-plugin-notification/server';
+import type { WebPushService } from '@nocobase/app-plugin-notification-web-push/server';
 
+import { gateOf, isIdempotencyConflict } from '../approval/notify.js';
+import { pushMessage } from '../notification-settings/push-message.js';
 import type {
+  ChannelKey,
   NotificationSettingsService,
   ScenarioSpec,
 } from '../notification-settings/service.js';
@@ -13,9 +17,10 @@ import type { ExcelNotice, ExcelTask, Translate } from './service.js';
 
 /**
  * What an export or an import tells the person who ran it (permissions.md, "File lớn thì chạy nền, xong thì báo vào hộp
- * thư kèm link tải"; "Nhập Excel", item 4). Inbox only: the person started it and waits for it. The content is the
- * type, the counts and a link to the task, never a value of the file.
+ * thư kèm link tải"; "Nhập Excel", item 4). The Inbox, and web push for a person who turned it on (off by default): the
+ * content is the type, the counts and a link to the task, never a value of the file.
  */
+export const EXCEL_CHANNELS: readonly ChannelKey[] = ['inbox', 'push'];
 export const EXCEL_NOTICE_KINDS = [
   'exportReady',
   'exportFailed',
@@ -76,6 +81,11 @@ export function renderExcelNotice(
 export interface ExcelNotifierDependencies {
   readonly notifications: () => NotificationService | undefined;
   readonly inbox?: string;
+  /** The configured web push channel. */
+  readonly push?: string;
+  readonly webPush?: () => WebPushService | undefined;
+  /** `/main`: web push URLs carry it. */
+  readonly basePath?: string;
   readonly locale: string;
   readonly translator: (locale: string) => Promise<Translate>;
   /** System settings › Thông báo: the switches and the rewritten words. */
@@ -120,40 +130,58 @@ export class ExcelNotifier {
     );
   }
 
-  /** One Inbox message per finished task; its id is the idempotency key, so a retried job sends it once. */
+  /** One notice per finished task; its id is the idempotency key, so a retried job sends it once. */
   async send(notice: ExcelNotice): Promise<void> {
     const service = this.deps.notifications();
     const inbox = this.deps.inbox;
     if (!service || !inbox) return;
     const kind = noticeKindOf(notice.task);
-    // The Inbox is the only channel; turned off, the task page still shows the result.
-    const settings = this.deps.settings?.();
-    if (
-      settings &&
-      !(await settings.gate(excelScenarioId(kind), notice.task.userId)).inbox
-    )
-      return;
+    const userId = notice.task.userId;
+    // Turned off everywhere, the task page still shows the result.
+    const open = await gateOf(
+      this.deps.settings?.(),
+      excelScenarioId(kind),
+      EXCEL_CHANNELS,
+      userId,
+    );
+    const push = open.push ? this.deps.push : undefined;
+    if (!open.inbox && !push) return;
     const translate = await this.translator();
     const content = renderExcelNotice(
       kind,
       variablesOf(notice.task, await this.typeName(notice, translate)),
       translate,
     );
-    await service.send({
-      idempotencyKey: `excel:${notice.task.id}:${kind}`,
-      source: { type: excelScenarioId(kind), referenceId: notice.task.id },
-      messages: {
-        [inbox]: {
-          to: notice.task.userId,
-          title: content.title,
-          body: content.body,
-          target: {
-            type: 'route',
-            path: `/excel/tasks/${encodeURIComponent(notice.task.id)}`,
-          },
-        },
-      },
-    });
+    const key = `excel:${notice.task.id}:${kind}`;
+    const path = `/excel/tasks/${encodeURIComponent(notice.task.id)}`;
+    const messages: Record<string, object> = {};
+    if (open.inbox)
+      messages[inbox] = {
+        to: userId,
+        title: content.title,
+        body: content.body,
+        target: { type: 'route', path },
+      };
+    if (push) {
+      const message = await pushMessage(this.deps.webPush?.(), userId, {
+        title: content.title,
+        body: content.body,
+        url: `${this.deps.basePath ?? ''}${path}`,
+        dedupeKey: key,
+      });
+      if (message) messages[push] = message;
+    }
+    if (!Object.keys(messages).length) return;
+    try {
+      await service.send({
+        idempotencyKey: key,
+        source: { type: excelScenarioId(kind), referenceId: notice.task.id },
+        messages,
+      });
+    } catch (error) {
+      // Queued once already, with the machines the person had then.
+      if (!isIdempotencyConflict(error)) throw error;
+    }
   }
 }
 
@@ -209,7 +237,7 @@ export function excelTemplateDefinitions(
     recipients: text('excel.templates.recipients', 'The person who started it'),
     businessRule: text(
       'excel.templates.businessRule',
-      'Inbox only. Only the type, the counts and a link to the task, never a value of the file.',
+      'Inbox, and push for who turns it on. Only the type, the counts and a link to the task, never a value of the file.',
     ),
     locales: [notifier.locale],
     languagePolicy: text(
@@ -257,7 +285,7 @@ const EXCEL_VARIABLES: Record<
   undoDone: ['type', 'seq', 'undone', 'skipped'],
 };
 
-/** The kinds of System settings › Thông báo (notification-settings.md); Inbox only. */
+/** The kinds of System settings › Thông báo (notification-settings.md). */
 export function excelScenarios(): ScenarioSpec[] {
   return EXCEL_NOTICE_KINDS.map((kind) => ({
     id: excelScenarioId(kind),
@@ -266,7 +294,8 @@ export function excelScenarios(): ScenarioSpec[] {
     name: text(`excel.templates.${kind}.name`, SCENARIOS[kind][0]),
     trigger: text(`excel.templates.${kind}.trigger`, SCENARIOS[kind][1]),
     recipients: text('excel.templates.recipients', 'The person who started it'),
-    channels: ['inbox'],
+    channels: EXCEL_CHANNELS,
+    optIn: ['push'],
     content: {
       titleKey: `excel.notices.${kind}.title`,
       bodyKey: `excel.notices.${kind}.body`,

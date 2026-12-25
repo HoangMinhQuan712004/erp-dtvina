@@ -4085,3 +4085,10 @@
 [data-short-fact-value] button[data-slot='catalog-picker'] {
   padding-right: 24px !important;
 }
+
+/* "Thư gửi khách" (mail-card.tsx): on a tablet the card takes the row, as the party does. */
+@container doc (min-width: 640px) and (max-width: 899px) {
+  [data-short-left] > [data-short-mails] {
+    grid-column: 1 / -1;
+  }
+}

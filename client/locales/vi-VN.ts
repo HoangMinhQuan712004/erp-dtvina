@@ -135,6 +135,16 @@ import agentsViPlugin from './agents-vi-plugin.js';
 import * as pluginsVi from './plugins-vi.js';
 
 const viVN: AppResource = {
+  // The kind "a customer answered" in System settings › Thông báo (the server declares it under these keys).
+  salesDocs: {
+    customerReplyTemplates: {
+      category: 'Bán hàng',
+      name: 'Khách trả lời thư',
+      trigger: 'Khách trả lời báo giá đã gửi bằng thư, hoặc thư bị trả về',
+      recipients: 'Người đã gửi thư; tài khoản đó đã tắt thì người phụ trách báo giá',
+      variables: { number: 'Số báo giá', customer: 'Tên khách hàng' },
+    },
+  },
   recordModified: {
     title: 'Dữ liệu này đã được {{name}} sửa lúc {{time}}',
     somebody: 'người khác',
@@ -593,6 +603,12 @@ const viVN: AppResource = {
       EXCEPTION: 'Máy chủ lỗi khi xử lý',
     },
     codes: {
+      pdf: 'PDF',
+      native: 'Word / Excel',
+      companyType: 'Loại công ty',
+      trade: 'Thương mại',
+      service: 'Dịch vụ',
+      construction: 'Xây dựng',
       manufacturing: 'Sản xuất',
       company: 'Công ty',
       standardTemplate: 'Mẫu chuẩn',
@@ -808,6 +824,7 @@ const viVN: AppResource = {
         cancel: 'Huỷ',
         changeOwner: 'Đổi người phụ trách',
         emailSent: 'Gửi email',
+        emailReceived: 'Thư khách trả lời',
         create: 'Tạo',
         update: 'Sửa',
         delete: 'Xoá',
@@ -875,6 +892,7 @@ const viVN: AppResource = {
         'zh-CN': 'Tiếng Trung',
       },
       keys: {
+        password: 'Mật khẩu',
         moved: 'Việc đã chuyển',
         total: 'Tổng số',
         destinations: 'Chuyển cho',
@@ -7259,6 +7277,7 @@ const viVN: AppResource = {
         edit: 'Sửa',
         print: 'In',
         email: 'Gửi thư',
+        emailIn: 'Nhận thư',
         owner: 'Phụ trách',
         assign: 'Giao việc',
         approval: 'Duyệt',
@@ -7329,6 +7348,7 @@ const viVN: AppResource = {
       moved: 'đã chuyển trạng thái từ {{from}} sang {{to}}',
       ownerChanged: 'đã đổi người phụ trách từ {{from}} sang {{to}}',
       emailSent: 'đã gửi {{what}} cho {{to}}',
+      emailReceived: '{{from}} đã trả lời thư',
       printed: 'đã in',
       printedWith: 'đã in theo mẫu {{template}}',
       emailWhat: {
@@ -7735,7 +7755,7 @@ const viVN: AppResource = {
       category: 'Nhập và xuất Excel',
       recipients: 'Người đã chạy',
       businessRule:
-        'Chỉ gửi vào Hộp thư. Chỉ có loại, các con số và liên kết tới lần chạy, không bao giờ có giá trị trong tệp.',
+        'Gửi vào Hộp thư, và đẩy lên máy cho người tự bật. Chỉ có loại, các con số và liên kết tới lần chạy, không bao giờ có giá trị trong tệp.',
       languagePolicy:
         'Viết bằng ngôn ngữ mặc định của ứng dụng cho mọi người nhận.',
       variables: {

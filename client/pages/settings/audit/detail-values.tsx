@@ -31,6 +31,10 @@ export interface AuditRefs {
   >;
   readonly types?: Readonly<Record<string, string>>;
   readonly records?: Readonly<Record<string, string>>;
+  /** Choice boxes a row speaks of: box name → value → translation key. */
+  readonly options?: Readonly<
+    Record<string, Readonly<Record<string, string>> | undefined>
+  >;
 }
 
 /** A box of the record's type, as `GET /api/documents/:type` describes it: what a record's change names. */
@@ -82,10 +86,12 @@ function useWords(
     (key: string) => {
       const title =
         fieldOf(key)?.title ??
-        shape?.lines.find((line) => line.key === key)?.title;
+        shape?.lines.find((line) => line.key === key)?.title ??
+        // A box the page's shape leaves out (the short form) is still named by the server.
+        event.fieldTitles?.[key];
       return title ? tr(title, labelOf(tr, key)) : labelOf(tr, key);
     },
-    [fieldOf, shape, tr],
+    [event.fieldTitles, fieldOf, shape, tr],
   );
   const roleTitle = useCallback(
     (key: string): string | undefined => {
@@ -245,17 +251,23 @@ function ValueWords({
     if (field === 'duplicateOf' && words.objectType)
       return <DocumentRef type={words.objectType} id={value} words={words} />;
     const coded = field ? CODE_WORDS[field] : undefined;
-    if (coded) return <span>{words.tr(`${coded}.${value}`, name(value))}</span>;
+    if (coded)
+      return (
+        <span>{words.tr(`${coded}.${value}`, codeWords(words, value))}</span>
+      );
     const described = field ? words.fieldOf(field) : undefined;
     const option = described?.options?.find((item) => item.value === value);
     // A figure the record keeps as text reads as the others do.
     const figure =
       (described?.type === 'decimal' || described?.type === 'integer') &&
       Number.isFinite(Number(value));
+    const chosen =
+      option?.title ??
+      (field ? words.refs.options?.[field]?.[value] : undefined);
     return (
       <span className='break-words'>
-        {option
-          ? words.tr(option.title, value)
+        {chosen
+          ? words.tr(chosen, value)
           : figure
             ? Number(value).toLocaleString(words.locale)
             : field === 'mode'
@@ -284,7 +296,7 @@ function ValueWords({
         <span className='break-words'>
           {list
             .map((item) =>
-              typeof item === 'string' ? name(item) : String(item),
+              typeof item === 'string' ? codeWords(words, item) : String(item),
             )
             .join(', ')}
         </span>

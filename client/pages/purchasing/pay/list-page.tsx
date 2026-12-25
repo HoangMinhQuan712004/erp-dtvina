@@ -23,6 +23,7 @@ import {
 } from 'react';
 import { Link, Outlet } from 'react-router';
 
+import { useRowOpen } from '#hooks/use-row-open';
 import { CutText } from '#components/cut-text';
 import { DataTable, DataTableColumnHeader } from '#components/data-table';
 import {
@@ -213,6 +214,10 @@ export function PaymentListPage(): ReactElement {
     [t],
   );
 
+  const openPaymentRow = useRowOpen<PaymentRow>((row) => ({
+    pathname: `${PAYMENT_PATH}/${encodeURIComponent(row.id)}`,
+    search,
+  }));
   const columns = useMemo<ColumnDef<PaymentRow>[]>(() => {
     const column = (
       key: string,
@@ -444,7 +449,9 @@ export function PaymentListPage(): ReactElement {
           title={t('purchasingPay.loadFailed')}
         />
       ) : (
-        <DataTable<PaymentRow>
+        <div className='contents' onClickCapture={openPaymentRow.onClickCapture}>
+<DataTable<PaymentRow>
+          onRowClick={openPaymentRow.onRowClick}
           tableId='purchasing.payments'
           tableLabel={t('purchasingPay.title')}
           columns={columns}
@@ -532,6 +539,7 @@ export function PaymentListPage(): ReactElement {
             />
           }
         />
+</div>
       )}
       {excel.dialog}
       <Outlet />

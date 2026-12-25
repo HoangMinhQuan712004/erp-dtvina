@@ -17,12 +17,14 @@ import {
   type AppApiRouteContribution,
 } from '@nocobase/app-server/router';
 import { driveManagerToken } from '@nocobase/app-server/drive';
+import { notificationServiceToken } from '@nocobase/app-plugin-notification/server';
 import { databaseManagerToken } from '@nocobase/db';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
 import { partyReach, reachesParty } from '../documents/party-reach.js';
 import { accountingMailerToken } from '../accounting/accounting-mail.js';
+import { sendStoredFile } from '../shared/file-transfer.js';
 import {
   bypassesOrderCheck,
   creditLimitOf,
@@ -34,6 +36,7 @@ import { readSettings } from '../accounting/settings.js';
 import { auditServiceToken } from '../audit/service.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
+import { DocumentError } from '../documents/values.js';
 import { featuresServiceToken } from '../features/service.js';
 import { todayOf } from '../accounting/invoice-build.js';
 import { receivableEntries } from '../sales/receivables.js';
@@ -69,6 +72,14 @@ import { controllerNames, creditDetail } from '../sales/credit-detail.js';
 import { settingsFigures } from '../sales/figures.js';
 import { salesHome } from '../sales/home.js';
 import { renderQuotationMail } from '../sales/quotation-mail.js';
+import {
+  mailFile,
+  markMailRead,
+  readQuotationMail,
+  attachmentsOf,
+} from '../sales/quotation-mails.js';
+import { ownWords } from '../sales/mail-text.js';
+import { configuredInbox } from '../sales/mail-inbox.js';
 import {
   quotationFile,
   quotationMailView,
@@ -164,6 +175,15 @@ const Lost = z
   })
   .strict();
 
+const MailParams = z.object({
+  id: z.string().min(1).max(64),
+  mailId: z.string().min(1).max(64),
+});
+
+const MailFileParams = MailParams.extend({
+  index: z.coerce.number().int().min(0).max(99),
+});
+
 const SendQuotation = z
   .object({
     to: z.array(z.string().trim().min(3).max(320)).min(1).max(20),
@@ -230,6 +250,11 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
       print: () => app.container.resolve(printServiceToken),
       mailer,
       disk: () => app.container.resolve(driveManagerToken).use(),
+      inboxAddress: () => configuredInbox(app.config)?.address ?? null,
+      delivery: () =>
+        app.container.has(notificationServiceToken)
+          ? app.container.resolve(notificationServiceToken)
+          : undefined,
       audit: deps.audit,
       documents: deps.documents,
       language: () => {
@@ -1364,6 +1389,184 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
           };
         });
         return context.json({ data });
+      },
+    );
+
+    /** A letter of a quotation the caller may see; `priced` false leaves its words and files with the server. */
+    const bodyOf = (row: Record<string, unknown>) => {
+      const body = typeof row.body === 'string' ? row.body : null;
+      if (body === null || row.direction !== 'in') return { body, full: null };
+      const own = ownWords(body);
+      return { body: own, full: own === body.trim() ? null : body };
+    };
+
+    const openedMail = async (context: Context, quotationId: string, mailId: string) => {
+      const record = await deps.documents().get(callerOf(context), QUOTATION, quotationId);
+      const row = await readQuotationMail(database(), quotationId, mailId);
+      return { row, priced: record.grandTotal !== undefined };
+    };
+
+    router.get(
+      '/sales/quotations/:id/mails/:mailId',
+      describeRoute({
+        tags,
+        summary: 'One letter of a quotation',
+        description:
+          'The subject, the words and the files of a letter sent to the customer or answered by them. Needs view on the quotation; for who is not sent prices `priced` is false and the words and the files are left out.',
+        operationId: 'getSalesQuotationMailContent',
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
+      }),
+      apiValidator('param', MailParams),
+      async (context) => {
+        const { id: quotationId, mailId } = context.req.valid('param');
+        const data = await translate(async () => {
+          const { row, priced } = await openedMail(context, quotationId, mailId);
+          if (!priced) return { id: mailId, priced, subject: null, body: null, full: null, fileName: null, attachments: [] };
+          const file = await mailFile(database(), row);
+          return {
+            id: mailId,
+            priced,
+            subject: typeof row.subject === 'string' ? row.subject : null,
+            // An answer shows what the customer wrote this time; `full` is the whole letter when that cut something.
+            ...bodyOf(row),
+            fileName: file?.name ?? null,
+            attachments: attachmentsOf(row).map(({ name, size, key }, index) => ({
+              index,
+              name,
+              size,
+              kept: key !== null,
+            })),
+          };
+        });
+        return context.json({ data });
+      },
+    );
+
+    router.get(
+      '/sales/quotations/:id/mails/:mailId/pdf',
+      describeRoute({
+        tags,
+        summary: 'The file the customer received with a letter',
+        description:
+          'The very file sent; for an answer, that of the letter before it. Needs view on the quotation and its price group.',
+        operationId: 'getSalesQuotationMailFile',
+        responses: {
+          '200': { description: 'The PDF.', content: { 'application/pdf': {} } },
+          ...errors,
+        },
+      }),
+      apiValidator('param', MailParams),
+      async (context) => {
+        const { id: quotationId, mailId } = context.req.valid('param');
+        const found = await translate(async () => {
+          const { row, priced } = await openedMail(context, quotationId, mailId);
+          if (!priced) throw forbidden();
+          const file = await mailFile(database(), row);
+          const drive = app.container.resolve(driveManagerToken);
+          const disk = drive.use();
+          if (!file || !(await disk.exists(file.key)))
+            throw new DocumentError('DOC_NOT_FOUND', 'The file does not exist.');
+          const name =
+            Object.keys(drive.limits).find((one) => drive.use(one) === disk) ??
+            'local';
+          return { file, disk, name, meta: await disk.getMetaData(file.key) };
+        });
+        return sendStoredFile(
+          context,
+          {
+            disk: found.name,
+            key: found.file.key,
+            size: found.meta.contentLength,
+            // A letter's file never changes: the letter and the length name it.
+            version: `${mailId}-${found.meta.contentLength}`,
+            lastModified: found.meta.lastModified ?? new Date(0),
+            filename: found.file.name,
+            contentType: 'application/pdf',
+          },
+          found.disk,
+        );
+      },
+    );
+
+    router.get(
+      '/sales/quotations/:id/mails/:mailId/files/:index',
+      describeRoute({
+        tags,
+        summary: 'A file the customer attached to an answer',
+        description:
+          'Always downloaded, never shown in the page. Needs view on the quotation and its price group.',
+        operationId: 'getSalesQuotationMailAttachment',
+        responses: {
+          '200': {
+            description: 'The file.',
+            content: { 'application/octet-stream': {} },
+          },
+          ...errors,
+        },
+      }),
+      apiValidator('param', MailFileParams),
+      async (context) => {
+        const { id: quotationId, mailId, index } = context.req.valid('param');
+        const found = await translate(async () => {
+          const { row, priced } = await openedMail(context, quotationId, mailId);
+          if (!priced) throw forbidden();
+          const file = attachmentsOf(row)[index];
+          const drive = app.container.resolve(driveManagerToken);
+          const disk = drive.use();
+          if (!file?.key || !(await disk.exists(file.key)))
+            throw new DocumentError('DOC_NOT_FOUND', 'The file does not exist.');
+          const name =
+            Object.keys(drive.limits).find((one) => drive.use(one) === disk) ??
+            'local';
+          return {
+            key: file.key,
+            filename: file.name,
+            disk,
+            name,
+            meta: await disk.getMetaData(file.key),
+          };
+        });
+        return sendStoredFile(
+          context,
+          {
+            disk: found.name,
+            key: found.key,
+            size: found.meta.contentLength,
+            version: `${mailId}-${index}`,
+            lastModified: found.meta.lastModified ?? new Date(0),
+            filename: found.filename,
+            // Whatever the customer's file says it is, the browser only saves it.
+            contentType: 'application/octet-stream',
+          },
+          found.disk,
+        );
+      },
+    );
+
+    router.post(
+      '/sales/quotations/:id/mails/:mailId/read',
+      describeRoute({
+        tags,
+        summary: 'Mark an answer of the customer read',
+        description:
+          'The first person who reads it marks it; setting it again changes nothing. Needs view on the quotation.',
+        operationId: 'readSalesQuotationMail',
+        responses: {
+          '200': dataResponse(z.object({ changed: z.boolean() })),
+          ...errors,
+        },
+      }),
+      apiValidator('param', MailParams),
+      async (context) => {
+        const { id: quotationId, mailId } = context.req.valid('param');
+        const changed = await translate(async () => {
+          await deps.documents().get(callerOf(context), QUOTATION, quotationId);
+          return markMailRead(database(), quotationId, mailId);
+        });
+        return context.json({ data: { changed } });
       },
     );
 

@@ -22,7 +22,6 @@ import { IconTile } from '#components/icon-tile';
 import { Loading } from '#components/loading';
 import { ConfirmDialog, TileLead } from '#components/overlay';
 import { PageContainer } from '#components/page-container';
-import { PageHeader } from '#components/page-header';
 import { SegmentedButtons } from '#components/segmented-buttons';
 import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
@@ -133,13 +132,11 @@ export default function PersonalKeyCreatePage(): ReactElement {
 
   return (
     <PageContainer>
-      <PageHeader
-        title={
-          created
-            ? t('personal.apiKeys.createdTitle')
-            : t('personal.apiKeys.newTitle')
-        }
-      />
+      <h1 className='sr-only'>
+        {created
+          ? t('personal.apiKeys.createdTitle')
+          : t('personal.apiKeys.newTitle')}
+      </h1>
       {failed ? (
         <EmptyState
           icon={KeyRound}
@@ -415,9 +412,6 @@ export function CreateForm({
                 onChange={changeMode}
                 options={modeOptions}
               />
-              <p className='text-xs text-muted-foreground'>
-                {t('personal.me.apiKeys.create.loop')}
-              </p>
             </div>
             {mode === 'view' ? (
               modules === undefined ? (

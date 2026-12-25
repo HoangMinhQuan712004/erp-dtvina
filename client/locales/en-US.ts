@@ -132,6 +132,16 @@ import { rebrand, rebrandEnUS } from './rebrand.js';
 import systemEnUS from './system/en-US.js';
 
 const enUS = {
+  // The kind "a customer answered" in System settings › Thông báo (the server declares it under these keys).
+  salesDocs: {
+    customerReplyTemplates: {
+      category: 'Sales',
+      name: 'A customer answered',
+      trigger: 'A customer answers a quotation sent by email, or the letter comes back',
+      recipients: "The person who sent the letter; the quotation's owner when that account is off",
+      variables: { number: 'Quotation number', customer: 'Customer name' },
+    },
+  },
   recordModified: {
     title: '{{name}} changed this record at {{time}}',
     somebody: 'Somebody else',
@@ -648,6 +658,12 @@ const enUS = {
       EXCEPTION: 'The server failed while handling it',
     },
     codes: {
+      pdf: 'PDF',
+      native: 'Word / Excel',
+      companyType: 'Company type',
+      trade: 'Trade',
+      service: 'Services',
+      construction: 'Construction',
       manufacturing: 'Manufacturing',
       company: 'Company',
       standardTemplate: 'Standard template',
@@ -863,6 +879,7 @@ const enUS = {
         cancel: 'Cancel',
         changeOwner: 'Change owner',
         emailSent: 'Send email',
+        emailReceived: 'Customer reply',
         create: 'Create',
         update: 'Update',
         delete: 'Delete',
@@ -934,6 +951,7 @@ const enUS = {
         'zh-CN': 'Chinese',
       },
       keys: {
+        password: 'Password',
         moved: 'Work moved',
         total: 'Total',
         destinations: 'Moved to',
@@ -7320,6 +7338,7 @@ const enUS = {
         edit: 'Edited',
         print: 'Print',
         email: 'Email',
+        emailIn: 'Email in',
         owner: 'Owner',
         assign: 'Assignment',
         approval: 'Approval',
@@ -7390,6 +7409,7 @@ const enUS = {
       moved: 'moved the status from {{from}} to {{to}}',
       ownerChanged: 'changed the owner from {{from}} to {{to}}',
       emailSent: 'sent the {{what}} to {{to}}',
+      emailReceived: '{{from}} answered the letter',
       printed: 'printed it',
       printedWith: 'printed it with the {{template}} template',
       emailWhat: {
@@ -7800,7 +7820,7 @@ const enUS = {
       category: 'Excel import and export',
       recipients: 'The person who started it',
       businessRule:
-        'Inbox only. Only the type, the counts and a link to the task, never a value of the file.',
+        'Inbox, and push for who turns it on. Only the type, the counts and a link to the task, never a value of the file.',
       languagePolicy:
         "Written in the application's default language for every recipient.",
       variables: {

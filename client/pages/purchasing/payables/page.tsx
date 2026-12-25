@@ -28,6 +28,7 @@ import {
 import { Link, Outlet } from 'react-router';
 import { cn } from 'cn';
 
+import { useRowOpen } from '#hooks/use-row-open';
 import {
   DataTable,
   DataTableColumnHeader,
@@ -258,6 +259,12 @@ export default function PayablesPage(): ReactElement {
     ) : (
       <span>{row.number}</span>
     );
+  const openInvoiceRow = useRowOpen<InvoiceRow>((row) =>
+    row.voucherType === 'purchaseInvoice' ||
+    row.voucherType === 'buyingCharge'
+      ? `${row.voucherType === 'buyingCharge' ? RECEIPT_PATH : INVOICE_PATH}/${encodeURIComponent(row.voucherId)}`
+      : undefined,
+  );
   const dueCell = (row: InvoiceRow): ReactElement => (
     <span className='grid'>
       <span className='tabular-nums'>
@@ -888,7 +895,9 @@ export default function PayablesPage(): ReactElement {
               renderCard={supplierCard}
             />
           ) : (
-            <DataTable<InvoiceRow>
+            <div className='contents' onClickCapture={openInvoiceRow.onClickCapture}>
+<DataTable<InvoiceRow>
+              onRowClick={openInvoiceRow.onRowClick}
               {...shared}
               tableId='purchasing.payables.invoices'
               tableLabel={t('purchasingPay.payables.title')}
@@ -897,6 +906,7 @@ export default function PayablesPage(): ReactElement {
               getRowId={(row) => row.voucherId}
               renderCard={invoiceCard}
             />
+</div>
           )}
         </>
       )}

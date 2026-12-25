@@ -19,7 +19,7 @@ index b3caaeac4a791a40144cbfa7803501bbcb6a9e2f..5bd627ef09b4e0237fb3da0aef945001
  export declare function createEmailChannelDefinition(): NotificationChannelDefinition<EmailChannelConfig, EmailRecipient, EmailMessage, PreparedEmailMessage>;
  /** Recipient and message of every email channel; the sending provider comes from configuration. */
 diff --git a/dist/server/email/channel.js b/dist/server/email/channel.js
-index 33d6a0cd2b68af57f33e460450d8a872beaeed43..ec0380a350b06c601aa3c735839fded72e2d19f3 100644
+index 33d6a0cd2b68af57f33e460450d8a872beaeed43..60981aae21faa57e450ae9dedc31b97a3efc877c 100644
 --- a/dist/server/email/channel.js
 +++ b/dist/server/email/channel.js
 @@ -1,3 +1,6 @@
@@ -37,15 +37,22 @@ index 33d6a0cd2b68af57f33e460450d8a872beaeed43..ec0380a350b06c601aa3c735839fded7
          ].includes(key))
              throw new Error(`Unsupported Email message field "${key}".`);
      }
-@@ -29,6 +33,7 @@ export function validateEmailMessage(value) {
+@@ -25,10 +29,13 @@ export function validateEmailMessage(value) {
+         (message.html !== undefined && typeof message.html !== 'string') ||
+         (!message.text?.trim() && !message.html?.trim()))
+         throw new Error('Email subject and text or html are required.');
++    // ERP patch: an answer may go to several addresses, comma separated (the company mailbox and the sender).
+     for (const key of ['from', 'replyTo'])
          if (message[key] !== undefined &&
-             (typeof message[key] !== 'string' || !isEmail(message[key])))
+-            (typeof message[key] !== 'string' || !isEmail(message[key])))
++            (typeof message[key] !== 'string' ||
++                !(key === 'replyTo' ? message[key].split(/,\s*/) : [message[key]]).every(isEmail)))
              throw new Error(`Email ${key} must be an email address.`);
 +    const attachments = validateAttachments(message.attachments);
      return {
          message: {
              to: message.to,
-@@ -37,12 +42,77 @@ export function validateEmailMessage(value) {
+@@ -37,12 +44,77 @@ export function validateEmailMessage(value) {
              html: message.html,
              from: message.from,
              replyTo: message.replyTo,

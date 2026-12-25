@@ -41,6 +41,7 @@ const systemStatus = {
     email: {
       ok: 'Thư gửi đi bình thường.',
       notConfigured: 'Chưa cấu hình máy chủ gửi thư.',
+      inboxPassword: 'Sai mật khẩu hộp thư công ty nên chưa đọc được thư khách trả lời.',
       someFailed_one: '{{count}} thư gửi lỗi trong 24 giờ qua.',
       someFailed_other: '{{count}} thư gửi lỗi trong 24 giờ qua.',
       allFailed_one: 'Thư gửi trong 24 giờ qua đều lỗi ({{count}} thư).',

@@ -5,7 +5,6 @@ import type { WorkPage } from './use-personal-work.js';
 /** The route name of the page each kind of work belongs to (the plugin's names for API key and Thông báo). */
 export const WORK_ROUTE: Readonly<Record<WorkPage, string>> = {
   security: 'personalSecurity',
-  devices: 'personalDevices',
   apiKeys: 'apiKeysPersonal',
   notifications: 'notificationPreferences',
 };

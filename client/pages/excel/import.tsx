@@ -637,6 +637,7 @@ export function PreviewList({
             columnTitle={columnTitle}
             titles={titles}
             lineKey={query.data.columns.find((c) => c.line)?.line}
+            names={query.data.names}
             hideFields={hideFields}
             keyless={keyless}
           />
@@ -678,7 +679,9 @@ function PreviewItem({
   lineKey,
   hideFields,
   keyless,
+  names,
 }: {
+  readonly names?: Readonly<Record<string, string>>;
   readonly hideFields: readonly string[];
   readonly keyless: boolean;
   readonly item: PlanItem;
@@ -695,7 +698,9 @@ function PreviewItem({
   };
   // A choice is stored as its code ("company"); the person reads it as the file and the screens say it (#180).
   const show = (value: unknown, column: string) =>
-    (typeof value === 'string' ? titles[`${column}=${value}`] : undefined) ??
+    (typeof value === 'string'
+      ? (names?.[value] ?? titles[`${column}=${value}`])
+      : undefined) ??
     valueText(value, words, i18n.language);
   return (
     <li className='flex flex-col gap-2 rounded-lg border border-border bg-card p-3 text-sm'>

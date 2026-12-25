@@ -38,6 +38,7 @@ const systemStatus = {
     email: {
       ok: '邮件发送正常。',
       notConfigured: '尚未配置邮件服务器。',
+      inboxPassword: '公司邮箱密码错误，无法读取客户回复。',
       someFailed_one: '过去 24 小时有 {{count}} 封邮件发送失败。',
       someFailed_other: '过去 24 小时有 {{count}} 封邮件发送失败。',
       allFailed_one: '过去 24 小时的邮件全部发送失败（{{count}} 封）。',

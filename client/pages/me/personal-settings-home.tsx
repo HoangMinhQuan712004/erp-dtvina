@@ -17,14 +17,13 @@ import {
 
 const WORK_ORDER: readonly WorkPage[] = [
   'security',
-  'devices',
   'apiKeys',
   'notifications',
 ];
 
 /**
- * `/me` itself is not a page (ca-nhan-v4): it opens the first page that has something to do, in the order Kiểm tra bảo
- * mật, Thiết bị, API key, Thông báo, and Hồ sơ when none has. A page the viewer may not open is skipped, and the first
+ * `/me` itself is not a page (ca-nhan-v4): it opens the first page that has something to do, in the order Bảo
+ * mật, API key, Thông báo, and Hồ sơ when none has. A page the viewer may not open is skipped, and the first
  * page of the menu is the answer when Hồ sơ is not available either.
  */
 export default function PersonalSettingsHomePage(): ReactElement {

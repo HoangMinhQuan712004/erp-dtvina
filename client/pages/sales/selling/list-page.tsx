@@ -1,6 +1,16 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
-import { ClipboardList, FileText, Plus, Truck, type LucideIcon } from 'lucide-react';
+import {
+  CircleAlert,
+  CircleCheck,
+  ClipboardList,
+  FileText,
+  Loader2,
+  Plus,
+  Reply,
+  Truck,
+  type LucideIcon,
+} from 'lucide-react';
 import { useCallback, useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
 import { cn } from 'cn';
@@ -39,6 +49,7 @@ import { useSalesDefaults } from './defaults.js';
 import { useIsMobile } from '#hooks/use-mobile';
 import { usePageSearchParams } from '#hooks/use-page-search';
 import { DeliveryLoad, DeliveryToday } from './delivery-load.js';
+import { mailShortDay } from './mail-words.js';
 import { deliveryShown, orderShown, quotationShown } from './model.js';
 
 type Kind = 'quotation' | 'order' | 'delivery';
@@ -95,6 +106,52 @@ function Percent({
       <span className={cn('shrink-0 text-12 tabular-nums', done > 0 && 'ml-auto')}>
         {`${shownPercent(done)}%`}
       </span>
+    </span>
+  );
+}
+
+/**
+ * "Gửi khách" of a quotation (mock tg-4). A draft, one waiting for approval or sent back has nothing to send yet: blank,
+ * not "Chưa gửi".
+ */
+function QuotationMailState({ record }: { readonly record: DocumentRecord }): ReactElement | null {
+  const { t } = useTranslation();
+  const word = (key: string, options?: Record<string, unknown>): string =>
+    t(`sales.screens.quotation.mail.list.${key}`, options);
+  const state = textOf(record.mailState) || 'none';
+  const at = textOf(record.mailAt);
+  if (state === 'none')
+    return ['approved', 'active', 'completed'].includes(textOf(record.status)) ? (
+      <span className='whitespace-nowrap text-muted-foreground'>{word('none')}</span>
+    ) : null;
+  const wrap = 'inline-flex items-center gap-1.5 whitespace-nowrap';
+  if (state === 'replied')
+    return (
+      <span
+        className={cn(wrap, record.mailUnread === true && 'font-semibold text-primary')}
+      >
+        <Reply aria-hidden className='size-[15px] shrink-0' />
+        {word('replied')}
+      </span>
+    );
+  if (state === 'failed')
+    return (
+      <span className={cn(wrap, 'font-semibold text-destructive')}>
+        <CircleAlert aria-hidden className='size-[15px] shrink-0' />
+        {word('failed')}
+      </span>
+    );
+  if (state === 'sending')
+    return (
+      <span className={wrap}>
+        <Loader2 aria-hidden className='size-[15px] shrink-0 animate-spin text-muted-foreground' />
+        {word('sending')}
+      </span>
+    );
+  return (
+    <span className={wrap}>
+      <CircleCheck aria-hidden className='size-[15px] shrink-0 text-tone-green-foreground' />
+      {word('sent', { day: at ? mailShortDay(at) : '' })}
     </span>
   );
 }
@@ -364,6 +421,19 @@ function SellingListPage({ kind }: { readonly kind: Kind }): ReactElement {
           meta: { label: label('status'), fitWidth: 200, minWidth: 190 },
           cell: ({ row }) => shown(row.original),
         },
+        ...(kind === 'quotation'
+          ? [
+              {
+                id: 'mailAt',
+                accessorFn: (record: DocumentRecord) => record.mailAt,
+                header: label('mail'),
+                meta: { label: label('mail'), fitWidth: 160, minWidth: 140 },
+                cell: ({ row }: { row: { original: DocumentRecord } }) => (
+                  <QuotationMailState record={row.original} />
+                ),
+              } satisfies ColumnDef<DocumentRecord>,
+            ]
+          : []),
         {
           id: 'transactionDate',
           accessorFn: (record) => record.transactionDate,
@@ -517,6 +587,11 @@ function SellingListPage({ kind }: { readonly kind: Kind }): ReactElement {
                 })}
                 {late > 0 ? `, ${t('sales.screens.late', { count: late })}` : ''}
               </span>
+              {kind === 'quotation' ? (
+                <span className='ml-auto text-foreground'>
+                  <QuotationMailState record={record} />
+                </span>
+              ) : null}
               {unbilledDays > 0 ? (
                 <span className='text-(--status-warning)'>
                   {t('sales.screens.delivery.unbilled.short', { days: unbilledDays })}
@@ -682,7 +757,19 @@ function SellingListPage({ kind }: { readonly kind: Kind }): ReactElement {
           ? ['customer', 'postingDate', 'setWarehouse', 'poNo']
           : ['customer', 'transactionDate', 'deliveryDate', 'poNo'],
     columns,
-    filterFields: (_description, fields) => [...fields],
+    // The state of the mail is picked from its states; "sending" passes in seconds and is not one of them.
+    filterFields: (_description, fields) =>
+      fields.map((field) =>
+        field.name === 'mailState'
+          ? {
+              ...field,
+              options: ['none', 'sent', 'replied', 'failed'].map((value) => ({
+                value,
+                label: t(`sales.docs.options.mailState.${value}`),
+              })),
+            }
+          : field,
+      ),
     // "Or lost, or past its last day" is the server's (`validity`); a tab's own conditions can only name fields of the filter.
     serverConditions: (conditions) => {
       const tab = kind === 'quotation' ? new URLSearchParams(search).get('tab') : null;
@@ -751,7 +838,7 @@ function SellingListPage({ kind }: { readonly kind: Kind }): ReactElement {
               'transactionDate',
               dateKey,
               ...(kind === 'quotation'
-                ? ['progressOrdered', 'isLost', 'isExpired']
+                ? ['progressOrdered', 'isLost', 'isExpired', 'mailState', 'mailAt', 'mailUnread']
                 : ['progressDelivered', 'progressInvoiced', 'skipDeliveryNote']),
               'grandTotal',
               'currency',

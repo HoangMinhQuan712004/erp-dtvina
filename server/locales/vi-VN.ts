@@ -280,6 +280,17 @@ const viVN: AppServerResource = {
   systemStatus,
   meNotices,
   salesDocs: {
+    customerReply: {
+      reply: { title: '{{customer}} đã trả lời báo giá {{number}}', body: 'Mở để đọc thư trả lời.' },
+      bounce: { title: 'Thư báo giá {{number}} không tới khách', body: '{{customer}} chưa nhận được thư. Mở để xem lý do.' },
+    },
+    customerReplyTemplates: {
+      category: 'Bán hàng',
+      name: 'Khách trả lời thư',
+      trigger: 'Khách trả lời báo giá đã gửi bằng thư, hoặc thư bị trả về',
+      recipients: 'Người đã gửi thư; tài khoản đó đã tắt thì người phụ trách báo giá',
+      variables: { number: 'Số báo giá', customer: 'Tên khách hàng' },
+    },
     quotationMail: {
       subject: 'Báo giá số {{number}}, {{company}}',
       body: 'Kính gửi: {{customer}}\n\n{{company}} trân trọng gửi đến Quý khách báo giá số {{number}} ngày {{date}}.\n\nTổng giá trị: {{total}}{{taxNote}}\nHiệu lực báo giá: đến hết ngày {{validTill}}\n\nDanh mục hàng, số lượng và đơn giá được trình bày trong tệp đính kèm. Để xác nhận đặt hàng hoặc cần điều chỉnh, Quý khách vui lòng phản hồi thư này.\n\nTrân trọng,\n{{sender}}\n{{company}}',

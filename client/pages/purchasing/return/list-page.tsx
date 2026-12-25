@@ -20,6 +20,7 @@ import {
 } from 'react';
 import { Link, Outlet, useSearchParams } from 'react-router';
 
+import { useRowOpen } from '#hooks/use-row-open';
 import { CutText } from '#components/cut-text';
 import { DataTable, DataTableColumnHeader } from '#components/data-table';
 import {
@@ -174,6 +175,8 @@ export function ReturnListPage(): ReactElement {
     }),
     [search],
   );
+
+  const openReturnRow = useRowOpen<ReturnRow>(to);
 
   const columns = useMemo<ColumnDef<ReturnRow>[]>(() => {
     const column = (
@@ -371,7 +374,9 @@ export function ReturnListPage(): ReactElement {
           title={t('purchasingReturns.list.loadFailed')}
         />
       ) : (
-        <DataTable<ReturnRow>
+        <div className='contents' onClickCapture={openReturnRow.onClickCapture}>
+<DataTable<ReturnRow>
+          onRowClick={openReturnRow.onRowClick}
           tableId='purchasing.returns'
           tableLabel={t('purchasingReturns.title')}
           columns={columns}
@@ -454,6 +459,7 @@ export function ReturnListPage(): ReactElement {
             />
           }
         />
+</div>
       )}
       {excel.dialog}
       <Outlet />

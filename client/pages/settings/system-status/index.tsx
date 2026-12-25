@@ -460,7 +460,10 @@ function Row({
             {/* "This feature" means nothing without its name before it. */}
             {key === 'errors' && !cause
               ? null
-              : t(`systemStatus.v3.consequence.${key}`)}
+              : check.code === 'inboxPassword'
+                ? // Not about the letters that go out: say what is really wrong.
+                  checkSentence(t, format, check)
+                : t(`systemStatus.v3.consequence.${key}`)}
           </p>
           {custom ? (
             <Button

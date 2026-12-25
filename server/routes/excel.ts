@@ -633,6 +633,7 @@ export const excelRoutes: AppApiRouteContribution<Application> =
                   line: z.string().optional(),
                 }),
               ),
+              names: z.record(z.string(), z.string()),
             }),
           ),
           ...errors,

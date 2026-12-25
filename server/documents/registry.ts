@@ -167,6 +167,8 @@ export interface DocumentFieldDefinition {
    * while "Ô nhập đầy đủ" (`fullEntry`) is off.
    */
   readonly derived?: true | 'shortEntry';
+  /** Written by the server alone: offered in no import template and dropped from what a person sends (the type's rules). */
+  readonly serverOnly?: boolean;
   /** Only for `integer` and `decimal` fields: the smallest value taken. */
   readonly min?: number;
   /** Only for `integer` and `decimal` fields: the largest value taken. */

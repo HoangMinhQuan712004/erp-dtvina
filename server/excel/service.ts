@@ -444,6 +444,8 @@ interface StoredPlan {
   readonly columns: readonly ExcelColumn[];
   readonly line?: string;
   readonly items: StoredPlanItem[];
+  /** How a person reads each id the changes hold: a catalog record's code and name, a unit's or a user's name. */
+  readonly names?: Readonly<Record<string, string>>;
   /** Rows written once on trial, and rows left to the import because the trial ran out of time. */
   readonly tried?: number;
   readonly untried?: number;
@@ -3687,8 +3689,70 @@ export class ExcelService {
       columns,
       ...(lineKey ? { line: lineKey } : {}),
       items,
+      names: await this.planNames(columns, items, snapshot),
       cells,
     };
+  }
+
+  /** The words for the ids of a preview, one query per catalog for the whole file. */
+  private async planNames(
+    columns: readonly ExcelColumn[],
+    items: readonly PlanItem[],
+    snapshot: {
+      readonly units: ReadonlyMap<string, { readonly title: string }>;
+    },
+  ): Promise<Record<string, string>> {
+    const changes = items.flatMap((item) => [
+      ...item.changes,
+      ...(item.lines ?? []).flatMap((line) => line.changes),
+    ]);
+    const wanted = new Map<string, Set<string>>();
+    const names: Record<string, string> = {};
+    for (const change of changes) {
+      const column = columns.find((one) => one.field === change.field);
+      if (!column || !(column.catalog ?? column.ref)) continue;
+      for (const value of [change.before, change.after]) {
+        if (typeof value !== 'string' || !value) continue;
+        if (value.startsWith(IN_FILE))
+          names[value] = value.slice(IN_FILE.length);
+        else if (column.ref === 'unit') {
+          const unit = snapshot.units.get(value)?.title;
+          if (unit) names[value] = unit;
+        } else {
+          const key = column.catalog ?? '@user';
+          wanted.set(key, (wanted.get(key) ?? new Set()).add(value));
+        }
+      }
+    }
+    for (const [key, set] of wanted) {
+      const ids = [...set];
+      for (let at = 0; at < ids.length; at += 500) {
+        const some = ids.slice(at, at + 500);
+        if (key === '@user') {
+          for (const row of await this.connection.query
+            .selectFrom('users')
+            .select(['id', 'name'])
+            .where('id', 'in', some)
+            .execute<{ id: string; name: string | null }>())
+            if (row.name) names[row.id] = row.name;
+          continue;
+        }
+        const target = this.deps.documents().type(key);
+        for (const row of await this.connection.query
+          .selectFrom(target.collection)
+          .select(
+            'name' in target.fields ? ['id', 'code', 'name'] : ['id', 'code'],
+          )
+          .where('id', 'in', some)
+          .execute<{ id: string; code?: string; name?: string }>()) {
+          const words = [row.code, row.name === row.code ? '' : row.name]
+            .filter(Boolean)
+            .join(' ');
+          if (words) names[row.id] = words;
+        }
+      }
+    }
+    return names;
   }
 
   /** The people the file names, by username or email (any case): one search per distinct name. */
@@ -3845,6 +3909,7 @@ export class ExcelService {
     items: PlanItem[];
     total: number;
     columns: { key: string; title: string; line?: string }[];
+    names: Readonly<Record<string, string>>;
   }> {
     const row = await this.row(id);
     if (
@@ -3864,6 +3929,7 @@ export class ExcelService {
         .slice(offset, offset + limit)
         .map(({ write: _write, ...item }) => item),
       total: matching.length,
+      names: plan.names ?? {},
       columns: plan.columns.map((column) => ({
         key: column.key,
         title: column.title,

@@ -2,6 +2,7 @@ import type {
   NotificationService,
   NotificationTemplateDefinition,
 } from '@nocobase/app-plugin-notification/server';
+import type { WebPushService } from '@nocobase/app-plugin-notification-web-push/server';
 import type { I18nRuntime } from '@nocobase/i18n';
 
 import {
@@ -9,6 +10,7 @@ import {
   isIdempotencyConflict,
   type Translate,
 } from '../approval/notify.js';
+import { pushMessage } from '../notification-settings/push-message.js';
 import type {
   ChannelKey,
   NotificationSettingsService,
@@ -20,12 +22,12 @@ import type { AlertEvent } from './service.js';
 
 /**
  * What the system administrators are told when a check of Tình trạng hệ thống stays broken, and when it is over
- * (docs/design/cai-dat-gon.md, mục 5). Inbox only. The words name the check, never an error message.
+ * (docs/design/cai-dat-gon.md, mục 5). The Inbox and web push. The words name the check, never an error message.
  */
 export const SYSTEM_EVENTS: readonly AlertEvent[] = ['down', 'recovered'];
 export const systemScenarioId = (event: AlertEvent): string =>
   `erp2.systemStatus.${event}`;
-export const SYSTEM_CHANNELS: readonly ChannelKey[] = ['inbox'];
+export const SYSTEM_CHANNELS: readonly ChannelKey[] = ['inbox', 'push'];
 export const SYSTEM_STATUS_PATH = '/settings/system-status';
 
 export interface SystemNotice {
@@ -58,6 +60,11 @@ export interface SystemNotifierDependencies {
   readonly i18n: () => I18nRuntime | undefined;
   /** The configured in-app channel. */
   readonly inbox?: string;
+  /** The configured web push channel. */
+  readonly push?: string;
+  readonly webPush?: () => WebPushService | undefined;
+  /** `/main`: web push URLs carry it. */
+  readonly basePath?: string;
   readonly locale: string;
   readonly settings?: () => NotificationSettingsService | undefined;
   readonly logger?: { warn(bindings: object, message: string): void };
@@ -100,7 +107,8 @@ export class SystemNotifier {
           SYSTEM_CHANNELS,
           notice.userId,
         );
-        if (!open.inbox) {
+        const push = open.push ? this.deps.push : undefined;
+        if (!open.inbox && !push) {
           delivered.push(notice.key);
           continue;
         }
@@ -112,21 +120,36 @@ export class SystemNotifier {
           },
           t,
         );
-        await service.send({
-          idempotencyKey: notice.key,
-          source: {
-            type: systemScenarioId(notice.event),
-            referenceId: notice.check,
-          },
-          messages: {
-            [inbox]: {
-              to: notice.userId,
+        const messages: Record<string, object> = {};
+        if (open.inbox)
+          messages[inbox] = {
+            to: notice.userId,
+            title: content.title,
+            body: content.body,
+            target: { type: 'route', path: SYSTEM_STATUS_PATH },
+          };
+        if (push) {
+          const message = await pushMessage(
+            this.deps.webPush?.(),
+            notice.userId,
+            {
               title: content.title,
               body: content.body,
-              target: { type: 'route', path: SYSTEM_STATUS_PATH },
+              url: `${this.deps.basePath ?? ''}${SYSTEM_STATUS_PATH}`,
+              dedupeKey: notice.key,
             },
-          },
-        });
+          );
+          if (message) messages[push] = message;
+        }
+        if (Object.keys(messages).length)
+          await service.send({
+            idempotencyKey: notice.key,
+            source: {
+              type: systemScenarioId(notice.event),
+              referenceId: notice.check,
+            },
+            messages,
+          });
         delivered.push(notice.key);
       } catch (error) {
         if (isIdempotencyConflict(error)) {
@@ -179,6 +202,7 @@ export function systemStatusScenarios(): ScenarioSpec[] {
     group: 'system',
     ...words(event),
     channels: SYSTEM_CHANNELS,
+    administratorsOnly: true,
     content: {
       titleKey: `systemStatus.notices.${event}.title`,
       bodyKey: `systemStatus.notices.${event}.body`,

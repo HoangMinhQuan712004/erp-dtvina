@@ -343,6 +343,7 @@ export const messages = {
     makeOrder: 'Lập lệnh',
     issue: 'Xuất nguyên liệu',
     receiveMade: 'Nhập thành phẩm',
+    receiveMadeShort: 'Nhập kho',
     request: 'Yêu cầu mua',
     start: 'Bắt đầu',
     carryOn: 'Làm tiếp',
