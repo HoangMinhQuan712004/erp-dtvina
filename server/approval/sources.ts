@@ -1,13 +1,13 @@
 import type { AppAuthorization } from '@nocobase/app-plugin-authorization/server';
 
 import {
-  deputiesAtLevel,
   deputyUnits,
   descendantsOf,
-  headAtLevel,
-  headChain,
   headedUnits,
   ofUnit,
+  primaryUnitOf,
+  unitAtLevel,
+  upwards,
   type OrgSnapshot,
 } from '../organization/tree.js';
 import type { ApproverSource, FlowGroup } from './flow.js';
@@ -52,17 +52,24 @@ export interface SourceContext {
   readonly snapshot: OrgSnapshot;
   /** The document as submitted: `unitId` is where "Trưởng bậc N" counts from (organization.md, "Cấp trên"). */
   readonly record: Readonly<Record<string, unknown>>;
+  /** Who made the document: approvers are found as theirs, whoever sends it. */
   readonly submitterId: string;
+  /** Who sends it now, when not its maker: they do not approve it either. */
+  readonly senderId?: string;
   /** Memoised per plan: one read of a role's assignments however many groups name it. */
   readonly holders: (role: string) => Promise<ReadonlySet<string>>;
 }
 
+/** Whom a source names, the maker and the sender of the document included. */
 async function fromSource(
   source: ApproverSource,
   context: SourceContext,
 ): Promise<readonly string[]> {
   const { snapshot, record, submitterId } = context;
   const unitId = typeof record.unitId === 'string' ? record.unitId : undefined;
+  const at = (level: number) =>
+    unitId ? unitAtLevel(snapshot, unitId, level, submitterId) : undefined;
+  const headOf = (id: string) => snapshot.units.get(id)?.headId;
   switch (source.kind) {
     case 'user':
       return source.userIds;
@@ -72,39 +79,68 @@ async function fromSource(
       const value = record[source.field];
       return typeof value === 'string' && value ? [value] : [];
     }
-    case 'head':
-      return unitId
-        ? headAtLevel(snapshot, unitId, source.level, submitterId)
-        : [];
-    case 'deputy':
-      return unitId
-        ? deputiesAtLevel(snapshot, unitId, source.level, submitterId)
-        : [];
-    case 'headChain':
-      return unitId
-        ? headChain(snapshot, unitId, submitterId, {
-            ...(source.levels !== undefined ? { levels: source.levels } : {}),
-            ...(source.stopAt !== undefined ? { stopAt: source.stopAt } : {}),
-          })
-        : [];
+    case 'head': {
+      const unit = at(source.level);
+      const found = unit ? upwards(snapshot, unit).find(headOf) : undefined;
+      return found ? [headOf(found)!] : [];
+    }
+    case 'deputy': {
+      const unit = at(source.level);
+      return unit ? (snapshot.deputies.get(unit) ?? []) : [];
+    }
+    case 'headChain': {
+      const first = at(1);
+      if (first === undefined) return [];
+      const result: string[] = [];
+      for (const [index, id] of upwards(snapshot, first).entries()) {
+        if (source.levels !== undefined && index >= source.levels) break;
+        const head = headOf(id);
+        if (head && result.at(-1) !== head) result.push(head);
+        if (id === source.stopAt) break;
+      }
+      return result;
+    }
     case 'unitHead':
-      return ofUnit(snapshot, source.unitId, 'head', submitterId);
+      return ofUnit(snapshot, source.unitId, 'head', '');
     case 'unitDeputies':
-      return ofUnit(snapshot, source.unitId, 'deputies', submitterId);
+      return ofUnit(snapshot, source.unitId, 'deputies', '');
   }
+}
+
+/** The first head above a person who is not barred: who decides in their place. */
+function above(
+  context: SourceContext,
+  userId: string,
+  barred: (id: string) => boolean,
+): string | undefined {
+  const { snapshot, record } = context;
+  const base =
+    userId === context.submitterId && typeof record.unitId === 'string'
+      ? record.unitId
+      : primaryUnitOf(snapshot, userId);
+  if (!base) return undefined;
+  for (const id of upwards(snapshot, base)) {
+    const head = snapshot.units.get(id)?.headId;
+    if (head && !barred(head)) return head;
+  }
+  return undefined;
 }
 
 /**
  * The approvers of one group, in order: the union of its sources, each narrowed to the holders of `alsoRole` when it
- * names one ("Nhiều nguồn trong một nhóm thì cộng lại ... kèm điều kiện lọc 'đồng thời giữ vai trò'"). The submitter is
- * always left out ("Người gửi luôn bị loại"); `eligible` drops people who are turned off.
+ * names one ("Nhiều nguồn trong một nhóm thì cộng lại ... kèm điều kiện lọc 'đồng thời giữ vai trò'"). The maker and the
+ * sender of the document are always left out; a group that names nobody else goes to the head above them instead.
+ * `eligible` drops people who are turned off.
  */
 export async function groupMembers(
   group: FlowGroup,
   context: SourceContext,
   eligible: (userId: string) => boolean,
 ): Promise<string[]> {
+  const own = (id: string) =>
+    id === context.submitterId || id === context.senderId;
   const result: string[] = [];
+  let self: string | undefined;
   for (const source of group.sources) {
     let ids = await fromSource(source, context);
     if (source.alsoRole) {
@@ -112,18 +148,34 @@ export async function groupMembers(
       ids = ids.filter((id) => holders.has(id));
     }
     for (const id of ids)
-      if (id !== context.submitterId && eligible(id) && !result.includes(id))
-        result.push(id);
+      if (own(id)) self ??= id;
+      else if (eligible(id) && !result.includes(id)) result.push(id);
+  }
+  if (!result.length && self) {
+    const next = above(context, self, (id) => own(id) || !eligible(id));
+    if (next) result.push(next);
   }
   return result;
 }
 
-/** Every person a group's sources could name, before eligibility: what one directory read has to cover. */
+/** Whether a source of the group names the maker or the sender of the document. */
+export async function namesSelf(
+  group: FlowGroup,
+  context: SourceContext,
+): Promise<boolean> {
+  for (const source of group.sources)
+    for (const id of await fromSource(source, context))
+      if (id === context.submitterId || id === context.senderId) return true;
+  return false;
+}
+
+/** Every person a group could end with, before eligibility: what one directory read has to cover. */
 export async function candidatesOf(
   group: FlowGroup,
   context: SourceContext,
 ): Promise<string[]> {
-  const ids: string[] = [];
+  // The heads of units too: one of them may decide in place of the maker or the sender.
+  const ids: string[] = [...context.snapshot.headOf.keys()];
   for (const source of group.sources)
     ids.push(...(await fromSource(source, context)));
   return ids;

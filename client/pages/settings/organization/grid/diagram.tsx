@@ -7,6 +7,7 @@
  *
  * The view (zoom 50–150 %, drag, Ctrl + wheel) is a transform on one layer; a card is a button that opens its unit.
  */
+import { isBoardTitle } from '@erp2/approval-graph';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   Building2Icon,
@@ -39,7 +40,7 @@ import { PersonAvatar } from '#components/person-avatar';
 import { Button } from '#components/ui/button';
 
 import { useBrand } from '../../../../lib/brand-theme.js';
-import { companyTop, fold, unitsUnder, type GridUnit } from './data.js';
+import { companyTop, unitsUnder, type GridUnit } from './data.js';
 import {
   branchPeople,
   iconOfUnit,
@@ -91,10 +92,6 @@ const modeOf = (node: ChartNode): 'none' | 'v' | 'h' =>
       ? 'v'
       : 'h';
 
-/** The board of directors: a top unit with no unit under it, found by its name. */
-const isBoard = (title: string) =>
-  /giam doc|director|board|lanh dao/u.test(fold(title));
-
 function useChart(): Chart {
   const { grid, draft } = useOrgScreen();
   return useMemo(() => {
@@ -122,7 +119,7 @@ function useChart(): Chart {
     const roots = unitsUnder(units, null);
     const top =
       roots.find(
-        (unit) => isBoard(unit.title) && !unitsUnder(units, unit.id).length,
+        (unit) => isBoardTitle(unit.title) && !unitsUnder(units, unit.id).length,
       ) ??
       companyTop(units) ??
       null;

@@ -2733,6 +2733,7 @@ const zhCN: AppResource = {
       QUANTITY_EXCEEDED: '数量超过来源行的剩余数量。',
       // Phase 9: the approval gate.
       NOBODY_APPROVES: '该单据没有任何审批人。请管理员检查审批流程。',
+      SOURCE_PAUSED: '{{number}} 已暂停，请先恢复。',
       RETURNED_TO_MAKER: '单据已退回给 {{name}}，只有本人可以修改并重新提交。',
       APPROVERS_NOT_FOUND:
         '单据的某个审批级别找不到审批人，请联系管理员检查审批流程。',
@@ -3140,6 +3141,7 @@ const zhCN: AppResource = {
     },
     errors: {
       UNIT_NOT_FOUND: '该部门已不存在，请刷新页面查看最新部门树。',
+      UNIT_NAME_EXISTS: '同级已有同名部门。',
       UNIT_EXISTS: '已有部门使用此编码。',
       INVALID_UNIT_CODE: '部门编码无效。',
       PARENT_NOT_FOUND: '所选上级部门已不存在。',
@@ -6090,6 +6092,7 @@ const zhCN: AppResource = {
       PASSWORD_TOO_SHORT: '密码需要 {{min}} 到 {{max}} 个字符。',
       PASSWORD_TOO_LONG: '密码需要 {{min}} 到 {{max}} 个字符。',
       INVALID_ROLE_KEY: '角色编码不符合编码规则。',
+      ROLE_NAME_EXISTS: '已有同名角色。',
       ROLE_EXISTS: '已有角色使用此编码。',
     },
     deletionReasons: {

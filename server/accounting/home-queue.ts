@@ -367,6 +367,11 @@ export async function assignedFigure(
       .select('source_type', 'source_id', 'due_at')
       .where('assignee_id', me)
       .where('status', 'assigned')
+      // A document on hold keeps its work, out of sight until it is resumed.
+      .whereNotIn(
+        'source_id',
+        deps.knex('doc_registry').select('record_id').where('status', 'paused'),
+      )
       .limit(CAP + 1) as Promise<
       { source_type: string; source_id: string; due_at: unknown }[]
     >,

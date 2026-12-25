@@ -12,6 +12,7 @@ import { RouteDrawer } from '#components/route-drawer';
 import { useFeatureOff } from '#lib/features';
 import { Alert, AlertTitle } from '#components/ui/alert';
 import { AMEND_PARAM } from '#hooks/use-amend-draft';
+import { useOneRun } from '#hooks/use-one-run';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { prefetchRemembered, useListData } from '#hooks/use-list-data';
 import {
@@ -138,7 +139,9 @@ function CreateDrawer({ preset }: { readonly preset: Preset }): ReactElement {
   const [ready, setReady] = useState('');
   const [problems, setProblems] = useState<Record<string, string>>({});
   const [failure, setFailure] = useState<string>();
-  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const once = useOneRun();
+  const busy = saving || once.running;
   const savedRef = useRef(false);
 
   const data = usePayData(form, setForm, {
@@ -206,7 +209,9 @@ function CreateDrawer({ preset }: { readonly preset: Preset }): ReactElement {
     summary: t('doc.leave.title', { count: edited }),
   });
 
-  async function submit(draft: boolean): Promise<void> {
+  const submit = (draft: boolean): Promise<void> => once.run(() => make(draft));
+
+  async function make(draft: boolean): Promise<void> {
     if (busy) return;
     setFailure(undefined);
     savedRef.current = false;
@@ -264,7 +269,7 @@ function CreateDrawer({ preset }: { readonly preset: Preset }): ReactElement {
       : refund
         ? 'sales/collect/refund'
         : 'sales/collect';
-    setBusy(true);
+    setSaving(true);
     let made:
       | {
           id: string;
@@ -302,10 +307,10 @@ function CreateDrawer({ preset }: { readonly preset: Preset }): ReactElement {
               defaultValue: t('salesCollect.screens.createFailed'),
             }),
       );
-      setBusy(false);
+      setSaving(false);
       return;
     }
-    setBusy(false);
+    setSaving(false);
     if (!made) return;
     announceDataChange({ scopes: [`documents/${PAYMENT_ENTRY}`] });
     savedRef.current = true;

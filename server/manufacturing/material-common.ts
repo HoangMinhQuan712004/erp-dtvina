@@ -1,4 +1,6 @@
 import type { DatabaseConnection } from '@nocobase/db';
+import { docKey } from '../documents/registry.js';
+import { lockEntries } from '../process/progress.js';
 
 import { numberOf, roundTo } from '../accounting/posting-math.js';
 import { dateText, text } from '../accounting/records.js';
@@ -7,6 +9,7 @@ import { companyToday } from '../accounting/company-today.js';
 import { timeNow } from '../stock/voucher-common.js';
 import { wallClock } from '../stock/wall-clock.js';
 import { materialError } from './material-errors.js';
+import { WORK_ORDER } from './work-order-types.js';
 
 export type Row = Record<string, unknown>;
 export { numberOf, roundTo, text };
@@ -20,6 +23,17 @@ export interface Order {
   readonly head: Row;
   readonly items: Row[];
   readonly operations: Row[];
+}
+
+/**
+ * Held until the approval ends: what was already issued or made is read after it, so of two papers of one order confirmed at once the
+ * second waits and counts the first.
+ */
+export async function lockOrder(
+  tx: DatabaseConnection,
+  orderId: string | null,
+): Promise<void> {
+  if (orderId) await lockEntries(tx, [docKey(WORK_ORDER, orderId)]);
 }
 
 /** The work order with its material rows (in their order) and operation rows. */

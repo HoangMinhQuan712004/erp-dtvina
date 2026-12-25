@@ -415,6 +415,7 @@ export const titleKey = (title: Title, key: string): string =>
 const KNOWN_REASONS = new Set([
   'ROLE_NOT_FOUND',
   'ROLE_EXISTS',
+  'ROLE_NAME_EXISTS',
   'ROLE_CONFLICT',
   'ROLE_IN_USE',
   'ROLE_PROTECTED',

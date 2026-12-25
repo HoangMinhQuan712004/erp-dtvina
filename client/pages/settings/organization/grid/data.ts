@@ -3,6 +3,8 @@
  * (server/routes/org-grid.ts). Changes are a list of operations over what is stored: each one is a line of the bar
  * under the page and can be dropped on its own; the request is the difference they make.
  */
+import { isBoardTitle } from '@erp2/approval-graph';
+
 export interface Person {
   readonly id: string;
   readonly name: string;
@@ -333,7 +335,7 @@ export function companyTop(units: readonly GridUnit[]): GridUnit | undefined {
   const top =
     roots.length === 1
       ? roots[0]
-      : roots.find((unit) => /giam doc|director|board/u.test(fold(unit.title)));
+      : roots.find((unit) => isBoardTitle(unit.title));
   return top && unitsUnder(units, top.id).length ? top : undefined;
 }
 

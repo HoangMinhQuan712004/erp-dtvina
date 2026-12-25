@@ -72,7 +72,7 @@ import {
   editedCells,
   numberOf,
   orderShown,
-  relatedDocuments,
+  viewableCount,
   inheritingChanges,
   inheritingDraft,
 } from '../model.js';
@@ -385,7 +385,9 @@ function OrderRecord({ id }: { readonly id: string }): ReactElement {
   const viewing =
     shortEntry &&
     bundle !== undefined &&
-    !['draft', 'returned'].includes(textOf(bundle.record.status));
+    (!['draft', 'returned'].includes(textOf(bundle.record.status)) ||
+      // Returned, waiting for its maker: read by everybody else.
+      (bundle.record.status === 'returned' && !bundle.permissions.update));
 
   /** The next things to do, the main one last. */
   const nextSteps = (current: Record<string, unknown>): RecordStep[] => {
@@ -615,7 +617,7 @@ function OrderRecord({ id }: { readonly id: string }): ReactElement {
             value: 'links',
             label: t('purchasingScreens.links.tab'),
             count: bundle
-              ? relatedDocuments(bundle).length + returnsOf.length
+              ? viewableCount(bundle) + returnsOf.length
               : undefined,
             content: (page) => <PurchaseLinksTab bundle={page.bundle} />,
           },

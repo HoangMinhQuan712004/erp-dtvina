@@ -318,8 +318,8 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
   );
 
   const gate: SubmitGate = {
-    before: (go) => {
-      void (async () => {
+    before: (go, ask) =>
+      (async () => {
         if (dirty) {
           try {
             await save();
@@ -332,9 +332,9 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
             return;
           }
         }
-        postingRef.current?.ask(go);
-      })();
-    },
+        if (ask) postingRef.current?.ask(go);
+        else await go();
+      })(),
     onError: showErrors,
   };
 

@@ -235,9 +235,9 @@ export const selling = {
     SALES_ORDER_NOT_APPROVED: 'Đơn chưa xác nhận, sửa trực tiếp trên đơn.',
     SALES_ORDER_CLOSED: 'Đơn {{number}} đã đóng, không sửa được.',
     SALES_QTY_BELOW_DELIVERED:
-      'Số lượng {{item}} không được nhỏ hơn số đã giao ({{delivered}}).',
+      'Số lượng {{item}} không được nhỏ hơn số đã giao ({{delivered, number}}).',
     SALES_QTY_BELOW_INVOICED:
-      'Số lượng {{item}} không được nhỏ hơn số đã lập hoá đơn ({{invoiced}}).',
+      'Số lượng {{item}} không được nhỏ hơn số đã lập hoá đơn ({{invoiced, number}}).',
     SALES_LINE_CHANGED:
       'Dòng hàng đã đổi so với đơn gốc. Tải lại rồi sửa tiếp.',
     SALES_LINE_IN_USE:

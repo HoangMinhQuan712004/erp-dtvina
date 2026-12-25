@@ -295,8 +295,11 @@ export async function previewPath(
     members,
     caller.userId,
   );
+  // The road starts at the maker of the document, whoever sends it.
+  const maker = approval?.submitterId ?? caller.userId;
   const person = await people(deps, snapshot, [
     caller.userId,
+    maker,
     ...members,
     ...[...delegates.values()].map((item) => item.userId),
   ]);
@@ -359,7 +362,7 @@ export async function previewPath(
   );
   const fields = new Set(await deps.approval.flowFields(type.key));
   return {
-    submitter: person(caller.userId),
+    submitter: person(maker),
     /** Null when the type has no flow: Gửi duyệt approves at once. */
     approval: approval
       ? {
@@ -511,7 +514,7 @@ export async function documentPath(
     })),
     /** What is still to come when the document has no work yet. */
     pending: items.length
-      ? []
+      ? await waitingSteps(deps, snapshot, typeKey, id, record, items)
       : await downstream(
           deps,
           snapshot,
@@ -521,6 +524,30 @@ export async function documentPath(
           true,
         ),
   };
+}
+
+/** Beside work already made: the steps that wait for something before they make theirs (goods in after material out). */
+async function waitingSteps(
+  deps: PathDependencies,
+  snapshot: OrgSnapshot,
+  typeKey: string,
+  id: string,
+  record: Values | undefined,
+  items: readonly WorkItem[],
+): Promise<Record<string, unknown>[]> {
+  if (!['approved', 'active', 'paused'].includes(String(record?.status)))
+    return [];
+  const made = new Set(items.map((item) => item.stepId));
+  const waiting = new Set(
+    deps.work
+      .declaredSteps(typeKey)
+      .filter((step) => step.ready && !made.has(step.id))
+      .map((step) => step.id),
+  );
+  if (!waiting.size) return [];
+  return (
+    await downstream(deps, snapshot, typeKey, record ?? null, id, false)
+  ).filter((step) => waiting.has(String(step.stepId)));
 }
 
 /** The documents below each item's source of the kind it asks for; one the caller may not open keeps no number. */

@@ -44,7 +44,7 @@ import { useStartRun } from '../job-card/use-start-run.js';
 import { useNoMoney } from '../price-group.js';
 import { MadeHead } from '../short/parts.js';
 // The left column is drawn outside `.mfg-short`: the sheet is imported by `parts.tsx`.
-import { daysLate, isLate, OPEN_STATUSES, WORK_ORDER_KEY, operationsDone,
+import { daysLate, isLate, WORKING_STATUSES, WORK_ORDER_KEY, operationsDone,
   worksOnPhone } from './model.js';
 import type { WorkOrderOverview } from './overview.js';
 import type { DocumentTypeDescription } from '#components/document-list';
@@ -187,7 +187,7 @@ export function WorkOrderViewLeft({
         </div>
       ) : null}
       {/* Outside the folding facts: on a phone it says why a button is missing from the foot. */}
-      {(OPEN_STATUSES as readonly string[]).includes(textOf(record.status))
+      {(WORKING_STATUSES as readonly string[]).includes(textOf(record.status))
         ? (
             [
               ['issue', work?.transfer],

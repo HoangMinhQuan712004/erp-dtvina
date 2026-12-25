@@ -46,7 +46,7 @@ import {
 } from '#components/short-form';
 import { useTrailingBlank } from '#components/short-form/use-trailing-blank';
 import type { CardSub } from '#components/short-form/card-line';
-import { shortTaxName } from '#components/short-form/tax-names';
+import { appliedTaxName, shortTaxName } from '#components/short-form/tax-names';
 import { Input } from '#components/ui/input';
 import {
   FigureRow,
@@ -133,7 +133,8 @@ export interface OrderFieldsProps {
   /** The notice over the lines (a receipt someone is writing, a cancelled order). */
   readonly note?: ReactNode;
   /** Beside "Thêm dòng hàng": where the lines can also come from (a new order takes them from material requests). */
-  readonly addExtra?: ReactNode;
+  /** A function is given the supplier pick, for lines that name their supplier. */
+  readonly addExtra?: ReactNode | ((pick: (id: string) => void) => ReactNode);
   readonly bar?: {
     readonly onSave: () => void;
     readonly busy?: boolean;
@@ -219,6 +220,8 @@ export function OrderFields({
   } = useOrderDraft(draft, onChange, defaults.companyCurrency, {
     serverRows: shortEntry,
   });
+  const added =
+    typeof addExtra === 'function' ? addExtra(pickSupplier) : addExtra;
   // The price of the line's item as soon as it is chosen, with the rule the save uses.
   useBuyingPrices({
     active: shortEntry,
@@ -1529,7 +1532,7 @@ export function OrderFields({
             values.scheduleDate,
           ]}
           addLabel={live ? t('purchasingScreens.addLine') : undefined}
-          addExtra={live ? addExtra : undefined}
+          addExtra={live ? added : undefined}
           onAdd={live ? addRow : undefined}
           onRemove={live ? (row) => removeRow(row.id) : undefined}
           openControl={openRow}
@@ -1824,7 +1827,7 @@ export function OrderFields({
               : t('shortForms.frame.items', { count: filled })
           }
         >
-          {addExtra}
+          {added}
         </ShortToolbar>
         {note}
         <ShortTable>
@@ -1926,9 +1929,17 @@ export function OrderFields({
                       // A template named by its rate alone reads "10% cả đơn" beside the lines' own rates (mock don-mua).
                       nameAs={(name) => {
                         const rate = shortTaxName(name);
-                        return /^\d+([.,]\d+)?%$/u.test(rate)
-                          ? t('shortForms.frame.taxWhole', { rate })
-                          : rate;
+                        return (
+                          appliedTaxName(
+                            name,
+                            figures?.itemWiseTaxDetails ?? [],
+                            {
+                              rate: (value) =>
+                                t('shortForms.frame.taxWhole', { rate: value }),
+                              byLine: t('shortForms.frame.taxByLine'),
+                            },
+                          ) ?? rate
+                        );
                       }}
                       docType={ORDER_KEY}
                       field={taxSelect}

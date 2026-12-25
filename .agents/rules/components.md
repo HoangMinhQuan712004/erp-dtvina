@@ -2056,3 +2056,9 @@ Mỗi điều dưới đây từ một chỗ chủ dự án đã chê. Đọc tr
 - Hộp "Chuyển cả … đang mở" chỉ hiện khi có báo giá hoặc đơn bán đang mở; chữ theo đúng số đếm. Việc nào là của danh mục nào nằm ở `server/documents/owner-transfer.ts` (`LINKED_TYPES`), không rải trong giao diện.
 - Nút chính đọc đúng "Chuyển 3 khách cho …": dùng từ ngắn `ownerTransfer.held.<loại>`, không dùng tên đầy đủ.
 - Chữ thêm vào cả vi, en, zh trong `client/locales/owner-transfer/`; mỗi lần chuyển chỉ một thông báo Hộp thư cho người nhận, chuyển cho chính mình thì không có.
+
+## Nút lập phiếu khoá tới khi xong (lỗi #143, 25/12/2026)
+
+Form tạo phiếu gửi qua `useOneRun` (`client/hooks/use-one-run.ts`), `busy` gồm cả `once.running`: tạo, xác nhận, mở phiếu là một
+việc, giữa chừng nút không được sáng lại. Ô thuế ở dải tổng ghi mức các dòng đang chịu (`appliedTaxName`), không ghi mức chọn
+đầu phiếu khi dòng khác.

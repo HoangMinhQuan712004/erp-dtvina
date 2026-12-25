@@ -299,6 +299,7 @@ export const purchasingScreens = {
       add: 'Add to order',
       hintSupplier:
         'Takes the lines for this supplier and those with no supplier yet.',
+      suggested: 'The requests name these suppliers: {{names}}.',
       allTaken: 'These lines are already on other orders.',
       nothing: 'No line for this supplier.',
       needed: 'Needed {{date}}',

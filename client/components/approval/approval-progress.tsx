@@ -231,6 +231,13 @@ function RoundHeader({
             name: personName(round.submitter, t('approval.progress.someone')),
             when: relativeTime(round.submittedAt, i18n.language),
           })}
+          {round.sentBy ? (
+            <span className='block'>
+              {t(round.round > 1 ? 'docRoad.resentBy' : 'docRoad.sentBy', {
+                name: round.sentBy.name ?? '',
+              })}
+            </span>
+          ) : null}
         </p>
       </div>
       {round.flowTitle ? (

@@ -117,6 +117,8 @@ export interface RecordProcess {
   readonly submitLabel?: 'submit' | 'confirm';
   /** The type has an execution part (active, paused, completed, closed); left out by an older server, it is assumed. */
   readonly hasExecution?: boolean;
+  /** A returned document this person may not edit or send: who it waits for. */
+  readonly returnedTo?: { readonly name: string | null } | null;
   readonly transitions: readonly ProcessTransition[];
   readonly history?: readonly {
     readonly id: string;
@@ -524,7 +526,7 @@ export function activityValue(
  * An older amount saved as text ("7325000") against a number on the other side of the change is that number. A
  * text with no number beside it stays text: a tax id "3600123456" is not an amount.
  */
-function asNumber(value: unknown, other: unknown): unknown {
+export function asNumber(value: unknown, other: unknown): unknown {
   return typeof other === 'number' &&
     typeof value === 'string' &&
     /^-?\d+(\.\d+)?$/u.test(value)

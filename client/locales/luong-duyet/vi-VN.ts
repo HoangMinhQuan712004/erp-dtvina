@@ -320,7 +320,8 @@ const luongDuyet = {
       'Duyệt xong luôn trong nhánh song song làm các nhánh khác bị bỏ.',
     returnTarget: '{{step}} quay về một bước không nằm trên mọi đường tới nó.',
     roleEmpty: 'Có đơn vị chưa ai giữ vai trò {{roles}}.',
-    selfApprove: 'Người lập có thể tự duyệt {{step}}.',
+    noOneInUnit: 'Chưa tìm được người duyệt cho: {{units}}.',
+    selfApprove: 'Người lập trùng người duyệt thì {{step}} chuyển lên cấp trên.',
     twiceInRow: 'Hai bước liền nhau do cùng một người duyệt.',
     quorumHigh:
       'Số người cần duyệt ({{quorum}}) gần bằng số người có ({{people}}).',

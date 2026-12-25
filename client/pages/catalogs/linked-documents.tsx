@@ -23,6 +23,8 @@ export interface LinkedRow {
   readonly date?: string | null;
   readonly status?: string;
   readonly amount?: string | null;
+  /** A paper the person may not open: no row, no box, no count; only the sentence when nothing else is left. */
+  readonly hidden?: boolean;
 }
 
 /** The documents of the page bundle as rows; `paths` names the screen of each type that has one. */
@@ -44,6 +46,7 @@ export function linkedRows(
         ? t(`docs.statuses.${item.status}`, { defaultValue: item.status })
         : undefined,
       amount: item.amount,
+      hidden: item.forbidden,
     };
   });
 }
@@ -52,7 +55,7 @@ const LINK =
   'font-semibold text-primary underline-offset-4 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center';
 
 export function LinkedDocuments({
-  rows,
+  rows: all,
   empty,
   slot,
 }: {
@@ -61,9 +64,12 @@ export function LinkedDocuments({
   readonly slot: string;
 }): ReactElement {
   const { t, i18n } = useTranslation();
+  const rows = all.filter((row) => !row.hidden);
   if (!rows.length)
     return (
-      <p className='py-6 text-center text-13 text-muted-foreground'>{empty}</p>
+      <p className='py-6 text-center text-13 text-muted-foreground'>
+        {all.length ? t('recordPage.related.noneViewable') : empty}
+      </p>
     );
   const money = (value: number): string =>
     formatAmount(String(Math.round(value * 100) / 100), i18n.language);

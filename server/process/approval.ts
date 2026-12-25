@@ -56,6 +56,16 @@ export interface ApprovalGate {
       readonly system: boolean;
     },
   ): Promise<void>;
+  /**
+   * Whether this person may take over a returned document from its maker: not the one who returned it, and only while
+   * the maker is away (account off, or their approvals handed to somebody else).
+   */
+  standsIn?(
+    type: string,
+    id: string,
+    makerId: string,
+    userId: string,
+  ): Promise<boolean>;
   /** The flows of a type, for the process page (approval.md, "Màn quản lý luồng duyệt"). */
   flowsOf(type: string): Promise<readonly ApprovalFlowSummary[]>;
   /** The label of Gửi duyệt: "Xác nhận" when no flow applies (approval.md, "Nhãn nút Gửi duyệt"). */

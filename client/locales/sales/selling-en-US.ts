@@ -236,9 +236,9 @@ export const selling = {
       'The order is not confirmed yet: edit it directly.',
     SALES_ORDER_CLOSED: 'Order {{number}} is closed and cannot be changed.',
     SALES_QTY_BELOW_DELIVERED:
-      'The quantity of {{item}} cannot be below what is delivered ({{delivered}}).',
+      'The quantity of {{item}} cannot be below what is delivered ({{delivered, number}}).',
     SALES_QTY_BELOW_INVOICED:
-      'The quantity of {{item}} cannot be below what is invoiced ({{invoiced}}).',
+      'The quantity of {{item}} cannot be below what is invoiced ({{invoiced, number}}).',
     SALES_LINE_CHANGED: 'A line differs from the order. Reload and edit again.',
     SALES_LINE_IN_USE:
       '{{item}} is delivered or invoiced and its line cannot be removed.',

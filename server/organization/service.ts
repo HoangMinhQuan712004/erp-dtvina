@@ -16,6 +16,7 @@ import {
 } from '../permissions/grantor-store.js';
 import { readRoleUnitLimits } from './role-units.js';
 import { ORG_SUBJECTS } from './subjects.js';
+import { nameKey } from './same-name.js';
 import {
   ancestorsOf,
   AUTO_MODES,
@@ -54,6 +55,7 @@ export const UNIT_CODE_PATTERN = LEGACY_UNIT_CODE_PATTERN;
 export type OrgErrorReason =
   | 'UNIT_NOT_FOUND'
   | 'UNIT_EXISTS'
+  | 'UNIT_NAME_EXISTS'
   | 'INVALID_UNIT_CODE'
   | 'PARENT_NOT_FOUND'
   | 'PARENT_CYCLE'
@@ -675,6 +677,28 @@ export class OrganizationService {
       );
   }
 
+  /** No two units in use under one parent read the same. */
+  private assertFreeUnitName(
+    snapshot: OrgSnapshot,
+    title: string,
+    parentId: string | null,
+    except?: string,
+  ): void {
+    const wanted = nameKey(title);
+    for (const unit of snapshot.units.values())
+      if (
+        unit.id !== except &&
+        unit.active &&
+        (unit.parentId ?? null) === parentId &&
+        nameKey(unit.title) === wanted
+      )
+        throw new OrgError(
+          'UNIT_NAME_EXISTS',
+          `A unit named ${title} already sits there.`,
+          'title',
+        );
+  }
+
   async createUnit(input: CreateUnitInput): Promise<OrgWriteResult> {
     if (!CODE_PATTERN.test(input.id))
       throw new OrgError(
@@ -693,6 +717,7 @@ export class OrganizationService {
       const parentId = input.parentId ?? null;
       if (parentId !== null && !snapshot.units.has(parentId))
         throw new OrgError('PARENT_NOT_FOUND', `Unit ${parentId} not found.`);
+      this.assertFreeUnitName(snapshot, input.title, parentId);
       const deputies = [...new Set(input.deputyIds ?? [])];
       await this.assertUsers(transaction, [
         ...(input.headId ? [input.headId] : []),
@@ -763,6 +788,13 @@ export class OrganizationService {
             'A unit cannot sit under itself or under a unit below it.',
           );
       }
+      // Only a new name or a new place is checked: units already named alike keep their other fields editable.
+      const title = input.title ?? before.title;
+      if (
+        nameKey(title) !== nameKey(before.title) ||
+        parentId !== before.parentId
+      )
+        this.assertFreeUnitName(snapshot, title, parentId, id);
       const headId = input.headId === undefined ? before.headId : input.headId;
       const oldDeputies = snapshot.deputies.get(id) ?? [];
       const newDeputies =
@@ -1497,6 +1529,8 @@ export class OrganizationService {
         throw new OrgError('PARENT_NOT_FOUND', `Unit ${targetId} not found.`);
       const parentId =
         position === 'into' ? targetId : (target!.parentId ?? null);
+      if (parentId !== before.parentId)
+        this.assertFreeUnitName(snapshot, before.title, parentId, id);
       if (parentId !== before.parentId && createsCycle(snapshot, id, parentId))
         throw new OrgError(
           'PARENT_CYCLE',

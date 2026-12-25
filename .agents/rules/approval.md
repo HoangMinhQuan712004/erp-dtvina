@@ -14,8 +14,22 @@ every scenario of the plan and is the example to copy.
   approvers: the snapshot) and `openRun` inside it; Rút lại is refused by `guard` once anybody decided or for anybody
   but the submitter; Rút lại and Huỷ during review end the run in `afterStep`. The engine fires `approve`, `return` and
   `reject` itself with `SYSTEM_ACTOR`; never fire them from feature code.
-- A document type needs nothing to have approvals. Without a flow, or with flows whose levels are all empty or skipped,
-  Gửi duyệt approves at once, and `submitLabel` is `confirm` while no active flow of the type has a level.
+- A document type needs nothing to have approvals. Without an active flow, or when the path the document takes has no
+  step (a branch with none, or steps left out by their conditions), Gửi duyệt approves at once, and `submitLabel` is
+  `confirm` while no active flow of the type has a level.
+- A flow that is on never lets a paper through unread (owner's rules, 2026-12-25):
+  - The **maker** (`createdById`) is the root of the run (`submitterId`), whoever sends it; `state.sentBy` keeps a
+    different sender. Approvers are found as the maker's. Neither of the two ever approves, is added, or receives a
+    transfer or a delegation.
+  - A step that only names the maker or the sender goes to the first head above them (`sources.ts`), it is not skipped.
+    A step naming several only drops them.
+  - "Cấp trên" climbs to the head of the company: the only top unit, or the board among several (`companyTopUnit`,
+    `isBoardTitle`, the organisation chart's own source). A department head's "Cấp trên" is the company's head.
+  - Every step of the path finding nobody (not by condition) refuses the send (`NOBODY_APPROVES`); only the head of the
+    company passes, logged as `approval.selfConfirm`.
+  - A `returned` document is edited and sent again by its maker only; the type's Huỷ right stands in while the maker is
+    away (account off, or approvals delegated), never the one who returned it (`standsIn`, `RETURNED_TO_MAKER`).
+  - The flow editor warns, per step, which departments find nobody (`noOneInUnit`).
 - Every change to a run locks the document's `doc_registry` row (`engine.lock`), then the run row
   (`approval_runs`, `SELECT … FOR UPDATE`, skipped on SQLite), in that order everywhere. Keep that order in new code;
   the reverse deadlocks with a step on the document.

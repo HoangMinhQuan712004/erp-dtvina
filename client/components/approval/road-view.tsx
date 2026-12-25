@@ -89,7 +89,7 @@ function useBoxes(road: DocumentRoad): Box[] {
   const boxes: Box[] = [
     {
       key: 'submitter',
-      label: t('docRoad.submitter'),
+      label: t(round.sentBy ? 'docRoad.maker' : 'docRoad.submitter'),
       word:
         round.round > 1
           ? t('docRoad.times', { count: round.round })
@@ -97,8 +97,11 @@ function useBoxes(road: DocumentRoad): Box[] {
       person: round.submitter,
       name: round.submitter?.name ?? '',
       // The corner already says when; a later round says it here, the corner holding the round.
-      note:
-        round.round > 1
+      note: round.sentBy
+        ? t(round.round > 1 ? 'docRoad.resentBy' : 'docRoad.sentBy', {
+            name: round.sentBy.name ?? '',
+          })
+        : round.round > 1
           ? t('docRoad.sentAt', { time: when(round.submittedAt) })
           : '',
       state: 'done',
@@ -131,9 +134,11 @@ function useBoxes(road: DocumentRoad): Box[] {
       };
     }),
   ];
+  // The work made, and the steps that still wait to make theirs.
+  const after = [...road.work, ...road.pending];
   const units = [
     ...new Set(
-      (road.work.length ? road.work : road.pending)
+      after
         .map((item) => item.unit?.title)
         .filter((title): title is string => !!title),
     ),
@@ -147,7 +152,7 @@ function useBoxes(road: DocumentRoad): Box[] {
       name: units.join(', '),
       note: [
         ...new Set(
-          (road.work.length ? road.work : road.pending)
+          after
             .map((item) => item.title)
             .filter((title): title is string => !!title)
             .map((title) => t(title)),
@@ -224,7 +229,13 @@ export function ReturnedBanner({
         ) : null}
         {me && me === road.rounds[0]?.submitter?.id ? (
           <ResendNote recordId={recordId} name={returned.by?.name ?? ''} />
-        ) : null}
+        ) : (
+          <span className='mt-1 block font-semibold'>
+            {t('docRoad.returnedTo', {
+              name: road.rounds[0]?.submitter?.name ?? '',
+            })}
+          </span>
+        )}
       </div>
     </div>
   );
@@ -388,12 +399,17 @@ function ChangedBanner({
           : description?.fields
       )?.find((entry) => entry.name === change.field);
       if (!field) return [];
+      // A choice is said in its own words, never as the value stored.
+      const chosen = (raw: unknown): string => {
+        const option = field.options?.find((one) => one.value === raw);
+        return option ? t(option.title) : value(raw);
+      };
       // A link holds an id: it says that it changed, not what it was.
       const id = /^[0-9a-f]{8}-[0-9a-f]{4}-|^default-/u.test(words(change.to));
       return [
         id
           ? fieldLabel(field, t)
-          : `${fieldLabel(field, t)} ${value(change.from)} → ${value(change.to)}`,
+          : `${fieldLabel(field, t)} ${chosen(change.from)} → ${chosen(change.to)}`,
       ];
     });
   // Sums and their copies in other currencies follow from the lines: of them only the document's total is said.
@@ -431,7 +447,9 @@ function ChangedBanner({
       className='rounded-xl border bg-tone-blue-surface/40 px-4 py-3 text-sm'
     >
       <p className='font-semibold'>
-        {t('docRoad.changedBy', { name: round.submitter?.name ?? '' })}
+        {t('docRoad.changedBy', {
+          name: (round.sentBy ?? round.submitter)?.name ?? '',
+        })}
       </p>
       {rows.length ? <p>{rows.join('; ')}</p> : null}
       {round.message ? (

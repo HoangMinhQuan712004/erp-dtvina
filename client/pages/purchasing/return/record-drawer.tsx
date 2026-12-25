@@ -38,7 +38,7 @@ import {
   useFormProblems,
 } from '../../catalogs/errors.js';
 import { textOf, type CatalogDraft } from '../../catalogs/form-model.js';
-import { editedCells, relatedDocuments } from '../model.js';
+import { editedCells, viewableCount } from '../model.js';
 import { ORDER_KEY } from '../config.js';
 import { PurchaseLinksTab } from '../links-tab.js';
 import { AdjustmentDialog, CloseReturnOrder, RefundDialog } from './dialogs.js';
@@ -450,7 +450,7 @@ function ReturnRecord({
             count: view
               ? 1 + view.orders.length
               : bundle
-                ? relatedDocuments(bundle).length
+                ? viewableCount(bundle)
                 : undefined,
             content: (page) => (
               <ReturnLinksTab bundle={page.bundle} view={view} />

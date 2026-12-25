@@ -223,6 +223,10 @@ export const workPage = {
 
 /** The road of a document on its own page (client/components/approval/road-view.tsx). */
 export const docRoad = {
+  maker: 'Người lập',
+  sentBy: 'Người gửi: {{name}}',
+  resentBy: 'Gửi lại: {{name}}',
+  returnedTo: 'Đã trả lại cho {{name}}',
   from: 'Từ {{value}}',
   stepsApprove: '{{steps}} duyệt',
   noNeed: 'Không cần {{steps}} duyệt',

@@ -176,6 +176,8 @@ export function SendStrip({
       {/* The server's own sentence is English; a flow's refusal is the company's own words and stays as written. */}
       {preview.problems
         .map((problem) => {
+          if (problem.code === 'NOBODY_APPROVES')
+            return t('docs.errors.NOBODY_APPROVES');
           if (problem.code !== 'APPROVERS_NOT_FOUND') return problem.message;
           const step = steps.find((item) => item.node === problem.node);
           return step

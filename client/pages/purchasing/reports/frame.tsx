@@ -159,6 +159,8 @@ export function ReportFrame({
         icon={icon}
         tone='blue'
         compact
+        // A phone's one "⋯" stays in the title row: alone on a row of its own it floated over the filters.
+        inlineActions={!actions}
         // Beside the title, not at the end of the filter row: a full row of filters pushed them onto a line of their own.
         actions={
           <>

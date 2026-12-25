@@ -119,6 +119,7 @@ import {
   usePartyRecord,
   shortTaxName,
 } from '#components/short-form';
+import { appliedTaxName } from '#components/short-form/tax-names';
 
 export interface SellingFieldsProps {
   readonly kind: 'quotation' | 'order' | 'delivery';
@@ -370,10 +371,6 @@ export function SellingFields({
   const quotesOff = useFeatureOff('salesQuotes');
   const shortEntry = useFeatureOff('fullEntry');
   // The document's tax in the totals strip: "10% cả đơn" (mock don-ban).
-  const wholeTax = (name: string): string => {
-    const rate = shortTaxName(name);
-    return rate === name ? name : t('shortForms.frame.taxWhole', { rate });
-  };
   const serialsOff = useFeatureOff('serialNumbers');
   // The short delivery note (delivery-short.tsx): while it is written; a return note keeps the full one.
   const shortNote =
@@ -485,6 +482,16 @@ export function SellingFields({
     return result.ok ? result.computed.calculation : undefined;
   }, [live, prices, draft, items, roundingMethod, itemTaxes, previewTaxes]);
   useSendEstimate(figures);
+  const wholeTax = (name: string): string => {
+    const rate = shortTaxName(name);
+    return (
+      appliedTaxName(name, figures?.itemWiseTaxDetails ?? [], {
+        rate: (value) => t('shortForms.frame.taxWhole', { rate: value }),
+        byLine: t('shortForms.frame.taxByLine'),
+      }) ??
+      (rate === name ? name : t('shortForms.frame.taxWhole', { rate }))
+    );
+  };
 
   const errorOf = (index: number, name: string): string | undefined =>
     problems[`lines.items.${index}.${name}`];

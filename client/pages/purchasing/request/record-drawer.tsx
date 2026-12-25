@@ -62,7 +62,7 @@ import {
   editedCells,
   inheritingChanges,
   inheritingDraft,
-  relatedDocuments,
+  viewableCount,
 } from '../model.js';
 import { RequestFields } from './fields.js';
 import {
@@ -528,7 +528,7 @@ function RequestRecord({ id }: { readonly id: string }): ReactElement {
         {
           value: 'links',
           label: t('purchasingScreens.links.tab'),
-          count: bundle ? relatedDocuments(bundle).length : undefined,
+          count: bundle ? viewableCount(bundle) : undefined,
           content: (page) => <PurchaseLinksTab bundle={page.bundle} />,
         },
       ]}

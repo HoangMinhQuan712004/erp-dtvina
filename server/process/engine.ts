@@ -64,6 +64,8 @@ export interface ProcessCause {
   readonly type: string;
   readonly id: string;
   readonly number: string | null;
+  /** The document moving itself on after "Tiếp tục". */
+  readonly resumed?: boolean;
 }
 
 /** What one source line still has room for, for a type created from it (process.md, "Còn lại"). */
@@ -582,7 +584,10 @@ export class ProcessEngine {
     if (status === 'active' && effective === 0) steps.push('revert');
     else if (status === 'active' && done) steps.push('complete');
     const input: JsonObject = cause
-      ? { cause: { type: cause.type, id: cause.id, number: cause.number } }
+      ? {
+          cause: { type: cause.type, id: cause.id, number: cause.number },
+          ...(cause.resumed ? { resumed: true } : {}),
+        }
       : {};
     for (const step of steps)
       await this.runtime.fire(this.lifecycleOf(type, record), id, step, {
@@ -714,32 +719,39 @@ export class ProcessEngine {
       typeof context.input.reason === 'string' && context.input.reason.trim()
         ? context.input.reason.slice(0, 500)
         : undefined;
-    await this.audit()?.record(tx, {
-      category: 'data',
-      action: transition === 'cancel' ? 'record.cancel' : 'record.transition',
-      objectType: type.key,
-      objectId: id,
-      ...(number ? { objectLabel: number } : {}),
-      ...(reason ? { reason } : {}),
-      actor: context.actor.system
-        ? { type: 'system' }
-        : { type: 'user', id: context.actor.id },
-      changes: {
-        fields: { status: { from: context.from, to: context.to } },
-        details: {
-          transition,
-          ...(cause ? { cause: { ...cause } } : {}),
+    // "Tiếp tục" reads as one step in the Nhật ký: the move it makes on to where the document stood before is not a
+    // second one, and its own row names that state.
+    const resumedOn = context.input.resumed === true;
+    const write = async (to: string): Promise<void> => {
+      if (resumedOn) return;
+      await this.audit()?.record(tx, {
+        category: 'data',
+        action: transition === 'cancel' ? 'record.cancel' : 'record.transition',
+        objectType: type.key,
+        objectId: id,
+        ...(number ? { objectLabel: number } : {}),
+        ...(reason ? { reason } : {}),
+        actor: context.actor.system
+          ? { type: 'system' }
+          : { type: 'user', id: context.actor.id },
+        changes: {
+          fields: { status: { from: context.from, to } },
+          details: {
+            transition,
+            ...(cause ? { cause: { ...cause } } : {}),
+          },
         },
-      },
-      links: [
-        ...(cause && cause.type !== type.key
-          ? [{ type: cause.type, id: cause.id }]
-          : []),
-        ...(context.to === 'approved' || transition === 'cancel'
-          ? await this.upstream(tx, type.key, id)
-          : []),
-      ],
-    });
+        links: [
+          ...(cause && cause.type !== type.key
+            ? [{ type: cause.type, id: cause.id }]
+            : []),
+          ...(context.to === 'approved' || transition === 'cancel'
+            ? await this.upstream(tx, type.key, id)
+            : []),
+        ],
+      });
+    };
+    if (transition !== 'resume') await write(context.to);
     await this.approval().afterStep?.(tx, {
       type: type.key,
       id,
@@ -784,7 +796,15 @@ export class ProcessEngine {
       categoryOf(context.from) !== categoryOf(context.to)
     )
       await this.settle(tx, await directSources(tx, key), self);
-    if (transition === 'resume') await this.settle(tx, [key], self);
+    if (transition === 'resume') {
+      await this.settle(tx, [key], { ...self, resumed: true });
+      const now = await tx.query
+        .selectFrom(type.collection)
+        .select(['status'])
+        .where('id', '=', id)
+        .executeTakeFirst<{ status: string }>();
+      await write(now?.status ?? context.to);
+    }
     await this.work()?.settled?.(tx, {
       type: type.key,
       id,

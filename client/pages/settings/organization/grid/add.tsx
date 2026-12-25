@@ -1,4 +1,5 @@
 /** "Thêm người" into a unit (mock `mo-tc-5`) and "Thêm phòng" as a card of its own (mock `mo-tc-6`). */
+import { orgErrorKey } from '../model.js';
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { PlusIcon, SearchIcon } from 'lucide-react';
@@ -208,11 +209,11 @@ export function NewUnitCard({
   const headLabel = t(`orgGrid.seat.${team ? 'sub' : 'top'}.head`);
   const [head, setHead] = useState('');
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string>();
 
   const make = async () => {
     setBusy(true);
-    setFailed(false);
+    setFailed(undefined);
     try {
       const { data: suggested } = await api.request<{
         data: { code: string };
@@ -247,8 +248,8 @@ export function NewUnitCard({
       toaster.show({ type: 'success', title: t('orgGrid.saved') });
       onMade(id);
       onClose();
-    } catch {
-      setFailed(true);
+    } catch (refused) {
+      setFailed(orgErrorKey(refused) ?? 'cellEdit.failed');
       onMade();
     } finally {
       setBusy(false);
@@ -310,7 +311,7 @@ export function NewUnitCard({
       )}
       {failed ? (
         <p role='alert' className='text-sm text-destructive'>
-          {t('cellEdit.failed')}
+          {t(failed)}
         </p>
       ) : null}
       <div className='flex gap-2'>

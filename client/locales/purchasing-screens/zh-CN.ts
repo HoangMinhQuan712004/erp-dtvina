@@ -291,6 +291,7 @@ export const purchasingScreens = {
       hint: '尚未订购的行会加入订单。',
       add: '加入订单',
       hintSupplier: '带入向此供应商订购及尚未选择供应商的行。',
+      suggested: '申请指定的供应商：{{names}}。',
       allTaken: '这些行已在其他订单中。',
       nothing: '没有向此供应商订购的行。',
       needed: '需要 {{date}}',

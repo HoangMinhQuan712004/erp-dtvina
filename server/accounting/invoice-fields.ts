@@ -54,6 +54,10 @@ const str = (
     readonly searchable?: boolean;
   } = {},
 ) => field(name, { type: 'string', maxLength, ...options });
+/** Follows from what was entered: left out of the change logs a person reads. */
+const derived = (
+  definition: DocumentFieldDefinition,
+): DocumentFieldDefinition => ({ ...definition, derived: true });
 const txt = (name: string) => field(name, { type: 'text' });
 const num = (name: string, options: { readonly filterable?: boolean } = {}) =>
   field(name, { type: 'decimal', digits: MONEY, ...options });
@@ -320,16 +324,16 @@ export const SALES_ITEM_FIELDS: Readonly<
   qty: num('qty'),
   stockUom: cat('stockUom', 'uom'),
   uom: cat('uom', 'uom'),
-  conversionFactor: num('conversionFactor'),
+  conversionFactor: derived(num('conversionFactor')),
   stockQty: num('stockQty'),
   priceListRate: num('priceListRate'),
   basePriceListRate: num('basePriceListRate'),
-  marginType: choice('marginType', MARGIN_TYPES),
-  marginRateOrAmount: num('marginRateOrAmount'),
-  rateWithMargin: num('rateWithMargin'),
+  marginType: derived(choice('marginType', MARGIN_TYPES)),
+  marginRateOrAmount: derived(num('marginRateOrAmount')),
+  rateWithMargin: derived(num('rateWithMargin')),
   discountPercentage: pct('discountPercentage'),
-  discountAmount: num('discountAmount'),
-  baseRateWithMargin: num('baseRateWithMargin'),
+  discountAmount: derived(num('discountAmount')),
+  baseRateWithMargin: derived(num('baseRateWithMargin')),
   rate: num('rate'),
   amount: num('amount'),
   baseRate: num('baseRate'),
@@ -351,7 +355,7 @@ export const SALES_ITEM_FIELDS: Readonly<
   }),
   itemTaxRate: txt('itemTaxRate'),
   salesInvoiceItem: str('salesInvoiceItem', 64),
-  stockUomRate: num('stockUomRate'),
+  stockUomRate: derived(num('stockUomRate')),
   discountAccount: cat('discountAccount', 'account'),
   distributedDiscountAmount: num('distributedDiscountAmount'),
   // B19 (sales_invoice_item.json): a deferred row books to the holding account until a deferral run moves it to income.
@@ -646,11 +650,11 @@ export const PURCHASE_ITEM_FIELDS: Readonly<
   qty: num('qty'),
   stockUom: cat('stockUom', 'uom'),
   uom: cat('uom', 'uom'),
-  conversionFactor: num('conversionFactor'),
+  conversionFactor: derived(num('conversionFactor')),
   stockQty: num('stockQty'),
   priceListRate: num('priceListRate'),
   discountPercentage: pct('discountPercentage'),
-  discountAmount: num('discountAmount'),
+  discountAmount: derived(num('discountAmount')),
   basePriceListRate: num('basePriceListRate'),
   rate: num('rate'),
   amount: num('amount'),
@@ -667,11 +671,11 @@ export const PURCHASE_ITEM_FIELDS: Readonly<
   itemGroup: cat('itemGroup', 'itemGroup'),
   itemTaxRate: txt('itemTaxRate'),
   purchaseInvoiceItem: str('purchaseInvoiceItem', 64),
-  stockUomRate: num('stockUomRate'),
-  marginType: choice('marginType', MARGIN_TYPES),
-  marginRateOrAmount: num('marginRateOrAmount'),
-  rateWithMargin: num('rateWithMargin'),
-  baseRateWithMargin: num('baseRateWithMargin'),
+  stockUomRate: derived(num('stockUomRate')),
+  marginType: derived(choice('marginType', MARGIN_TYPES)),
+  marginRateOrAmount: derived(num('marginRateOrAmount')),
+  rateWithMargin: derived(num('rateWithMargin')),
+  baseRateWithMargin: derived(num('baseRateWithMargin')),
   distributedDiscountAmount: num('distributedDiscountAmount'),
   // B19 (purchase_invoice_item.json).
   enableDeferredExpense: flag('enableDeferredExpense', { filterable: true }),

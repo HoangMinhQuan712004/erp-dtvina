@@ -99,6 +99,7 @@ import { recordPreview } from '#components/record-preview';
 import { Tabs, TabsContent } from '#components/ui/tabs';
 import { Textarea } from '#components/ui/textarea';
 import { announceDataChange, useDataChange } from '#hooks/use-data-changes';
+import { useOneRun } from '#hooks/use-one-run';
 import { markRecordGone, useListData } from '#hooks/use-list-data';
 import {
   isPendingSubmission,
@@ -1013,6 +1014,7 @@ function LoadedRecordPage({
   const booksOff = useFeatureOff('accounting');
   const shortEdition = useFeatureOff('fullEntry');
   // The send step of the one foot of a saved draft; a catalog record and every other screen ask for nothing.
+  const sendOnce = useOneRun();
   const draftStep = useSubmitStep({
     type,
     recordId,
@@ -1531,11 +1533,12 @@ function LoadedRecordPage({
         label: draftStep.label,
         onSelect: dirty
           ? () =>
-              void save(true).then(async (saved) => {
-                if (saved) await draftStep.sendSaved();
+              // One press saves then sends; a second one while it runs does nothing.
+              void sendOnce.run(async () => {
+                if (await save(true)) await draftStep.sendSaved();
               })
           : draftStep.send,
-        disabled: draftStep.busy || saving,
+        disabled: draftStep.busy || saving || sendOnce.running,
       }
     : undefined;
   const draftContext = draftFoot

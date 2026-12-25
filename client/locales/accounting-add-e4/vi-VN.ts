@@ -15,6 +15,7 @@ export const catalogFields = {
 export const errors = {
   ACCOUNTING_PARTY_BANK_ACCOUNT_NOT_COMPANY:
     'Đây không phải tài khoản ngân hàng của công ty; hãy chọn tài khoản của chính công ty.',
+  ACCOUNTING_PARTY_PHONE: 'Số điện thoại chỉ gồm số, dấu cách và + . - ( ).',
   ACCOUNTING_PARTY_BILLING_CURRENCY:
     'Tiền tệ lập hoá đơn phải là tiền tệ của công ty hoặc tiền tệ của tài khoản đối tượng.',
 };

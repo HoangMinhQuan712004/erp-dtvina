@@ -31,6 +31,7 @@ export type IssueCode =
   | 'earlyInParallel'
   | 'returnTarget'
   | 'roleEmpty'
+  | 'noOneInUnit'
   | 'selfApprove'
   | 'twiceInRow'
   | 'quorumHigh'
@@ -53,6 +54,10 @@ export interface FlowIssue {
 
 /** What only the server knows: who holds each role, company-wide and by unit (the codes roleNobody, roleEmpty). */
 export interface CheckFacts {
+  /**
+   * Titles of the units where a place in the chain ("head:1", "deputy:2"; a chain of heads is "head:1") finds nobody.
+   */
+  readonly gaps?: Readonly<Record<string, readonly string[]>>;
   readonly roleHolders?: Readonly<
     Record<
       string,
@@ -501,6 +506,29 @@ function checkStep(
           }),
         );
     }
+  const gaps = context.facts?.gaps;
+  if (gaps) {
+    // Only a step that reads nothing but places in the maker's chain can come up empty for one department alone.
+    const places = step.who.map((source) =>
+      source.kind === 'head' || source.kind === 'deputy'
+        ? `${source.kind}:${source.level}`
+        : source.kind === 'headChain'
+          ? 'head:1'
+          : null,
+    );
+    if (places.length && places.every((place) => place !== null)) {
+      const units = places
+        .map((place) => gaps[place] ?? [])
+        .reduce((both, next) => both.filter((unit) => next.includes(unit)));
+      if (units.length)
+        out.push(
+          issue('noOneInUnit', `Nobody is found for ${units.join(', ')}.`, {
+            node,
+            params: { units },
+          }),
+        );
+    }
+  }
   const holders = context.facts?.roleHolders;
   if (holders) {
     const roles = sourceRoles(step);

@@ -95,7 +95,7 @@ function PaperCreate({
     `manufacturing/workOrders/${encodeURIComponent(orderId)}/paperDefaults?kind=${type === 'manufactureConsumption' ? 'consumption' : kind}`,
     { active: orderId !== '' },
   );
-  const order = useListData<{ data: { number?: string } }>(
+  const order = useListData<{ data: { number?: string; status?: string } }>(
     `documents/${WORK_ORDER_KEY}/records/${encodeURIComponent(orderId)}`,
     { active: orderId !== '' },
   );
@@ -125,6 +125,8 @@ function PaperCreate({
   const work = found?.work;
   const notMine = work?.may === false;
   const day = todayKey();
+  // An order on hold takes no paper: said when the form opens, not at "Xác nhận".
+  const paused = textOf(order.data?.data.status) === 'paused';
   // The setting turned off since the link was made: said here, not at "Xác nhận".
   const consumptionOff =
     consumptionOnly && overview.data?.data.materialConsumption === false;
@@ -173,7 +175,11 @@ function PaperCreate({
           : undefined
       }
       notice={
-        work ? (
+        paused ? (
+          t('docs.errors.SOURCE_PAUSED', {
+            number: textOf(order.data?.data.number),
+          })
+        ) : work ? (
           <>
             {t(
               work.holder
@@ -200,7 +206,7 @@ function PaperCreate({
                 ? t('manufacturingScreens.paper.fromOrderFailed')
                 : undefined
       }
-      locked={notMine}
+      locked={notMine || paused}
       body={(made, draft) => ({
         // The short form of an issue writes only the lines ticked.
         ...(short && type !== 'manufactureEntry'
@@ -222,7 +228,8 @@ function PaperCreate({
       })}
       confirm={{
         label: t('manufacturingScreens.paper.confirm'),
-        disabled: orderId === '' || consumptionOff || allIssued || notMine,
+        disabled:
+          orderId === '' || consumptionOff || allIssued || notMine || paused,
         inBarOnPhone: true,
         inBar: short,
       }}

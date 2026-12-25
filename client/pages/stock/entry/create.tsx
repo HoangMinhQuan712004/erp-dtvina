@@ -11,6 +11,7 @@ import {
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { useDraftWording } from '#hooks/use-draft-wording';
+import { useOneRun } from '#hooks/use-one-run';
 import { AmendNote } from '#components/amend-note';
 import type { DocumentTypeDescription } from '#components/document-list';
 import { useDrawerHeadControls } from '#components/drawer-head';
@@ -129,7 +130,9 @@ function CreateForm({
   const [typed, setTyped] = useState<CatalogDraft>();
   const [problems, setProblems] = useState<Record<string, string>>({});
   const [failure, setFailure] = useState<string>();
-  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const once = useOneRun();
+  const busy = saving || once.running;
   const savedRef = useRef(false);
   const submitRef = useRef<() => Promise<void>>(async () => undefined);
 
@@ -268,7 +271,9 @@ function CreateForm({
         }
       : held;
 
-  async function submit(sendOn = false): Promise<void> {
+  const submit = (sendOn = false): Promise<void> => once.run(() => make(sendOn));
+
+  async function make(sendOn: boolean): Promise<void> {
     if (!description || !draft || busy) return;
     setFailure(undefined);
     savedRef.current = false;
@@ -285,7 +290,7 @@ function CreateForm({
       setTimeout(() => focusFirstInvalid(rootRef.current));
       return;
     }
-    setBusy(true);
+    setSaving(true);
     const path = `documents/${ENTRY_KEY}/records`;
     const ready =
       short && purpose !== 'materialReceipt' && !receiveId
@@ -336,11 +341,11 @@ function CreateForm({
                 defaultValue: t('stockScreens.entry.createFailed'),
               }),
         );
-      setBusy(false);
+      setSaving(false);
       setTimeout(() => focusFirstInvalid(rootRef.current));
       return;
     }
-    setBusy(false);
+    setSaving(false);
     if (!created) return;
     announceDataChange({ scopes: [`documents/${ENTRY_KEY}`] });
     savedRef.current = true;

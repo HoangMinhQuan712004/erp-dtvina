@@ -10,6 +10,9 @@ export const WORK_ORDER_PATH = '/manufacturing/work-orders';
 /** The statuses of an order that is still to be done: ERPNext "Not Started", "In Process" and "Stopped". */
 export const OPEN_STATUSES = ['approved', 'active', 'paused'] as const;
 
+/** The open statuses that take papers: an order on hold ("Tạm dừng") offers none until it is resumed. */
+export const WORKING_STATUSES = ['approved', 'active'] as const;
+
 /** Today as `yyyy-mm-dd` in the business time zone (the dates of an order are days, not moments). */
 export function todayKey(): string {
   return new Date().toLocaleDateString('sv-SE', {

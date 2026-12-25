@@ -882,6 +882,7 @@ export const messages = {
     priceUp: 'tăng {{amount}}',
     priceDown: 'giảm {{amount}}',
     docDiscount: 'Giảm giá',
+    taxByLine: 'Theo từng dòng',
     taxWhole: '{{rate}} cả đơn',
     scanShort: 'Quét hoặc gõ mã',
     scanHint: 'Quét hoặc gõ mã vạch, mã hàng, số lô',

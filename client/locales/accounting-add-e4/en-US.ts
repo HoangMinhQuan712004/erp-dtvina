@@ -15,6 +15,8 @@ export const catalogFields = {
 export const errors = {
   ACCOUNTING_PARTY_BANK_ACCOUNT_NOT_COMPANY:
     'This is not a bank account of the company; choose one of the company’s own.',
+  ACCOUNTING_PARTY_PHONE:
+    'A phone number has digits, spaces and + . - ( ) only.',
   ACCOUNTING_PARTY_BILLING_CURRENCY:
     'The billing currency must be the company currency or the currency of the party account.',
 };

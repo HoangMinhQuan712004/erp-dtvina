@@ -34,9 +34,12 @@ import {
   type DocumentRegistry,
   type DocumentType,
 } from '../documents/registry.js';
+import { shownRoundChanges } from '../documents/shown-changes.js';
 import { DocumentError } from '../documents/service.js';
 import type { OrganizationService } from '../organization/service.js';
 import {
+  companyTopUnit,
+  deputiesAtLevel,
   headAtLevel,
   isWithin,
   primaryUnitOf,
@@ -71,7 +74,12 @@ import {
   type Notice,
   type NoticeKind,
 } from './notify.js';
-import { candidatesOf, groupMembers, roleHolders } from './sources.js';
+import {
+  candidatesOf,
+  groupMembers,
+  namesSelf,
+  roleHolders,
+} from './sources.js';
 import { moneyFieldOf } from './money.js';
 import {
   receiptCall,
@@ -261,7 +269,12 @@ export interface ApprovalPlan extends SubmitPlan {
   readonly approval: {
     readonly type: string;
     readonly recordId: string;
+    /** The maker of the document: the root of the run, whoever sends it. */
     readonly submitterId: string;
+    /** Who sends it, when not the maker. */
+    readonly sentBy?: string;
+    /** The head of the company confirms their own paper: nobody stands above to ask. */
+    readonly selfConfirmed?: boolean;
     readonly updatedAt: string | null;
     /** The round it opens: the latest one's next. The unique index refuses a second writer of the same round. */
     readonly round: number;
@@ -350,7 +363,10 @@ export interface PlanReport {
     /** The place of the step in the plan; null when it is not one step's. */
     readonly level: number | null;
     readonly node: string | null;
-    readonly code: 'APPROVERS_NOT_FOUND' | 'APPROVAL_REFUSED';
+    readonly code:
+      | 'APPROVERS_NOT_FOUND'
+      | 'APPROVAL_REFUSED'
+      | 'NOBODY_APPROVES';
     readonly message: string;
   }[];
 }
@@ -359,7 +375,7 @@ function refuse(
   report: PlanReport | undefined,
   level: number | null,
   node: string | null,
-  code: 'APPROVERS_NOT_FOUND',
+  code: 'APPROVERS_NOT_FOUND' | 'NOBODY_APPROVES',
   message: string,
 ): void {
   if (!report)
@@ -371,6 +387,63 @@ function refuse(
       node ? { node } : undefined,
     );
   report.problems.push({ level, node, code, message });
+}
+
+/** Whether this person made or sent the round: they never decide on it. */
+function isOwn(
+  run: { readonly submitterId: string; readonly state: RunState },
+  userId: string,
+): boolean {
+  return userId === run.submitterId || userId === run.state.sentBy;
+}
+
+/** For each place a flow can name in the maker's chain, the units (by title) where it finds nobody. */
+function chainGaps(snapshot: OrgSnapshot): Record<string, string[]> {
+  const gaps: Record<string, string[]> = {};
+  const units = [...snapshot.effective].map((id) => snapshot.units.get(id)!);
+  for (let level = 1; level <= 5; level += 1)
+    for (const unit of units) {
+      if (!headAtLevel(snapshot, unit.id, level, '').length)
+        (gaps[`head:${level}`] ??= []).push(unit.title);
+      if (!deputiesAtLevel(snapshot, unit.id, level, '').length)
+        (gaps[`deputy:${level}`] ??= []).push(unit.title);
+    }
+  return gaps;
+}
+
+/** The head of the company: nobody stands above them to approve their own paper. */
+function isCompanyHead(snapshot: OrgSnapshot, userId: string): boolean {
+  const top = companyTopUnit(snapshot);
+  return top !== undefined && snapshot.units.get(top)?.headId === userId;
+}
+
+/**
+ * A flow is on, steps lie on the document's path, and none of them found anybody: nobody would approve it, so it is
+ * not sent (steps left out by a condition are not such). The head of the company alone passes, and the log says so.
+ */
+function nobodyAsked(
+  report: PlanReport | undefined,
+  levels: readonly RunLevel[],
+  snapshot: OrgSnapshot,
+  context: { readonly submitterId: string },
+): boolean {
+  if (
+    levels.some(
+      (level) => level.status === 'waiting' || level.status === 'carried',
+    ) ||
+    !levels.some((level) => level.skipReason === 'empty')
+  )
+    return false;
+  if (isCompanyHead(snapshot, context.submitterId)) return true;
+  if (!report?.problems.length)
+    refuse(
+      report,
+      null,
+      null,
+      'NOBODY_APPROVES',
+      'Nobody would approve this document; ask an administrator to check the approval flow.',
+    );
+  return false;
 }
 
 function runOf(row: Record<string, unknown>): RunRow {
@@ -562,7 +635,12 @@ export class ApprovalService implements ApprovalGate {
       runId: run.id,
       versionId: run.state.flow.versionId,
       message: run.state.message ?? null,
-      changes: run.state.changes ?? null,
+      changes: run.state.changes
+        ? shownRoundChanges(
+            this.deps.registry.get(typeKey),
+            run.state.changes,
+          )
+        : null,
       returned: run.state.returned
         ? {
             byId: run.state.returned.byId,
@@ -1194,9 +1272,12 @@ export class ApprovalService implements ApprovalGate {
     readonly graph: FlowGraph;
     readonly issues: readonly FlowIssue[];
     readonly refs: FlowRefs;
+    /** `CheckFacts.gaps`: the units a place in the chain finds nobody for. */
+    readonly gaps: Readonly<Record<string, readonly string[]>>;
   }> {
     const type = this.documentType(typeKey);
     const connection = this.database.connection();
+    const gaps = chainGaps(await this.deps.organization().snapshot());
     const row = await this.currentFlowRow(connection, type.key);
     if (!row)
       return {
@@ -1207,6 +1288,7 @@ export class ApprovalService implements ApprovalGate {
         graph: EMPTY_GRAPH,
         issues: [],
         refs: { users: {}, units: {} },
+        gaps,
       };
     const version = (await this.versionsById(connection, [row.versionId])).get(
       row.versionId,
@@ -1218,8 +1300,12 @@ export class ApprovalService implements ApprovalGate {
       active: row.active,
       legacy: !version?.graph,
       graph,
-      issues: diagramIssues(graph, type, await this.roleFacts(graph)),
+      issues: diagramIssues(graph, type, {
+        ...(await this.roleFacts(graph)),
+        gaps,
+      }),
       refs: await this.graphRefs(graph, type.key),
+      gaps,
     };
   }
 
@@ -2048,12 +2134,14 @@ export class ApprovalService implements ApprovalGate {
     snapshot: OrgSnapshot,
     record: Readonly<Record<string, unknown>>,
     submitterId: string,
+    senderId?: string,
   ) {
     const holders = new Map<string, Promise<ReadonlySet<string>>>();
     return {
       snapshot,
       record,
       submitterId,
+      ...(senderId && senderId !== submitterId ? { senderId } : {}),
       holders: (role: string) => {
         let found = holders.get(role);
         if (!found) {
@@ -2171,7 +2259,14 @@ export class ApprovalService implements ApprovalGate {
         context,
         eligible,
       );
-      if (!members.length && node.whenEmpty === 'error')
+      if (
+        !members.length &&
+        node.whenEmpty === 'error' &&
+        !(
+          isCompanyHead(snapshot, context.submitterId) &&
+          (await namesSelf({ sources: node.who } as never, context))
+        )
+      )
         refuse(
           input.report,
           index,
@@ -2213,6 +2308,7 @@ export class ApprovalService implements ApprovalGate {
           `Parallel node ${parallel.node}: nobody can approve any branch.`,
         );
     }
+    const selfConfirmed = nobodyAsked(input.report, levels, snapshot, context);
     return {
       target: levels.some((level) => level.status === 'waiting')
         ? 'review'
@@ -2220,7 +2316,9 @@ export class ApprovalService implements ApprovalGate {
       approval: {
         type: input.type.key,
         recordId: input.recordId,
-        submitterId: input.userId,
+        submitterId: context.submitterId,
+        ...(context.senderId ? { sentBy: context.senderId } : {}),
+        ...(selfConfirmed ? { selfConfirmed } : {}),
         updatedAt: isoOrNull(input.record.updatedAt),
         number:
           typeof input.record.number === 'string' ? input.record.number : null,
@@ -2314,7 +2412,17 @@ export class ApprovalService implements ApprovalGate {
       }
     }
     if (!chosen) return { target: 'approved', approval: null };
-    const context = this.sourceContext(snapshot, input.record, input.userId);
+    // Approvers are found as the maker's, whoever sends it; neither of the two decides on it.
+    const maker =
+      typeof input.record.createdById === 'string' && input.record.createdById
+        ? input.record.createdById
+        : input.userId;
+    const context = this.sourceContext(
+      snapshot,
+      input.record,
+      maker,
+      input.userId,
+    );
     if (chosen.graph)
       return this.planGraph({
         type,
@@ -2361,7 +2469,13 @@ export class ApprovalService implements ApprovalGate {
       const groups: RunGroup[] = [];
       for (const [g, group] of definition.groups.entries()) {
         const members = await groupMembers(group, context, eligible);
-        if (!members.length && group.whenEmpty === 'error')
+        if (
+          !members.length &&
+          group.whenEmpty === 'error' &&
+          !(
+            isCompanyHead(snapshot, maker) && (await namesSelf(group, context))
+          )
+        )
           refuse(
             input.report,
             levels.length,
@@ -2379,7 +2493,10 @@ export class ApprovalService implements ApprovalGate {
         });
       }
       if (groups.every((group) => group.status === 'skipped')) {
-        if (definition.whenEmpty === 'error')
+        if (
+          definition.whenEmpty === 'error' &&
+          !isCompanyHead(snapshot, maker)
+        )
           refuse(
             input.report,
             levels.length,
@@ -2392,6 +2509,7 @@ export class ApprovalService implements ApprovalGate {
       }
       levels.push(levelOf(definition, index, groups, 'waiting'));
     }
+    const selfConfirmed = nobodyAsked(input.report, levels, snapshot, context);
     return {
       target: levels.some((level) => level.status === 'waiting')
         ? 'review'
@@ -2399,7 +2517,9 @@ export class ApprovalService implements ApprovalGate {
       approval: {
         type: type.key,
         recordId,
-        submitterId: input.userId,
+        submitterId: maker,
+        ...(context.senderId ? { sentBy: context.senderId } : {}),
+        ...(selfConfirmed ? { selfConfirmed } : {}),
         updatedAt: isoOrNull(input.record.updatedAt),
         number:
           typeof input.record.number === 'string' ? input.record.number : null,
@@ -2634,12 +2754,13 @@ export class ApprovalService implements ApprovalGate {
         flow: approval.flow,
         levels: approval.levels,
         ...(approval.route ? { route: approval.route } : {}),
+        ...(approval.sentBy ? { sentBy: approval.sentBy } : {}),
         ...(await this.resubmission(tx, type, step)),
       },
       level: null,
       active: null,
       status: running ? 'running' : 'approved',
-      submitterId: step.userId,
+      submitterId: approval.submitterId,
       submittedAt: now.toISOString(),
       endedAt: running ? null : now,
       returnedLevel: null,
@@ -2656,6 +2777,14 @@ export class ApprovalService implements ApprovalGate {
         notifiedAt: running ? null : now,
       })
       .execute();
+    if (approval.selfConfirmed)
+      await this.recordAction(
+        this.work(tx, type, run, now),
+        'approval.selfConfirm',
+        undefined,
+        { userId: step.userId },
+        {},
+      );
     if (!running) return;
     const work = this.work(tx, type, run, now);
     work.document = document;
@@ -2686,6 +2815,28 @@ export class ApprovalService implements ApprovalGate {
     };
   }
 
+  async standsIn(
+    type: string,
+    id: string,
+    makerId: string,
+    userId: string,
+  ): Promise<boolean> {
+    const connection = this.database.connection();
+    const run = await this.latestRun(connection, type, id);
+    if (run?.state.returned?.byId === userId) return false;
+    if (!(await this.eligibility([makerId]))(makerId)) return true;
+    const now = new Date();
+    return !!(await connection.query
+      .selectFrom(APPROVAL_TABLES.delegations)
+      .select(['id'])
+      .where('fromUserId', '=', makerId)
+      .where('cancelledAt', 'is', null)
+      .where('startsAt', '<=', now)
+      .where('endsAt', '>', now)
+      .limit(1)
+      .executeTakeFirst());
+  }
+
   /** Rút lại: only the submitter, and only while nobody at any level decided (approval.md, "Luật chung"). */
   async guard(
     connection: DatabaseConnection,
@@ -2699,7 +2850,7 @@ export class ApprovalService implements ApprovalGate {
     if (step.transition !== 'withdraw') return true;
     const run = await this.latestRun(connection, step.type, step.id);
     if (!run || run.status !== 'running') return true;
-    if (run.submitterId !== step.actorId)
+    if (!isOwn(run, step.actorId))
       return {
         code: 'NOT_SUBMITTER',
         message: 'Only the person who sent it may withdraw it.',
@@ -2881,7 +3032,7 @@ export class ApprovalService implements ApprovalGate {
       if (Array.isArray(types) && !types.includes(work.type.key)) continue;
       const to = String(row.toUserId);
       // "Vẫn giữ luật không tự duyệt. Nếu X chính là người gửi chứng từ thì việc giữ lại cho người uỷ quyền."
-      if (to === work.run.submitterId) continue;
+      if (isOwn(work.run, to)) continue;
       result.set(String(row.fromUserId), to);
     }
     return result;
@@ -3553,6 +3704,11 @@ export class ApprovalService implements ApprovalGate {
           'NOT_ALLOWED',
           'Answer a consultation with Đồng ý or Không đồng ý.',
         );
+      if (isOwn(work.run, userId))
+        throw new ApprovalError(
+          'SELF_APPROVAL',
+          'Nobody approves a document they made or sent.',
+        );
       await this.decide(work, task, 'approved', input.comment?.trim() || null, {
         userId,
       });
@@ -3677,12 +3833,12 @@ export class ApprovalService implements ApprovalGate {
   private async eligibleTargets(
     userIds: readonly string[],
     task: TaskRow,
-    runSubmitter: () => Promise<string>,
+    runOwners: () => Promise<readonly string[]>,
   ): Promise<string[]> {
     const unique = [...new Set(userIds)];
-    const submitter = await runSubmitter();
+    const owners = await runOwners();
     for (const id of unique) {
-      if (id === submitter)
+      if (owners.includes(id))
         throw new ApprovalError(
           'SELF_APPROVAL',
           'The person who sent the document never approves it.',
@@ -3706,18 +3862,19 @@ export class ApprovalService implements ApprovalGate {
     return unique;
   }
 
+  /** The maker and the sender of a run: the two who never decide on it. */
   private submitterOf(runId: string) {
-    return async () =>
-      String(
-        (
-          await this.database
-            .connection()
-            .query.selectFrom(APPROVAL_TABLES.runs)
-            .select(['submitterId'])
-            .where('id', '=', runId)
-            .executeTakeFirst<{ submitterId: string }>()
-        )?.submitterId,
-      );
+    return async () => {
+      const row = await this.database
+        .connection()
+        .query.selectFrom(APPROVAL_TABLES.runs)
+        .selectAll()
+        .where('id', '=', runId)
+        .executeTakeFirst<Record<string, unknown>>();
+      if (!row) return [];
+      const run = runOf(row);
+      return [run.submitterId, run.state.sentBy ?? run.submitterId];
+    };
   }
 
   /** Thêm người "trước tôi": they give an opinion, Đồng ý or Không đồng ý; my task waits until they all answered. */
@@ -4060,7 +4217,7 @@ export class ApprovalService implements ApprovalGate {
     const run = await this.latestRun(connection, type.key, recordId);
     const involved =
       run &&
-      (run.submitterId === userId ||
+      (isOwn(run, userId) ||
         !!(await connection.query
           .selectFrom(APPROVAL_TABLES.tasks)
           .select(['id'])
@@ -4458,7 +4615,7 @@ export class ApprovalService implements ApprovalGate {
       );
       for (const head of pending) {
         await this.withRun(head, async (work) => {
-          if (work.run.submitterId === to) return;
+          if (isOwn(work.run, to)) return;
           const { task, level } = await this.liveTask(work, head.id).catch(
             () => ({ task: undefined, level: undefined }),
           );
@@ -4547,7 +4704,7 @@ export class ApprovalService implements ApprovalGate {
         }
         const kind = destination.kind;
         const done = await this.withRun(head, async (work) => {
-          if (work.run.submitterId === target) return false;
+          if (isOwn(work.run, target)) return false;
           const { task, level } = await this.liveTask(work, head.id).catch(
             () => ({ task: undefined, level: undefined }),
           );
@@ -4814,7 +4971,7 @@ export class ApprovalService implements ApprovalGate {
         after = page[page.length - 1].id;
         for (const head of page) {
           const done = await this.withRun(head, async (work) => {
-            if (work.run.submitterId === input.toUserId) return false;
+            if (isOwn(work.run, input.toUserId)) return false;
             const live = await this.liveTask(work, head.id).catch(
               () => undefined,
             );
@@ -5089,7 +5246,7 @@ export class ApprovalService implements ApprovalGate {
       else if (
         action === 'escalate' &&
         superior &&
-        superior !== work.run.submitterId &&
+        !isOwn(work.run, superior) &&
         eligible(superior)
       ) {
         await this.moveTask(work, level, task, superior, 'escalate', null, {});
@@ -5715,6 +5872,7 @@ export class ApprovalService implements ApprovalGate {
     ).map(taskOf);
     const names = await this.names([
       ...runs.map((run) => run.submitterId),
+      ...runs.map((run) => run.state.sentBy ?? ''),
       ...runs.flatMap((run) =>
         run.state.levels.flatMap((level) =>
           level.groups.flatMap((group) => group.members),
@@ -5735,6 +5893,7 @@ export class ApprovalService implements ApprovalGate {
       flowVersion: run.state.flow.version,
       status: run.status,
       submitter: person(run.submitterId),
+      sentBy: person(run.state.sentBy ?? null),
       submittedAt: run.submittedAt,
       endedAt: isoOrNull(run.endedAt),
       currentLevel: run.level,

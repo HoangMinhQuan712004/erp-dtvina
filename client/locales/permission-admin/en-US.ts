@@ -430,6 +430,7 @@ const permissionAdmin = {
   },
   errors: {
     ROLE_NOT_FOUND: 'This role no longer exists.',
+    ROLE_NAME_EXISTS: 'A role with this name already exists.',
     ROLE_EXISTS: 'A role with this code already exists.',
     ROLE_CONFLICT: 'Someone else just saved this role. Reload and try again.',
     ROLE_IN_USE: 'The role is still assigned, so it cannot be deleted.',

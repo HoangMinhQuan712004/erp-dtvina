@@ -64,13 +64,14 @@ export function OrderCreatePage(): ReactElement {
             idPrefix='purchase-order-new'
             status='draft'
             bar={form.bar}
-            addExtra={
+            addExtra={(pickSupplier) => (
               <TakeRequests
                 draft={form.draft}
                 onChange={form.onChange}
                 auto={request}
+                onSupplier={pickSupplier}
               />
-            }
+            )}
           />
         </>
       )}

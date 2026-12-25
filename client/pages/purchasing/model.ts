@@ -139,6 +139,11 @@ export function relatedDocuments(bundle: RecordPageBundle) {
   return [...bundle.related.ancestors, ...bundle.related.descendants];
 }
 
+/** How many of them the person may open: what a "Chứng từ" tab counts, so hidden papers are not told. */
+export function viewableCount(bundle: RecordPageBundle): number {
+  return relatedDocuments(bundle).filter((item) => !item.forbidden).length;
+}
+
 /** The body of the POST of a receipt made from orders: every line names the order line it takes from. */
 export function withSources(made: {
   readonly lines?: Record<

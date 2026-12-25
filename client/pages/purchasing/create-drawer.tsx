@@ -39,6 +39,7 @@ import { Alert, AlertTitle } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 import { AMEND_PARAM, useAmendDraft } from '#hooks/use-amend-draft';
+import { useOneRun } from '#hooks/use-one-run';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useIsMobile } from '#hooks/use-mobile';
 import {
@@ -259,7 +260,9 @@ export function PurchaseCreateDrawer({
   const [typed, setTyped] = useState<CatalogDraft>();
   const [problems, setProblems] = useState<Record<string, string>>({});
   const [failure, setFailure] = useState<string>();
-  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const once = useOneRun();
+  const busy = saving || once.running;
   const savedRef = useRef(false);
   const submitRef = useRef<() => Promise<void>>(async () => undefined);
   const amend = useAmendDraft(typeKey);
@@ -312,7 +315,9 @@ export function PurchaseCreateDrawer({
     summary: t('doc.leave.title', { count: edited }),
   });
 
-  async function submit(sendOn = false): Promise<void> {
+  const submit = (sendOn = false): Promise<void> => once.run(() => make(sendOn));
+
+  async function make(sendOn: boolean): Promise<void> {
     if (!description || !draft || busy) return;
     setFailure(undefined);
     setProblems({});
@@ -323,7 +328,7 @@ export function PurchaseCreateDrawer({
       ...(body ? body(made, draft) : made),
       ...(amend.draft ? { amendedFrom: amend.draft.id } : {}),
     };
-    setBusy(true);
+    setSaving(true);
     let created: { id: string; number?: string } | undefined;
     try {
       created = await submission.run({ path, body: json }, (key, signal) =>
@@ -355,11 +360,11 @@ export function PurchaseCreateDrawer({
                 defaultValue: t('purchasingScreens.createFailed'),
               }),
         );
-      setBusy(false);
+      setSaving(false);
       setTimeout(() => focusFirstInvalid(rootRef.current));
       return;
     }
-    setBusy(false);
+    setSaving(false);
     if (!created) return;
     announceDataChange({ scopes: [`documents/${typeKey}`] });
     savedRef.current = true;

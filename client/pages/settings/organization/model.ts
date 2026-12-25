@@ -418,6 +418,7 @@ export const UNIT_CODE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u;
 const KNOWN_REASONS = new Set([
   'UNIT_NOT_FOUND',
   'UNIT_EXISTS',
+  'UNIT_NAME_EXISTS',
   'INVALID_UNIT_CODE',
   'PARENT_NOT_FOUND',
   'PARENT_CYCLE',

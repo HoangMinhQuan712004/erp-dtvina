@@ -228,9 +228,9 @@ export const selling = {
     SALES_ORDER_NOT_APPROVED: '订单尚未确认，请直接编辑。',
     SALES_ORDER_CLOSED: '订单 {{number}} 已关闭，不能修改。',
     SALES_QTY_BELOW_DELIVERED:
-      '{{item}} 的数量不能少于已发货数量（{{delivered}}）。',
+      '{{item}} 的数量不能少于已发货数量（{{delivered, number}}）。',
     SALES_QTY_BELOW_INVOICED:
-      '{{item}} 的数量不能少于已开票数量（{{invoiced}}）。',
+      '{{item}} 的数量不能少于已开票数量（{{invoiced, number}}）。',
     SALES_LINE_CHANGED: '明细行与订单不一致。请刷新后重试。',
     SALES_LINE_IN_USE: '{{item}} 已发货或已开票，不能删除该行。',
     SALES_PRICE_INVOICED: '{{item}} 已开票，不能修改单价。',

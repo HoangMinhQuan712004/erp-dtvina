@@ -1,7 +1,13 @@
 import { randomUUID } from 'node:crypto';
 
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication/server';
-import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import type {
+  DatabaseConnection,
+  DatabaseManager,
+  Expression,
+  ExpressionBuilder,
+  SqlBool,
+} from '@nocobase/db';
 import {
   createServiceToken,
   type ServiceToken,
@@ -348,6 +354,20 @@ interface Change {
   /** Step settings by version id, memoised per change. */
   readonly settings: Map<string, StepSettings>;
 }
+
+/**
+ * The work of a document on hold ("Tạm dừng") waits, unchanged, and is shown to nobody until "Tiếp tục" brings it back
+ * to the same people. One subquery inside the statement that reads or counts the items.
+ */
+const notOnHold = (eb: ExpressionBuilder): Expression<SqlBool> =>
+  eb(
+    'sourceId',
+    'not in',
+    eb
+      .selectFrom('docRegistry')
+      .select('recordId')
+      .where('status', '=', 'paused'),
+  );
 
 /**
  * Work assignment, "Phân việc" (docs/design/assignment.md; build-plan.md, phase 10; `.agents/rules/assignment.md`).
@@ -2549,7 +2569,10 @@ export class AssignmentService implements WorkGate {
     const { dispatch, pool } = this.queueUnits(snapshot, userId);
     const closed = [...((await this.deps.closedTypes?.()) ?? [])];
     // One grouped statement: mine on (assigneeId, status), the queues on (holderUnitId, status).
-    let items = this.database.connection().query.selectFrom(WORK_TABLES.items);
+    let items = this.database
+      .connection()
+      .query.selectFrom(WORK_TABLES.items)
+      .where(notOnHold);
     if (closed.length)
       items = items
         .where('sourceType', 'not in', closed)
@@ -2603,7 +2626,12 @@ export class AssignmentService implements WorkGate {
     const closed = [...((await this.deps.closedTypes?.()) ?? [])];
     const knex = await this.database.connection().client<Knex>();
     const work = () => {
-      const query = knex(ITEMS_TABLE).count('*');
+      const query = knex(ITEMS_TABLE)
+        .count('*')
+        .whereNotIn(
+          'source_id',
+          knex('doc_registry').select('record_id').where('status', 'paused'),
+        );
       if (closed.length)
         void query
           .whereNotIn('source_type', closed)
@@ -2724,6 +2752,8 @@ export class AssignmentService implements WorkGate {
       query = query
         .where('sourceType', 'not in', closed)
         .where('targetType', 'not in', closed);
+    if (options.view !== 'done' && options.view !== 'unitDone')
+      query = query.where(notOnHold);
     const column = options.view === 'queue' ? 'arrivedAt' : 'updatedAt';
     const cursor = parseCursor(options.cursor);
     if (cursor)
@@ -2853,7 +2883,10 @@ export class AssignmentService implements WorkGate {
     const ids = [...new Set([...dispatch, ...shared])];
     if (!ids.length) return [];
     const closed = [...((await this.deps.closedTypes?.()) ?? [])];
-    let items = this.database.connection().query.selectFrom(WORK_TABLES.items);
+    let items = this.database
+      .connection()
+      .query.selectFrom(WORK_TABLES.items)
+      .where(notOnHold);
     if (closed.length)
       items = items
         .where('sourceType', 'not in', closed)

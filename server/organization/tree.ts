@@ -4,6 +4,8 @@
  * reads it without touching the database again.
  */
 
+import { isBoardTitle } from '@erp2/approval-graph';
+
 export interface OrgUnit {
   readonly id: string;
   readonly title: string;
@@ -318,9 +320,32 @@ export function positionOf(
 }
 
 /**
+ * The unit of the head of the company: the only top unit in effect, or the board of directors among several
+ * (`isBoardTitle`, as the organisation chart draws it).
+ */
+export function companyTopUnit(snapshot: OrgSnapshot): string | undefined {
+  const roots = (snapshot.children.get('') ?? []).filter((id) =>
+    snapshot.effective.has(id),
+  );
+  if (roots.length === 1) return roots[0];
+  return roots.find((id) => isBoardTitle(snapshot.units.get(id)!.title));
+}
+
+/** Units from `fromId` upwards, `fromId` included; the board stands above every top unit, as on the chart. */
+export function upwards(
+  snapshot: OrgSnapshot,
+  fromId: string,
+): readonly string[] {
+  const chain = [fromId, ...ancestorsOf(snapshot, fromId)];
+  const top = companyTopUnit(snapshot);
+  return top && !chain.includes(top) ? [...chain, top] : chain;
+}
+
+/**
  * The unit at a level above a base unit (organization.md, "Cấp trên"). Level 1 is the base unit, or the unit above it
  * when the person counted is the base unit's own head; level N goes N − 1 units further up. `undefined` past the top or
- * when the base unit is not effective.
+ * when the base unit is not effective. Stepping over a head never goes past the top: "Cấp trên" of a department head is
+ * the head of the company.
  */
 export function unitAtLevel(
   snapshot: OrgSnapshot,
@@ -329,16 +354,11 @@ export function unitAtLevel(
   actorId: string,
 ): string | undefined {
   if (level < 1 || !snapshot.effective.has(baseUnitId)) return undefined;
-  const chain = [baseUnitId, ...ancestorsOf(snapshot, baseUnitId)];
+  const chain = upwards(snapshot, baseUnitId);
   const start = snapshot.units.get(baseUnitId)?.headId === actorId ? 1 : 0;
-  return chain[start + level - 1];
+  const at = start + level - 1;
+  return chain[start && at === chain.length ? at - 1 : at];
 }
-
-/** Units from `fromId` upwards, `fromId` included. */
-const upwards = (snapshot: OrgSnapshot, fromId: string) => [
-  fromId,
-  ...ancestorsOf(snapshot, fromId),
-];
 
 /**
  * "Trưởng bậc N": the head of the unit at that level; a unit without a head passes to the one above. Empty when no unit

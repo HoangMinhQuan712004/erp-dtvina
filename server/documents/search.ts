@@ -26,10 +26,21 @@ export function normalizeSearch(text: string): string {
     .trim();
 }
 
+/** Fields a person types with spaces, dots or dashes, or without: both forms are kept. */
+const NUMBERS = new Set(['phone', 'mobile', 'taxId']);
+const SEPARATORS = /[\s.\-()]/gu;
+
+/** A whole query that is one telephone or tax number: eight digits or more, starting as those do. */
+const TYPED_NUMBER = /^\(?[+0][\d\s.\-()]+$/u;
+
 /** The words of a query, each to be contained in `searchText`; empty when there is nothing to search. */
 export function searchWords(q: string | undefined): string[] {
   const normalized = normalizeSearch((q ?? '').slice(0, MAX_SEARCH_LENGTH));
   if (!normalized) return [];
+  if (TYPED_NUMBER.test(normalized)) {
+    const digits = normalized.replace(SEPARATORS, '');
+    if (digits.length >= 8) return [digits];
+  }
   return [...new Set(normalized.split(' '))].slice(0, MAX_SEARCH_WORDS);
 }
 
@@ -54,5 +65,12 @@ export function searchTextOf(
       ? normalizeSearch(String(value))
       : '';
   });
-  return `|${parts.join('|')}|`;
+  // After the fields themselves, so that the number or the code stays first.
+  const compact = searchSourcesOf(type).flatMap((name, index) => {
+    if (!NUMBERS.has(name)) return [];
+    const whole = parts[index];
+    const joined = whole.replace(SEPARATORS, '');
+    return joined && joined !== whole ? [joined] : [];
+  });
+  return `|${[...parts, ...compact].join('|')}|`;
 }

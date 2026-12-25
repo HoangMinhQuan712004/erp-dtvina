@@ -147,6 +147,7 @@ export const stockVoucherRoutes: AppApiRouteContribution<Application> = defineAp
 
   router.use('/stock/entries/*', auth.required(), authz.middleware());
   router.use('/stock/reconciliations/*', auth.required(), authz.middleware());
+  router.use('/stock/deliveries/*', auth.required(), authz.middleware());
 
   router.post(
     '/stock/entries/context',
@@ -310,6 +311,50 @@ export const stockVoucherRoutes: AppApiRouteContribution<Application> = defineAp
       return context.json({ data });
     },
   );
+
+    router.get(
+      '/stock/deliveries/listWarehouses',
+      describeRoute({
+        tags,
+        summary: 'The warehouses the delivery notes of a list page take from',
+        description:
+          'For the delivery notes named in `ids` (the page on screen, at most 100): the warehouses their lines name. A note usually names none on its head.',
+        operationId: 'stockDeliveryListWarehouses',
+        responses: { '200': dataResponse(Any), ...errors },
+      }),
+      apiValidator('query', ListFiguresQuery),
+      async (context) => {
+        await may(context, 'deliveryNote', ['view']);
+        const { ids } = context.req.valid('query');
+        const data = await translate(async () => {
+          const visible = (
+            await app.container
+              .resolve(documentServiceToken)
+              .list(
+                callerOf(context),
+                'deliveryNote',
+                { ids, limit: 100 },
+                { idsOnly: true },
+              )
+          ).items.map((item) => item.id);
+          const found: Record<string, string[]> = {};
+          if (!visible.length) return found;
+          const rows = await database()
+            .query.selectFrom('deliveryNoteItems')
+            .select(['documentId', 'warehouse'])
+            .where('documentId', 'in', visible)
+            .orderBy('sort')
+            .execute<{ documentId: string; warehouse: string | null }>();
+          for (const row of rows) {
+            if (!row.warehouse) continue;
+            const named = (found[String(row.documentId)] ??= []);
+            if (!named.includes(row.warehouse)) named.push(row.warehouse);
+          }
+          return found;
+        });
+        return context.json({ data });
+      },
+    );
 
   router.post(
     '/stock/reconciliations/fetch',
