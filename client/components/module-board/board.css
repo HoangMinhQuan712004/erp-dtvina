@@ -315,7 +315,7 @@
     padding-inline: 20px;
   }
   .mb-flow {
-    grid-template-rows: 142px 26px 92px;
+    grid-template-rows: 154px 26px 92px;
   }
   .mb-art {
     width: 56px;
@@ -332,6 +332,8 @@
   .mb-name {
     white-space: normal;
     line-height: 17px;
+    /* Two lines of name must not touch the count under them. */
+    margin-bottom: 3px;
   }
   .mb-side-step {
     flex-direction: column;

@@ -1041,8 +1041,12 @@ export function InvoiceShort(props: InvoiceShortProps): ReactElement {
           key: 'discount',
           // A percentage taken from the order leaves the box empty: the label says it, the placeholder what it takes off.
           label: amountOf(values.additionalDiscountPercentage)
-            ? `${t('invoiceShort.discount')} ${amountOf(values.additionalDiscountPercentage).toLocaleString('vi-VN')}%`
-            : t('invoiceShort.discount'),
+            ? `${t(values.applyDiscountOn === 'netTotal' ? 'invoiceShort.discount' : 'shortForms.frame.docDiscountAfterTax')} ${amountOf(values.additionalDiscountPercentage).toLocaleString('vi-VN')}%`
+            : t(
+                values.applyDiscountOn === 'netTotal'
+                  ? 'invoiceShort.discount'
+                  : 'shortForms.frame.docDiscountAfterTax',
+              ),
           control: (
             <span className='block w-32' data-doc-field='discountAmount'>
               <NumberCell

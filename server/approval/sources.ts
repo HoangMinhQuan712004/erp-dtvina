@@ -1,6 +1,7 @@
 import type { AppAuthorization } from '@nocobase/app-plugin-authorization/server';
 
 import {
+  companyTopUnit,
   deputyUnits,
   descendantsOf,
   headedUnits,
@@ -66,7 +67,14 @@ async function fromSource(
   context: SourceContext,
 ): Promise<readonly string[]> {
   const { snapshot, record, submitterId } = context;
-  const unitId = typeof record.unitId === 'string' ? record.unitId : undefined;
+  // A document the system made itself (the nightly reorder) comes from no department: the company is its department,
+  // so "Trưởng bộ phận" is the head of the company.
+  const unitId =
+    typeof record.unitId === 'string'
+      ? record.unitId
+      : submitterId === 'system'
+        ? companyTopUnit(snapshot)
+        : undefined;
   const at = (level: number) =>
     unitId ? unitAtLevel(snapshot, unitId, level, submitterId) : undefined;
   const headOf = (id: string) => snapshot.units.get(id)?.headId;

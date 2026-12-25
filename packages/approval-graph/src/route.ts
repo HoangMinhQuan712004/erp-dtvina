@@ -1,4 +1,9 @@
-import { comparable, conditionsHold, type WithinUnit } from './parts.ts';
+import {
+  comparable,
+  conditionsHold,
+  conditionValue,
+  type WithinUnit,
+} from './parts.ts';
 import {
   FlowDefinitionError,
   indexNodes,
@@ -82,7 +87,7 @@ export function chooseBranch(
 ): ConditionBranch {
   const { rule, branches } = node;
   if (rule.kind === 'ranges') {
-    const actual = record[rule.field];
+    const actual = conditionValue(record, rule.field);
     values[rule.field] = jsonable(actual);
     if (isBlank(actual)) {
       const at = branches.findIndex((branch) => branch.key === rule.empty);
@@ -105,7 +110,9 @@ export function chooseBranch(
   for (const branch of branches) {
     if (!branch.active) continue;
     for (const condition of branch.when ?? [])
-      values[condition.field] = jsonable(record[condition.field]);
+      values[condition.field] = jsonable(
+        conditionValue(record, condition.field),
+      );
     if (!branch.when?.length || conditionsHold(branch.when, record, within))
       return branch;
   }

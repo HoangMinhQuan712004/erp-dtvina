@@ -61,7 +61,8 @@ export default function ReportPage(): ReactElement {
   const { session } = useAuthentication();
   const spec = Object.values(SPECS).find((item) => pathname.endsWith(item.path));
   const allowed = useListData<{ data: string[] }>('reports', { remember: true });
-  const module = spec ? moduleOf(spec.path) : '';
+  // The module's own address (/sales/reports) has no tab of its own: it opens the first one the roles admit (#210).
+  const module = moduleOf(spec?.path ?? pathname);
   const tabs = useMemo(
     () => Object.values(SPECS).filter((item) => moduleOf(item.path) === module && allowed.data?.data.includes(item.key)),
     [module, allowed.data],
@@ -79,7 +80,10 @@ export default function ReportPage(): ReactElement {
     if (open && !resume) keep(`${memory}:${module}`, spec.key);
   }, [open, resume, memory, module, spec]);
 
-  if (!spec) return <Navigate to='/' replace />;
+  if (!spec) {
+    if (tabs[0]) return <Navigate to={tabs[0].path} replace state={{ tab: true }} />;
+    return allowed.data ? <Navigate to='/' replace /> : <Spinner className='mx-auto my-12' />;
+  }
   if (resume) return <Navigate to={resume.path} replace state={{ tab: true }} />;
   // The menu's way in is the first tab the roles admit; one that also needs the price right goes on to the next.
   if (allowed.data && !open && tabs[0] && !window.location.search) return <Navigate to={tabs[0].path} replace state={{ tab: true }} />;

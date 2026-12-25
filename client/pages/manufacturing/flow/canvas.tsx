@@ -152,8 +152,11 @@ export function FlowCanvas({
   const height = PAD_Y * 2 + Math.max(rows * pitchY - sizes.gapY, sizes.height);
 
   const frame = useRef<HTMLDivElement>(null);
-  const [zoom, setZoom] = useState(1);
+  // The person's own zoom; until they pick one the flow shrinks to fit its frame, down to 75%, and only a longer one
+  // is panned.
+  const [own, setOwn] = useState<number | null>(null);
   const [room, setRoom] = useState(0);
+  const zoom = own ?? (room && width > room ? Math.max(0.75, room / width) : 1);
   useLayoutEffect(() => {
     const box = frame.current;
     if (!box) return;
@@ -178,7 +181,7 @@ export function FlowCanvas({
   }, [linking, picked]);
   const fit = (): void => {
     const room = frame.current?.clientWidth ?? 0;
-    setZoom(room && width > room ? Math.max(0.5, room / width) : 1);
+    setOwn(room && width > room ? Math.max(0.5, room / width) : 1);
   };
   // A new box off the right edge is brought into view.
   const count = steps.length;
@@ -491,8 +494,8 @@ export function FlowCanvas({
         <div className='absolute right-3 bottom-3 flex overflow-hidden rounded-lg border bg-background'>
           {(
             [
-              [Minus, 'zoomOut', () => setZoom((z) => Math.max(0.5, z - 0.15))],
-              [Plus, 'zoomIn', () => setZoom((z) => Math.min(1.6, z + 0.15))],
+              [Minus, 'zoomOut', () => setOwn(Math.max(0.5, zoom - 0.15))],
+              [Plus, 'zoomIn', () => setOwn(Math.min(1.6, zoom + 0.15))],
               [Maximize, 'fit', fit],
             ] as const
           ).map(([Icon, key, run]) => (

@@ -1865,8 +1865,8 @@ export function SellingFields({
     taxes: (draft.lines.taxes ?? []).map((row) => row.values),
   });
   const discountLabel = discount?.percent
-    ? `${t('shortForms.frame.docDiscount')} ${figure(String(discount.percent))}%`
-    : t('shortForms.frame.docDiscount');
+    ? `${t(values.applyDiscountOn === 'netTotal' ? 'shortForms.frame.docDiscount' : 'shortForms.frame.docDiscountAfterTax')} ${figure(String(discount.percent))}%`
+    : t(values.applyDiscountOn === 'netTotal' ? 'shortForms.frame.docDiscount' : 'shortForms.frame.docDiscountAfterTax');
   const taxRows = (draft.lines.taxes ?? []).map((row, index) => ({
     key: row.key,
     name: row.values.description || t('sales.screens.tax'),

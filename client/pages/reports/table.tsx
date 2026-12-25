@@ -195,17 +195,20 @@ export function ReportTable(props: ReportTableProps): ReactElement {
   const groupLine = (group: Group): DataTableLine => {
     const closed = collapsed.has(group.key);
     const main = columns.find((column) => column.id === card.main);
-    const headingOf = (wrap: boolean) => (
+    // A phone's group row is one line: the name and the figure, no count (#211).
+    const headingOf = (phone: boolean) => (
       <span className='flex min-w-0 items-center gap-2'>
         {view.groupBy.dot ? (
           <span aria-hidden className={DOT} style={{ background: `var(--tone-${groupTone({ id: group.toneKey, name: group.title }).toString()})` }} />
         ) : null}
-        <span className={cn('font-bold', wrap ? 'line-clamp-2' : 'truncate')}>
+        <span className='truncate font-bold'>
           {view.groupBy.id === 'customer' || view.groupBy.id === 'supplier' ? shortName(group.title) : group.title}
         </span>
-        <span className='shrink-0 text-12 font-normal text-muted-foreground'>
-          {t(`reportsUi.count.${props.groupNoun}`, { count: group.count })}
-        </span>
+        {phone ? null : (
+          <span className='shrink-0 text-12 font-normal text-muted-foreground'>
+            {t(`reportsUi.count.${props.groupNoun}`, { count: group.count })}
+          </span>
+        )}
       </span>
     );
     const Chevron = closed ? ChevronRight : ChevronDown;

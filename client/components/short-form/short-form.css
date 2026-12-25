@@ -2655,12 +2655,6 @@
     padding-block: 10px;
     row-gap: 8px;
   }
-  /* "Đã đổi N dòng… Hoàn tác" hangs under the tax box (#191): the card makes room for it. */
-  [data-short-form]
-    [data-short-totals]
-    > [data-short-total]:has([data-slot='tax-changed']) {
-    padding-bottom: 46px;
-  }
   /* A return's reason keeps room for "Chọn lý do". */
   [data-short-table]
     [data-short-card-head]
@@ -3890,6 +3884,21 @@
 
 /* A phone: the template's name on a line of its own, whole; the tax amount under it. */
 @container doc (max-width: 639px) {
+  /* The tax card keeps its title above the box, not beside it. */
+  :is(.short-sale-invoice, .short-buy-invoice)
+    [data-short-total-value]:has(> [data-slot='short-tax']) {
+    flex: 1 0 100%;
+  }
+  .short-sale-invoice [data-slot='short-tax'],
+  .short-buy-invoice [data-slot='short-tax'] {
+    flex-wrap: wrap;
+    row-gap: 6px;
+    width: 100%;
+  }
+  .short-sale-invoice [data-slot='short-tax'] > span,
+  .short-buy-invoice [data-slot='short-tax'] > span {
+    margin-left: auto;
+  }
   .short-buy-invoice
     [data-slot='short-tax']
     > [data-doc-field='taxesAndCharges'] {

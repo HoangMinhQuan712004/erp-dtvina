@@ -123,7 +123,7 @@ const WIDTHS: Partial<Record<Column, string>> = {
   date: 'w-29 @max-[800px]/board:w-25',
   party: 'w-64 @max-[1150px]/board:w-40',
   qty: 'w-28 @max-[800px]/board:w-22',
-  uom: 'w-15 @max-[800px]/board:w-12',
+  uom: 'w-15',
   usedFor: 'w-48 @max-[800px]/board:w-32',
   received: 'w-40 @max-[800px]/board:w-28',
   have: 'w-36 @max-[800px]/board:w-28',

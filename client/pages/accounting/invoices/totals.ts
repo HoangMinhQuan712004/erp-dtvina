@@ -76,7 +76,12 @@ export function invoiceTotals(
       // With Kế toán off the row has neither a description nor an account to read: it is "Thuế và phí" then.
       label: named || 'taxes',
       text: Boolean(named),
-      value: sign * amountOf(row.values.taxAmount),
+      // After the discount on the total, as the server books it.
+      value:
+        sign *
+        amountOf(
+          row.values.taxAmountAfterDiscountAmount || row.values.taxAmount,
+        ),
     });
   }
   // Without tax rows (a draft whose template has not come in) the sum still shows, so the card adds up.

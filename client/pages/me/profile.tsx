@@ -527,7 +527,11 @@ export default function ProfilePage(): ReactElement {
             ) : null}
             {data.rights.length || data.held.length ? (
               <Block title={t('personal.me.profile.canDo')}>
-                <RightsCard rights={data.rights} held={data.held} />
+                <RightsCard
+                  rights={data.rights}
+                  held={data.held}
+                  creates={data.creates}
+                />
               </Block>
             ) : null}
           </div>

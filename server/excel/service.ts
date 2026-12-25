@@ -79,6 +79,7 @@ import {
   type DocumentRefs,
   type DocumentService,
 } from '../documents/service.js';
+import { refusalWords } from '../documents/refusal-words.js';
 import { normalizeSearch } from '../documents/search.js';
 import type { NumberingService } from '../numbering/service.js';
 import type { OrganizationService } from '../organization/service.js';
@@ -415,7 +416,10 @@ function refusalOf(
   type: DocumentType,
   item: PlanItem,
   error: unknown,
+  locale: string,
+  columns: readonly ExcelColumn[],
 ): PlanProblem {
+  const field = error instanceof DocumentError ? error.field : undefined;
   return {
     row: item.rows[0],
     ...(error instanceof DocumentError && error.field
@@ -431,7 +435,14 @@ function refusalOf(
             ? 'UNIT_NOT_ALLOWED'
             : 'REJECTED'
         : 'REJECTED',
-    value: error instanceof Error ? error.message.slice(0, 200) : undefined,
+    value:
+      error instanceof Error
+        ? refusalWords(
+            error,
+            locale,
+            columns.find((column) => column.field === field)?.title,
+          ).slice(0, 200)
+        : undefined,
   };
 }
 
@@ -3046,6 +3057,7 @@ export class ExcelService {
       dataRows,
       access.writable,
       access.lineFields,
+      locale,
     );
     const counts: Record<string, number> = {
       ...countsOf(plan.items),
@@ -3242,6 +3254,7 @@ export class ExcelService {
     dataRows: readonly { row: number; cells: unknown[] }[],
     writable: readonly string[],
     lineFields: readonly string[],
+    locale: string,
   ): Promise<StoredPlan> {
     const documents = this.deps.documents();
     const caller = this.caller(actor);
@@ -3288,6 +3301,7 @@ export class ExcelService {
         .map((membership) => membership.unitId)
         .filter((unitId) => snapshot.effective.has(unitId)),
     );
+    const reader = (await this.words(locale)).words;
     const people = await this.resolvePeople(columns, dataRows);
     const records = await this.resolveCatalogCodes(columns, dataRows);
     const writableSet = new Set(writable);
@@ -3568,7 +3582,7 @@ export class ExcelService {
             {
               row: first.row,
               code: 'NOT_EDITABLE',
-              value: String(record.status),
+              value: reader.status(String(record.status)),
             },
           ],
         };
@@ -3682,7 +3696,14 @@ export class ExcelService {
     });
     await this.refuseTakenNames(type, items);
     refuseOrphans(type, items);
-    const trial = await this.tryPlan(actor, type, lineKey, items);
+    const trial = await this.tryPlan(
+      actor,
+      type,
+      lineKey,
+      items,
+      locale,
+      columns,
+    );
     return {
       ...trial,
       typeKey: type.key,
@@ -4102,6 +4123,8 @@ export class ExcelService {
     type: DocumentType,
     lineKey: string | undefined,
     items: StoredPlanItem[],
+    locale: string,
+    columns: readonly ExcelColumn[],
   ): Promise<{ readonly tried: number; readonly untried: number }> {
     const caller = this.caller(actor);
     // A preview answers inside one request and every trial takes the write lock: past the budget the rest wait for the
@@ -4133,7 +4156,7 @@ export class ExcelService {
           outcome: 'failed',
           changes: [],
           lines: undefined,
-          errors: [refusalOf(type, item, error)],
+          errors: [refusalOf(type, item, error, locale, columns)],
         };
       }
     }
@@ -4319,7 +4342,15 @@ export class ExcelService {
         } catch (error) {
           // One record, one transaction: a refused line drops the whole document (permissions.md, "Luật").
           item.outcome = 'failed';
-          item.errors = [refusalOf(type, item, error)];
+          item.errors = [
+            refusalOf(
+              type,
+              item,
+              error,
+              this.locale(options.locale),
+              plan.columns,
+            ),
+          ];
           if (!(error instanceof DocumentError))
             this.deps.logger?.warn(
               {

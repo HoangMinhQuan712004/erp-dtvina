@@ -45,6 +45,8 @@ export const DRAWER_GUTTER = 128;
  * keeps its default as the floor. The content follows the drawer's width through container queries.
  */
 export const DRAWER_MIN_WIDTH = 480;
+/** 1180px of content and the drawer's own edge. */
+const SHORT_TWO_COLUMNS = 1182;
 export const DRAWER_KEY_STEP = 32;
 export const PHONE_WIDTH = 640;
 /** How long a dragged edge stands still before the drawer lays its content out again. */
@@ -172,12 +174,18 @@ export function useDrawerSize({
     return () => observer.disconnect();
   }, [expanded, viewport]);
 
-  const minWidth = Math.min(DRAWER_MIN_WIDTH, defaultWidth);
+  // A short document stands in two columns from 1180px of its own width (short-form.css): where the screen gives that,
+  // a width kept narrower would leave a large screen emptier than a small one (#208).
+  const shortLines = className?.includes(DRAWER_WIDTH.shortLines);
+  const minWidth =
+    shortLines && defaultWidth >= SHORT_TWO_COLUMNS
+      ? SHORT_TWO_COLUMNS
+      : Math.min(DRAWER_MIN_WIDTH, defaultWidth);
   // A short document's line table takes 95% of the screen (chủ dự án 2026-12-22), more than the gutter leaves.
   const maxWidth = Math.max(
     minWidth,
     viewport - DRAWER_GUTTER,
-    className?.includes(DRAWER_WIDTH.shortLines) ? defaultWidth : 0,
+    shortLines ? defaultWidth : 0,
   );
   const clamp = useCallback(
     (value: number) =>

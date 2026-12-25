@@ -1333,8 +1333,12 @@ export function OrderFields({
     taxes: (draft.lines.taxes ?? []).map((row) => row.values),
   });
   const discountLabel = discount?.percent
-    ? `${t('shortForms.frame.docDiscount')} ${discount.percent.toLocaleString('vi-VN')}%`
-    : t('shortForms.frame.docDiscount');
+    ? `${t(values.applyDiscountOn === 'netTotal' ? 'shortForms.frame.docDiscount' : 'shortForms.frame.docDiscountAfterTax')} ${discount.percent.toLocaleString('vi-VN')}%`
+    : t(
+        values.applyDiscountOn === 'netTotal'
+          ? 'shortForms.frame.docDiscount'
+          : 'shortForms.frame.docDiscountAfterTax',
+      );
   const taxRows = (draft.lines.taxes ?? []).map((row, index) => ({
     key: row.key,
     name: row.values.description || t('purchasingScreens.tax'),

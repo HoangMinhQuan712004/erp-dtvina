@@ -882,6 +882,7 @@ export const messages = {
     priceUp: 'up {{amount}}',
     priceDown: 'down {{amount}}',
     docDiscount: 'Discount',
+    docDiscountAfterTax: 'Discount after tax',
     taxByLine: 'By line',
     taxWhole: '{{rate}} whole order',
     taxChanged: '{{count}} lines changed to {{name}}',
