@@ -8,7 +8,8 @@ import { dayText } from '#lib/day-text';
 
 interface BatchOption {
   readonly batchNo: string;
-  readonly unitCost: number;
+  /** Null for a person who may not read the stock ledger. */
+  readonly unitCost: number | null;
   readonly qty: number;
   readonly receiptVoucherNo: string | null;
   readonly receiptDate?: string | null;
@@ -99,7 +100,7 @@ export function BatchCell({
   const lotCost = chosenLot?.unitCost;
   useEffect(() => {
     resolveRef.current?.(
-      lotQty === undefined || lotCost === undefined
+      lotQty === undefined || lotCost === undefined || lotCost === null
         ? null
         : { qty: lotQty, unitCost: lotCost },
     );
@@ -146,7 +147,12 @@ export function BatchCell({
                     qty: quantity.format(option.qty),
                     unit,
                   }),
-              side: money.format(option.unitCost),
+              side:
+                option.unitCost === null
+                  ? undefined
+                  : t('stockScreens.entry.batch.unitCost', {
+                      cost: money.format(option.unitCost),
+                    }),
             };
           })}
           placeholder={
@@ -184,10 +190,13 @@ export function BatchCell({
       <datalist id={listId}>
         {shown.map((option) => (
           <option key={option.batchNo} value={option.batchNo}>
-            {t('stockScreens.entry.batch.optionPlain', {
-              qty: quantity.format(option.qty),
-              cost: money.format(option.unitCost),
-            })}
+            {option.unitCost === null
+              ? `${quantity.format(option.qty)} ${unit}`.trim()
+              : t('stockScreens.entry.batch.optionPlain', {
+                  qty: quantity.format(option.qty),
+                  unit,
+                  cost: money.format(option.unitCost),
+                })}
           </option>
         ))}
       </datalist>

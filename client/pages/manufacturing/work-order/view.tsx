@@ -55,6 +55,7 @@ import {
   worksOnPhone,
 } from './model.js';
 import type { WorkOrderOverview } from './overview.js';
+import { usePaperLines } from './paper-line.js';
 import type { DocumentTypeDescription } from '#components/document-list';
 import { useDurationWords } from '../flow/words.js';
 import { useBuyForOrder, useMayBuy } from './buy.js';
@@ -119,9 +120,10 @@ export function WorkOrderViewLeft(props: {
   readonly page: RecordPageContextValue;
   readonly description: DocumentTypeDescription | undefined;
   readonly work?: WorkOrderOverview['work'];
+  readonly papers?: WorkOrderOverview['papers'];
 }): ReactElement {
   return isMultiRecord(props.page.bundle.record) ? (
-    <MultiViewLeft page={props.page} work={props.work} />
+    <MultiViewLeft page={props.page} work={props.work} papers={props.papers} />
   ) : (
     <ItemViewLeft {...props} />
   );
@@ -132,10 +134,12 @@ function ItemViewLeft({
   page,
   description,
   work,
+  papers,
 }: {
   readonly page: RecordPageContextValue;
   readonly description: DocumentTypeDescription | undefined;
   readonly work?: WorkOrderOverview['work'];
+  readonly papers?: WorkOrderOverview['papers'];
 }): ReactElement {
   const { t, language, text, figure, time } = useWords();
   const record = page.bundle.record;
@@ -143,6 +147,11 @@ function ItemViewLeft({
   const uoms = useCatalogRows('uom');
   const noMoney = useNoMoney(description, 'totalOperatingCost');
   const noStock = useFeatureOff('stock');
+  const paperLines = usePaperLines(
+    work,
+    papers,
+    uoms.name(textOf(record.uomId)).toLocaleLowerCase(),
+  );
   const itemId = textOf(record.itemId);
   const operations = linesOf(page, 'operations');
   const done = operations.filter((row) => stateOf(row) === 'completed').length;
@@ -209,27 +218,30 @@ function ItemViewLeft({
       ) : null}
       {/* Outside the folding facts: on a phone it says why a button is missing from the foot. */}
       {(WORKING_STATUSES as readonly string[]).includes(textOf(record.status))
-        ? (
-            [
-              ['issue', work?.transfer],
-              ['entry', work?.entry],
-            ] as const
-          ).map(([key, held]) =>
-            held?.holder ? (
-              <div
-                key={key}
-                data-slot='work-holder'
-                className='flex flex-wrap justify-between gap-x-3 rounded-xl border bg-card px-3 py-2.5 text-sm'
+        ? paperLines.map((line) => (
+            // One shape for both, at any width: the label, the state, then who and when, all from the left.
+            <div
+              key={line.key}
+              data-slot='work-holder'
+              className='grid gap-0.5 rounded-xl border bg-card px-3 py-2.5 text-sm'
+            >
+              <span className='text-muted-foreground'>
+                {t(`manufacturingScreens.workOrder.create.${line.key}`)}
+              </span>
+              <b
+                className={
+                  line.done
+                    ? 'text-(--status-success)'
+                    : 'text-tone-amber-foreground'
+                }
               >
-                <span className='text-muted-foreground'>
-                  {t(`manufacturingScreens.workOrder.create.${key}`)}
-                </span>
-                <b className='text-tone-amber-foreground'>
-                  {t('homeBoard.assignedTo', { name: held.holder })}
-                </b>
-              </div>
-            ) : null,
-          )
+                {line.value}
+              </b>
+              {line.by ? (
+                <span className='text-13 text-muted-foreground'>{line.by}</span>
+              ) : null}
+            </div>
+          ))
         : null}
       <ShortFacts>
         <ViewFact

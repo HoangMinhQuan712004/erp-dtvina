@@ -138,6 +138,10 @@ const enUS = {
       ownerUndone: {
         title: '{{title}} (undone)',
       },
+      madeForYou: {
+        title: '{{author}} made {{type}} {{number}} for you',
+        body: '{{author}} made {{type}} {{number}}; you remain its owner.',
+      },
       ownerMoved: {
         title: '{{author}} handed you {{number}} {{type}}',
         body: '{{author}} made you the owner of {{number}} {{type}}.',

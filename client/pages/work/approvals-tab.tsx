@@ -15,7 +15,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useMemo, useState, type ReactElement } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { PersonChain } from '#components/approval/person-chain';
 import type { StepState } from '#components/approval/step-state';
@@ -52,8 +52,10 @@ import {
 } from '#components/ui/dialog';
 import { Skeleton } from '#components/ui/skeleton';
 import { useDeferredApprovals } from '#extensions/nocobase-inbox/deferred-context';
+import { originState } from '#lib/return-origin';
 
 import { APPROVAL_QUERY } from '../approval/inbox-model.js';
+import { ApprovalPeek } from './approval-peek.js';
 import { ReturnDialog } from './dialogs.js';
 import {
   shortName,
@@ -165,6 +167,8 @@ export function ApprovalsTab({
   const api = useApiClient();
   const toaster = useToaster();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [params] = useSearchParams();
   const links = useWorkLinks();
   const action = useWorkAction();
   const deferred = useDeferredApprovals();
@@ -186,14 +190,26 @@ export function ApprovalsTab({
     t(record(row).typeTitle, { defaultValue: record(row).type });
   const titleOf = (row: Row) =>
     [typeName(row), row.party].filter(Boolean).join(', ');
-  const openPath = (row: Row) =>
-    row.task && view === 'waiting'
-      ? `/inbox?approvalTask=${encodeURIComponent(row.task.taskId)}`
-      : links.record(
-          record(row).type,
-          record(row).recordId,
-          record(row).number,
-        );
+  // A waiting document opens in the Inbox's drawer over this tab (#249); the others open their own record, and closing
+  // either comes back here.
+  const openPath = (row: Row) => {
+    if (row.task && view === 'waiting') {
+      const next = new URLSearchParams(params);
+      next.set('tab', 'approvals');
+      next.set('approvalTask', row.task.taskId);
+      return `/work?${next}`;
+    }
+    return links.record(
+      record(row).type,
+      record(row).recordId,
+      record(row).number,
+    );
+  };
+  // Where closing returns to: this tab, as it stands.
+  const from = () => originState(location, t('navigation.work'));
+  const openRow = (row: Row) =>
+    void navigate(openPath(row), { state: from() });
+  const peek = view === 'waiting' ? params.get('approvalTask') : null;
   const approve = (held: readonly Row[]) =>
     deferred.defer(
       held.map((row) => ({
@@ -234,6 +250,7 @@ export function ApprovalsTab({
       sub={
         <Link
           to={openPath(row)}
+          state={from()}
           onClick={(event) => event.stopPropagation()}
           className='font-semibold text-primary underline-offset-4 hover:underline'
         >
@@ -359,7 +376,7 @@ export function ApprovalsTab({
           equal ? 'flex-1' : 'flex-none',
         )}
         nativeButton={false}
-        render={<Link to={openPath(row)} />}
+        render={<Link to={openPath(row)} state={from()} />}
       >
         {t('workPage.actions.open')}
       </Button>
@@ -389,7 +406,7 @@ export function ApprovalsTab({
         view === 'waiting' && {
           key: 'more',
           label: t('workPage.actions.moreApproval'),
-          onClick: () => void navigate(openPath(row)),
+          onClick: () => openRow(row),
         },
         view === 'waiting' && {
           key: 'delegations',
@@ -405,7 +422,7 @@ export function ApprovalsTab({
         view !== 'waiting' && {
           key: 'open',
           label: t('workPage.actions.open'),
-          onClick: () => void navigate(openPath(row)),
+          onClick: () => openRow(row),
         },
       ]}
     />
@@ -587,7 +604,7 @@ export function ApprovalsTab({
             renderCard={card}
             // The decision buttons and the pinned "…" do not fit a tablet beside the sidebar (#184).
             cardsBelow='xl'
-            onRowClick={(row) => void navigate(openPath(row.original))}
+            onRowClick={(row) => openRow(row.original)}
             {...(view === 'waiting'
               ? {
                   bulkActions: (held: readonly { original: Row }[]) => [
@@ -656,6 +673,22 @@ export function ApprovalsTab({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {peek ? (
+        <ApprovalPeek
+          taskId={peek}
+          tasks={(all ?? []).flatMap((row) => (row.task ? [row.task] : []))}
+          spoken={(task) =>
+            [
+              t(task.typeTitle, {
+                defaultValue: task.typeTitle,
+              }).toLocaleLowerCase(i18n.language),
+              task.number,
+            ]
+              .filter(Boolean)
+              .join(' ')
+          }
+        />
+      ) : null}
       <ReturnDialog
         open={returning !== null}
         busy={action.busy}

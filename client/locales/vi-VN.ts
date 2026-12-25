@@ -1883,6 +1883,8 @@ const viVN: AppResource = {
       taxIncludedValuation:
         'Khoản tính vào giá trị kho không thể gồm sẵn trong đơn giá.',
       duplicateLine: 'Giá trị này đã có ở một dòng khác.',
+      discountRange: 'Chiết khấu phải từ 0 đến 100%.',
+      discountAmountRange: 'Giảm giá phải từ 0 đến tiền hàng.',
       invalid: 'Giá trị chưa hợp lệ.',
       codeTaken: 'Mã {{code}} đã có: {{name}}.',
       codeExists: 'Mã {{code}} đã có.',
@@ -2422,6 +2424,8 @@ const viVN: AppResource = {
     // One key per subsystem a document type names (DocumentTypeDefinition.subsystem); each subsystem adds its own.
     subsystems: {
       fixedAssets: 'Tài sản',
+      money: 'Thu và trả tiền',
+      shared: 'Danh mục dùng chung',
       stock: 'Kho',
       sales: 'Bán hàng',
       general: 'Chung',
@@ -2840,7 +2844,7 @@ const viVN: AppResource = {
       ACCOUNTING_SI_INCLUSIVE_TAX_VALUATION:
         'Thuế đã gồm trong giá không được là phí tính vào giá trị hàng.',
       ACCOUNTING_SI_DISCOUNT_EXCEEDS_TOTAL:
-        'Chiết khấu thêm không được lớn hơn tổng.',
+        'Giảm giá phải từ 0 đến tiền hàng.',
       ACCOUNTING_SI_CONVERSION_RATE_REQUIRED: 'Hãy nhập tỷ giá.',
       ACCOUNTING_SI_ITEM_WISE_TAX_MISMATCH:
         'Thuế theo mặt hàng không khớp dòng thuế.',
@@ -2938,7 +2942,7 @@ const viVN: AppResource = {
       ACCOUNTING_PI_INCLUSIVE_TAX_VALUATION:
         'Thuế đã gồm trong giá không được là phí tính vào giá trị hàng.',
       ACCOUNTING_PI_DISCOUNT_EXCEEDS_TOTAL:
-        'Chiết khấu thêm không được lớn hơn tổng.',
+        'Giảm giá phải từ 0 đến tiền hàng.',
       ACCOUNTING_PI_CONVERSION_RATE_REQUIRED: 'Hãy nhập tỷ giá.',
       ACCOUNTING_PI_ITEM_WISE_TAX_MISMATCH:
         'Thuế theo mặt hàng không khớp dòng thuế.',
@@ -7980,6 +7984,8 @@ const viVN: AppResource = {
         roles: 'Vai trò',
       },
       accept: {
+        // The plugin's own page takes 8 characters or more and has no line under the field to say so.
+        password: 'Mật khẩu (ít nhất 8 ký tự)',
         passwordTooShort: 'Mật khẩu cần ít nhất {{min}} ký tự.',
       },
     },

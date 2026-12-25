@@ -1,3 +1,4 @@
+import { midSentence } from '#lib/day-text';
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { UsersClient } from '@nocobase/app-plugin-users/client/user-client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -120,7 +121,7 @@ export function SessionsTab({
                   </span>
                   <span className='text-xs text-muted-foreground'>
                     {t('userAdmin.sessions.times', {
-                      used: relativeTime(item.updatedAt, i18n.language) ?? '',
+                      used: midSentence(relativeTime(item.updatedAt, i18n.language) ?? ''),
                       started: formatDate(item.createdAt, i18n.language, true),
                       expires: formatDate(item.expiresAt, i18n.language, true),
                     })}

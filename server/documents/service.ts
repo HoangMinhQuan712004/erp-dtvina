@@ -4135,11 +4135,19 @@ export class DocumentService {
     const snapshot = await this.organization().snapshot();
     const id = randomUUID();
     const now = new Date();
-    const ownerId = input.ownerId ?? caller.userId;
+    const kept =
+      input.ownerId === undefined
+        ? await this.rules
+            .get(type.key)
+            ?.keptOwner?.(this.database.connection(), input)
+        : null;
+    const ownerId = input.ownerId ?? kept?.ownerId ?? caller.userId;
     if (ownerId !== caller.userId) await this.assertUser(undefined, ownerId);
     const unitId =
       type.kind === 'document'
-        ? this.unitFor(snapshot, caller.userId, input.unitId)
+        ? // The unit goes with the owner, so who saw the paper before sees the new one.
+          ((input.unitId === undefined ? kept?.unitId : null) ??
+          this.unitFor(snapshot, caller.userId, input.unitId))
         : null;
     // The number is planned before the transaction (patterns, period, unit) and issued as its last step.
     const numbering = this.numbering();

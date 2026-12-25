@@ -1162,7 +1162,9 @@ class Calculator {
     if (
       this.options.validate &&
       ((grandTotal >= 0 && discountAmount > grandTotal) ||
-        (grandTotal < 0 && discountAmount < grandTotal))
+        (grandTotal < 0 && discountAmount < grandTotal) ||
+        // A discount never adds to what is owed: its sign is the total's (a return writes both negative).
+        (doc.discountAmount ?? 0) * (grandTotal < 0 ? -1 : 1) < 0)
     ) {
       throw new AccountingCalcError(
         'DISCOUNT_EXCEEDS_TOTAL',
@@ -1434,5 +1436,14 @@ export function calculateInvoice(
   input: InvoiceInput,
   options: CalcOptions = {},
 ): InvoiceCalculation {
+  // A discount typed as money on a line is never negative: a price above the list is a margin, not a discount.
+  if (options.validate)
+    for (const [index, item] of input.items.entries())
+      if (toNumber(item.discountAmount) < 0)
+        throw new AccountingCalcError(
+          'DISCOUNT_EXCEEDS_TOTAL',
+          `The discount of row ${index + 1} is negative.`,
+          index + 1,
+        );
   return new Calculator(input, options).run();
 }

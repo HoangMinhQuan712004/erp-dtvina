@@ -1953,6 +1953,8 @@ const enUS = {
       taxIncludedValuation:
         'A charge that counts toward valuation cannot be included in the rate.',
       duplicateLine: 'Another line already has this value.',
+      discountRange: 'A discount is from 0 to 100%.',
+      discountAmountRange: 'The discount is from 0 to the goods total.',
       invalid: 'This value is not valid.',
       codeTaken: 'Code {{code}} is taken: {{name}}.',
       codeExists: 'Code {{code}} is taken.',
@@ -2493,6 +2495,8 @@ const enUS = {
     // One key per subsystem a document type names (DocumentTypeDefinition.subsystem); each subsystem adds its own.
     subsystems: {
       fixedAssets: 'Assets',
+      money: 'Money in and out',
+      shared: 'Shared catalogs',
       stock: 'Stock',
       sales: 'Sales',
       general: 'General',
@@ -2909,7 +2913,7 @@ const enUS = {
       ACCOUNTING_SI_INCLUSIVE_TAX_VALUATION:
         'A tax included in the price cannot be a valuation charge.',
       ACCOUNTING_SI_DISCOUNT_EXCEEDS_TOTAL:
-        'The additional discount cannot be more than the total.',
+        'The discount is from 0 to the goods total.',
       ACCOUNTING_SI_CONVERSION_RATE_REQUIRED: 'Enter the exchange rate.',
       ACCOUNTING_SI_ITEM_WISE_TAX_MISMATCH:
         'The tax by item does not match the tax row.',
@@ -3006,7 +3010,7 @@ const enUS = {
       ACCOUNTING_PI_INCLUSIVE_TAX_VALUATION:
         'A tax included in the price cannot be a valuation charge.',
       ACCOUNTING_PI_DISCOUNT_EXCEEDS_TOTAL:
-        'The additional discount cannot be more than the total.',
+        'The discount is from 0 to the goods total.',
       ACCOUNTING_PI_CONVERSION_RATE_REQUIRED: 'Enter the exchange rate.',
       ACCOUNTING_PI_ITEM_WISE_TAX_MISMATCH:
         'The tax by item does not match the tax row.',
@@ -8057,6 +8061,7 @@ const enUS = {
         roles: 'Roles',
       },
       accept: {
+        password: 'Password (at least 8 characters)',
         passwordTooShort: 'The password needs at least {{min}} characters.',
       },
     },

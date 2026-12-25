@@ -904,6 +904,40 @@ export class TodoService {
     );
   }
 
+  /** "<who> đã lập <type> <number> cho bạn": a paper somebody else made that stayed its owner's (#240). Once a record. */
+  async announceMadeFor(
+    caller: DocumentCaller,
+    made: { readonly type: string; readonly id: string; readonly number: string; readonly to: string },
+  ): Promise<void> {
+    if (!(await this.notifiable([made.to], caller.userId)).has(made.to)) return;
+    const title = await this.typeTitle(made.type, made.id);
+    const author =
+      (await this.deps.comments().names([caller.userId])).get(caller.userId) ??
+      '';
+    const key = `madeFor:${made.id}`;
+    const notice: TodoNotice = {
+      key,
+      kind: 'madeForYou',
+      userId: made.to,
+      todoId: key,
+      variables: {
+        type: title.toLocaleLowerCase(),
+        number: made.number,
+        author,
+        note: '',
+      },
+      path: recordPath(made.type, made.id),
+    };
+    const outbox = this.deps.outbox?.();
+    if (!outbox) {
+      await this.deps.notifier.deliver([notice]);
+      return;
+    }
+    await this.connection.transaction((tx) =>
+      outbox.write(tx, 'todo', key, [notice]),
+    );
+  }
+
   /**
    * A transfer was taken back: its notice leaves the Inbox of the person who has not opened it; one already read stays
    * and says it was undone. A notice still waiting to be sent is not sent. A push already on a device stays there.

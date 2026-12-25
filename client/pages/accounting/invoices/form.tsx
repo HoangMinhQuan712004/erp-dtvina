@@ -529,7 +529,10 @@ export function InvoiceForm({
       const field = kit.field(path);
       list.push({
         field: path,
-        label: `${field ? t(field.title) : path}: ${text}`,
+        label:
+          path === 'discountAmount'
+            ? text
+            : `${field ? t(field.title) : path}: ${text}`,
       });
     }
     return list;

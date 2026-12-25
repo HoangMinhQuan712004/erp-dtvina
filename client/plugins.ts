@@ -21,6 +21,8 @@ import file from '@nocobase/app-plugin-file/client';
 import notificationWebPush from '@nocobase/app-plugin-notification-web-push/client';
 import agents from '@nocobase/app-plugin-agents/client';
 
+import { keyWorkspace } from './pages/me/api-keys/key-objects.js';
+
 const auditLabels = defineClientPlugin({
   packageName: '@nocobase/audit',
   locales: auditLocales,
@@ -125,7 +127,8 @@ const clientPlugins: AppClientPlugins = defineClientPlugins([
   ]),
   // Application change: the application's own Vai trò page (matrix of document types per role) replaces the plugin's
   // Roles and permissions pages, at the same path and page ids as before (`pages/settings/routes.ts`).
-  authorization({ routes: false }),
+  // The permission table of an API key lists business data through `workspace` (`pages/me/api-keys/key-objects.ts`).
+  authorization({ routes: false, workspace: keyWorkspace }),
   restrictionRules(),
   databaseExplorer(),
   usersWithoutManagementPages(),

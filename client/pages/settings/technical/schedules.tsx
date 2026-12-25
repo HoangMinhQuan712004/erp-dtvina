@@ -1,3 +1,4 @@
+import { midSentence } from '#lib/day-text';
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -1085,7 +1086,7 @@ function RunsTable({ list }: { readonly list: ScheduleList }): ReactElement {
       ) : null}
       <p className='text-xs text-muted-foreground'>
         {t('technical.schedules.ago', {
-          time: agoText(runs[0]?.startedAt, i18n.language),
+          time: midSentence(agoText(runs[0]?.startedAt, i18n.language)),
         })}
       </p>
     </div>

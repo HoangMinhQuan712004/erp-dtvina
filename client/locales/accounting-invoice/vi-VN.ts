@@ -214,7 +214,7 @@ export const messages = {
   calcRefusal: {
     default: 'Chưa tính được các số: kiểm tra lại dòng hàng, thuế và lịch trả.',
     ADVANCE_EXCEEDS_TOTAL: 'Tiền trả trước đã cấn vượt tổng thanh toán.',
-    DISCOUNT_EXCEEDS_TOTAL: 'Chiết khấu lớn hơn tổng tiền hàng.',
+    DISCOUNT_EXCEEDS_TOTAL: 'Giảm giá phải từ 0 đến tiền hàng.',
     CONVERSION_RATE_REQUIRED: 'Thiếu tỷ giá quy đổi.',
     INCLUSIVE_TAX_ACTUAL:
       'Dòng thuế {{row}}: loại “Thực tế” không thể là thuế đã nằm trong giá.',

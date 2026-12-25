@@ -15,7 +15,8 @@ import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
 import { cn } from 'cn';
 
-import { unwrap } from './auth-util.js';
+import { usePasswordMinLength } from '#hooks/use-password-rule';
+
 import { passwordStrength } from './password-strength.js';
 
 const STRENGTH_BAR = [
@@ -55,37 +56,53 @@ export function ChangePasswordDialog({
   const [error, setError] = useState<string | undefined>();
   const [pending, setPending] = useState(false);
   const mismatch = confirm.length > 0 && next !== confirm;
+  const minimum = usePasswordMinLength();
+  const short = minimum !== undefined && next.length < minimum;
+  // Said in red once the person has left the field or tried to save, not while the first letters are typed.
+  const [left, setLeft] = useState(false);
+  const [wrongCurrent, setWrongCurrent] = useState(false);
   const strength = passwordStrength(next);
   const close = () => {
     setCurrent('');
     setNext('');
     setConfirm('');
     setError(undefined);
+    setWrongCurrent(false);
+    setLeft(false);
     setRevokeOthers(true);
     onClose();
   };
   const submit = async () => {
+    if (short) {
+      setLeft(true);
+      return;
+    }
     if (next !== confirm) {
       setError(t('personal.security.mismatch'));
       return;
     }
     setPending(true);
     setError(undefined);
+    setWrongCurrent(false);
     try {
-      const result = await unwrap(
-        client.changePassword({
-          currentPassword: current,
-          newPassword: next,
-          revokeOtherSessions: revokeOthers,
-        }),
-      );
+      const result = await client.changePassword({
+        currentPassword: current,
+        newPassword: next,
+        revokeOtherSessions: revokeOthers,
+      });
+      const refusal = result.error as { code?: string } | null;
+      if (refusal) {
+        if (refusal.code === 'INVALID_PASSWORD') setWrongCurrent(true);
+        else setError(t('personal.security.failed'));
+        return;
+      }
       toaster.show({ type: 'success', title: t('personal.security.changed') });
       onChanged(
-        (result as { token?: string | null } | null)?.token ?? undefined,
+        (result.data as { token?: string | null } | null)?.token ?? undefined,
       );
       close();
     } catch {
-      setError(t('personal.security.wrongPassword'));
+      setError(t('personal.security.failed'));
     } finally {
       setPending(false);
     }
@@ -111,7 +128,9 @@ export function ChangePasswordDialog({
             pendingLabel: t('personal.security.saving'),
             disabled: !current || !next || !confirm || mismatch,
           }}
-          errorCount={error ? 1 : 0}
+          errorCount={(error || wrongCurrent ? 1 : 0) + (left && short ? 1 : 0)}
+          // A password box has nothing saved to compare with: no "Chưa có thay đổi".
+          cleanText=''
         />
       }
     >
@@ -127,7 +146,13 @@ export function ChangePasswordDialog({
           label={t('personal.security.current')}
           value={current}
           autoComplete='current-password'
-          onChange={setCurrent}
+          onChange={(value) => {
+            setCurrent(value);
+            setWrongCurrent(false);
+          }}
+          error={
+            wrongCurrent ? t('personal.security.currentWrong') : undefined
+          }
         />
         <div className='flex flex-col gap-2'>
           <Field
@@ -135,6 +160,13 @@ export function ChangePasswordDialog({
             value={next}
             autoComplete='new-password'
             onChange={setNext}
+            onLeave={() => setLeft(next.length > 0)}
+            hint={
+              minimum === undefined
+                ? undefined
+                : t('personal.security.minLength', { min: minimum })
+            }
+            invalid={left && short}
           />
           {next ? (
             <div
@@ -164,7 +196,7 @@ export function ChangePasswordDialog({
           autoComplete='new-password'
           onChange={setConfirm}
           error={mismatch ? t('personal.security.mismatch') : error}
-          done={confirm.length > 0 && !mismatch}
+          done={confirm.length > 0 && !mismatch && !short && !error}
         />
         {otherDevices ? (
           <>
@@ -200,6 +232,9 @@ function Field({
   onChange,
   error,
   done = false,
+  hint,
+  invalid = false,
+  onLeave,
 }: {
   readonly label: string;
   readonly value: string;
@@ -207,6 +242,10 @@ function Field({
   readonly onChange: (value: string) => void;
   readonly error?: string;
   readonly done?: boolean;
+  /** A line that stands under the field; red, with the field, when `invalid`. */
+  readonly hint?: string;
+  readonly invalid?: boolean;
+  readonly onLeave?: () => void;
 }): ReactElement {
   const id = useId();
   return (
@@ -220,7 +259,9 @@ function Field({
           type='password'
           value={value}
           autoComplete={autoComplete}
-          aria-invalid={Boolean(error) || undefined}
+          aria-invalid={Boolean(error) || invalid || undefined}
+          aria-describedby={hint ? `${id}-hint` : undefined}
+          onBlur={onLeave}
           onChange={(event) => onChange(event.target.value)}
         />
         {done ? (
@@ -230,6 +271,17 @@ function Field({
           />
         ) : null}
       </div>
+      {hint ? (
+        <p
+          id={`${id}-hint`}
+          className={cn(
+            'text-12',
+            invalid ? 'text-destructive' : 'text-muted-foreground',
+          )}
+        >
+          {hint}
+        </p>
+      ) : null}
       {error ? (
         <p role='alert' className='text-12 text-destructive'>
           {error}

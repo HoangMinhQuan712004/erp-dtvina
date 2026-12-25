@@ -1,3 +1,4 @@
+import { midSentence } from '#lib/day-text';
 import {
   SubmissionController,
   useApiClient,
@@ -402,7 +403,7 @@ function ChannelRow({
             name:
               channel.updatedBy?.name ??
               t('notificationSettings.content.someone'),
-            when: relativeTime(channel.updatedAt, i18n.language),
+            when: midSentence(relativeTime(channel.updatedAt, i18n.language)),
           })}
         </p>
       ) : null}

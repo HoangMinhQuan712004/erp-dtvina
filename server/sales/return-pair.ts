@@ -5,6 +5,7 @@ import { dateText, flag, text } from '../accounting/records.js';
 import type {
   BeforeApprovalHook,
   DocumentService,
+  RelatedHook,
 } from '../documents/service.js';
 import { DELIVERY_NOTE } from './documents.js';
 import { returnKindOf } from './return-invoice.js';
@@ -242,5 +243,77 @@ export function guardPairedNote(deps: PairDeps): BeforeApprovalHook {
         undefined,
         { number: String(standing.number) },
       );
+  };
+}
+
+/**
+ * A return invoice and the return notes that brought its goods back are tied by their rows, not by the chain: each shows the
+ * other beside its chain. Goods brought back before the invoice was made carry no mark, so a note of the same delivered rows
+ * that no invoice has claimed counts as well.
+ */
+export function pairedNotesRelated(side: 'invoice' | 'note'): RelatedHook {
+  return async (tx, id) => {
+    if (side === 'note') {
+      const rows = await rowsOfDocument(tx, 'deliveryNoteItems', id);
+      const invoices = [
+        ...new Set(rows.flatMap((row) => text(row.againstSalesInvoice) ?? [])),
+      ];
+      if (!invoices.length) return {};
+      const returns = await tx.query
+        .selectFrom('salesInvoices')
+        .select(['id'])
+        .where('id', 'in', invoices)
+        .where('isReturn', '=', true)
+        .execute<Row>();
+      return {
+        ancestors: returns.map((row) => ({
+          type: INVOICE,
+          id: String(row.id),
+        })),
+      };
+    }
+    const invoice = await tx.query
+      .selectFrom('salesInvoices')
+      .select(['isReturn'])
+      .where('id', '=', id)
+      .executeTakeFirst<Row>();
+    if (!invoice || !flag(invoice.isReturn)) return {};
+    const delivered = (
+      await rowsOfDocument(tx, 'salesInvoiceItems', id)
+    ).flatMap((row) => text(row.dnDetail) ?? []);
+    const marked = await tx.query
+      .selectFrom('deliveryNoteItems')
+      .select(['documentId'])
+      .where('againstSalesInvoice', '=', id)
+      .execute<Row>();
+    const unclaimed =
+      marked.length || !delivered.length
+        ? []
+        : await tx.query
+            .selectFrom('deliveryNoteItems')
+            .select(['documentId'])
+            .where('dnDetail', 'in', delivered)
+            .where('againstSalesInvoice', 'is', null)
+            .execute<Row>();
+    const ids = [
+      ...new Set(
+        [...marked, ...unclaimed].map((row) => String(row.documentId)),
+      ),
+    ];
+    if (!ids.length) return {};
+    const notes = await tx.query
+      .selectFrom('deliveryNotes')
+      .select(['id'])
+      .where('id', 'in', ids)
+      .where('isReturn', '=', true)
+      .where('status', 'in', APPROVED)
+      .orderBy('createdAt')
+      .execute<Row>();
+    return {
+      descendants: notes.map((row) => ({
+        type: DELIVERY_NOTE,
+        id: String(row.id),
+      })),
+    };
   };
 }

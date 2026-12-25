@@ -1,3 +1,4 @@
+import { midSentence } from '#lib/day-text';
 import type { PushDevice } from '@nocobase/app-plugin-notification-web-push/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Bell, Laptop, Smartphone, type LucideIcon } from 'lucide-react';
@@ -40,10 +41,10 @@ export function Places({ push }: { readonly push: PushDevices }): ReactElement {
               sub={
                 device.enabled
                   ? t('personal.me.notify.since', {
-                      ago: agoText(
+                      ago: midSentence(agoText(
                         device.createdAt,
                         i18n.language,
-                      ).toLocaleLowerCase(i18n.language),
+                      )).toLocaleLowerCase(i18n.language),
                     })
                   : t('personal.push.paused')
               }

@@ -1114,7 +1114,10 @@ export function OrderFields({
     }
     return {
       field: path,
-      label: `${byName.has(path) ? label(path) : path}: ${message}`,
+      label:
+        path === 'discountAmount'
+          ? message
+          : `${byName.has(path) ? label(path) : path}: ${message}`,
     };
   });
 

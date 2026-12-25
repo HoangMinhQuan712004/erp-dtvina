@@ -1,3 +1,4 @@
+import { midSentence } from '#lib/day-text';
 import { copyText, useApiClient, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -85,7 +86,7 @@ function useLastUsed(): (iso: string) => string {
         day: '2-digit',
         month: '2-digit',
       }).format(date),
-      ago: agoText(iso, i18n.language),
+      ago: midSentence(agoText(iso, i18n.language)),
     });
   };
 }
@@ -514,7 +515,7 @@ function KeyCard({
             : t('technical.keys.noGrants')}
         {', '}
         {keyRow.lastUsedAt
-          ? agoText(keyRow.lastUsedAt, i18n.language)
+          ? midSentence(agoText(keyRow.lastUsedAt, i18n.language) ?? '')
           : t('technical.keys.neverUsed')}
         {', '}
         <Expiry keyRow={keyRow} />

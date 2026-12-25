@@ -405,6 +405,8 @@ export const selling = {
       replacedBy: '由此替代',
       requote: {
         menu: '重新报价',
+        percentRange: '降价应在 0 到 100% 之间',
+        pricePositive: '新价格必须大于 0',
         percent: '各行统一降价',
         validTill: '有效期至',
         item: '物料',

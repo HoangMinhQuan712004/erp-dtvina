@@ -98,7 +98,7 @@ export function ReportTable(props: ReportTableProps): ReactElement {
 
   const defs = useMemo(() => {
     type Def = Parameters<typeof DataTable<Line, unknown>>[0]['columns'][number];
-    // Only the name of the goods (and a customer whose line may run on) gives way and grows; every other column is as
+    // Only the name of the goods (and a customer or supplier's name) gives way and grows; every other column is as
     // wide as its own longest text, heading included (#227, #234).
     // With no name among them (the grouping says it), the columns of words take the room left instead.
     const named = shown.some((column) => column.kind === 'name' && !column.hidden);
@@ -135,7 +135,8 @@ export function ReportTable(props: ReportTableProps): ReactElement {
         defaultPinned: column.pinned,
         // A column that says what it needs is never squeezed below it (#233).
         fitWidth: column.width ?? 60,
-        minWidth: column.minWidth ?? (column.kind === 'name' ? Math.min(column.width ?? 180, 180) : column.spill ? 140 : gives(column) ? 180 : undefined),
+        // The goods' name always says enough to tell two lines apart; a wider table scrolls under the pinned columns (#252).
+        minWidth: column.minWidth ?? (column.kind === 'name' ? 200 : column.spill ? 180 : gives(column) ? 180 : undefined),
         defaultHidden: column.hidden,
         wrap: gives(column),
         tight: !gives(column),
@@ -241,7 +242,7 @@ export function ReportTable(props: ReportTableProps): ReactElement {
       onClick: () => toggle(group.key),
       card: (
         <div className='report-group-card flex flex-wrap items-center justify-end'>
-          <button type='button' aria-expanded={!closed} className='flex min-h-11 min-w-0 flex-1 items-center gap-2 px-3 text-left' onClick={() => toggle(group.key)}>
+          <button type='button' aria-expanded={!closed} className='flex min-h-11 min-w-max flex-1 items-center gap-2 px-3 text-left' onClick={() => toggle(group.key)}>
             <Chevron aria-hidden className='size-4 shrink-0' />
             <span className='min-w-0 flex-1'>{headingOf(true)}</span>
             {main ? <span className='font-semibold tabular-nums'>{cellText(main, group.line, t, fmt)}</span> : null}
@@ -419,11 +420,10 @@ function ReportCard({
   const share = main && max && typeof line.v[main.id] === 'number' ? Math.min(1, Math.abs(num(line.v[main.id])) / max) : 0;
   const note = card.note?.(line, say);
   const button = !once && !!columns.find((column) => column.kind === 'action')?.action?.(line);
-  const pictured = 'image' in line.first && !!line.first.item;
   return (
     <div className='report-card'>
     <button type='button' className='flex w-full items-center gap-3 px-3 py-2 text-left' onClick={() => onOpen(line)}>
-      {pictured ? (
+      {'image' in line.first && line.first.item ? (
         <ItemThumb itemId={String(line.first.item)} fileId={line.first.image as string | null} size={32} />
       ) : null}
       <span className='min-w-0 flex-1'>
@@ -446,7 +446,7 @@ function ReportCard({
       </span>
     </button>
       {note || button ? (
-        <div className={cn('-mt-1 flex items-center justify-between gap-3 pr-3 pb-2', pictured ? 'pl-14' : 'pl-3')}>
+        <div className='-mt-1 flex items-center justify-between gap-3 px-3 pb-2'>
           <span className='min-w-0 text-12 text-muted-foreground'>{note}</span>
           {button ? actions : null}
         </div>

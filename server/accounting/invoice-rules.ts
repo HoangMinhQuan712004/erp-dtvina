@@ -164,7 +164,8 @@ function fromCalc(ctx: InvoiceContext, error: AccountingCalcError): never {
         row === null ? 'taxes' : cell('taxes', row, 'includedInPrintRate');
       break;
     case 'DISCOUNT_EXCEEDS_TOTAL':
-      field = 'discountAmount';
+      field =
+        row === null ? 'discountAmount' : cell('items', row, 'discountAmount');
       break;
     case 'ADVANCE_EXCEEDS_TOTAL':
       field = 'advances';
@@ -988,6 +989,37 @@ export async function checkInvoice(
       throw error;
     }
   };
+
+  // Goods that come back take with them their share of the discount typed or counted on the invoice: all of it once the whole
+  // invoice is back. A reduction of price (`returnKind: 'discount'`) is the amount typed and takes none.
+  const given = numberOf(original?.discountAmount);
+  // Sales only: a purchase return of goods already takes the invoice's net rate, the discount in it (purchasing/invoice-return.ts).
+  if (
+    spec.kind === 'sales' &&
+    isReturn &&
+    original &&
+    given > 0 &&
+    header.returnKind !== 'discount'
+  ) {
+    set('applyDiscountOn', text(original.applyDiscountOn) ?? 'grandTotal');
+    set('additionalDiscountPercentage', 0);
+    set('discountAmount', 0);
+    const goods = Math.abs(
+      calculate({ previousReturnDiscountAmount: 0 }).total,
+    );
+    const earlier = (
+      await approvedReturns(tx, spec, String(original.id), ctx.id)
+    ).filter((row) => row.returnKind !== 'discount');
+    const sum = (name: string) =>
+      earlier.reduce((total, row) => total + Math.abs(numberOf(row[name])), 0);
+    const left = Math.max(given - sum('discountAmount'), 0);
+    const whole = numberOf(original.total);
+    const share =
+      sum('total') + goods >= whole - 1e-6
+        ? left
+        : Math.min(roundTo((given * goods) / whole, precision), left);
+    set('discountAmount', share ? -share : 0);
+  }
 
   // `additional_discount_account` is mandatory when the discount is booked (Selling Settings `enable_discount_accounting`) and the invoice has a
   // discount amount (selling_settings.py:195-225, `mandatory_depends_on: eval: doc.discount_amount`). The flag "cash or non-trade

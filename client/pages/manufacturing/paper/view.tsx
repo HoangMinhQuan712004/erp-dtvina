@@ -114,23 +114,23 @@ export function PaperViewLeft({
   const goods = entry || !order ? [] : linesOf(order, 'products');
   const several = goods.length > 1;
   const made = (
-        <div data-mfg-made className='grid gap-0.5'>
-          <b className='text-xl'>
-            {items.name(itemId) || itemsLabel(order?.itemName, t)}
-          </b>
-          <span className='text-13 text-muted-foreground'>
-            {t('manufacturingShort.paperView.forOrder')}{' '}
-            <Link
-              className='text-primary whitespace-nowrap pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'
-              to={`${WORK_ORDER_PATH}/${encodeURIComponent(orderId)}`}
-            >
-              {textOf(order?.number)}
-            </Link>
-            {!entry && order
-              ? `, ${figure(order.qty)} ${uoms.name(textOf(order.uomId))}`
-              : null}
-          </span>
-        </div>
+    <div data-mfg-made className='grid gap-0.5'>
+      <b className='text-xl'>
+        {items.name(itemId) || itemsLabel(order?.itemName, t)}
+      </b>
+      <span className='text-13 text-muted-foreground'>
+        {t('manufacturingShort.paperView.forOrder')}{' '}
+        <Link
+          className='text-primary whitespace-nowrap pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'
+          to={`${WORK_ORDER_PATH}/${encodeURIComponent(orderId)}`}
+        >
+          {textOf(order?.number)}
+        </Link>
+        {!entry && order
+          ? `, ${figure(order.qty)} ${uoms.name(textOf(order.uomId))}`
+          : null}
+      </span>
+    </div>
   );
   return (
     <>
@@ -284,10 +284,12 @@ export function PaperViewMain({
   const noStock = useFeatureOff('stock');
   const entry = type === ENTRY_KEY;
   const returned = type === TRANSFER_KEY && kindOfRecord(record) === 'return';
-  const rows = linesOf(record, 'items').map((row, index) => ({
-    ...row,
-    id: textOf(row.id) || String(index),
-  }));
+  const rows = linesOf(record, 'items').map(
+    (row, index): Row & { readonly id: string } => ({
+      ...row,
+      id: textOf(row.id) || String(index),
+    }),
+  );
   const costs = linesOf(record, 'costs').filter(
     (row) => numberOf(row.amount) !== 0,
   );
@@ -416,14 +418,40 @@ export function PaperViewMain({
   const against = (row: Row): ReactNode => {
     const held = asked.get(textOf(row.itemId));
     if (!held) return null;
+    // One material may stand on several lines, a batch each: what the order says of it is held against all of them and
+    // written once. A phone's card says each line's own quantity, which its other columns do not.
+    const same = rows.filter(
+      (other) => textOf(other.itemId) === textOf(row.itemId),
+    );
+    const first = same[0]?.id === row.id;
+    const own = (): ReactNode => (
+      <span className='tabular-nums'>
+        {`${figure(row.qty)} ${uoms.name(textOf(row.uomId))}`}
+      </span>
+    );
+    const several = same.length > 1;
+    if (several && !first) return foot ? own() : null;
+    const lead = (node: ReactNode): ReactNode =>
+      foot && several ? (
+        <span className='grid gap-1'>
+          {own()}
+          {node}
+        </span>
+      ) : (
+        node
+      );
     if (entry) {
       const standard = planned > 0 ? (held.required * made) / planned : 0;
       const more =
-        numberOf(row.qty) * (numberOf(row.conversionFactor) || 1) - standard;
-      return (
+        same.reduce(
+          (sum, other) =>
+            sum + numberOf(other.qty) * (numberOf(other.conversionFactor) || 1),
+          0,
+        ) - standard;
+      return lead(
         <ViewDone
           done={
-            foot
+            foot && !several
               ? text('usedLine', {
                   qty: figure(row.qty),
                   unit: uoms.name(textOf(row.uomId)),
@@ -445,14 +473,14 @@ export function PaperViewMain({
               ? Math.min(((standard + more) / standard) * 100, 100)
               : 100
           }
-        />
+        />,
       );
     }
     const left = held.required - held.issued;
-    return (
+    return lead(
       <ViewDone
         done={
-          foot
+          foot && !several
             ? text('issuedLine', {
                 qty: figure(row.qty),
                 unit: uoms.name(textOf(row.uomId)),
@@ -466,7 +494,7 @@ export function PaperViewMain({
         }
         left={left > 1e-6 ? text('left', { qty: figure(left) }) : text('full')}
         percent={held.required > 0 ? (held.issued / held.required) * 100 : 100}
-      />
+      />,
     );
   };
 

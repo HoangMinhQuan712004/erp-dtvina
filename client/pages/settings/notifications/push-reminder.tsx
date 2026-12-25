@@ -1,3 +1,4 @@
+import { midSentence } from '#lib/day-text';
 import { useTranslation } from '@nocobase/i18n/client';
 import { BellRing } from 'lucide-react';
 import { type ComponentProps, type ReactElement } from 'react';
@@ -33,7 +34,7 @@ export function PushReminderButton({
       title={
         waiting
           ? t('notificationSettings.pushReminder.next', {
-              when: relativeTime(waiting, i18n.language),
+              when: midSentence(relativeTime(waiting, i18n.language)),
             })
           : undefined
       }

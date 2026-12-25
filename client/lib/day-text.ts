@@ -31,3 +31,11 @@ export function momentText(value: string | Date, seconds = false): string {
   const two = (part: number) => String(part).padStart(2, '0');
   return `${momentDay(date)} ${two(date.getHours())}:${two(date.getMinutes())}${seconds ? `:${two(date.getSeconds())}` : ''}`;
 }
+
+/**
+ * A word of time that stands inside a sentence ("Đổi hôm qua"): the browser's Vietnamese writes "Hôm qua" with a capital,
+ * which is right only where it stands alone.
+ */
+export function midSentence(text: string): string {
+  return text.charAt(0).toLocaleLowerCase() + text.slice(1);
+}

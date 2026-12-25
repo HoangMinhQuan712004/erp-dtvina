@@ -132,6 +132,10 @@ const viVN: AppServerResource = {
       ownerUndone: {
         title: '{{title}} (đã hoàn tác)',
       },
+      madeForYou: {
+        title: '{{author}} đã lập {{type}} {{number}} cho bạn',
+        body: '{{author}} đã lập {{type}} {{number}}; bạn vẫn là người phụ trách.',
+      },
       ownerMoved: {
         title: '{{author}} chuyển {{number}} {{type}} cho bạn phụ trách',
         body: '{{author}} đã chuyển {{number}} {{type}} sang cho bạn phụ trách.',

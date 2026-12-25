@@ -9,6 +9,7 @@ const OWN_MODULE: Readonly<Record<string, FeatureKey>> = {
   salesInvoice: 'sales',
   paymentRequest: 'sales',
   purchaseInvoice: 'purchasing',
+  location: 'fixedAssets',
 };
 
 /**

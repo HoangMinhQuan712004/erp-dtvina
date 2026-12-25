@@ -9,6 +9,8 @@ import { Link, useSearchParams } from 'react-router';
 
 import { PasswordResetForm } from '#extensions/nocobase-auth-forms/password-reset-form';
 
+import { usePasswordMinLength } from '#hooks/use-password-rule';
+
 import { AuthPage } from './shared.js';
 
 export default function ResetPasswordPage(): ReactElement {
@@ -18,6 +20,7 @@ export default function ResetPasswordPage(): ReactElement {
   const [searchParams] = useSearchParams();
   // The link in the reset email carries the token; without one the form cannot do anything.
   const token = searchParams.get('token') ?? '';
+  const minimum = usePasswordMinLength();
 
   return (
     <AuthPage
@@ -56,6 +59,12 @@ export default function ResetPasswordPage(): ReactElement {
         </div>
       ) : (
         <PasswordResetForm
+          minLength={minimum}
+          lengthHint={
+            minimum === undefined
+              ? undefined
+              : t('personal.security.minLength', { min: minimum })
+          }
           disabled={!token}
           error={token ? reset.error?.message : t('auth.invalidResetLink')}
           footer={

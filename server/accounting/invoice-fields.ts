@@ -63,9 +63,18 @@ const derivedShort = (
   definition: DocumentFieldDefinition,
 ): DocumentFieldDefinition => ({ ...definition, derived: 'shortEntry' });
 const txt = (name: string) => field(name, { type: 'text' });
+/** A discount takes off between nothing and all of it (#238). */
+const limits = (name: string) =>
+  /discountPercentage$/iu.test(name) ? { min: 0, max: 100 } : {};
 const num = (name: string, options: { readonly filterable?: boolean } = {}) =>
-  field(name, { type: 'decimal', digits: MONEY, ...options });
-const pct = (name: string) => field(name, { type: 'decimal', digits: [9, 4] });
+  field(name, {
+    type: 'decimal',
+    digits: MONEY,
+    ...limits(name),
+    ...options,
+  });
+const pct = (name: string) =>
+  field(name, { type: 'decimal', digits: [9, 4], ...limits(name) });
 const int = (name: string) => field(name, { type: 'integer' });
 const date = (name: string, options: { readonly filterable?: boolean } = {}) =>
   field(name, { type: 'date', ...options });

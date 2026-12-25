@@ -25,6 +25,9 @@ import { Skeleton } from '#components/ui/skeleton';
 import { cn } from 'cn';
 
 import { daysUntil } from '../../settings/technical/format.js';
+import { useFigure } from '../use-figure.js';
+import type { AccessModule } from './create-model.js';
+import { declareKeyObjects } from './key-objects.js';
 import { RotatedDialog } from './rotated-dialog.js';
 import {
   countPermissions,
@@ -68,6 +71,8 @@ export default function PersonalKeyDetailPage(): ReactElement {
   const [busy, setBusy] = useState(false);
   const reload = useCallback(() => setRevision((value) => value + 1), []);
   const calls = useKeyUsage([keyId], revision)?.[keyId]?.total;
+  // The business objects of the permission table, the same as the new-key page lists.
+  const access = useFigure<{ modules: readonly AccessModule[] }>('me/access');
 
   useEffect(() => {
     let active = true;
@@ -106,7 +111,13 @@ export default function PersonalKeyDetailPage(): ReactElement {
         />
       </PageContainer>
     );
-  if (!key) return <Loading />;
+  if (!key || access.data === undefined) return <Loading />;
+  declareKeyObjects(
+    access.data?.modules ?? [],
+    (subsystem) =>
+      t(`docs.subsystems.${subsystem}`, { defaultValue: subsystem }),
+    [...(key.permissions?.grants ?? []), ...(key.lapsed ?? [])],
+  );
 
   const state = keyState(key);
   const left = daysUntil(key.expiresAt);

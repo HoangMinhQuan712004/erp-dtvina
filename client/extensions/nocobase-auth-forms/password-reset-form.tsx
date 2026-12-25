@@ -46,6 +46,9 @@ export interface PasswordResetFormProps {
   readonly labels?: Partial<PasswordResetLabels>;
   readonly footer?: ReactNode;
   readonly className?: string;
+  /** The shortest password taken, and the line saying so under the field (application change). */
+  readonly minLength?: number;
+  readonly lengthHint?: string;
 }
 
 /** Choose a new password, from the link a reset request sent. */
@@ -56,6 +59,8 @@ export function PasswordResetForm({
   fieldErrors,
   footer,
   labels: labelOverrides,
+  lengthHint,
+  minLength,
   onSubmit,
   submitting = false,
 }: PasswordResetFormProps): ReactElement {
@@ -66,12 +71,16 @@ export function PasswordResetForm({
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [mismatch, setMismatch] = useState(false);
+  const [tried, setTried] = useState(false);
+  const short = minLength !== undefined && password.length < minLength;
 
   const handleSubmit = async (
     event: FormEvent<HTMLFormElement>,
   ): Promise<void> => {
     event.preventDefault();
     if (disabled) return;
+    setTried(true);
+    if (short) return;
     if (password !== confirmation) {
       setMismatch(true);
       return;
@@ -108,7 +117,19 @@ export function PasswordResetForm({
             type='password'
             value={password}
             {...invalidProps(passwordId, fieldErrors?.password)}
+            {...(tried && short ? { 'aria-invalid': true } : undefined)}
           />
+          {lengthHint ? (
+            <p
+              className={
+                tried && short
+                  ? 'text-sm text-destructive'
+                  : 'text-sm text-muted-foreground'
+              }
+            >
+              {lengthHint}
+            </p>
+          ) : null}
         </AuthField>
         <AuthField
           error={confirmationError}

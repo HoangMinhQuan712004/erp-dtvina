@@ -422,6 +422,8 @@ export const selling = {
       replacedBy: 'Thay bằng',
       requote: {
         menu: 'Báo giá lại',
+        percentRange: 'Giảm từ 0 đến 100%',
+        pricePositive: 'Giá mới phải lớn hơn 0',
         percent: 'Giảm đều các dòng',
         validTill: 'Có giá trị đến',
         item: 'Mặt hàng',

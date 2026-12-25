@@ -213,7 +213,7 @@ export const messages = {
     default:
       'The figures could not be worked out: check the item rows, the taxes and the schedule.',
     ADVANCE_EXCEEDS_TOTAL: 'The advances allocated exceed the grand total.',
-    DISCOUNT_EXCEEDS_TOTAL: 'The discount is larger than the total.',
+    DISCOUNT_EXCEEDS_TOTAL: 'The discount is from 0 to the goods total.',
     CONVERSION_RATE_REQUIRED: 'The conversion rate is missing.',
     INCLUSIVE_TAX_ACTUAL:
       'Tax row {{row}}: type “Actual” cannot be included in the rate.',

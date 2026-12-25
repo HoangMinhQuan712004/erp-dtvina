@@ -31,23 +31,15 @@
   display: block;
   width: max-content;
 }
-/* The customer or supplier of a document's own line may run on over the empty figures to its right (#227). */
-.report-table table.table-fixed [data-line='group'] > td:is([data-column='customerName'], [data-column='supplierName']):has(+ td:empty) {
-  position: relative;
-  z-index: 1;
-  overflow: visible;
+/* A group line says its count right before the customer's column: a little air between the two, the same
+   down the whole column so the names line up with the heading (#252). */
+.report-table [data-slot='data-table'] :is(th, td):is([data-column='customerName'], [data-column='supplierName']) {
+  padding-inline-start: 0.75rem;
 }
-.report-table table.table-fixed [data-line='group'] > td:is([data-column='customerName'], [data-column='supplierName']):has(+ td:empty) .report-cut {
-  width: max-content;
-  max-width: calc(100% + 56px) !important;
+/* A table wider than its place scrolls under the button column, held at the right edge (#250). A pinned cell is opaque,
+   so on a group line it takes that line's ground. */
+.report-table [data-slot='data-table'] [data-line='group'] > td[data-pinned='end'] {
   background: color-mix(in srgb, var(--muted) 50%, var(--table-surface));
-}
-.report-table table.table-fixed [data-line='group'] > td:is([data-column='customerName'], [data-column='supplierName']):has(+ td:empty + td:empty) .report-cut {
-  max-width: calc(100% + 120px) !important;
-}
-/* Its column line would cross the running text. */
-.report-table table.table-fixed [data-line='group'] > td:is([data-column='customerName'], [data-column='supplierName']):has(+ td:empty)::after {
-  display: none;
 }
 .report-table:focus {
   outline: none;
@@ -315,5 +307,12 @@
   .report-tabs a,
   .report-table [data-slot='report-head'] {
     min-height: 2.75rem;
+  }
+}
+/* A narrow laptop gives the cells a little less air, so the line's button stays whole (#234). */
+@media (48rem <= width < 90rem) {
+  .report-table [data-slot='data-table'] [data-slot='table-head'],
+  .report-table [data-slot='data-table'] [data-slot='table-cell'] {
+    padding-inline: 0.25rem;
   }
 }

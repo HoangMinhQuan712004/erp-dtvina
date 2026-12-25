@@ -21,6 +21,13 @@ import { WORKING_STATUSES } from './model.js';
 import { ProgressBar } from './parts.js';
 import { WorkOrderRecentChanges } from './recent-changes.js';
 
+/** The confirmed papers of one kind: how much is still lacking and who confirmed the last. */
+export interface PaperDone {
+  readonly lacking: number;
+  readonly left?: number;
+  readonly last?: { readonly name: string | null; readonly date: string };
+}
+
 /** What `GET /api/manufacturing/workOrders/:id/overview` answers. */
 export interface WorkOrderOverview {
   readonly status: string;
@@ -33,6 +40,11 @@ export interface WorkOrderOverview {
   readonly work?: {
     readonly transfer?: PaperWork;
     readonly entry?: PaperWork;
+  };
+  /** How far the confirmed issues and receipts have come. */
+  readonly papers?: {
+    readonly issue: PaperDone;
+    readonly entry: PaperDone;
   };
   readonly materials: readonly {
     readonly id: string;

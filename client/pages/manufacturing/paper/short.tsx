@@ -103,6 +103,7 @@ export function PaperShortForm({
   const [scan, setScan] = useState('');
   const [unknown, setUnknown] = useState<string>();
   const [nothing, setNothing] = useState(false);
+  const [lotsAsked, setLotsAsked] = useState(false);
 
   const byName = new Map(
     description.fields.map((field) => [field.name, field]),
@@ -237,27 +238,56 @@ export function PaperShortForm({
     });
   };
 
+  // Confirming asks for the batch of every line that needs one, on the line itself.
+  const unlotted = picked.filter(
+    (row) => batchItems.has(row.values.itemId ?? '') && !row.values.batchNo,
+  );
+  // The server refuses a missing batch without saying the line: the lines without one are the lines it means.
+  const lotRefusals = Object.keys(problems).filter((path) =>
+    /^(?:batchNo|entries\.\d+\.batchNo)$/u.test(path),
+  );
+  const serverNoLot = lotRefusals.length > 0 && unlotted.length > 0;
+  const noLot = new Set(
+    lotsAsked || serverNoLot ? unlotted.map((row) => row.key) : [],
+  );
   const errors: DocError[] = [
     ...(nothing ? [{ field: 'items', label: text('nothing') }] : []),
-    ...Object.entries(problems).map(([path, message]) => {
-      const line = /^lines\.items\.(\d+)\.(.+)$/u.exec(path);
-      // The lines sent are the ticked ones, so a line's number is counted among them.
-      const row = line ? picked[Number(line[1])] : undefined;
-      const field = byName.get(path);
-      return {
-        field: row?.key ?? path,
-        label: line
-          ? `${items.name(row?.values.itemId ?? '')}: ${message}`
-          : field
-            ? `${t(field.title)}: ${message}`
-            : message,
-      };
-    }),
+    ...[...noLot].map((key) => ({
+      field: `lot-${key}`,
+      label: `${items.name(
+        rows.find((row) => row.key === key)?.values.itemId ?? '',
+      )}: ${text('pickLot')}`,
+    })),
+    ...Object.entries(problems)
+      .filter(([path]) => !serverNoLot || !lotRefusals.includes(path))
+      .map(([path, message]) => {
+        const line = /^lines\.items\.(\d+)\.(.+)$/u.exec(path);
+        // The lines sent are the ticked ones, so a line's number is counted among them.
+        const row = line ? picked[Number(line[1])] : undefined;
+        const field = byName.get(path);
+        return {
+          field: row?.key ?? path,
+          label: line
+            ? `${items.name(row?.values.itemId ?? '')}: ${message}`
+            : field
+              ? `${t(field.title)}: ${message}`
+              : message,
+        };
+      }),
   ];
   const guard = (run: () => void) => (): void => {
     if (!picked.length) setNothing(true);
     else run();
   };
+  const confirm = (run: () => void): (() => void) =>
+    guard(() => {
+      if (!unlotted.length) {
+        run();
+        return;
+      }
+      setLotsAsked(true);
+      focusDocField(`lot-${unlotted[0].key}`);
+    });
 
   // The head names what the lines say when nobody filled it: a saved draft keeps its stores on its lines.
   const headStore = (name: string, rowField: string) => {
@@ -309,11 +339,25 @@ export function PaperShortForm({
   };
 
   // The stock the line takes from: the order's figure for that item.
+  // One material may stand on several lines, a batch each: what the order says of it is written once, on its first line.
+  const firstOfItem = (row: LineDraft): boolean =>
+    rows.find((other) => other.values.itemId === row.values.itemId)?.key ===
+    row.key;
+  // What all the lines of a material take, the ticked ones once any of them is.
+  const takenOfItem = (itemId: string): number => {
+    const same = rows.filter((row) => row.values.itemId === itemId);
+    const sent = same.filter((row) => picked.includes(row));
+    return (sent.length ? sent : same).reduce(
+      (sum, row) =>
+        sum +
+        numberOf(row.values.qty) * (numberOf(row.values.conversionFactor) || 1),
+      0,
+    );
+  };
   const after = (row: LineDraft): ReactNode => {
     const held = materials.get(row.values.itemId ?? '');
-    if (!held || !row.values.itemId) return null;
-    const qty =
-      numberOf(row.values.qty) * (numberOf(row.values.conversionFactor) || 1);
+    if (!held || !row.values.itemId || !firstOfItem(row)) return null;
+    const qty = takenOfItem(row.values.itemId);
     // What can be given back or used is what was issued and not yet used or returned.
     const have =
       isReturn || consumption
@@ -417,29 +461,41 @@ export function PaperShortForm({
         ]),
   ];
 
-  const lotPicker = (row: LineDraft, id: string): ReactNode =>
-    row.values.itemId && batchItems.has(row.values.itemId) ? (
+  const lotPicker = (row: LineDraft, id: string): ReactNode => {
+    if (!row.values.itemId || !batchItems.has(row.values.itemId)) return null;
+    const refused =
+      noLot.has(row.key) ||
+      Boolean(problems[`lines.items.${picked.indexOf(row)}.batchNo`]);
+    return (
       <span
-        className={`flex min-w-0 items-center gap-2 text-12 text-muted-foreground ${consumption && !isReturn ? '' : 'pl-12'}`}
+        data-doc-field={`lot-${row.key}`}
+        className={`flex min-w-0 flex-col text-12 text-muted-foreground [&_[aria-invalid=true]_span]:text-destructive ${consumption && !isReturn ? '' : 'pl-12'}`}
       >
-        {consumption && !isReturn ? null : (
-          <span className='shrink-0'>{text('lot')}</span>
-        )}
-        <BatchCell
-          id={`${id}-lot`}
-          itemCode={row.values.itemId}
-          warehouse={
-            row.values.sourceWarehouseId ?? values.fromWarehouseId ?? ''
-          }
-          value={row.values.batchNo ?? ''}
-          onChange={(next) => patch(row.key, { batchNo: next })}
-          canCreate={false}
-          invalid={false}
-          label={text('lot')}
-          unit={uoms.name(row.values.uomId ?? '')}
-        />
+        <span className='flex min-w-0 items-center gap-2'>
+          {consumption && !isReturn ? null : (
+            <span className='w-4 shrink-0'>{text('lot')}</span>
+          )}
+          <BatchCell
+            id={`${id}-lot`}
+            itemCode={row.values.itemId}
+            warehouse={
+              row.values.sourceWarehouseId ?? values.fromWarehouseId ?? ''
+            }
+            value={row.values.batchNo ?? ''}
+            onChange={(next) => patch(row.key, { batchNo: next })}
+            canCreate={false}
+            invalid={refused}
+            label={text('lot')}
+            // A lot holds its quantity in the item's own unit, whatever unit the line is written in.
+            unit={uoms.name(
+              textOf(items.byId.get(row.values.itemId)?.uom) ||
+                (row.values.uomId ?? ''),
+            )}
+          />
+        </span>
       </span>
-    ) : null;
+    );
+  };
 
   const tickBox = (row: LineDraft): ReactNode =>
     row.values.itemId ? (
@@ -509,7 +565,7 @@ export function PaperShortForm({
       case 'lot':
         return lotPicker(row, id);
       case 'used': {
-        if (!held) return null;
+        if (!held || !firstOfItem(row)) return null;
         const whole = isReturn ? held.transferred : held.required;
         const done = held.consumed;
         return (
@@ -537,7 +593,7 @@ export function PaperShortForm({
         );
       }
       case 'need':
-        return held ? (
+        return held && firstOfItem(row) ? (
           <span className='tabular-nums'>
             {figure(
               isReturn || consumption
@@ -699,11 +755,8 @@ export function PaperShortForm({
             }}
             onDiscard={bar.onDiscard}
             discardOnPhone
-            send={
-              bar.send
-                ? { ...bar.send, onSelect: guard(bar.send.onSelect) }
-                : undefined
-            }
+            send={bar.send}
+            guardSend={(run) => confirm(run)()}
             sendInline
             busy={bar.busy}
             primary={{

@@ -53,6 +53,7 @@ import { GoodCard } from './multi-card.js';
 import { useSharedRun } from './multi-run.js';
 import { OutputSheet } from './multi-sheets.js';
 import type { WorkOrderOverview } from './overview.js';
+import { usePaperLines } from './paper-line.js';
 
 const CARD_SIZES: FlowSizes = { width: 252, height: 170, gapX: 58, gapY: 26 };
 
@@ -112,16 +113,17 @@ function useTitle(products: readonly Row[]): string {
 export function MultiViewLeft({
   page,
   work,
+  papers,
 }: {
   readonly page: RecordPageContextValue;
   readonly work?: WorkOrderOverview['work'];
+  readonly papers?: WorkOrderOverview['papers'];
 }): ReactElement {
   const { t, words, view, figure, uomName } = useWords();
   const record = page.bundle.record;
   const items = useCatalogRows('item');
   const noStock = useFeatureOff('stock');
   const products = rowsOf(record, 'products');
-  const materials = rowsOf(record, 'items');
   const title = useTitle(products);
   const uom = oneUnit(products);
   const done = products.filter(
@@ -132,11 +134,11 @@ export function MultiViewLeft({
   const working = (WORKING_STATUSES as readonly string[]).includes(
     textOf(record.status),
   );
-  const issued =
-    materials.length > 0 &&
-    materials.every(
-      (row) => numberOf(row.transferredQty) >= numberOf(row.requiredQty) - 1e-9,
-    );
+  const paperLines = usePaperLines(
+    work,
+    papers,
+    uom ? uomName(uom).toLocaleLowerCase() : '',
+  );
   const orders = [
     ...new Map(
       products
@@ -147,7 +149,7 @@ export function MultiViewLeft({
   const holder = (key: string, held: ReactNode, tone: string): ReactElement => (
     <div
       data-slot='work-holder'
-      className='grid gap-0.5 self-start rounded-xl border bg-card px-3 py-2.5 text-sm'
+      className='grid w-full gap-0.5 self-start rounded-xl border bg-card px-3 py-2.5 text-sm'
     >
       <span className='text-muted-foreground'>
         {t(`manufacturingScreens.workOrder.create.${key}`)}
@@ -204,26 +206,25 @@ export function MultiViewLeft({
           </span>
         </div>
       </div>
-      {working && !noStock && issued
-        ? holder('issue', words('issuedAll'), 'text-(--status-success)')
-        : null}
-      {working
-        ? (
-            [
-              ['issue', work?.transfer],
-              ['entry', work?.entry],
-            ] as const
-          ).map(([key, held]) =>
-            held?.holder && !(key === 'issue' && issued) ? (
-              <div key={key} className='contents'>
-                {holder(
-                  key,
-                  t('homeBoard.assignedTo', { name: held.holder }),
-                  'text-tone-amber-foreground',
-                )}
-              </div>
-            ) : null,
-          )
+      {working && !noStock
+        ? paperLines.map((line) => (
+            <div key={line.key} className='contents'>
+              {holder(
+                line.key,
+                <>
+                  {line.value}
+                  {line.by ? (
+                    <span className='block text-13 font-normal text-muted-foreground'>
+                      {line.by}
+                    </span>
+                  ) : null}
+                </>,
+                line.done
+                  ? 'text-(--status-success)'
+                  : 'text-tone-amber-foreground',
+              )}
+            </div>
+          ))
         : null}
       <ShortFacts>
         <ViewFact
@@ -451,7 +452,9 @@ export function MultiViewMain({
               ? view('fullLost', { qty: figure(lost) })
               : view('full')
         }
-        percent={wanted > 0 ? Math.min(((wanted - left) / wanted) * 100, 100) : 0}
+        percent={
+          wanted > 0 ? Math.min(((wanted - left) / wanted) * 100, 100) : 0
+        }
       />
     );
   };
@@ -700,16 +703,16 @@ export function MultiViewMain({
           <FlowCanvas
             steps={steps}
             // A card with no button under it is only as high as what it says.
-              sizes={
-                running && canWrite
-                  ? CARD_SIZES
-                  : {
-                      ...CARD_SIZES,
-                      height: steps.some((step) => totals(step).finished)
-                        ? 140
-                        : 120,
-                    }
-              }
+            sizes={
+              running && canWrite
+                ? CARD_SIZES
+                : {
+                    ...CARD_SIZES,
+                    height: steps.some((step) => totals(step).finished)
+                      ? 140
+                      : 120,
+                  }
+            }
             renderCard={card}
             nameOf={nameOf}
             label={t('manufacturingShort.flow.title')}

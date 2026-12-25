@@ -2,6 +2,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 
 import type { DocumentType } from './registry.js';
 import type { DocumentCaller, DocumentRecord } from './service.js';
+import type { CreateDocumentInput } from './service.js';
 
 /**
  * The rules a feature adds to one catalog type (ERPNext's `validate`, `on_trash` and `on_update` of the doctype's own
@@ -77,6 +78,17 @@ export interface DocumentRules {
       ) => void;
     },
   ) => Promise<void>;
+  /**
+   * A new document that follows from another stays with whoever held that one (#240): its owner and unit, read before the
+   * number is planned. Null leaves them to whoever makes it. An owner named in the write wins.
+   */
+  readonly keptOwner?: (
+    connection: DatabaseConnection,
+    input: CreateDocumentInput,
+  ) => Promise<{
+    readonly ownerId: string;
+    readonly unitId: string | null;
+  } | null>;
   /** A new record, its values checked by the framework; may change them (derived fields) before the insert. */
   readonly beforeCreate?: (
     context: DocumentRuleContext,

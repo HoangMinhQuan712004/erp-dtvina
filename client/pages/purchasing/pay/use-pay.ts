@@ -74,6 +74,8 @@ export function usePayData(
   options: {
     readonly companyCurrency: string;
     readonly active: boolean;
+    /** The invoices a typed amount goes to first; left out, those on the form (a draft's own). */
+    readonly pinned?: readonly string[];
     /** A saved draft shows what it holds: an empty source stays empty, so that opening it changes nothing. */
     readonly keepSource?: boolean;
     /** Takes what the screen fills by itself (the day's rate), which is no edit of the person. */
@@ -179,6 +181,12 @@ export function usePayData(
     return () => request.abort();
   }, [api, body]);
 
+  // The invoices the person is paying: the one the payment was opened from and those ticked by hand, or a draft's own.
+  const chosenRef = useRef<string[] | null>(null);
+  const chosenNow = (): string[] =>
+    (chosenRef.current ??= [
+      ...(options.pinned ?? Object.keys(latest.current.invoices)),
+    ]);
   const asked = useRef(0);
   /** Lets the server spread a choice or an amount over the invoices, and ticks what it answers. */
   const spread = (
@@ -218,6 +226,7 @@ export function usePayData(
     choose: (next) => {
       setChoice(next);
       if (!next) return;
+      chosenRef.current = [];
       spread({ select: next }, (result, held) => {
         const filled = {
           ...held,
@@ -230,6 +239,10 @@ export function usePayData(
     tick: (kind, id, amount) => {
       asked.current += 1;
       setChoice('');
+      if (kind === 'invoices') {
+        const others = chosenNow().filter((one) => one !== id);
+        chosenRef.current = amount === undefined ? others : [...others, id];
+      }
       const rows = { ...latest.current[kind] };
       if (amount === undefined) delete rows[id];
       else rows[id] = amount;
@@ -257,13 +270,28 @@ export function usePayData(
         ahead;
       // All of it goes to the orders ticked on the other side.
       if (owed <= 0) {
-        onChange({ ...next, invoices: {} });
+        onChange({
+          ...next,
+          invoices: Object.fromEntries(
+            chosenNow()
+              .filter((id) => id in held.invoices)
+              .map((id) => [id, '0']),
+          ),
+        });
         return;
       }
-      spread({ amount: Math.round(owed * 100) / 100 }, (result, now) => ({
-        ...now,
-        invoices: invoicesOf(result),
-      }));
+      // A typed amount never unticks them; one it does not reach stays ticked with nothing on it.
+      const first = chosenNow().filter((id) => id in held.invoices);
+      spread(
+        { amount: Math.round(owed * 100) / 100, first },
+        (result, now) => ({
+          ...now,
+          invoices: {
+            ...Object.fromEntries(first.map((id) => [id, '0'])),
+            ...invoicesOf(result),
+          },
+        }),
+      );
     },
     typeDiscount: (discount) => {
       asked.current += 1;

@@ -57,7 +57,12 @@ export const fieldsOf = (ns: string) => {
     num: (name: string, options: Options = {}) =>
       field(name, { type: 'decimal', digits: MONEY, ...options }),
     pct: (name: string) =>
-      field(name, { type: 'decimal', digits: [9, 4] as const }),
+      field(name, {
+        type: 'decimal',
+        digits: [9, 4] as const,
+        // A discount takes off between nothing and all of it (#238).
+        ...(/discountPercentage$/iu.test(name) ? { min: 0, max: 100 } : {}),
+      }),
     date: (name: string, options: Options = {}) =>
       field(name, { type: 'date', ...options }),
     flag: (name: string, options: Options = {}) =>

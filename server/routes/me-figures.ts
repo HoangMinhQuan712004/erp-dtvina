@@ -19,9 +19,13 @@ import { databaseManagerToken } from '@nocobase/db';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
+import { SETTINGS_SUBSYSTEM } from '../audit/modules.js';
 import { auditServiceToken } from '../audit/service.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { isResourceClosed } from '../features/authz.js';
+import { hiddenFromRoleTable, shownSubsystem } from '../features/subsystem.js';
+import { homeOf } from '../permissions/levels.js';
+import type { Closed } from '../features/closed.js';
 import { featuresServiceToken } from '../features/service.js';
 import { AgentFigures, EFFORT_LEVELS } from '../me/agent-figures.js';
 import {
@@ -42,6 +46,7 @@ import {
 import { USERS_PATH } from '../me/notices.js';
 import { companyToday } from '../accounting/company-today.js';
 import { organizationServiceToken } from '../organization/service.js';
+import { plainActionsOf } from '../permissions/matrix.js';
 import { permissionAdminServiceToken } from '../permissions/service.js';
 import { meNotifierToken } from '../providers/me-notices.js';
 import { userAdminServiceToken } from '../users/admin.js';
@@ -123,6 +128,43 @@ const asDate = (value: unknown) =>
   value instanceof Date ? value : new Date(String(value));
 
 const Any = z.unknown();
+
+/** The order the parts are listed in, as the menu has them; an unknown one goes last. */
+const PARTS = [
+  'purchasing',
+  'sales',
+  'stock',
+  'manufacturing',
+  'fixedAssets',
+  'money',
+  'shared',
+];
+const placeOf = (subsystem: string): number => {
+  const at = PARTS.indexOf(subsystem);
+  return at < 0 ? PARTS.length : at;
+};
+
+/**
+ * Where a key's card lists a type. The short role page (`fullEntry` off) sorts papers by the role levels, so the card
+ * counts what that page lists under the same name; a type two parts share is listed once, under its first. A catalog of
+ * the books' own that no level gives stays among the shared ones. The full role page sorts by the type's subsystem.
+ */
+function sectionOf(
+  key: string,
+  type: { readonly subsystem: string; readonly kind: string },
+  off: Pick<Closed, 'has'>,
+): string {
+  const listed = shownSubsystem(key, type.subsystem, off);
+  if (!off.has('fullEntry')) return listed;
+  const home = homeOf(key);
+  const part = home === 'assets' ? 'fixedAssets' : home;
+  if (part && (part === 'money' || !off.has(part))) return part;
+  const borrowed =
+    type.subsystem === 'accounting' &&
+    off.has('accounting') &&
+    type.kind === 'catalog';
+  return borrowed ? 'shared' : listed;
+}
 
 export const meFiguresRoutes: AppApiRouteContribution<Application> =
   defineApiRoutes((app) => {
@@ -412,21 +454,38 @@ export const meFiguresRoutes: AppApiRouteContribution<Application> =
           }[]
         >();
         const off = await app.container.resolve(featuresServiceToken).closed();
-        for (const entry of effective.documents) {
+        // An unrestricted account holds no matrix of its own, so its modules are every type of the parts switched on.
+        const holds = effective.unrestricted
+          ? registry
+              .list()
+              .filter((type) => type.subsystem !== SETTINGS_SUBSYSTEM)
+              .map((type) => ({
+                type: type.key,
+                actions: plainActionsOf(type),
+              }))
+          : effective.documents.map((entry) => ({
+              type: entry.type,
+              actions: entry.actions.map((action) => action.name),
+            }));
+        const opens = (key: string): boolean =>
+          !off.types.has(key) && !hiddenFromRoleTable(key, off);
+        for (const entry of holds) {
           const type = registry.get(entry.type);
-          if (!type || off.types.has(entry.type)) continue;
-          const list = bySubsystem.get(type.subsystem) ?? [];
+          // What the role table does not offer is not offered to a key either, and each type sits where the settings pages list it.
+          if (!type || !opens(entry.type)) continue;
+          const subsystem = sectionOf(entry.type, type, off);
+          const list = bySubsystem.get(subsystem) ?? [];
           list.push({
             type: entry.type,
             title: type.title,
-            actions: entry.actions.map((action) => action.name),
+            actions: [...entry.actions],
             // The type's own actions (Duyệt, Ghi sổ…) with the translation key of their name, for the profile's chips.
             custom: (type.actions ?? []).map((action) => ({
               name: action.name,
               title: action.title,
             })),
           });
-          bySubsystem.set(type.subsystem, list);
+          bySubsystem.set(subsystem, list);
         }
         const keys = app.container.resolve(scopedApiKeysToken);
         const [rules, held] = await Promise.all([
@@ -436,7 +495,12 @@ export const meFiguresRoutes: AppApiRouteContribution<Application> =
         const grantable = {
           ...held,
           grants: held.grants.filter(
-            (grant) => !isResourceClosed(off, grant.resource),
+            (grant) =>
+              !isResourceClosed(off, grant.resource) &&
+              !(
+                grant.resource.id.startsWith('doc.') &&
+                hiddenFromRoleTable(grant.resource.id.slice(4), off)
+              ),
           ),
         };
         return context.json({
@@ -449,7 +513,7 @@ export const meFiguresRoutes: AppApiRouteContribution<Application> =
                   a.title.localeCompare(b.title, 'vi'),
                 ),
               }))
-              .sort((a, b) => a.subsystem.localeCompare(b.subsystem)),
+              .sort((a, b) => placeOf(a.subsystem) - placeOf(b.subsystem)),
             keys: {
               mayCreate: grantable.mayCreate,
               unrestricted: grantable.unrestricted,

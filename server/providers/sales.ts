@@ -60,6 +60,7 @@ import {
 import {
   cancelPairedNotes,
   guardPairedNote,
+  pairedNotesRelated,
   pairReturnNotes,
 } from '../sales/return-pair.js';
 import { webPushServiceToken } from '@nocobase/app-plugin-notification-web-push/server';
@@ -68,6 +69,8 @@ import { loggingToken } from '@nocobase/app-server/logging';
 import { driveManagerToken } from '@nocobase/app-server/drive';
 import { auditServiceToken } from '../audit/service.js';
 import { noticeOutboxToken } from '../approval/outbox.js';
+import { keepingOwner } from '../sales/kept-owner.js';
+import { todoServiceToken } from '../todo/service.js';
 import { approvalServiceToken } from '../approval/service.js';
 import {
   configuredInbox,
@@ -260,24 +263,39 @@ export default class SalesProvider extends ServiceProvider<Application> {
       deliveryAccounting,
     ))
       this.releases.push(registry.add(type));
+    // The owner of a paper made for them by somebody else is told; a notice that fails never fails the paper.
+    const tellOwner: Parameters<typeof keepingOwner>[2] = async (caller, made) => {
+      if (container.has(todoServiceToken))
+        await container
+          .resolve(todoServiceToken)
+          .announceMadeFor(caller, made)
+          .catch(() => undefined);
+    };
     this.releases.push(
       documents.useRules(
         QUOTATION,
-        quotationRules(deps, (tx, caller, id) =>
-          documents.join(
-            tx,
-            async () =>
-              (await documents.canView(caller, QUOTATION, id)) &&
-              (await documents.canAct(
-                caller,
-                documents.type(QUOTATION),
-                id,
-                'submit',
-              )),
+        keepingOwner(
+          'quotation',
+          quotationRules(deps, (tx, caller, id) =>
+            documents.join(
+              tx,
+              async () =>
+                (await documents.canView(caller, QUOTATION, id)) &&
+                (await documents.canAct(
+                  caller,
+                  documents.type(QUOTATION),
+                  id,
+                  'submit',
+                )),
+            ),
           ),
+          tellOwner,
         ),
       ),
-      documents.useRules(SALES_ORDER, orderRules(deps)),
+      documents.useRules(
+        SALES_ORDER,
+        keepingOwner('salesOrder', orderRules(deps), tellOwner),
+      ),
       documents.useRules(DELIVERY_NOTE, deliveryRules(deps)),
       // The checks of a delivery before it is approved, by a person or by the last approver of a flow.
       documents.useBeforeApproval(DELIVERY_NOTE, deliveryApproval(deps)),
@@ -309,6 +327,8 @@ export default class SalesProvider extends ServiceProvider<Application> {
       documents.useBeforeFlowApproval('salesInvoice', pairReturnNotes(pairDeps)),
       documents.useAfterCancel('salesInvoice', cancelPairedNotes(pairDeps)),
       documents.useAfterCancel(DELIVERY_NOTE, guardPairedNote(pairDeps)),
+      documents.useRelated('salesInvoice', pairedNotesRelated('invoice')),
+      documents.useRelated(DELIVERY_NOTE, pairedNotesRelated('note')),
       useStockGlComposer('salesInvoice', salesInvoiceComposer()),
       useInvoicePostingHooks(salesStockHooks(invoiceDeps, engine)),
       // Every step of an order: the credit limit needs `plan.bypassCredit`, which only the posting path reads before the transaction.

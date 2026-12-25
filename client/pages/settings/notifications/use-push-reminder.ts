@@ -1,3 +1,4 @@
+import { midSentence } from '#lib/day-text';
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useCallback } from 'react';
@@ -60,10 +61,10 @@ export function usePushReminder(active = true) {
         title:
           wait !== undefined
             ? t('notificationSettings.pushReminder.limited', {
-                when: relativeTime(
+                when: midSentence(relativeTime(
                   new Date(Date.now() + wait * 1000).toISOString(),
                   i18n.language,
-                ),
+                )),
               })
             : code === 403
               ? t('notificationSettings.switch.denied')

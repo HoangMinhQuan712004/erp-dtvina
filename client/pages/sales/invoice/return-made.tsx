@@ -8,7 +8,7 @@ import type { RecordPageContextValue } from '#components/record-page/context';
 import { useListData } from '#hooks/use-list-data';
 
 import { textOf } from '../../catalogs/form-model.js';
-import { numberOf, relatedDocuments } from '../../purchasing/model.js';
+import { numberOf } from '../../purchasing/model.js';
 
 function Card({
   icon,
@@ -49,7 +49,8 @@ export function ReturnMade({
     `documents/salesInvoice/records/${encodeURIComponent(sourceId)}?v=${page.refreshKey}`,
     { active: Boolean(sourceId) },
   ).data?.data;
-  const note = relatedDocuments(page.bundle).find(
+  // The note that brought the goods back hangs below the invoice; the one they left with stands above it.
+  const note = page.bundle.related.descendants.find(
     (item) => item.type === 'deliveryNote' && !item.forbidden && item.id,
   );
   const items = (record.lines as Record<string, unknown[]> | undefined)?.items ?? [];
