@@ -10,12 +10,23 @@ import {
   type AppApiRouteContribution,
 } from '@nocobase/app-server/router';
 import { driveManagerToken } from '@nocobase/app-server/drive';
-import { databaseManagerToken } from '@nocobase/db';
+import {
+  authorizationToken,
+  type AuthorizationContext,
+} from '@nocobase/app-plugin-authorization/server';
+import { databaseManagerToken, isUniqueConstraintViolation } from '@nocobase/db';
 import { createHash } from 'node:crypto';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
+import { isAddress } from '../accounting/accounting-mail.js';
+import { adminActionOf } from '../audit/http-middleware.js';
 import { auditServiceToken } from '../audit/service.js';
+import { canEditOwnEmail } from '../me/own-email.js';
+import { OrgError, organizationServiceToken } from '../organization/service.js';
+import { primaryUnitOf } from '../organization/tree.js';
+import { ORG_SETTINGS } from '../providers/organization.js';
+import { userAdminServiceToken } from '../users/admin.js';
 
 /** The longest name a person may give themselves; the `user.name` column holds 255. */
 export const NAME_MAX = 120;
@@ -107,14 +118,34 @@ const Body = z
       .max(AVATAR_MAX_BYTES * 8)
       .nullable()
       .optional(),
+    /** A new address; only who may change it under System settings › Người dùng. */
+    email: z.string().trim().max(320).optional(),
+    /** The unit to join; only a person in no unit who may change the organisation. */
+    unitId: z.string().min(1).max(64).optional(),
   })
   .strict();
 
 const Result = z.object({
   name: z.string(),
   image: z.string().nullable(),
+  email: z.string(),
   version: z.string(),
 });
+
+/** A refusal of one box of the page. */
+const refuseEmail = (
+  status: 'INVALID_ARGUMENT' | 'ALREADY_EXISTS',
+  reason: string,
+  message: string,
+): never => {
+  throw new ApiError({
+    status,
+    reason,
+    domain: 'meProfile',
+    message,
+    fieldViolations: [{ field: 'email', reason, description: message }],
+  });
+};
 
 const userOf = (context: Context): string => {
   const id = (context.var as { auth?: { user?: { id?: unknown } } }).auth?.user
@@ -133,9 +164,11 @@ const isoOf = (value: unknown): string =>
   (value instanceof Date ? value : new Date(value as string)).toISOString();
 
 /**
- * `PATCH /api/me/profile`: the caller edits their own name and picture. No route takes a user id, so nobody changes
- * another person's record; email, username, roles and units are not in the body (`.strict()` refuses them) because
- * the administrator owns them. The Users plugin offers no self-edit, so this route is the application's own.
+ * `PATCH /api/me/profile`: the caller edits their own name and picture, and, when they hold the administration right to
+ * it, their own address (as `PATCH /erp/users/:userId` asks) and the unit they are not yet in (as adding a member asks).
+ * No route takes a user id, so nobody changes another person's record; username and roles are not in the body
+ * (`.strict()` refuses them). Everything in one request is written in one transaction, or nothing is. The Users plugin
+ * offers no self-edit, so this route is the application's own.
  *
  * Optimistic lock: `version` is the record's `updatedAt` as `GET /me/profile` returned it. The update is one
  * statement guarded by that value, so two tabs saving the same version cannot both win: the second answers 409
@@ -147,20 +180,22 @@ export const meProfileEditRoutes: AppApiRouteContribution<Application> =
     const router = new Hono();
     const auth = app.container.resolve(authenticationToken);
     const database = app.container.resolve(databaseManagerToken);
-    router.use('/me/profile', auth.required());
+    const authz = app.container.resolve(authorizationToken);
+    router.use('/me/profile', auth.required(), authz.middleware());
 
     router.patch(
       '/me/profile',
       describeRoute({
         tags: ['Account'],
-        summary: "Change the caller's own name and picture",
+        summary: "Change the caller's own details",
         description:
-          '`version` is required and must be the `version` of `GET /api/me/profile`. `name` is 1 to 120 characters; `image` is a PNG, JPEG or WebP data URL of at most 96 KB (the browser scales it to 256 px first), or `null` to remove it. Any other field is refused with 400. A stale `version` answers 409 `VERSION_CONFLICT`.',
+          "`version` is required and must be the `version` of `GET /api/me/profile`. `name` is 1 to 120 characters; `image` is a PNG, JPEG or WebP data URL of at most 96 KB (the browser scales it to 256 px first), or `null` to remove it. `email` needs `user` update on the caller's own account (403 `EMAIL_NOT_ALLOWED`; 400 `USER_EMAIL_INVALID`, 409 `USER_EMAIL_CONFLICT`, both with a field violation). `unitId` needs `org.units` update and a caller in no unit (403 `UNIT_NOT_ALLOWED`). Any other field is refused with 400. A stale `version` answers 409 `VERSION_CONFLICT`. Nothing is written when any part is refused.",
         operationId: 'updateMyProfile',
         responses: {
           '200': dataResponse(Result),
           '400': apiErrorResponse(400),
           '401': apiErrorResponse(401),
+          '403': apiErrorResponse(403),
           '409': apiErrorResponse(409),
           '413': apiErrorResponse(413),
           '500': apiErrorResponse(500),
@@ -193,13 +228,62 @@ export const meProfileEditRoutes: AppApiRouteContribution<Application> =
               message: 'Only PNG, JPEG and WebP pictures are accepted.',
             });
         }
-        if (body.name === undefined && body.image === undefined)
+        if (
+          body.name === undefined &&
+          body.image === undefined &&
+          body.email === undefined &&
+          body.unitId === undefined
+        )
           throw new ApiError({
             status: 'INVALID_ARGUMENT',
             reason: 'NOTHING_TO_CHANGE',
             domain: 'meProfile',
-            message: 'Send a name or an image.',
+            message: 'Send something to change.',
           });
+        const access = context.get('authz' as never) as AuthorizationContext;
+        const email = body.email?.toLowerCase();
+        if (email !== undefined) {
+          if (!(await canEditOwnEmail(app, access, me)))
+            throw new ApiError({
+              status: 'PERMISSION_DENIED',
+              reason: 'EMAIL_NOT_ALLOWED',
+              domain: 'meProfile',
+              message: 'An administrator changes this address.',
+            });
+          if (!isAddress(email))
+            refuseEmail(
+              'INVALID_ARGUMENT',
+              'USER_EMAIL_INVALID',
+              'This is not an email address.',
+            );
+          if (
+            await app.container
+              .resolve(userAdminServiceToken)
+              .holderOf('email', email, me)
+          )
+            refuseEmail(
+              'ALREADY_EXISTS',
+              'USER_EMAIL_CONFLICT',
+              'This email is already used by another account.',
+            );
+        }
+        const organization = () =>
+          app.container.resolve(organizationServiceToken);
+        if (body.unitId !== undefined) {
+          const may = await access
+            .can({
+              resource: { type: 'settings', id: ORG_SETTINGS.id },
+              action: 'update',
+            })
+            .catch(() => false);
+          if (!may || primaryUnitOf(await organization().snapshot(), me))
+            throw new ApiError({
+              status: 'PERMISSION_DENIED',
+              reason: 'UNIT_NOT_ALLOWED',
+              domain: 'meProfile',
+              message: 'An administrator sets your unit.',
+            });
+        }
         const drive = app.container.resolve(driveManagerToken);
         const base = app.publicBasePath.replace(/\/$/u, '');
         // The picture is written first, under a name made of its own hash: a save that then loses the race or fails
@@ -212,15 +296,16 @@ export const meProfileEditRoutes: AppApiRouteContribution<Application> =
           imageUrl = `${base}/api/me/avatars/${encodeURIComponent(me)}?v=${decoded.hash}.${decoded.ext}`;
         } else if (body.image === null) imageUrl = null;
         const connection = database.connection();
-        const result = await connection.transaction(async (tx) => {
+        const write = connection.transaction(async (tx) => {
           const before = await tx.query
             .selectFrom('user')
-            .select(['name', 'image', 'updatedAt'])
+            .select(['name', 'image', 'email', 'updatedAt'])
             .where('id', '=', me)
             .where('deletedAt', 'is', null)
             .executeTakeFirst<{
               name: string;
               image: string | null;
+              email: string;
               updatedAt: unknown;
             }>();
           if (!before)
@@ -243,6 +328,7 @@ export const meProfileEditRoutes: AppApiRouteContribution<Application> =
           if (version !== body.version) stale();
           const name = body.name ?? before.name;
           const image = imageUrl === undefined ? before.image : imageUrl;
+          const address = email ?? before.email;
           const fields: Record<string, { from: unknown; to: unknown }> = {};
           if (name !== before.name)
             fields.name = { from: before.name, to: name };
@@ -251,10 +337,18 @@ export const meProfileEditRoutes: AppApiRouteContribution<Application> =
               from: before.image ? 'set' : null,
               to: image ? 'set' : null,
             };
-          if (Object.keys(fields).length === 0)
+          if (address !== before.email)
+            fields.email = { from: before.email, to: address };
+          const changedOwn = Object.keys(fields).length > 0;
+          // The unit joins the same transaction, so a refused save leaves the person in no unit too. The organisation
+          // service writes its own trail row, as adding a member from Tổ chức does.
+          if (body.unitId !== undefined)
+            await organization().addMembers(body.unitId, [me], true, null, tx);
+          if (!changedOwn)
             return {
               name,
               image,
+              email: address,
               version,
               changed: false,
               previousImage: before.image,
@@ -266,9 +360,10 @@ export const meProfileEditRoutes: AppApiRouteContribution<Application> =
           // condition: its stored text and the value read back are not guaranteed to compare equal on every database.
           const guard = tx.query
             .updateTable('user')
-            .set({ name, image, updatedAt: now })
+            .set({ name, image, email: address, updatedAt: now })
             .where('id', '=', me)
-            .where('name', '=', before.name);
+            .where('name', '=', before.name)
+            .where('email', '=', before.email);
           const changed = await (
             before.image === null
               ? guard.where('image', 'is', null)
@@ -288,7 +383,10 @@ export const meProfileEditRoutes: AppApiRouteContribution<Application> =
             }
           })()?.record(tx, {
             category: 'admin',
-            action: 'user.profileUpdate',
+            // A new address reads in the trail as it does when changed under Người dùng.
+            action: fields.email
+              ? adminActionOf('user', 'PATCH', '/api/users/:userId')
+              : 'user.profileUpdate',
             actor: { type: 'user', id: me },
             objectType: 'user',
             objectId: me,
@@ -298,10 +396,28 @@ export const meProfileEditRoutes: AppApiRouteContribution<Application> =
           return {
             name,
             image,
+            email: address,
             version: now.toISOString(),
             changed: true,
             previousImage: before.image,
           };
+        });
+        const result = await write.catch((error: unknown) => {
+          // Two people asking for the same address at once: the column's constraint decides.
+          if (isUniqueConstraintViolation(error))
+            refuseEmail(
+              'ALREADY_EXISTS',
+              'USER_EMAIL_CONFLICT',
+              'This email is already used by another account.',
+            );
+          if (error instanceof OrgError)
+            throw new ApiError({
+              status: 'INVALID_ARGUMENT',
+              reason: error.reason,
+              domain: 'meProfile',
+              message: error.message,
+            });
+          throw error;
         });
         if (result.changed && result.previousImage !== result.image) {
           // The old picture is no longer referenced; a failed delete only leaves a small orphan.
@@ -317,6 +433,7 @@ export const meProfileEditRoutes: AppApiRouteContribution<Application> =
             data: {
               name: result.name,
               image: result.image,
+              email: result.email,
               version: result.version,
             },
           });
@@ -328,13 +445,14 @@ export const meProfileEditRoutes: AppApiRouteContribution<Application> =
           internalAdapter: {
             updateUser(
               id: string,
-              data: { name: string; image: string | null },
+              data: { name: string; image: string | null; email: string },
             ): Promise<unknown>;
           };
         };
         await adapter.internalAdapter.updateUser(me, {
           name: result.name,
           image: result.image,
+          email: result.email,
         });
         const fresh = await database
           .connection()
@@ -346,6 +464,7 @@ export const meProfileEditRoutes: AppApiRouteContribution<Application> =
           data: {
             name: result.name,
             image: result.image,
+            email: result.email,
             version: fresh ? isoOf(fresh.updatedAt) : result.version,
           },
         });

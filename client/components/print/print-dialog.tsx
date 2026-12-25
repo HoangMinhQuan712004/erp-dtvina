@@ -119,6 +119,9 @@ export function PrintDialog({
     { kind: target.kind, key },
     open,
     preview,
+    !preview && target.kind === 'document' && target.ids.length === 1
+      ? target.ids[0]
+      : undefined,
   );
   const [picked, setPicked] = useState<string>();
   const list = templates.data ?? [];

@@ -12,7 +12,7 @@ import type { DocumentTypeDescription } from '#components/document-list';
 import type { RecordPageContextValue } from '#components/record-page/context';
 import { ShortFacts, ShortMore } from '#components/short-form';
 import { ViewFact } from '#components/short-form/view';
-import { dayText } from '#lib/day-text';
+import { dayText, momentText } from '#lib/day-text';
 
 import { draftOf, textOf, type LineDraft } from '../../catalogs/form-model.js';
 import { ViewLines } from '../../stock/view-parts.js';
@@ -196,10 +196,7 @@ export function MovementViewLeft({
       <ViewFact label={t('stockShort.move.date')}>
         {Number.isNaN(at.getTime())
           ? ''
-          : new Intl.DateTimeFormat('en-GB', {
-              dateStyle: 'short',
-              timeStyle: 'short',
-            }).format(at)}
+          : momentText(at)}
       </ViewFact>
       <ViewFact label={t('accounting.assetMovement.fields.purpose')}>
         {t(

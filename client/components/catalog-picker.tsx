@@ -150,6 +150,19 @@ interface Found {
   readonly items?: readonly CatalogOption[];
 }
 
+/** Tax levels read 10%, 8%, 5%, 0%, then the three that are not a rate: the common ones first (#191). */
+function inUseOrder(
+  source: string,
+  items: readonly CatalogOption[],
+): readonly CatalogOption[] {
+  if (!/itemTaxTemplate$/iu.test(source)) return items;
+  const rate = (name: string): number => {
+    const found = /(\d+(?:[.,]\d+)?)\s?%/u.exec(name)?.[1];
+    return found ? Number(found.replace(',', '.')) : -1;
+  };
+  return [...items].sort((a, b) => rate(b.name) - rate(a.name));
+}
+
 /**
  * Picks one record of a catalog (docs/design/catalogs.md, "Ô chọn danh mục"): the closed field reads "code name"; the
  * list searches on the server by code or name, ignoring accents, and offers only records in use. Typing on the closed
@@ -289,7 +302,10 @@ export function CatalogPicker({
       ? (found?.items ?? keptList(api, source, extraKey))
       : undefined;
   const stale = Boolean(before?.length);
-  const items = fresh ? (found.items ?? []) : (kept ?? before ?? []);
+  const items = inUseOrder(
+    source,
+    fresh ? (found.items ?? []) : (kept ?? before ?? []),
+  );
   const loading = !fresh && !kept && !stale;
   const options = new Map(items.map((item) => [item.id, item]));
   // One number column for the whole list, so the names line up.

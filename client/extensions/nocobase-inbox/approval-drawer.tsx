@@ -32,7 +32,7 @@ import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 import { useListData } from '#hooks/use-list-data';
-import { dayText } from '#lib/day-text';
+import { dayText, momentText } from '#lib/day-text';
 import { cn } from 'cn';
 
 import { useCatalogRows } from '../../pages/stock/catalog-rows.js';
@@ -459,10 +459,7 @@ function Loaded({
                 {t('inboxPage.drawer.sentAt')}
               </dt>
               <dd>
-                {new Date(task.submittedAt).toLocaleString(language, {
-                  dateStyle: 'medium',
-                  timeStyle: 'short',
-                })}
+                {momentText(task.submittedAt)}
               </dd>
               {task.delegatedFrom ? (
                 <>

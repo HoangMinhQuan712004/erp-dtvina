@@ -76,8 +76,14 @@ function fieldsOf(event: AuditEvent): Fields {
   return isRecord(fields) ? fields : {};
 }
 
-function fieldName(labels: AuditLabels, key: string): string {
-  return labelOf(labels.known, key);
+function fieldName(
+  labels: AuditLabels,
+  event: AuditEvent,
+  key: string,
+): string {
+  const title = event.fieldTitles?.[key];
+  const plain = labelOf(labels.known, key);
+  return title ? labels.known(title, plain) : plain;
 }
 
 /** "đổi Địa chỉ của Công ty …": one field says from and to, several say which. */
@@ -93,7 +99,7 @@ function fieldsSentence(
   if (entries.length === 0) return null;
   if (entries.length === 1) {
     const [key, change] = entries[0];
-    const field = fieldName(labels, key);
+    const field = fieldName(labels, event, key);
     if (typeof change.to === 'boolean' && typeof change.from !== 'object')
       return compose(labels, change.to ? 'switchOn' : 'switchOff', {
         field,
@@ -124,10 +130,13 @@ function fieldsSentence(
     }
   }
   return compose(labels, 'fieldsMany', {
-    fields: entries.map(([key]) => fieldName(labels, key)).join(', '),
+    fields: entries.map(([key]) => fieldName(labels, event, key)).join(', '),
     what: { b: what },
   });
 }
+
+const actionWord = (labels: AuditLabels, action: string): string =>
+  labels.known(`docs.actions.${action}`, labelOf(labels.known, action));
 
 /** Actions of a role's document types, before and after: "Hoá đơn mua: thêm Xem, bỏ Sửa". */
 function roleChanges(labels: AuditLabels, event: AuditEvent): string | null {
@@ -142,12 +151,12 @@ function roleChanges(labels: AuditLabels, event: AuditEvent): string | null {
     const parts = [
       added.length
         ? labels.t('soatLam.audit.s.add', {
-            list: added.map((a) => labelOf(labels.known, a)).join(', '),
+            list: added.map((a) => actionWord(labels, a)).join(', '),
           })
         : '',
       removed.length
         ? labels.t('soatLam.audit.s.remove', {
-            list: removed.map((a) => labelOf(labels.known, a)).join(', '),
+            list: removed.map((a) => actionWord(labels, a)).join(', '),
           })
         : '',
     ].filter(Boolean);
@@ -228,7 +237,9 @@ export function describeEvent(
     case 'numbering.seriesDelete':
       return compose(labels, 'seriesDelete', { what: { b: object } });
     case 'numbering.seriesUpdate': {
-      const changed = Object.keys(fields).map((key) => fieldName(labels, key));
+      const changed = Object.keys(fields).map((key) =>
+        fieldName(labels, event, key),
+      );
       if (changed.length === 0) return null;
       return compose(labels, 'seriesUpdate', {
         what: { b: object },
@@ -315,5 +326,5 @@ export function changedFields(
     return null;
   const keys = Object.keys(fieldsOf(event));
   if (keys.length === 0 || keys.length > 4) return null;
-  return keys.map((key) => fieldName(labels, key)).join(', ');
+  return keys.map((key) => fieldName(labels, event, key)).join(', ');
 }

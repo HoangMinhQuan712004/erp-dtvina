@@ -22,7 +22,7 @@ import { Skeleton } from '#components/ui/skeleton';
 import { StatusBadge } from '#components/status-badge';
 import { useDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
-import { dayText } from '#lib/day-text';
+import { dayText, momentText } from '#lib/day-text';
 import { useFeatureOff } from '#lib/features';
 
 import { relativeTime } from '#extensions/nocobase-inbox/model';
@@ -661,7 +661,7 @@ export function SalesHome(): ReactElement {
                           </span>
                           <time
                             dateTime={at}
-                            title={new Date(at).toLocaleString(i18n.language)}
+                            title={momentText(at)}
                             className='text-xs text-muted-foreground'
                           >
                             {relativeTime(at, i18n.language)}

@@ -25,17 +25,11 @@ import type { OrgPerson } from '../../pages/settings/organization/model.js';
 import { useRecordPage } from './context.js';
 import { recordPath, type RecordTodo } from './model.js';
 import { SideSection, SideSectionAction } from './side-section.js';
+import { dayText } from '#lib/day-text';
 
 /** The people the block names before "Xem tất cả" (`assign_to.js`: `count === 3`). */
 const SHOWN = 3;
 const PRIORITIES = ['high', 'medium', 'low'] as const;
-
-/** A `yyyy-mm-dd` day as the language writes it, read as a calendar day and not as midnight in some zone. */
-function dayText(day: string, language: string): string {
-  const [year, month, date] = day.split('-').map(Number);
-  if (!year || !month || !date) return day;
-  return new Date(year, month - 1, date).toLocaleDateString(language);
-}
 
 function todayText(): string {
   const now = new Date();
@@ -61,7 +55,7 @@ function AssignmentRow({
   readonly onClose: () => void;
   readonly onCancel: () => void;
 }): ReactElement {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const late = !!todo.dueDate && todo.dueDate < todayText();
   return (
     <li
@@ -86,7 +80,7 @@ function AssignmentRow({
           {todo.dueDate ? (
             <span>
               {t('todo.block.due', {
-                date: dayText(todo.dueDate, i18n.language),
+                date: dayText(todo.dueDate),
               })}
             </span>
           ) : null}

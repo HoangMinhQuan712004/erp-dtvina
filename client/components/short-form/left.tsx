@@ -5,18 +5,13 @@ import { Children, useId, type ReactElement, type ReactNode } from 'react';
 import { cn } from 'cn';
 import { Link } from 'react-router';
 
+import { initialsOf } from '#components/person-initials';
 import { TONE_CLASSES, toneOf } from '#components/tone';
 import { Switch } from '#components/ui/switch';
 
-/** "Công ty TNHH Nhựa Đại Phát" is ĐP: the first letters of the last two words. */
+/** "Công ty TNHH Nhựa Đại Phát" is ĐP: the application's one rule for initials. */
 // eslint-disable-next-line react-refresh/only-export-components -- tested beside the card it feeds
-export const initialsOf = (name: string): string =>
-  name
-    .split(/\s+/u)
-    .filter((word) => /[\p{L}\p{N}]/u.test(word))
-    .slice(-2)
-    .map((word) => [...word][0]?.toUpperCase() ?? '')
-    .join('');
+export { initialsOf };
 
 /** Who the document is with (or what it starts from): a coloured tile, the label, the name in two lines at most, a sub-line. */
 export function ShortParty({

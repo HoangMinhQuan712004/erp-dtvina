@@ -1,4 +1,5 @@
 import type { DatabaseConnection } from '@nocobase/db';
+import type { DocumentFilterCondition } from './service.js';
 import {
   createServiceToken,
   type ServiceToken,
@@ -426,6 +427,16 @@ export interface DocumentTypeDefinition {
    * (a work order that is approved while a job card of it is being worked). A status condition of the list, and so its
    * tabs, its count and its export, means what is shown. Documents only.
    */
+  /**
+   * A state of the list that needs "or" (a quotation lost or past its last day): the condition `<name> eq <value>` reads as
+   * any one of the groups, each group all of its conditions. Works with the list, its count and its export.
+   */
+  readonly virtualFilters?: Readonly<
+    Record<
+      string,
+      (value: string) => readonly (readonly DocumentFilterCondition[])[]
+    >
+  >;
   readonly shownStatus?: {
     readonly from: DocumentStatus;
     readonly to: DocumentStatus;

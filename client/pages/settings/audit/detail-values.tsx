@@ -1,9 +1,17 @@
+import { useLinkTo } from '#components/record-page/use-link-to';
+import { RecordRefLink } from '#components/record-ref-link';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useNamespace, useTranslation } from '@nocobase/i18n/client';
 import { useCallback, type ReactElement, type ReactNode } from 'react';
 
 import { useAdminItems, useAdminLabel } from '../permissions/data.js';
-import { labelOf, prettyKey, TECHNICAL_DETAIL_KEYS } from './detail-keys.js';
+import {
+  labelOf,
+  momentWords,
+  prettyKey,
+  TECHNICAL_DETAIL_KEYS,
+} from './detail-keys.js';
+import { useAuditLabels } from './labels.js';
 import { hiddenGroup, type AuditEvent, type FieldChange } from './model.js';
 
 /**
@@ -22,10 +30,36 @@ export interface AuditRefs {
     Record<string, string | { key: string; ns?: string } | undefined>
   >;
   readonly types?: Readonly<Record<string, string>>;
+  readonly records?: Readonly<Record<string, string>>;
+}
+
+/** A box of the record's type, as `GET /api/documents/:type` describes it: what a record's change names. */
+export interface ShapeField {
+  readonly name: string;
+  readonly type: string;
+  readonly title: string;
+  readonly options?: readonly {
+    readonly value: string;
+    readonly title: string;
+  }[];
+}
+
+export interface RecordShape {
+  readonly fields: readonly ShapeField[];
+  readonly lines: readonly {
+    readonly key: string;
+    readonly title: string;
+    readonly fields: readonly ShapeField[];
+  }[];
 }
 
 /** A value in words: names for the ids and keys the row points to, Có/Không, lists joined. */
-function useWords(refs: AuditRefs, event: AuditEvent) {
+function useWords(
+  refs: AuditRefs,
+  event: AuditEvent,
+  shape?: RecordShape,
+  relation?: string,
+) {
   const { t, i18n } = useTranslation();
   // A key the app has no words for reads as its fallback, as `useAuditLabels().known` does: rows hold any code.
   const namespace = useNamespace();
@@ -36,7 +70,23 @@ function useWords(refs: AuditRefs, event: AuditEvent) {
         : fallback,
     [i18n, namespace, t],
   );
-  const label = useCallback((key: string) => labelOf(tr, key), [tr]);
+  const fieldOf = useCallback(
+    (key: string): ShapeField | undefined =>
+      (relation
+        ? shape?.lines.find((line) => line.key === relation)?.fields
+        : shape?.fields
+      )?.find((field) => field.name === key),
+    [relation, shape],
+  );
+  const label = useCallback(
+    (key: string) => {
+      const title =
+        fieldOf(key)?.title ??
+        shape?.lines.find((line) => line.key === key)?.title;
+      return title ? tr(title, labelOf(tr, key)) : labelOf(tr, key);
+    },
+    [fieldOf, shape, tr],
+  );
   const roleTitle = useCallback(
     (key: string): string | undefined => {
       if (!refs.roles || !(key in refs.roles)) return undefined;
@@ -53,22 +103,86 @@ function useWords(refs: AuditRefs, event: AuditEvent) {
   const name = useCallback(
     (value: string): string =>
       refs.people?.[value] ??
+      refs.records?.[value] ??
       (value === event.objectId && event.objectLabel
         ? event.objectLabel
         : undefined) ??
       refs.units?.[value] ??
       roleTitle(value) ??
       (refs.types?.[value] ? tr(refs.types[value], value) : undefined) ??
-      value,
+      // A unit's queue ("@<unit id>") reads as the unit.
+      (value.startsWith('@')
+        ? (refs.units?.[value.slice(1)] ?? roleTitle(value.slice(1)))
+        : undefined) ??
+      // A writer that kept a translation key (a task's title) reads as its words.
+      (/^[a-z][A-Za-z]*(\.[A-Za-z0-9]+)+$/u.test(value)
+        ? tr(value, value)
+        : value),
     [event.objectId, event.objectLabel, refs, roleTitle, tr],
   );
-  return { t, tr, label, name, roleTitle, locale: i18n.language };
+  const linkTo = useLinkTo();
+  const isDocument = useCallback(
+    (type: string): boolean => Boolean(refs.types?.[type]),
+    [refs.types],
+  );
+  return {
+    t,
+    tr,
+    label,
+    fieldOf,
+    name,
+    roleTitle,
+    isDocument,
+    linkTo,
+    objectType: event.objectType,
+    refs,
+    locale: i18n.language,
+  };
 }
 
 type Words = ReturnType<typeof useWords>;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
+/** A document the row points to: its number (never its id), leading to it when the viewer may open its page. */
+function DocumentRef({
+  type,
+  id,
+  words,
+}: {
+  readonly type: string;
+  readonly id: string;
+  readonly words: Words;
+}): ReactElement {
+  const number = words.refs.records?.[id] ?? '';
+  const title = words.refs.types?.[type];
+  const text = number || (title ? words.tr(title, type) : type);
+  const to = number ? words.linkTo(type, id, number) : undefined;
+  return to ? (
+    <RecordRefLink to={to} number={text} fallback={text} />
+  ) : (
+    <span>{text}</span>
+  );
+}
+
+/** Codes a detail holds, by the key they sit under. */
+const CODE_WORDS: Readonly<Record<string, string>> = {
+  transition: 'docs.actions',
+  action: 'docs.actions',
+  sourceStatus: 'docs.status',
+  because: 'audit.detail.because',
+  rule: 'audit.detail.rule',
+  language: 'audit.detail.language',
+};
+
+/** A value that is still a code after its names were looked up (`roundRobin`, `manufacturing`) reads in words. */
+function codeWords(words: Words, value: string): string {
+  const named = words.name(value);
+  return named === value && /^[a-z][A-Za-z0-9]*$/u.test(value)
+    ? words.tr(`audit.codes.${value}`, value)
+    : named;
+}
 
 /** Who a role was given to: a person by name, a unit's members, every head or deputy. */
 function subjectText(
@@ -127,19 +241,43 @@ function ValueWords({
     return <span>{t(value ? 'audit.detail.yes' : 'audit.detail.no')}</span>;
   if (typeof value === 'number')
     return <span>{value.toLocaleString(words.locale)}</span>;
-  if (typeof value === 'string')
+  if (typeof value === 'string') {
+    if (field === 'duplicateOf' && words.objectType)
+      return <DocumentRef type={words.objectType} id={value} words={words} />;
+    const coded = field ? CODE_WORDS[field] : undefined;
+    if (coded) return <span>{words.tr(`${coded}.${value}`, name(value))}</span>;
+    const described = field ? words.fieldOf(field) : undefined;
+    const option = described?.options?.find((item) => item.value === value);
+    // A figure the record keeps as text reads as the others do.
+    const figure =
+      (described?.type === 'decimal' || described?.type === 'integer') &&
+      Number.isFinite(Number(value));
     return (
       <span className='break-words'>
-        {field === 'mode'
-          ? words.tr(`orgChart.intake.short.${value}`, name(value))
-          : name(value)}
+        {option
+          ? words.tr(option.title, value)
+          : figure
+            ? Number(value).toLocaleString(words.locale)
+            : field === 'mode'
+              ? words.tr(`orgChart.intake.short.${value}`, name(value))
+              : field === 'how'
+                ? words.tr(`audit.detail.how.${value}`, value)
+                : momentWords(codeWords(words, value))}
       </span>
     );
+  }
   if (Array.isArray(value)) {
     const list: readonly unknown[] = value;
     if (!list.length)
       return (
         <span className='text-muted-foreground'>{t('audit.detail.none')}</span>
+      );
+    // Which settings were filled, by the names of their boxes.
+    if (field === 'accounts' || field === 'defaultsSet')
+      return (
+        <span className='break-words'>
+          {list.map((item) => words.label(String(item))).join(', ')}
+        </span>
       );
     if (list.every((item) => !isRecord(item) && !Array.isArray(item)))
       return (
@@ -162,6 +300,11 @@ function ValueWords({
     );
   }
   if (isRecord(value)) {
+    // A document: the number it goes by, a link when the viewer may open it.
+    if (typeof value.type === 'string' && typeof value.id === 'string') {
+      if (words.isDocument(value.type))
+        return <DocumentRef type={value.type} id={value.id} words={words} />;
+    }
     // A reference: its name or title says it.
     if (typeof value.title === 'string') return <span>{value.title}</span>;
     if (typeof value.name === 'string') return <span>{value.name}</span>;
@@ -228,12 +371,14 @@ export function ChangeLines({
   fields,
   event,
   refs,
+  shape,
 }: {
   readonly fields: Readonly<Record<string, FieldChange>>;
   readonly event: AuditEvent;
   readonly refs: AuditRefs;
+  readonly shape?: RecordShape;
 }): ReactElement {
-  const words = useWords(refs, event);
+  const words = useWords(refs, event, shape);
   return (
     <dl className='divide-y divide-border'>
       {Object.entries(fields).map(([key, change]) => (
@@ -251,6 +396,7 @@ export function RowLines({
   change,
   event,
   refs,
+  shape,
 }: {
   readonly relation: string;
   readonly change: {
@@ -258,13 +404,15 @@ export function RowLines({
     readonly removed: readonly unknown[];
     readonly changed: readonly {
       readonly id: string;
+      readonly label?: string;
       readonly fields?: Readonly<Record<string, FieldChange>>;
     }[];
   };
   readonly event: AuditEvent;
   readonly refs: AuditRefs;
+  readonly shape?: RecordShape;
 }): ReactElement {
-  const words = useWords(refs, event);
+  const words = useWords(refs, event, shape, relation);
   const { t } = words;
   return (
     <dl className='divide-y divide-border'>
@@ -279,7 +427,7 @@ export function RowLines({
         </DetailLine>
       ) : null}
       {change.changed.map((item) => (
-        <DetailLine key={item.id} label={words.name(item.id)}>
+        <DetailLine key={item.id} label={item.label ?? words.name(item.id)}>
           {item.fields ? (
             <span className='flex flex-col gap-1'>
               {Object.entries(item.fields).map(([key, field]) => (
@@ -310,12 +458,14 @@ export function SnapshotLines({
   snapshot,
   event,
   refs,
+  shape,
 }: {
   readonly snapshot: Readonly<Record<string, unknown>>;
   readonly event: AuditEvent;
   readonly refs: AuditRefs;
+  readonly shape?: RecordShape;
 }): ReactElement {
-  const words = useWords(refs, event);
+  const words = useWords(refs, event, shape);
   return (
     <dl className='divide-y divide-border'>
       {Object.entries(snapshot).map(([key, value]) => (
@@ -458,6 +608,7 @@ export function DetailsLines({
 }): ReactElement | null {
   const words = useWords(refs, event);
   const { t, name, roleTitle } = words;
+  const { subsystem: subsystemName } = useAuditLabels();
   const canReadRoles = useCan({
     resource: { type: 'settings', id: 'authorization.permission-sets' },
     action: 'read',
@@ -465,7 +616,11 @@ export function DetailsLines({
   const lines: ReactNode[] = [];
   for (const [key, value] of Object.entries(details)) {
     if (TECHNICAL_DETAIL_KEYS.has(key)) continue;
-    if (key === 'unitId' && 'unitTitle' in details) continue;
+    // An export's `mode` is which rows it took; the words of that key are a unit's way of receiving work.
+    if (key === 'mode' && event.action.startsWith('excel.')) continue;
+    // The unit's title, or the name of who was given the work, already says it.
+    if (key === 'unitId' && ('unitTitle' in details || 'receiver' in details))
+      continue;
     if (key === 'roleTitle' && 'role' in details) continue;
     if (key === 'toTitle' && 'fromTitle' in details) continue;
     // A move the field changes already show ("Đơn vị: Tổ bán lẻ → Tổ dự án") is not said twice.
@@ -480,7 +635,43 @@ export function DetailsLines({
           {content}
         </DetailLine>,
       );
-    if (key === 'role' && typeof value === 'string') {
+    if (key === 'levels' && isRecord(value)) {
+      // A role's level per subsystem, before and after, by the names the role's own page uses.
+      const level = (side: unknown) =>
+        isRecord(side) && typeof side.level === 'string'
+          ? words.tr(`permissionMatrix.levels.${side.level}`, side.level)
+          : null;
+      for (const [subsystem, change] of Object.entries(value)) {
+        if (!isRecord(change)) continue;
+        lines.push(
+          <DetailLine
+            key={`${key}.${subsystem}`}
+            label={`${words.label(key)}: ${subsystemName(subsystem)}`}
+          >
+            <FromTo
+              from={level(change.from)}
+              to={level(change.to)}
+              words={words}
+            />
+          </DetailLine>,
+        );
+      }
+    } else if (key === 'afterApproval' && Array.isArray(value)) {
+      // The boxes an approved record was edited in, by the names on its page.
+      line(
+        value
+          .map(String)
+          .map((field) => {
+            const title = event.fieldTitles?.[field];
+            return title
+              ? words.tr(title, words.label(field))
+              : words.label(field);
+          })
+          .join(', '),
+      );
+    } else if (key === 'types' && value === null) {
+      line(t('approval.delegation.allTypes'));
+    } else if (key === 'role' && typeof value === 'string') {
       line(
         typeof details.roleTitle === 'string'
           ? details.roleTitle

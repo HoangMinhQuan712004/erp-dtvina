@@ -430,6 +430,13 @@ export async function expireQuotations(
       .execute();
     marked += 1;
   }
+  // And the other way: a day moved on by an earlier release left the mark behind (a day from today on is not expired).
+  await connection.query
+    .updateTable('quotations')
+    .set({ isExpired: false })
+    .where('isExpired', '=', true)
+    .where('validTill', '>=', day)
+    .execute();
   return marked;
 }
 

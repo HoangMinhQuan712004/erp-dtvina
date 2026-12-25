@@ -13,6 +13,10 @@ import { TabBody } from '#components/list-detail';
 import { Button } from '#components/ui/button';
 
 import { useSettingsData } from '../hooks.js';
+import {
+  personLevels,
+  type PersonLevel,
+} from '../../../../server/permissions/person-levels.js';
 import { rolePath, useCatalog, useTitle } from '../permissions/data.js';
 import { COLUMN_LOOK } from '../permissions/role-page/look.js';
 import {
@@ -22,17 +26,7 @@ import {
 import type { Effective } from './effective-access.js';
 import type { ErpUser } from './model.js';
 
-const SUBSYSTEMS = [
-  'sales',
-  'purchasing',
-  'stock',
-  'manufacturing',
-  'assets',
-  'collect',
-  'pay',
-] as const;
-const LEVELS = ['none', 'view', 'work', 'manage'] as const;
-type Level = (typeof LEVELS)[number];
+type Level = PersonLevel;
 
 /** Which subsystem the record that makes a task belongs to. */
 const SOURCE_SUBSYSTEM: Readonly<Record<string, string>> = {
@@ -142,35 +136,18 @@ export function ModuleAccess({
     const role = person?.roles.find((item) => item.key === key);
     return role ? title(role.title, role.key) : key;
   };
-  const rows = SUBSYSTEMS.map((subsystem) => {
-    let level: Level = person?.unrestricted ? 'manage' : 'none';
-    let own = false;
-    let from: string[] = [];
-    for (const [key, detail] of details ?? []) {
-      // Collecting and paying are two sides of one entry, the money.
-      const side = subsystem === 'collect' || subsystem === 'pay';
-      const held = detail.levels?.subsystems[side ? 'money' : subsystem];
-      if (!held) continue;
-      const at = side
-        ? held.sides?.includes(subsystem)
-          ? (held.sideLevels?.[subsystem] ?? held.base)
-          : 'none'
-        : held.level === 'custom'
-          ? held.base
-          : held.level;
-      const rank = LEVELS.indexOf(at);
-      if (rank < 1 || rank < LEVELS.indexOf(level)) continue;
-      if (at !== level) from = [];
-      level = at;
-      own = own || held.level === 'custom';
-      from.push(roleTitle(key));
-    }
+  const rows = personLevels(
+    [...(details ?? [])].map(
+      ([key, detail]) => [key, detail.levels?.subsystems ?? {}] as const,
+    ),
+    Boolean(person?.unrestricted),
+  ).map((row) => {
     const work = (receivers.data?.data.modules ?? []).filter(
       (module) =>
-        SOURCE_SUBSYSTEM[module.source] === subsystem &&
+        SOURCE_SUBSYSTEM[module.source] === row.subsystem &&
         person?.roles.some((role) => role.key === module.receiver?.roleKey),
     );
-    return { subsystem, level, own, from, work };
+    return { ...row, from: row.from.map(roleTitle), work };
   });
   const text = (key: string) => String(t(key, { defaultValue: key }));
   const need = (module: Modules['modules'][number]): string => {

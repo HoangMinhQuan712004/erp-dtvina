@@ -41,7 +41,7 @@ import {
   partyLine,
   usePartyRecord,
 } from '#components/short-form';
-import { shortTaxName } from '#components/short-form/tax-names';
+import { shortTaxName, lineRateText } from '#components/short-form/tax-names';
 import { useTrailingBlank } from '#components/short-form/use-trailing-blank';
 import { Checkbox } from '#components/ui/checkbox';
 import { Input } from '#components/ui/input';
@@ -582,7 +582,14 @@ export function InvoiceShort(props: InvoiceShortProps): ReactElement {
           row,
           index,
           row.values.itemTaxTemplate ?? '',
-          t('invoiceShort.followInvoice'),
+          lineRateText(
+            items,
+            (draft.lines.itemWiseTaxDetails ?? []).map((detail) => ({
+              itemRow: detail.values.itemRow,
+              rate: detail.values.rate,
+            })),
+            row.key,
+          ) || t('shortForms.frame.taxPick'),
         );
       case 'amount':
         if (!row.values.itemCode) return null;

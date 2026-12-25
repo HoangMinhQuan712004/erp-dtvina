@@ -22,6 +22,7 @@ import { relativeTime } from '#extensions/nocobase-inbox/model';
 import { textOf } from '../catalogs/form-model.js';
 import { useCatalogLinks } from '../catalogs/links.js';
 import { CARD } from '../catalogs/module-home.js';
+import { momentText } from '#lib/day-text';
 
 const RECENT = 6;
 const ROW =
@@ -170,7 +171,7 @@ export function RecentDocuments({
                   </span>
                   <time
                     dateTime={at}
-                    title={new Date(at).toLocaleString(i18n.language)}
+                    title={momentText(at)}
                     className='text-xs text-muted-foreground'
                   >
                     {relativeTime(at, i18n.language)}

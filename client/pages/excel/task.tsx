@@ -19,6 +19,7 @@ import {
   type TaskProgressStatus,
 } from '#components/task-progress';
 import { Button } from '#components/ui/button';
+import { announceDataChange } from '#hooks/use-data-changes';
 import { buildListPath, useListData } from '#hooks/use-list-data';
 import {
   isPendingSubmission,
@@ -102,6 +103,8 @@ function TaskBody({
       );
       if (!sent) return;
       setConfirming(false);
+      // The history behind the drawer reads again, sees the undo queued and follows it to "Đã hoàn tác".
+      announceDataChange({ scopes: ['excel/tasks'] });
       onChanged();
       void queries.invalidateQueries({ queryKey: ['excel-task', task.id] });
     } catch (error) {

@@ -15,3 +15,19 @@ export function dayTimeText(value: string): string {
     ? `${match[3]}/${match[2]}/${match[1]} ${match[4]}:${match[5]}`
     : dayText(value);
 }
+
+/** The day of a moment on the reader's clock, `dd/mm/yyyy`. */
+export function momentDay(value: string | Date): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  const two = (part: number) => String(part).padStart(2, '0');
+  return `${two(date.getDate())}/${two(date.getMonth() + 1)}/${date.getFullYear()}`;
+}
+
+/** A moment (a timestamp) on the reader's clock, `dd/mm/yyyy hh:mm`: the same one way every day is written. */
+export function momentText(value: string | Date, seconds = false): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  const two = (part: number) => String(part).padStart(2, '0');
+  return `${momentDay(date)} ${two(date.getHours())}:${two(date.getMinutes())}${seconds ? `:${two(date.getSeconds())}` : ''}`;
+}

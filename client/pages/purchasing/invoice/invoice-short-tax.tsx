@@ -9,6 +9,7 @@ import {
   appliedTaxName,
   shortTaxName,
 } from '#components/short-form/tax-names';
+import { QuickTax } from '#components/short-form/quick-tax';
 import { amountOf, plain } from '../../accounting/invoices/calc.js';
 import type { FieldKit } from '../../accounting/invoices/doc-fields.js';
 import { NumberCell } from '../../accounting/invoices/number-cell.js';
@@ -168,10 +169,52 @@ export function ShortTax({
       </Button>
     </span>
   ) : null;
+  const lineTax = kit.lineField('items', 'itemTaxTemplate');
+  // The totals' box of a short form sets every line's "Thuế" at once; it is not a second tax (#191). An amount typed
+  // over the old rate goes with it.
+  const retax = (next: LineDraft[], cleared: boolean): void => {
+    const held = draft();
+    onChange({
+      ...held,
+      values: cleared ? { ...held.values, taxesAndCharges: '' } : held.values,
+      lines: {
+        ...held.lines,
+        items: next,
+        taxes: cleared
+          ? []
+          : (held.lines.taxes ?? []).map((row) =>
+              one && typed && row.key === one.key
+                ? typedTax(one, '', machine)
+                : row,
+            ),
+      },
+    });
+  };
+  const quick = lineTax ? (
+    <QuickTax
+      docType={docType}
+      field={lineTax}
+      id={id}
+      head={now.values}
+      refs={refs}
+      invalid={invalid}
+      items={items}
+      details={(now.lines.itemWiseTaxDetails ?? []).map((detail) => ({
+        itemRow: detail.values.itemRow,
+        rate: detail.values.rate,
+      }))}
+      onItems={(next) => retax(next, false)}
+      onClear={(next) => retax(next, true)}
+    />
+  ) : null;
   if (compact)
     return (
       <div data-slot='short-tax' className='flex min-w-0 items-center gap-3'>
-        {field ? (
+        {quick ? (
+          <div data-doc-field='taxesAndCharges' className='w-44 min-w-0'>
+            {quick}
+          </div>
+        ) : field ? (
           <div
             data-doc-field='taxesAndCharges'
             className='w-44 min-w-0'
@@ -218,9 +261,9 @@ export function ShortTax({
           <div
             data-doc-field='taxesAndCharges'
             className='min-w-0 max-w-52 flex-1 basis-32'
-            title={chosen || undefined}
+            title={quick ? undefined : chosen || undefined}
           >
-            {picker}
+            {quick ?? picker}
           </div>
         ) : null}
         {one ? <div className='ml-auto w-36'>{amountBox}</div> : null}

@@ -355,6 +355,16 @@ export const selling = {
       dateOn: '报价日期',
       validTill: '有效期至',
       makeOrder: '创建销售订单',
+      expiredOrder: {
+        title: '{{number}} 已过期',
+        text: '已于 {{date}} 过期。修改有效期后可创建订单。',
+        ask: '已于 {{date}} 过期。请让有权修改此报价单的人修改有效期，然后创建订单。',
+        newDate: '新有效期',
+        early: '新有效期不能早于今天。',
+        confirm: '修改并创建订单',
+        close: '关闭',
+        failed: '未能修改日期',
+      },
       ordered: '已下单',
       orderedColumn: '已下单',
       status: {

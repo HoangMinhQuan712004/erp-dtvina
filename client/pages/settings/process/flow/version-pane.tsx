@@ -23,6 +23,7 @@ import { stepNumbers } from './model.js';
 import { PhoneList } from './phone.js';
 import { useDescribe } from './use-describe.js';
 import { fieldLabel } from '#components/approval/field-label';
+import { momentText } from '#lib/day-text';
 
 const EMPTY: FlowGraph = { schema: 2, nodes: [] } as unknown as FlowGraph;
 const NONE = new Set<string>();
@@ -159,10 +160,7 @@ export function VersionPane({
   const choices = others.filter((item) => item !== version);
   const stamp = (value: string | null): string =>
     value
-      ? new Date(value).toLocaleString(i18n.language, {
-          dateStyle: 'short',
-          timeStyle: 'short',
-        })
+      ? momentText(value)
       : '';
   const who = shown
     ? shown.savedById?.startsWith('migration:') || !shown.savedByName

@@ -11,6 +11,7 @@ import { Banknote, X } from 'lucide-react';
 import { useMemo, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
+import { lineRateText } from '#components/short-form/tax-names';
 import { BarcodeTag } from '#components/barcode-tag';
 import { DatePicker } from '#components/date-picker';
 import {
@@ -565,7 +566,14 @@ export function InvoiceShortSale(props: InvoiceShortSaleProps): ReactElement {
           row,
           index,
           row.values.itemTaxTemplate ?? '',
-          t('invoiceShort.followInvoice'),
+          lineRateText(
+            items,
+            (draft.lines.itemWiseTaxDetails ?? []).map((detail) => ({
+              itemRow: detail.values.itemRow,
+              rate: detail.values.rate,
+            })),
+            row.key,
+          ) || t('shortForms.frame.taxPick'),
         );
       case 'amount':
         return (

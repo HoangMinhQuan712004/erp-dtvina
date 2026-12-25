@@ -46,7 +46,8 @@ import {
 } from '#components/short-form';
 import { useTrailingBlank } from '#components/short-form/use-trailing-blank';
 import type { CardSub } from '#components/short-form/card-line';
-import { appliedTaxName, shortTaxName } from '#components/short-form/tax-names';
+import { lineRateText } from '#components/short-form/tax-names';
+import { QuickTax } from '#components/short-form/quick-tax';
 import { Input } from '#components/ui/input';
 import {
   FigureRow,
@@ -810,6 +811,15 @@ export function OrderFields({
           headDay={values.scheduleDate ? dayText(values.scheduleDate) : ''}
           refs={refs}
           invalid={Boolean(errorOf(index, column.key))}
+          {...(column.key === 'itemTaxTemplate'
+            ? {
+                rateText: lineRateText(
+                  items,
+                  figures?.itemWiseTaxDetails ?? [],
+                  row.key,
+                ),
+              }
+            : {})}
           onChange={(next) =>
             patchRow(row.key, (held) =>
               column.key === 'discountPercentage'
@@ -1925,37 +1935,32 @@ export function OrderFields({
                     data-doc-field='taxesAndCharges'
                     className='w-auto min-w-32 max-w-48'
                   >
-                    <DocControl
-                      // A template named by its rate alone reads "10% cả đơn" beside the lines' own rates (mock don-mua).
-                      nameAs={(name) => {
-                        const rate = shortTaxName(name);
-                        return (
-                          appliedTaxName(
-                            name,
-                            figures?.itemWiseTaxDetails ?? [],
-                            {
-                              rate: (value) =>
-                                t('shortForms.frame.taxWhole', { rate: value }),
-                              byLine: t('shortForms.frame.taxByLine'),
-                            },
-                          ) ?? rate
-                        );
-                      }}
-                      docType={ORDER_KEY}
-                      field={taxSelect}
-                      id={fieldId(idPrefix, 'taxesAndCharges')}
-                      label={label('taxesAndCharges')}
-                      value={values.taxesAndCharges ?? ''}
-                      onChange={pickTemplate}
-                      head={values}
-                      refs={refs}
-                      invalid={Boolean(problems.taxesAndCharges)}
-                      placeholder={t('muaForm.noTax')}
-                      className={cn(
-                        'w-full min-w-0',
-                        values.taxesAndCharges && '[&_*]:font-semibold',
-                      )}
-                    />
+                    {lineField('itemTaxTemplate') ? (
+                      // Sets every line's "Thuế" at once; it is not a second tax (#191).
+                      <QuickTax
+                        docType={ORDER_KEY}
+                        field={lineField('itemTaxTemplate')!}
+                        id={fieldId(idPrefix, 'taxesAndCharges')}
+                        head={values}
+                        refs={refs}
+                        invalid={Boolean(problems.taxesAndCharges)}
+                        items={items}
+                        details={figures?.itemWiseTaxDetails ?? []}
+                        onItems={(next) =>
+                          onChange?.({
+                            ...draft,
+                            lines: { ...draft.lines, items: next },
+                          })
+                        }
+                        onClear={(next) =>
+                          onChange?.({
+                            ...draft,
+                            values: { ...draft.values, taxesAndCharges: '' },
+                            lines: { ...draft.lines, items: next, taxes: [] },
+                          })
+                        }
+                      />
+                    ) : null}
                   </span>
                 ) : undefined,
               },

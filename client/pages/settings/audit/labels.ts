@@ -13,6 +13,8 @@ import {
   type AuditModule,
   type AuditResult,
 } from './model.js';
+import { useFeatureOff } from '#lib/features';
+import { PLACE_WITHOUT_BOOKS, TYPE_TITLE_KEYS } from './detail-keys.js';
 
 export const RESULT_TONE: Record<
   AuditResult,
@@ -78,6 +80,7 @@ export function useAuditLabels() {
   // `exists` looks in the namespace the page is rendered in, the one `t` resolves against.
   const namespace = useNamespace();
   const language = i18n.language;
+  const booksOff = useFeatureOff('accounting');
   // Date before time in every language (vi-VN would otherwise put the time first), the full year, seconds kept.
   const format = useMemo(() => {
     const date = new Intl.DateTimeFormat(language, {
@@ -128,7 +131,10 @@ export function useAuditLabels() {
         `audit.objectTypes.${code}`,
         known(
           `catalogs.types.${code}`,
-          known(`accounting.${code}.title`, code),
+          known(
+            `accounting.${code}.title`,
+            known(TYPE_TITLE_KEYS[code] ?? '', code),
+          ),
         ),
       ),
     [known],
@@ -140,9 +146,15 @@ export function useAuditLabels() {
    * where every row's label is built, so no module has to remember to do it (docs/design/soat-phien-truoc-lam.md).
    */
   const objectLabel = useCallback(
-    (event: AuditEvent): string | null =>
-      event.objectLabel
-        ? readableObjectLabel(event.objectLabel, (code) => {
+    (event: AuditEvent): string | null => {
+      // A deleted record without a number (a catalog's) keeps its name in what was deleted.
+      const gone = event.changes?.snapshot as
+        { readonly name?: unknown; readonly code?: unknown } | undefined;
+      const named = gone?.name || gone?.code;
+      const raw =
+        event.objectLabel || (typeof named === 'string' ? named : null);
+      return raw
+        ? readableObjectLabel(raw, (code) => {
             if (code.startsWith('channel:'))
               return (
                 known(`notificationSettings.channel.${code.slice(8)}`, '') ||
@@ -151,8 +163,9 @@ export function useAuditLabels() {
             const name = objectType(code);
             return name === code ? null : name;
           })
-        : null,
-    [objectType],
+        : null;
+    },
+    [known, objectType],
   );
   // An API key call reads as the key, with its owner under it (audit.md, "Ai làm, thuộc đơn vị nào").
   const actor = useCallback(
@@ -191,18 +204,25 @@ export function useAuditLabels() {
       modules: readonly AuditModule[],
     ): { subsystem?: string; module?: string } => {
       const found = modules.find((entry) => entry.module === event.module);
-      const subsystemKey = event.subsystem ?? found?.subsystem;
+      const subsystemKey =
+        (booksOff ? PLACE_WITHOUT_BOOKS[event.module ?? ''] : undefined) ??
+        event.subsystem ??
+        found?.subsystem;
+      // A module nothing lists is a document type's own (`doc.jobCard`): named as the type is.
+      const typed = event.module?.startsWith('doc.')
+        ? objectType(event.module.slice(4))
+        : undefined;
       const moduleTitle = found
         ? known(found.title, event.module ?? '')
         : event.module
-          ? known(`audit.modules.${event.module}`, event.module)
+          ? known(`audit.modules.${event.module}`, typed ?? event.module)
           : undefined;
       return {
         subsystem: subsystemKey ? subsystem(subsystemKey) : undefined,
         module: moduleTitle,
       };
     },
-    [known, subsystem],
+    [booksOff, known, objectType, subsystem],
   );
   const device = useCallback(
     (event: AuditEvent) =>

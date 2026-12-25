@@ -81,6 +81,7 @@ import {
 } from './model.js';
 import { WorkersSection } from './processes.js';
 import { useQueueTitle } from './queue-title.js';
+import { momentText } from '#lib/day-text';
 
 /** Failed jobs read for each queue on the page; the rest are in the queue's own failed-jobs drawer. */
 const FAILED_SHOWN = 20;
@@ -579,7 +580,7 @@ function FailedTable({
         return (
           <time
             dateTime={at}
-            title={new Date(at).toLocaleString(i18n.language)}
+            title={momentText(at)}
             className='whitespace-nowrap'
           >
             {t('technical.jobs.v3.failed.attempts', {

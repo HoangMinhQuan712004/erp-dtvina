@@ -2093,8 +2093,13 @@ export class DocumentService {
     const wantsMine = (query.filter ?? []).some(
       (item) => item.field === MINE_FILTER && item.op === 'eq',
     );
+    const virtual = (query.filter ?? []).flatMap((item) => {
+      const groups = type.virtualFilters?.[item.field];
+      return groups && item.op === 'eq' ? [groups(String(item.value))] : [];
+    });
     const conditions = (query.filter ?? []).filter(
-      (item) => item.field !== MINE_FILTER,
+      (item) =>
+        item.field !== MINE_FILTER && !type.virtualFilters?.[item.field],
     );
     const mineColumns =
       wantsMine && type.kind === 'document'
@@ -2187,6 +2192,22 @@ export class DocumentService {
         ...conditions.map((item, index) =>
           this.condition(f, targets[index], item, context),
         ),
+        ...virtual.map((groups) =>
+          f.or(
+            groups.map((group) =>
+              f.and(
+                group.map((item) =>
+                  this.condition(
+                    f,
+                    this.filterTarget(type, item.field, visibleSet, hidden),
+                    item,
+                    context,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
         ...words.map((word) => {
           const text = f.string('searchText').includes(word);
           const hits = named.get(word);
@@ -2224,6 +2245,7 @@ export class DocumentService {
       };
     const filtered =
       conditions.length > 0 ||
+      virtual.length > 0 ||
       words.length > 0 ||
       hidesCancelled ||
       query.ids !== undefined;
@@ -2238,6 +2260,9 @@ export class DocumentService {
       ...[...named.values()].flat().map(([field]) => field),
       ...(mineColumns.length ? [...mineColumns, 'viewerUsers'] : []),
       ...(hidesCancelled ? ['status'] : []),
+      ...virtual.flatMap((groups) =>
+        groups.flatMap((group) => group.map((item) => item.field)),
+      ),
     ];
     const repository = connection
       .repository(type.collection)

@@ -25,6 +25,7 @@ import { RunAskAi } from './run-ask-ai.js';
 import { RunDiagram } from './run-diagram.js';
 import { spanWords, stuckReason, type RunDetailView } from './runs-model.js';
 import { useNow } from './use-now.js';
+import { momentText } from '#lib/day-text';
 
 interface ProcessView {
   readonly status: string;
@@ -132,10 +133,7 @@ export default function ProcessRunDrawer(): ReactElement {
       return t('luotChay.detail.ended', {
         status: t(runStatusKey(run.status)),
         when: run.endedAt
-          ? new Date(run.endedAt).toLocaleString(i18n.language, {
-              dateStyle: 'short',
-              timeStyle: 'short',
-            })
+          ? momentText(run.endedAt)
           : '',
       });
     const parts = run.active.map((step) => {
@@ -214,10 +212,7 @@ export default function ProcessRunDrawer(): ReactElement {
               ...(amount ? [{ label: amount.label, value: amount.value }] : []),
               {
                 label: t('luotChay.detail.sent'),
-                value: new Date(run.submittedAt).toLocaleString(i18n.language, {
-                  dateStyle: 'short',
-                  timeStyle: 'short',
-                }),
+                value: momentText(run.submittedAt),
               },
             ]}
           />
@@ -368,7 +363,7 @@ export default function ProcessRunDrawer(): ReactElement {
                         <span className='text-muted-foreground'>
                           {process.data?.data.actors?.[entry.actorId] ??
                             entry.actorId}
-                          , {new Date(entry.at).toLocaleString(i18n.language)}
+                          , {momentText(entry.at)}
                         </span>
                       </li>
                     ))

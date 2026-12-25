@@ -901,6 +901,26 @@ export class PermissionAdminService {
     return set;
   }
 
+  /** The subsystem levels and settings rows of these roles, without the counts and trail `getRole` reads besides. */
+  async levelsOfRoles(
+    keys: readonly string[],
+    closed: ReadonlySet<string> = new Set(),
+    closedPermissions: ReadonlySet<string> = new Set(),
+  ): Promise<ReadonlyMap<string, RoleDetail['levels']>> {
+    const found = new Map<string, RoleDetail['levels']>();
+    for (const key of keys) {
+      const set = await this.setOf(key);
+      found.set(
+        key,
+        this.levelsOf(set.grants, {
+          types: closed,
+          permissions: closedPermissions,
+        }),
+      );
+    }
+    return found;
+  }
+
   async getRole(
     key: string,
     /** Types of switched-off parts: no level reads them. */

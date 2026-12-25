@@ -17,6 +17,7 @@ import {
   type NumberingTypeSummary,
   type NumberingReset,
 } from './model.js';
+import { dayText } from '#lib/day-text';
 
 /** The module's identity tone (docs/design/visual-language.md), for its tiles and empty states. */
 export const NUMBERING_TONE: Tone = 'orange';
@@ -178,10 +179,7 @@ export function usePeriodLabel(): (
       if (reset === 'year') return t('numbering.admin.period.year', { year });
       if (reset === 'month' || !day)
         return t('numbering.admin.period.month', { year, month });
-      const date = new Intl.DateTimeFormat(i18n.language, {
-        dateStyle: 'short',
-        timeZone: 'UTC',
-      }).format(new Date(`${periodKey}T12:00:00Z`));
+      const date = dayText(periodKey);
       return t('numbering.admin.period.day', { date });
     },
     [t, i18n.language],

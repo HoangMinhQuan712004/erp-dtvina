@@ -33,6 +33,7 @@ import {
   type ProgressRound,
   type ProgressTask,
 } from './model.js';
+import { momentText } from '#lib/day-text';
 
 /**
  * "Tiến trình duyệt" (approval.md, "Giao diện: chi tiết"): every level of a round from top to bottom, each a card with
@@ -444,7 +445,7 @@ function TaskRow({ task }: { readonly task: ProgressTask }): ReactElement {
       <div className='grid gap-1 ps-8 text-xs text-muted-foreground'>
         <time
           dateTime={when}
-          title={new Date(when).toLocaleString(i18n.language)}
+          title={momentText(when)}
         >
           {relativeTime(when, i18n.language)}
         </time>

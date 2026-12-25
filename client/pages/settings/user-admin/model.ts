@@ -1,6 +1,7 @@
 import { ApiClientError } from '@nocobase/app-client';
 import type { ManagedUser } from '@nocobase/app-plugin-users/client/user-client';
 import { justNow } from '#extensions/nocobase-inbox/model';
+import { momentDay, momentText } from '#lib/day-text';
 
 /**
  * The Users administration model (redo of 2026-11-21, storage/ui-workflow/redo-users-permissions/design.md): the shapes
@@ -266,16 +267,13 @@ export function relativeTime(
 
 export function formatDate(
   iso: string | null | undefined,
-  language: string,
+  _language: string,
   withTime = false,
 ): string {
   if (!iso) return '';
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
-  return new Intl.DateTimeFormat(language, {
-    dateStyle: withTime ? 'medium' : 'short',
-    ...(withTime ? { timeStyle: 'short' } : {}),
-  }).format(date);
+  return withTime ? momentText(date) : momentDay(date);
 }
 
 /** "Chrome on Windows" from a user agent string, or null when it says nothing recognisable. */

@@ -32,6 +32,7 @@ import {
   type ProcessTypeDetail,
 } from '../data.js';
 import { draftOf, problemOf, type Draft } from '../parameters-model.js';
+import { momentText } from '#lib/day-text';
 
 type Description = ProcessTypeDetail['diagram']['description'];
 type StateInfo = Description['stateInfo'][number];
@@ -303,10 +304,7 @@ function Loaded({
   };
 
   const stamp = detail.parameterVersion
-    ? new Date(detail.parameterVersion.savedAt).toLocaleString(i18n.language, {
-        dateStyle: 'short',
-        timeStyle: 'short',
-      })
+    ? momentText(detail.parameterVersion.savedAt)
     : null;
   const titleOf = (name: string): string => {
     const state = states.find((item) => item.name === name);

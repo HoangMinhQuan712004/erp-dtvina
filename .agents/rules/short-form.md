@@ -144,3 +144,14 @@ By the width of the pane, not of the screen (container queries in `short-form.cs
 - Use the column settings on every table: hide, order, drag, pin, "Về mặc định", reload.
 - Compare with the mock state by state, two pictures side by side, before calling it a match.
 - `scripts/ui-audit` still has to show 0 errors. A short frame is known by `data-short-form` and is measured with the numbers of this file. A finding that asks it for 32px rows, a 30px head, or rules 37 and 38 of [record-layout.md](record-layout.md) is wrong: correct the check, not the screen.
+
+## The tax box of the totals sets every line (#191, 2026-12-25)
+
+- `#components/short-form/quick-tax` draws it on quotation, sales order, sales invoice, purchase order and purchase invoice
+  (a delivery note's short form has no totals strip with tax). It lists the line's own `itemTaxTemplate` levels, 10/8/5/0%
+  then the three that are not a rate; picking one writes every line with an item, clearing empties them and drops the
+  document's template. Its words come from the lines ("8% cả đơn", "Theo từng dòng", "Chưa chọn thuế"), never from
+  `taxesAndCharges`. The full form keeps the template picker.
+- Opening a document writes nothing. "Đã đổi N dòng… Hoàn tác" hangs under the box, out of the flow: the box and the tax
+  figure never move.
+- A line nothing taxes says "Chọn thuế"; one taxed by the document's template shows that rate.

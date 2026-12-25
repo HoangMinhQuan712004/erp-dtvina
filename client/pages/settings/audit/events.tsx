@@ -47,6 +47,7 @@ import { useListData } from '#hooks/use-list-data';
 import { useListLocation } from '#hooks/use-list-location';
 import { usePageNavigate } from '#hooks/use-page-navigate';
 import { usePageSearch } from '#hooks/use-page-search';
+import { useFeatureOff } from '#lib/features';
 import {
   useTableFilterUrlState,
   writeListQuery,
@@ -186,6 +187,7 @@ const LEGACY_PRESETS: Readonly<Record<string, readonly FilterCondition[]>> = {
  */
 export default function AuditEventsPage(): ReactElement {
   const labels = useAuditLabels();
+  const booksOff = useFeatureOff('accounting');
   const { t } = labels;
   const { i18n } = useTranslation();
   const { params, setParams, active } = useListLocation();
@@ -308,29 +310,45 @@ export default function AuditEventsPage(): ReactElement {
       operators: ['in'],
       maxChoices: 1,
       options: keys.flatMap((key) => {
-        const subsystem = labels.subsystem(key);
+        // With Kế toán off its group has no name of its own: each of its types says where it shows.
+        const unnamed = booksOff && key === 'accounting';
         return [
-          { value: `sub:${key}`, label: subsystem },
-          ...bySubsystem.get(key)!.map((module) => ({
-            value: `mod:${module}`,
-            label: `${subsystem} › ${labels.place({ subsystem: key, module }, modules).module ?? module}`,
-          })),
+          ...(unnamed
+            ? []
+            : [{ value: `sub:${key}`, label: labels.subsystem(key) }]),
+          ...bySubsystem.get(key)!.map((module) => {
+            const place = labels.place({ subsystem: key, module }, modules);
+            return {
+              value: `mod:${module}`,
+              label: `${place.subsystem} › ${place.module ?? module}`,
+            };
+          }),
         ];
       }),
-      renderOption: (option) => (
-        <span
-          className={cn(
-            'truncate',
-            option.value.startsWith('sub:') ? 'font-medium' : 'pl-4',
-          )}
-        >
-          {option.value.startsWith('mod:')
-            ? option.label.split(' › ').slice(1).join(' › ')
-            : option.label}
-        </span>
-      ),
+      renderOption: (option) => {
+        // Under its group a module drops the group's name; one with no group keeps it.
+        const grouped =
+          option.value.startsWith('mod:') &&
+          !(
+            booksOff &&
+            modules.find((entry) => `mod:${entry.module}` === option.value)
+              ?.subsystem === 'accounting'
+          );
+        return (
+          <span
+            className={cn(
+              'truncate',
+              option.value.startsWith('sub:') ? 'font-medium' : 'pl-4',
+            )}
+          >
+            {grouped
+              ? option.label.split(' › ').slice(1).join(' › ')
+              : option.label}
+          </span>
+        );
+      },
     };
-  }, [modules, labels, t]);
+  }, [booksOff, modules, labels, t]);
   const tableFields = useMemo(
     () => [scopeField, ...fields],
     [scopeField, fields],

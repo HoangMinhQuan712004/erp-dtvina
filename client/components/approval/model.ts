@@ -3,6 +3,7 @@
  * approval screens share: which colour a state takes, how a group's way of deciding reads, which error key a refusal
  * names. Shapes follow `server/approval/service.ts`; the API document has the exact ones.
  */
+import { dayText, momentText } from '#lib/day-text';
 import { ApiClientError } from '@nocobase/app-client';
 
 import type { DocumentStatus } from '#components/document-status';
@@ -463,8 +464,8 @@ export function formatValue(
     return Number.isNaN(date.getTime())
       ? value
       : type === 'date' || type === 'dateOnly'
-        ? date.toLocaleDateString(locale)
-        : date.toLocaleString(locale);
+        ? dayText(value)
+        : momentText(value);
   }
   if (Array.isArray(value)) return value.map(String).join(', ');
   if (value && typeof value === 'object') return JSON.stringify(value);

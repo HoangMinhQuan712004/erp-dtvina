@@ -1,4 +1,5 @@
 import type { MouseEvent as ReactMouseEvent } from 'react';
+import { momentDay } from '#lib/day-text';
 
 /**
  * How a row words its time and its deadline (docs/design/inbox-redo.md, direction A). Pure, so the words are tested
@@ -50,7 +51,7 @@ export function rowTime(
   if (days === 1)
     return t('inboxPage.row.yesterdayAt', { time: clock(date, language) });
   const sameYear = date.getFullYear() === new Date(now).getFullYear();
-  const day = sameYear ? shortDate(date) : date.toLocaleDateString(language);
+  const day = sameYear ? shortDate(date) : momentDay(date);
   return `${day} ${clock(date, language)}`;
 }
 

@@ -28,6 +28,7 @@ import { cn } from 'cn';
 import { MetaChip, RowTile, type InboxRowViewProps } from './inbox-row.js';
 import { dueWords, plainClick, rowTime } from './row-format.js';
 import { excelTaskOf, type InboxRow } from './rows.js';
+import { momentText } from '#lib/day-text';
 
 /** A small icon button of the two-column row: it shows only on hover, selection or keyboard focus (inbox.md rule 21). */
 function RowIconButton({
@@ -355,7 +356,7 @@ function PaneRow({
                 'group-hover:invisible group-focus-within:invisible group-data-[selected=true]:invisible',
             )}
             dateTime={row.at}
-            title={new Date(row.at).toLocaleString(language)}
+            title={momentText(row.at)}
           >
             {rowTime(row.at, now, language, t, true)}
           </time>

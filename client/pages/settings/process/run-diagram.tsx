@@ -15,17 +15,15 @@ import {
   type RunDetailView,
   type RunLevelView,
 } from './runs-model.js';
+import { momentText } from '#lib/day-text';
 
 const NONE = new Set<string>();
 const noop = () => undefined;
 
 /** "10:15 12/12/26": when somebody decided, written as the head of the drawer writes the sending time. */
-function shortTime(value: string | null, language: string): string {
+function shortTime(value: string | null): string {
   if (!value) return '';
-  return new Date(value).toLocaleString(language, {
-    dateStyle: 'short',
-    timeStyle: 'short',
-  });
+  return momentText(value);
 }
 
 /**
@@ -86,7 +84,7 @@ export function RunDiagram({
               name: people.length
                 ? people.join(', ')
                 : t('approval.progress.someone'),
-              when: shortTime(done?.decidedAt ?? null, i18n.language),
+              when: shortTime(done?.decidedAt ?? null),
             },
           ),
           tone: 'done',

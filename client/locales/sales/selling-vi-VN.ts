@@ -372,6 +372,16 @@ export const selling = {
       dateOn: 'Ngày báo giá',
       validTill: 'Có giá trị đến',
       makeOrder: 'Đặt đơn bán',
+      expiredOrder: {
+        title: '{{number}} đã hết hạn',
+        text: 'Hết hạn từ {{date}}. Đổi hạn để đặt đơn bán.',
+        ask: 'Hết hạn từ {{date}}. Nhờ người được sửa báo giá này đổi hạn, rồi đặt đơn bán.',
+        newDate: 'Hạn mới',
+        early: 'Hạn mới phải từ hôm nay trở đi.',
+        confirm: 'Đổi hạn và đặt đơn',
+        close: 'Đóng',
+        failed: 'Chưa đổi được hạn',
+      },
       ordered: 'Đã đặt',
       orderedColumn: 'Đã đặt',
       status: {

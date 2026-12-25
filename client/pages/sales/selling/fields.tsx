@@ -119,7 +119,8 @@ import {
   usePartyRecord,
   shortTaxName,
 } from '#components/short-form';
-import { appliedTaxName } from '#components/short-form/tax-names';
+import { appliedTaxName, lineRateText } from '#components/short-form/tax-names';
+import { QuickTax } from '#components/short-form/quick-tax';
 
 export interface SellingFieldsProps {
   readonly kind: 'quotation' | 'order' | 'delivery';
@@ -791,11 +792,13 @@ export function SellingFields({
           : {})}
         placeholder={
           name === 'itemTaxTemplate'
-            ? t(
-                shortNote
-                  ? 'sales.deliveryShort.defaultTax'
-                  : 'shortForms.quotation.followDocument',
-              )
+            ? shortEntry
+              ? lineRateText(
+                  items,
+                  figures?.itemWiseTaxDetails ?? [],
+                  row.key,
+                ) || t('shortForms.frame.taxPick')
+              : t('shortForms.quotation.followDocument')
             : undefined
         }
         className='w-full min-w-0 text-left pointer-coarse:h-11'
@@ -1536,6 +1539,29 @@ export function SellingFields({
     if (!field) return null;
     const id = fieldId(idPrefix, name);
     const error = problems[name];
+    const lineTax = lineField('itemTaxTemplate');
+    // The totals' tax box sets every line's "Thuế" at once; it is not a second tax (#191).
+    if (shortEntry && name === 'taxesAndCharges' && lineTax)
+      return (
+        <QuickTax
+          docType={docKey}
+          field={lineTax}
+          id={id}
+          head={values}
+          refs={refs}
+          invalid={Boolean(error)}
+          items={items}
+          details={figures?.itemWiseTaxDetails ?? []}
+          onItems={writeRows}
+          onClear={(next) =>
+            onChange?.({
+              ...draft,
+              values: { ...draft.values, taxesAndCharges: '' },
+              lines: { ...draft.lines, items: next, taxes: [] },
+            })
+          }
+        />
+      );
     return name === 'currency' ? (
       <CurrencyField
         id={id}

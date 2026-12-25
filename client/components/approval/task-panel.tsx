@@ -33,6 +33,7 @@ import {
   type TaskDetail,
 } from './model.js';
 import { fieldLabel } from './field-label.js';
+import { momentText } from '#lib/day-text';
 
 /** The fields the summary shows at most: the gist, not the document page. */
 const SUMMARY_FIELDS = 8;
@@ -182,12 +183,9 @@ export function ApprovalTaskPanel({
                 />
                 <time
                   dateTime={task.dueAt}
-                  title={new Date(task.dueAt).toLocaleString(i18n.language)}
+                  title={momentText(task.dueAt)}
                 >
-                  {new Date(task.dueAt).toLocaleString(i18n.language, {
-                    dateStyle: 'medium',
-                    timeStyle: 'short',
-                  })}
+                  {momentText(task.dueAt)}
                 </time>
               </dd>
             </>

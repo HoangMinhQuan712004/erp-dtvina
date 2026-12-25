@@ -39,6 +39,7 @@ import { CONSUMPTION_KEY, ENTRY_KEY, TRANSFER_KEY } from './paper/model.js';
 import { PaperChip } from './paper/status.js';
 import { dayText, WORK_ORDER_KEY } from './work-order/model.js';
 import { WorkOrderChip } from './work-order/status.js';
+import { momentText } from '#lib/day-text';
 
 /** `GET /api/manufacturing/home` (server/manufacturing/home.ts): a figure the viewer may not see is not in the answer. */
 interface HomeData {
@@ -351,7 +352,7 @@ export function ManufacturingHome(): ReactElement {
                     </span>
                     <time
                       dateTime={at}
-                      title={new Date(at).toLocaleString(language)}
+                      title={momentText(at)}
                       className='text-xs text-muted-foreground'
                     >
                       {relativeTime(at, language)}

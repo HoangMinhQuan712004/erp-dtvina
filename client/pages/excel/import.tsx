@@ -497,6 +497,13 @@ function PreviewStep({
           rows: number.format(task.total ?? 0),
         })}
       </p>
+      {(counts.untried ?? 0) > 0 ? (
+        <p className='text-sm text-muted-foreground' data-slot='excel-untried'>
+          {t('excel.preview.untried', {
+            n: number.format(counts.tried ?? 0),
+          })}
+        </p>
+      ) : null}
       {ignored.length ? (
         <p className='flex items-start gap-2 text-sm text-(--status-warning)'>
           <CircleAlertIcon className='mt-0.5 size-4 shrink-0' aria-hidden />
@@ -628,6 +635,7 @@ export function PreviewList({
             key={item.index}
             item={item}
             columnTitle={columnTitle}
+            titles={titles}
             lineKey={query.data.columns.find((c) => c.line)?.line}
             hideFields={hideFields}
             keyless={keyless}
@@ -666,6 +674,7 @@ export function PreviewList({
 function PreviewItem({
   item,
   columnTitle,
+  titles,
   lineKey,
   hideFields,
   keyless,
@@ -674,6 +683,8 @@ function PreviewItem({
   readonly keyless: boolean;
   readonly item: PlanItem;
   readonly columnTitle: (key?: string) => string;
+  /** The titles sent with the file: they also word each choice, under `<column>=<value>`. */
+  readonly titles: Readonly<Record<string, string>>;
   readonly lineKey?: string;
 }): ReactElement {
   const { t, i18n } = useTranslation();
@@ -682,7 +693,10 @@ function PreviewItem({
     no: t('excel.values.no'),
     empty: t('excel.values.empty'),
   };
-  const show = (value: unknown) => valueText(value, words, i18n.language);
+  // A choice is stored as its code ("company"); the person reads it as the file and the screens say it (#180).
+  const show = (value: unknown, column: string) =>
+    (typeof value === 'string' ? titles[`${column}=${value}`] : undefined) ??
+    valueText(value, words, i18n.language);
   return (
     <li className='flex flex-col gap-2 rounded-lg border border-border bg-card p-3 text-sm'>
       <span className='flex flex-wrap items-center justify-between gap-2'>
@@ -743,7 +757,7 @@ function PreviewItem({
                   {item.outcome === 'updated' ? (
                     <>
                       <span className='break-all text-muted-foreground line-through'>
-                        {show(change.before)}
+                        {show(change.before, change.field)}
                       </span>
                       <ArrowRightIcon
                         className='size-3.5 shrink-0 text-muted-foreground'
@@ -752,7 +766,7 @@ function PreviewItem({
                     </>
                   ) : null}
                   <span className='font-medium break-all'>
-                    {show(change.after)}
+                    {show(change.after, change.field)}
                   </span>
                 </dd>
               </div>
@@ -778,12 +792,20 @@ function PreviewItem({
                   {line.kind === 'changed' ? (
                     <>
                       <span className='text-muted-foreground line-through'>
-                        {show(change.before)}
+                        {show(
+                          change.before,
+                          lineKey ? `${lineKey}.${change.field}` : change.field,
+                        )}
                       </span>
                       {' → '}
                     </>
                   ) : null}
-                  <span className='font-medium'>{show(change.after)}</span>
+                  <span className='font-medium'>
+                    {show(
+                      change.after,
+                      lineKey ? `${lineKey}.${change.field}` : change.field,
+                    )}
+                  </span>
                 </span>
               ))}
             </li>

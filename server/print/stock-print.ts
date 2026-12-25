@@ -131,6 +131,13 @@ function reasonOf(
   return reason;
 }
 
+/**
+ * Whether the reader was sent the money of every row: a hidden field is not in the record at all (a real zero is). Without it the price,
+ * amount and "bằng chữ" places of the paper stay empty, never "0" and "Không đồng".
+ */
+const sent = (rows: readonly object[], ...fields: string[]): boolean =>
+  rows.every((row) => fields.every((field) => field in row));
+
 export async function entryPrint(
   connection: DatabaseConnection,
   record: DocumentRecord,
@@ -155,6 +162,7 @@ export async function entryPrint(
     'stockEntry',
     text(record.id),
   );
+  const priced = sent(rows, 'amount');
   let total = 0;
   const printed = rows.map((row, index) => {
     const qty = num(row.qty);
@@ -174,8 +182,8 @@ export async function entryPrint(
       // The form's "theo chứng từ" and "yêu cầu" columns: the application keeps no such quantity, so they stay empty.
       documentQtyText: '',
       qtyText: qtyText(qty),
-      rateText: rateText(price),
-      amountText: moneyText(amount),
+      rateText: priced ? rateText(price) : '',
+      amountText: priced ? moneyText(amount) : '',
     };
   });
   total = round(total);
@@ -194,9 +202,9 @@ export async function entryPrint(
       to,
     ),
     rows: printed,
-    total,
-    totalText: rows.length ? moneyText(total) : '',
-    totalWords: rows.length ? wordsText(total, 'VND', language) : '',
+    ...(priced ? { total } : {}),
+    totalText: priced && rows.length ? moneyText(total) : '',
+    totalWords: priced && rows.length ? wordsText(total, 'VND', language) : '',
   };
 }
 
@@ -218,6 +226,7 @@ export async function countPrint(
   ]);
   const places = await addresses(connection, ids);
   const sums = { book: 0, counted: 0, surplus: 0, shortage: 0 };
+  const priced = sent(rows, 'amount', 'currentAmount');
   const printed = rows.map((row, index) => {
     const bookQty = num(row.currentQty);
     const countedQty = num(row.qty);
@@ -237,18 +246,18 @@ export async function countPrint(
       code: item.code,
       name: text(row.itemName) || item.name,
       uom: unit.name,
-      rateText: rateText(price),
+      rateText: priced ? rateText(price) : '',
       bookQtyText: qtyText(bookQty),
-      bookAmountText: moneyText(bookAmount),
+      bookAmountText: priced ? moneyText(bookAmount) : '',
       countedQtyText: qtyText(countedQty),
-      countedAmountText: moneyText(countedAmount),
+      countedAmountText: priced ? moneyText(countedAmount) : '',
       surplusQtyText: gap > 0 ? qtyText(gap) : '',
       surplusAmountText: money > 0 ? moneyText(money) : '',
       shortageQtyText: gap < 0 ? qtyText(-gap) : '',
       shortageAmountText: money < 0 ? moneyText(-money) : '',
     };
   });
-  const any = rows.length > 0;
+  const any = priced && rows.length > 0;
   return {
     // The place of a count: the warehouse the count names, else the one the rows name (a form is made for one warehouse).
     warehouse: header || named.join(', '),
@@ -275,6 +284,7 @@ export async function openingPrint(
   refs: DocumentRefs,
 ): Promise<Record<string, unknown>> {
   const rows = lines(record);
+  const priced = sent(rows, 'amount');
   let total = 0;
   const printed = rows.map((row, index) => {
     const qty = num(row.qty);
@@ -289,13 +299,13 @@ export async function openingPrint(
       warehouse: label(refs, 'warehouse', row.warehouse).name,
       uom: label(refs, 'uom', row.stockUom).name,
       qtyText: qtyText(qty),
-      rateText: rateText(price),
-      amountText: moneyText(amount),
+      rateText: priced ? rateText(price) : '',
+      amountText: priced ? moneyText(amount) : '',
     };
   });
   return {
     rows: printed,
-    totalText: rows.length ? moneyText(round(total)) : '',
+    totalText: priced && rows.length ? moneyText(round(total)) : '',
   };
 }
 
@@ -385,6 +395,10 @@ export async function purchaseReceiptPrint(
     'purchaseReceipt',
     text(record.id),
   );
+  const priced = sent(
+    rows.map((line) => line.row),
+    'baseNetAmount',
+  );
   let total = 0;
   const printed = rows.map(({ row, qty }, index) => {
     const amount = num(row.baseNetAmount);
@@ -399,8 +413,8 @@ export async function purchaseReceiptPrint(
         ? qtyText(num(row.documentQty))
         : '',
       qtyText: qtyText(qty),
-      rateText: rateText(amount / qty),
-      amountText: moneyText(amount),
+      rateText: priced ? rateText(amount / qty) : '',
+      amountText: priced ? moneyText(amount) : '',
     };
   });
   total = round(total);
@@ -416,9 +430,9 @@ export async function purchaseReceiptPrint(
       .join('; '),
     reason: text(record.remarks),
     rows: printed,
-    total,
-    totalText: rows.length ? moneyText(total) : '',
-    totalWords: rows.length ? wordsText(total, 'VND', language) : '',
+    ...(priced ? { total } : {}),
+    totalText: priced && rows.length ? moneyText(total) : '',
+    totalWords: priced && rows.length ? wordsText(total, 'VND', language) : '',
   };
 }
 
@@ -500,16 +514,24 @@ export async function deliveryPrint(
   refs: DocumentRefs,
   language: PrintLanguage,
 ): Promise<Record<string, unknown>> {
-  const rows = lines(record).filter((row) => num(row.qty) > 0);
+  // A return is the same goods coming back: its quantities are negative on the note and written as they are on the paper.
+  const back = isReturn(record);
+  const signed = (value: unknown): number =>
+    back ? Math.abs(num(value)) : num(value);
+  const rows = lines(record).filter((row) => signed(row.qty) > 0);
   const ids = unique(rows.map((row) => text(row.warehouse)));
   const places = await addresses(connection, ids);
   const accounts = await voucherAccounts(connection, typeKey, text(record.id));
   const priced = rows.every((row) => row.incomingRate !== undefined);
-  const costed = priced && text(record.status) !== 'draft';
+  // "In giá vốn" off: the goods received note of a return, unlike a delivery note, has no second form without the money.
+  const costed =
+    priced &&
+    text(record.status) !== 'draft' &&
+    !(back && (record.printWithoutAmount === true || record.printWithoutAmount === 1));
   let total = 0;
   const printed = rows.map((row, index) => {
-    const qty = num(row.qty) * (num(row.conversionFactor) || 1);
-    const stockQty = num(row.stockQty) || qty;
+    const qty = signed(row.qty) * (num(row.conversionFactor) || 1);
+    const stockQty = signed(row.stockQty) || qty;
     const rate = num(row.incomingRate);
     const amount = round(rate * stockQty);
     total += amount;
@@ -519,11 +541,12 @@ export async function deliveryPrint(
       code: item.code,
       name: text(row.itemName) || item.name,
       uom: label(refs, 'uom', row.uom || row.stockUom).name,
-      documentQtyText: qtyText(num(row.qty)),
-      qtyText: qtyText(num(row.qty)),
+      // "Theo chứng từ" of a goods received note is the sender's paper: a customer's return brings none here.
+      documentQtyText: back ? '' : qtyText(signed(row.qty)),
+      qtyText: qtyText(signed(row.qty)),
       rateText:
         costed && rate > 0
-          ? rateText((num(row.incomingRate) * stockQty) / (num(row.qty) || 1))
+          ? rateText((rate * stockQty) / (signed(row.qty) || 1))
           : '',
       amountText: costed && rate > 0 ? moneyText(amount) : '',
     };
@@ -550,7 +573,14 @@ export async function deliveryPrint(
       .map((id) => places.get(id) ?? '')
       .filter(Boolean)
       .join('; '),
-    reason: 'Xuất kho giao hàng cho khách',
+    reason: back
+      ? [
+          'Khách hàng trả lại hàng',
+          ...unique(rows.map((row) => text(row.returnReason))),
+        ]
+          .filter(Boolean)
+          .join(', ')
+      : 'Xuất kho giao hàng cho khách',
     rows: printed,
     totalText: costed && total > 0 ? moneyText(total) : '',
     totalWords: costed && total > 0 ? wordsText(total, 'VND', language) : '',
