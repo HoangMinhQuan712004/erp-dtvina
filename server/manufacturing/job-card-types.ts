@@ -71,6 +71,13 @@ export function jobCardType(): DocumentType {
         required: true,
         noCopy: true,
       }),
+      // The finished good of an order of several items this card makes.
+      workOrderProductId: f('workOrderProductId', {
+        type: 'string',
+        maxLength: 64,
+        noCopy: true,
+        filterable: true,
+      }),
       operationId: cat('operationId', 'operation', { filterable: true }),
       workstationId: cat('workstationId', 'workstation', {
         filterable: true,

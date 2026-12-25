@@ -58,6 +58,46 @@ async function names(
   return new Map(rows.map((row) => [String(row.id), row]));
 }
 
+/** For the orders of several items: the first item, how many more, and how far they are, counted in items. */
+async function goodsOfOrders(
+  connection: DatabaseConnection,
+  ids: readonly string[],
+): Promise<Map<string, Goods>> {
+  const found = new Map<string, Goods>();
+  if (!ids.length) return found;
+  const rows = await connection.query
+    .selectFrom('workOrderProducts')
+    .select(['documentId', 'itemId', 'qty', 'producedQty', 'processLossQty'])
+    .where('documentId', 'in', [...ids])
+    .orderBy('sort')
+    .execute<Row>();
+  for (const row of rows) {
+    const done =
+      numberOf(row.producedQty) + numberOf(row.processLossQty) >=
+      numberOf(row.qty)
+        ? 1
+        : 0;
+    const held = found.get(String(row.documentId));
+    if (held) {
+      held.more += 1;
+      held.done += done;
+    } else
+      found.set(String(row.documentId), {
+        itemId: String(row.itemId),
+        more: 0,
+        done,
+      });
+  }
+  return found;
+}
+
+interface Goods {
+  readonly itemId: string;
+  more: number;
+  /** Items fully made. */
+  done: number;
+}
+
 /** What a row says before the names are looked up. */
 interface Draft {
   /** Who the card's work is assigned to, when it is not the reader. */
@@ -184,13 +224,22 @@ async function restOfOperations(
         mine.some((card) => text(card.status) !== 'approved')
       )
         return [];
+      // An order of several items: an operation waits only for those of its own finished good.
+      const product = lines?.products?.find(
+        (one) => text(one.id) === text(row.workOrderProductId),
+      );
       const previous = previousRows(
-        { operations: rows },
+        {
+          operations: rows.filter(
+            (one) =>
+              text(one.workOrderProductId) === text(row.workOrderProductId),
+          ),
+        },
         row.sequence === null ? null : numberOf(row.sequence),
       );
       const handed = previous.length
         ? Math.min(...previous.map((one) => numberOf(one.completedQty)))
-        : numberOf(order.qty);
+        : numberOf(product ? product.qty : order.qty);
       return handed > numberOf(row.completedQty) + numberOf(row.processLossQty)
         ? [from]
         : [];
@@ -325,14 +374,8 @@ export async function manufacturingExtras(
           to: `/sales/orders/${id}`,
           action: {
             key: 'makeOrder',
-            to: `/manufacturing/work-orders/new?${new URLSearchParams({
-              bomId: line.bomId,
-              itemId: line.itemId,
-              qty: String(line.pendingQty),
-              salesOrderId: id,
-              salesOrderLineId: line.lineId,
-              ...(date ? { expectedEndDate: date } : {}),
-            }).toString()}`,
+            // The person ticks what to make in the box of the sales order.
+            to: `/manufacturing/work-orders?make=${encodeURIComponent(id)}`,
           },
         });
       }
@@ -358,6 +401,10 @@ export async function manufacturingExtras(
       connection,
       running.records.map((order) => String(order.id)),
     );
+    const goods = await goodsOfOrders(
+      connection,
+      running.records.map((order) => String(order.id)),
+    );
     for (const order of running.records) {
       const id = String(order.id);
       const rows = materials.get(id) ?? [];
@@ -376,6 +423,7 @@ export async function manufacturingExtras(
         if (date && (!held.date || date < held.date)) held.date = date;
         short.set(row.itemId, held);
       }
+      const good = goods.get(id);
       const made = num(order.producedQty);
       const qty = num(order.qty);
       const state = !pending.length
@@ -403,12 +451,17 @@ export async function manufacturingExtras(
         number: text(order.number),
         date,
         due: true,
-        itemId: text(order.itemId),
+        itemId: good?.itemId ?? text(order.itemId),
+        more: good?.more,
         qty,
         uomId: text(order.uomId),
         note: state,
         group: waits ? 'waiting' : 'running',
-        received: { done: made, of: qty },
+        // Items of different units cannot be added up: the items fully made are counted instead.
+        received:
+          good && !text(order.uomId)
+            ? { done: good.done, of: good.more + 1 }
+            : { done: made, of: qty },
         to: `/manufacturing/work-orders/${id}`,
         action,
       };

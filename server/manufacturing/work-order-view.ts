@@ -11,7 +11,7 @@ import {
   usableParts,
   type UsableFigures,
 } from '../stock/usable.js';
-import { buildWorkOrder } from './work-order.js';
+import { buildWorkOrder, stepsKey } from './work-order.js';
 import { deliveryDateOf, shortOf } from './work-order-needs.js';
 
 type Row = Record<string, unknown>;
@@ -24,6 +24,7 @@ type Row = Record<string, unknown>;
 export interface WorkOrderPreview {
   readonly itemId: string;
   readonly itemName: string;
+  readonly stepsKey: string;
   readonly uomId: string;
   readonly bomId: string;
   readonly withOperations: boolean;
@@ -103,6 +104,8 @@ export async function previewWorkOrder(
   return {
     itemId: String(built.header.itemId),
     itemName: String(built.header.itemName),
+    // Two items share a work order only when these are the same.
+    stepsKey: stepsKey(built.operations),
     uomId: String(built.header.uomId),
     bomId: String(built.header.bomId),
     withOperations: Boolean(built.header.withOperations),
@@ -156,9 +159,10 @@ async function stationLoad(
   const knex = await tx.client<Knex>();
   const rows: Row[] = await knex('work_order_operations as p')
     .join('work_orders as w', 'w.id', 'p.document_id')
+    .leftJoin('work_order_products as g', 'g.id', 'p.work_order_product_id')
     .whereIn('p.workstation_id', ids)
     .whereIn('w.status', ['approved', 'active'])
-    .whereRaw('coalesce(p.completed_qty, 0) < w.qty')
+    .whereRaw('coalesce(p.completed_qty, 0) < coalesce(g.qty, w.qty)')
     .whereNot('w.id', except ?? '')
     .select(
       'p.workstation_id as station',
@@ -177,22 +181,44 @@ async function stationLoad(
 export async function bomUsage(
   tx: DatabaseConnection,
   bomId: string,
-): Promise<{ readonly open: number; readonly doneThisMonth: number }> {
+): Promise<{
+  readonly open: number;
+  readonly doneThisMonth: number;
+  /** Orders of several items that make one of them by this BOM (their head names none), as rows of the BOM's tab. */
+  readonly shared: readonly Row[];
+}> {
+  const goods = await tx.query
+    .selectFrom('workOrderProducts')
+    .select(['documentId', 'qty', 'producedQty', 'uomId'])
+    .where('bomId', '=', bomId)
+    .execute<Row>();
+  const shared = goods.map((row) => String(row.documentId));
+  const heads = shared.length
+    ? await tx.query
+        .selectFrom('workOrders')
+        .select(['id', 'number', 'status', 'expectedEndDate', 'createdAt'])
+        .where('id', 'in', shared)
+        .execute<Row>()
+    : [];
   const start = new Date();
   start.setDate(1);
   start.setHours(0, 0, 0, 0);
+  const counted = ['approved', 'active', 'paused', 'completed', 'closed'];
   const rows = await tx.query
     .selectFrom('workOrders')
     .select(['status', 'statusChangedAt'])
     .where('bomId', '=', bomId)
-    .where('status', 'in', [
-      'approved',
-      'active',
-      'paused',
-      'completed',
-      'closed',
-    ])
+    .where('status', 'in', counted)
     .execute<Row>();
+  if (shared.length)
+    rows.push(
+      ...(await tx.query
+        .selectFrom('workOrders')
+        .select(['status', 'statusChangedAt'])
+        .where('id', 'in', shared)
+        .where('status', 'in', counted)
+        .execute<Row>()),
+    );
   let open = 0;
   let done = 0;
   for (const row of rows) {
@@ -207,5 +233,18 @@ export async function bomUsage(
     )
       done += 1;
   }
-  return { open, doneThisMonth: done };
+  return {
+    open,
+    doneThisMonth: done,
+    // The quantity is this item's, not the whole order's.
+    shared: heads.map((head) => {
+      const good = goods.find((row) => row.documentId === head.id);
+      return {
+        ...head,
+        qty: good?.qty,
+        producedQty: good?.producedQty,
+        uomId: good?.uomId,
+      };
+    }),
+  };
 }

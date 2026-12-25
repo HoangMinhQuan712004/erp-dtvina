@@ -43,6 +43,18 @@ export interface ApprovalGate {
       readonly actorId: string;
     },
   ): Promise<true | { readonly code: string; readonly message: string }>;
+  /**
+   * The system sends a document that waits for approval back to who sent it, so that it can be changed: the run ends as
+   * returned, they are told who did it, and they send it again.
+   */
+  sendBack?(
+    tx: DatabaseConnection,
+    step: {
+      readonly type: string;
+      readonly id: string;
+      readonly actorId: string;
+    },
+  ): Promise<void>;
   /** In the transaction of every step, after the document moved: close the run on Rút lại and Huỷ. */
   afterStep?(
     tx: DatabaseConnection,

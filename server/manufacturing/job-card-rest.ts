@@ -9,7 +9,14 @@ import type { Knex } from 'knex';
 import type { DocumentCaller, DocumentService } from '../documents/service.js';
 import { DocumentError } from '../documents/values.js';
 import { JOB_CARD } from './job-card-types.js';
-import { numberOf, roundTo, text, type Row } from './material-common.js';
+import {
+  numberOf,
+  readOrder,
+  roundTo,
+  text,
+  type Row,
+} from './material-common.js';
+import { sliceOfRow } from './work-order-products.js';
 import { WORK_ORDER } from './work-order-types.js';
 
 export interface RestResult {
@@ -34,7 +41,8 @@ export async function takeRest(
     await knex('work_orders').where('id', orderId).forUpdate().first('id');
   }
   return documents.join(tx, async () => {
-    const order = await documents.get(caller, WORK_ORDER, orderId);
+    // The reader's own right to the order.
+    await documents.get(caller, WORK_ORDER, orderId);
     const row = await tx.query
       .selectFrom('workOrderOperations')
       .select(['id', 'status'])
@@ -82,7 +90,12 @@ export async function takeRest(
       );
     const left = draft
       ? numberOf(draft.forQuantity)
-      : roundTo(numberOf(order.qty) - used, 9);
+      : roundTo(
+          numberOf(
+            sliceOfRow(await readOrder(tx, orderId), rowId).head.qty,
+          ) - used,
+          9,
+        );
     if (left <= 0) return { cardId: null };
     let cardId = draft ? String(draft.id) : '';
     if (!cardId) {

@@ -46,6 +46,8 @@ import {
   WORK_ORDER_KEY,
 } from './model.js';
 import { ProgressBar } from './parts.js';
+import { isMultiRecord } from './multi-model.js';
+import { WorkOrderMultiDraft } from './multi-draft.js';
 import { WorkOrderShortForm } from './short.js';
 
 export type WorkOrderPart = 'materials' | 'operations' | 'all';
@@ -148,6 +150,14 @@ function OneLine({
 /** With the full entry off a new or draft order is the short form (`short.tsx`); every other case is the screen below. */
 export function WorkOrderFields(props: WorkOrderFieldsProps): ReactElement {
   const short = useFeatureOff('fullEntry');
+  // A draft of several items has its own screen, in either edition: the form below holds one item.
+  if (
+    props.onChange &&
+    props.part !== 'operations' &&
+    props.record &&
+    isMultiRecord(props.record)
+  )
+    return <WorkOrderMultiDraft {...props} />;
   return short && props.onChange && props.part !== 'operations' ? (
     <WorkOrderShortForm {...props} />
   ) : (

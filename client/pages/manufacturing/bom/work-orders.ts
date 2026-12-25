@@ -28,9 +28,21 @@ export function useBomWorkOrders(bomId: string): {
       scopes: [`documents/${WORK_ORDER_KEY}`],
     },
   );
+  // An order of several items names no BOM on its head: those making one of its items by this one.
+  const usage = useListData<{ data: { shared?: readonly Row[] } }>(
+    `manufacturing/boms/${encodeURIComponent(bomId)}/usage`,
+    {
+      active: allowed && bomId !== '',
+      scopes: [`documents/${WORK_ORDER_KEY}`],
+    },
+  );
+  const rows = [
+    ...(read.data?.data.items ?? []),
+    ...(usage.data?.data.shared ?? []),
+  ].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   return {
     allowed,
-    rows: allowed ? (read.data?.data.items ?? []) : [],
+    rows: allowed ? rows : [],
     loaded: read.data !== undefined,
   };
 }

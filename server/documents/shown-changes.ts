@@ -19,6 +19,9 @@ const declared = (
 ): Declared | undefined =>
   type?.lines.find((line) => line.key === table)?.fields;
 
+const built = (type: DocumentType | undefined, table: string): boolean =>
+  type?.lines.find((line) => line.key === table)?.derived === true;
+
 const entered = <T>(
   values: Readonly<Record<string, T>>,
   fields: Declared | undefined,
@@ -36,6 +39,7 @@ export function shownRows(
 ): AuditChanges['rows'] | undefined {
   if (!rows) return undefined;
   const result = Object.entries(rows).flatMap(([table, found]) => {
+    if (built(type, table)) return [];
     const fields = declared(type, table);
     const changed = found.changed
       .map((line) => ({ ...line, fields: entered(line.fields ?? {}, fields, short) }))
@@ -68,6 +72,7 @@ export function shownRoundChanges(
       (change) => !worked(type?.fields[change.field], short),
     ),
     lines: changes.lines.flatMap((line) => {
+      if (built(type, line.table)) return [];
       if (line.kind !== 'changed') return [line];
       const fields = declared(type, line.table);
       const left = line.fields.filter(

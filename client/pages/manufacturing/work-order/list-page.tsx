@@ -2,7 +2,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Factory, Plus } from 'lucide-react';
 import { useCallback, type ReactElement, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 
 import {
   DocumentListPage,
@@ -19,6 +19,7 @@ import { usePageSearch } from '#hooks/use-page-search';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { formatAmount, textOf } from '../../catalogs/form-model.js';
 import { numberOf } from '../../purchasing/model.js';
+import { WorkOrderMakeBox } from '../from-order/make-box.js';
 import {
   dayText,
   hasStarted,
@@ -27,6 +28,8 @@ import {
   todayKey,
   WORK_ORDER_KEY,
   WORK_ORDER_PATH,
+  itemsLabel,
+  itemsTitle,
 } from './model.js';
 import { ProgressBar } from './parts.js';
 import { WorkOrderChip } from './status.js';
@@ -102,8 +105,11 @@ export function WorkOrderListPage(): ReactElement {
           320,
           200,
           (record) => (
-            <span className='break-words whitespace-normal'>
-              {textOf(record.itemName)}
+            <span
+              className='break-words whitespace-normal'
+              title={itemsTitle(record.itemName)}
+            >
+              {itemsLabel(record.itemName, t)}
             </span>
           ),
           { wrap: true },
@@ -158,7 +164,7 @@ export function WorkOrderListPage(): ReactElement {
         ),
       ];
     },
-    [label, language, recordHref],
+    [label, language, recordHref, t],
   );
 
   const renderCard = useCallback(
@@ -194,7 +200,12 @@ export function WorkOrderListPage(): ReactElement {
               </span>
               <span className='relative z-10'>{card.actions}</span>
             </div>
-            <div className='pr-2 break-words'>{textOf(record.itemName)}</div>
+            <div
+              className='pr-2 break-words'
+              title={itemsTitle(record.itemName)}
+            >
+              {itemsLabel(record.itemName, t)}
+            </div>
             {hasStarted(record) ? (
               <div className='flex flex-col gap-1 pr-2'>
                 <div className='flex justify-between gap-3 text-13 text-muted-foreground'>
@@ -223,7 +234,7 @@ export function WorkOrderListPage(): ReactElement {
           </div>
         );
       },
-    [label, language, recordHref],
+    [label, language, recordHref, t],
   );
 
   const openStatuses = ['approved', 'active', 'paused'];
@@ -340,7 +351,21 @@ export function WorkOrderListPage(): ReactElement {
     ),
   };
 
+  // "Tạo lệnh" from a sales order's work: the box stands over the list (`create.tsx` sends it here).
+  const [params, setParams] = useSearchParams();
+  const makeFor = params.get('make');
   return (
+    <>
+    {makeFor ? (
+      <WorkOrderMakeBox
+        orderId={makeFor}
+        onClose={() => {
+          const next = new URLSearchParams(params);
+          next.delete('make');
+          setParams(next, { replace: true });
+        }}
+      />
+    ) : null}
     <DocumentListPage
       type={WORK_ORDER_KEY}
       columns={[
@@ -357,5 +382,6 @@ export function WorkOrderListPage(): ReactElement {
       recordHref={recordHref}
       view={view}
     />
+    </>
   );
 }

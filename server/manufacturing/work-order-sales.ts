@@ -8,6 +8,7 @@ import type { DocumentCaller, DocumentService } from '../documents/service.js';
 import { MATERIAL_REQUEST } from '../purchasing/request-types.js';
 import { defaultBomOf, explodeBom } from './bom-explode.js';
 import { deliveryDateOf, shortOf } from './work-order-needs.js';
+import { PRODUCT_ORDERS } from './work-order-products.js';
 import { WORK_ORDER } from './work-order-types.js';
 
 type Row = Record<string, unknown>;
@@ -200,19 +201,28 @@ async function wantedDays(
   lineIds: readonly string[],
   day: string,
 ): Promise<{ days: Map<string, string>; workOrders: Set<string> }> {
+  const columns = [
+    'w.id',
+    'w.plannedStartDate',
+    'w.expectedEndDate',
+  ] as const;
+  // An order of one item names its line on its head; one of several, in its links.
   const rows = lineIds.length
-    ? await tx.query
-        .selectFrom('workOrders')
-        .select([
-          'id',
-          'salesOrderLineId',
-          'plannedStartDate',
-          'expectedEndDate',
-          'status',
-        ])
-        .where('salesOrderLineId', 'in', [...lineIds])
-        .where('status', 'not in', ['cancelled', 'closed'])
-        .execute<Row>()
+    ? [
+        ...(await tx.query
+          .selectFrom('workOrders as w')
+          .select([...columns, 'w.salesOrderLineId'])
+          .where('w.salesOrderLineId', 'in', [...lineIds])
+          .where('w.status', 'not in', ['cancelled', 'closed'])
+          .execute<Row>()),
+        ...(await tx.query
+          .selectFrom(`${PRODUCT_ORDERS} as l`)
+          .innerJoin('workOrders as w', 'w.id', 'l.documentId')
+          .select([...columns, 'l.salesOrderLineId'])
+          .where('l.salesOrderLineId', 'in', [...lineIds])
+          .where('w.status', 'not in', ['cancelled', 'closed'])
+          .execute<Row>()),
+      ]
     : [];
   const days = new Map<string, string>();
   for (const lineId of lineIds) {

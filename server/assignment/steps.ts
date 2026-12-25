@@ -6,6 +6,7 @@
  */
 import type { DatabaseConnection } from '@nocobase/db';
 
+import { shortItems } from '../manufacturing/work-order-products.js';
 import { numberOf, roundTo } from '../accounting/posting-math.js';
 import { flag } from '../accounting/records.js';
 import {
@@ -456,10 +457,26 @@ export const WORK_STEPS: readonly WorkStepDeclaration[] = [
     ready: firstOperationSupplied,
     measure: async (tx, ids) => {
       const heads = await headsOf(tx, 'workOrders', ids);
+      const goods = await rowsOf(tx, 'workOrderProducts', ids);
       return new Map(
         ids.map((id) => {
           const head = heads.get(id);
           if (!head) return [id, measureOf([])];
+          const own = goods.filter((row) => String(row.documentId) === id);
+          if (own.length)
+            return [
+              id,
+              measureOf(
+                own.map((row) =>
+                  line(
+                    { id: row.id, itemName: row.itemName, itemCode: row.itemId },
+                    numberOf(row.qty),
+                    numberOf(row.producedQty) + numberOf(row.processLossQty),
+                    row.uomId,
+                  ),
+                ),
+              ),
+            ];
           const made =
             numberOf(head.producedQty) + numberOf(head.processLossQty);
           return [
@@ -468,7 +485,7 @@ export const WORK_STEPS: readonly WorkStepDeclaration[] = [
               line(
                 {
                   id: head.id,
-                  itemName: head.itemName,
+                  itemName: shortItems(head.itemName),
                   itemCode: head.itemId,
                 },
                 numberOf(head.qty),

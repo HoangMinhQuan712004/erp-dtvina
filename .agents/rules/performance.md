@@ -454,3 +454,9 @@ POSTGRES_PORT=<port> POSTGRES_USER=nocobase POSTGRES_PASSWORD=nocobase POSTGRES_
 
 - One request per opened message or quotation dialog (`…/conversation`): header, every letter's line and only the opened letter's content; the list adds no request and no query per row. The block is a lazy chunk in Hộp thư.
 - Measured on the trial (SQLite, 16 letters): 42 to 61 ms, 6,6 kB. Bundle size before and after was not measured (no production build on the shared 8 GB machine).
+
+## A work order of several items (2026-12-25)
+
+- The create box is one request (`…/makeLines`) however many lines; creating is one request. The list reads the joined name off the order head: no query per order.
+- An order of several items reads its page, overview and `…/runs` (one join query); it asks no job card, BOM or sales order record.
+- Measured on the trial (SQLite, dev server, admin): box open 1,2 s with 7 requests (1 data, 1 table setting, 5 pictures); overview 48 to 76 ms for two items, 43 to 52 ms for one item; runs 25 to 32 ms. Not measured: before this change, PostgreSQL, a production build, twelve items.

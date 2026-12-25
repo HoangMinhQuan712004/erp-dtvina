@@ -42,10 +42,18 @@ import {
 import { JOB_CARD_KEY, JOB_CARD_PATH } from '../job-card/model.js';
 import { useStartRun } from '../job-card/use-start-run.js';
 import { useNoMoney } from '../price-group.js';
+import { isMultiRecord } from './multi-model.js';
+import { MultiViewLeft, MultiViewMain } from './multi-view.js';
 import { MadeHead } from '../short/parts.js';
 // The left column is drawn outside `.mfg-short`: the sheet is imported by `parts.tsx`.
-import { daysLate, isLate, WORKING_STATUSES, WORK_ORDER_KEY, operationsDone,
-  worksOnPhone } from './model.js';
+import {
+  daysLate,
+  isLate,
+  WORKING_STATUSES,
+  WORK_ORDER_KEY,
+  operationsDone,
+  worksOnPhone,
+} from './model.js';
 import type { WorkOrderOverview } from './overview.js';
 import type { DocumentTypeDescription } from '#components/document-list';
 import { useDurationWords } from '../flow/words.js';
@@ -107,7 +115,20 @@ function useWords() {
   };
 }
 
-export function WorkOrderViewLeft({
+export function WorkOrderViewLeft(props: {
+  readonly page: RecordPageContextValue;
+  readonly description: DocumentTypeDescription | undefined;
+  readonly work?: WorkOrderOverview['work'];
+}): ReactElement {
+  return isMultiRecord(props.page.bundle.record) ? (
+    <MultiViewLeft page={props.page} work={props.work} />
+  ) : (
+    <ItemViewLeft {...props} />
+  );
+}
+
+/** The order of one item. */
+function ItemViewLeft({
   page,
   description,
   work,
@@ -296,6 +317,18 @@ export function WorkOrderViewMain({
 }: {
   readonly page: RecordPageContextValue;
 }): ReactElement {
+  return isMultiRecord(page.bundle.record) ? (
+    <MultiViewMain page={page} />
+  ) : (
+    <ItemViewMain page={page} />
+  );
+}
+
+function ItemViewMain({
+  page,
+}: {
+  readonly page: RecordPageContextValue;
+}): ReactElement {
   const { t, text, figure, boxTime } = useWords();
   const record = page.bundle.record;
   const id = textOf(record.id);
@@ -434,9 +467,7 @@ export function WorkOrderViewMain({
                     qty: figure(progress.remaining),
                     uom: uoms.name(textOf(record.uomId)),
                     operation: waiting
-                      .map((key) =>
-                        operationName(byId.get(key)?.operationId),
-                      )
+                      .map((key) => operationName(byId.get(key)?.operationId))
                       .join(', '),
                   })}
             </b>

@@ -61,6 +61,11 @@ export const MANUFACTURING_ERRORS = {
   ACCOUNTING_MFG_WO_SO_ITEM: 'FAILED_PRECONDITION',
   ACCOUNTING_MFG_WO_HAS_ENTRIES: 'FAILED_PRECONDITION',
   ACCOUNTING_MFG_WO_PICK_NOTHING: 'INVALID_ARGUMENT',
+  // An order of several items: its finished goods go through the same operations; somebody else made an order for a picked line
+  // meanwhile; a finished good is named where the order has several.
+  ACCOUNTING_MFG_WO_OPERATIONS_DIFFER: 'INVALID_ARGUMENT',
+  ACCOUNTING_MFG_WO_PICK_TAKEN: 'FAILED_PRECONDITION',
+  ACCOUNTING_MFG_WO_PRODUCT: 'INVALID_ARGUMENT',
   ...MATERIAL_ERRORS,
   ...JOB_CARD_ERRORS,
   ...COSTING_ERRORS,

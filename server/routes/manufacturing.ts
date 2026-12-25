@@ -34,9 +34,21 @@ import { BOM } from '../manufacturing/bom-types.js';
 import { queueMachineStopped } from '../manufacturing/machine-notify.js';
 import {
   makeRawMaterialRequest,
-  makeWorkOrders,
   workItemsOf,
 } from '../manufacturing/work-order-sales.js';
+import {
+  hasOtherLines,
+  makeFromLines,
+  makeLinesOf,
+  otherMakeLines,
+} from '../manufacturing/work-order-make.js';
+import { shortItems } from '../manufacturing/work-order-products.js';
+import {
+  receiveGoods,
+  reportOutput,
+  runOperation,
+  sharedRuns,
+} from '../manufacturing/work-order-report.js';
 import { takeRest } from '../manufacturing/job-card-rest.js';
 import {
   makeWorkOrderRequest,
@@ -108,6 +120,9 @@ const Labels = z.object({ ids: z.string().min(1).max(13000) }).strict();
 const WorkItems = z
   .object({ for: z.enum(['workOrder', 'rawMaterial']).default('workOrder') })
   .strict();
+const OtherMakeLines = z
+  .object({ exclude: id, search: z.string().max(100).optional() })
+  .strict();
 const MakeWorkOrders = z
   .object({
     lines: z
@@ -115,8 +130,47 @@ const MakeWorkOrders = z
         z
           .object({
             lineId: id,
-            qty: z.number().finite().gt(0).max(1e12).optional(),
+            qty: z.number().finite().gt(0).max(1e12),
+            seen: z.number().finite().min(0).max(1e13),
           })
+          .strict(),
+      )
+      .min(1)
+      .max(200),
+    mode: z.enum(['together', 'each']),
+    send: z.boolean(),
+  })
+  .strict();
+const RunOperation = z
+  .object({
+    sequence: z.number().int().min(1).max(1000),
+    action: z.enum(['start', 'pause']),
+    employeeName: z.string().max(200).nullable().optional(),
+  })
+  .strict();
+const ReportOutput = z
+  .object({
+    sequence: z.number().int().min(1).max(1000),
+    rows: z
+      .array(
+        z
+          .object({
+            productId: id,
+            good: z.number().finite().min(0).max(1e12),
+            lost: z.number().finite().min(0).max(1e12),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(200),
+  })
+  .strict();
+const ReceiveGoods = z
+  .object({
+    rows: z
+      .array(
+        z
+          .object({ productId: id, qty: z.number().finite().gt(0).max(1e12) })
           .strict(),
       )
       .min(1)
@@ -166,6 +220,11 @@ export const manufacturingRoutes: AppApiRouteContribution<Application> =
         !!type && (await documents().roleScope(caller, type, action)) !== false
       );
     };
+    const isShort = async (): Promise<boolean> =>
+      app.container.has(featuresServiceToken) &&
+      (
+        await app.container.resolve(featuresServiceToken).closed(database())
+      ).has('fullEntry');
     const need = async (
       caller: DocumentCaller,
       key: string,
@@ -286,13 +345,7 @@ export const manufacturingRoutes: AppApiRouteContribution<Application> =
           return previewWorkOrder(database(), {
             ...query,
             salesOrderId: seen ? query.salesOrderId : undefined,
-            shortEntry:
-              app.container.has(featuresServiceToken) &&
-              (
-                await app.container
-                  .resolve(featuresServiceToken)
-                  .closed(database())
-              ).has('fullEntry'),
+            shortEntry: await isShort(),
           });
         });
         return context.json({ data });
@@ -331,7 +384,7 @@ export const manufacturingRoutes: AppApiRouteContribution<Application> =
           return rows.map((row) => ({
             id: String(row.id),
             number: numbers.get(String(row.id)) ?? '',
-            itemName: row.itemName ?? '',
+            itemName: shortItems(row.itemName) ?? '',
           }));
         });
         return context.json({ data });
@@ -358,7 +411,19 @@ export const manufacturingRoutes: AppApiRouteContribution<Application> =
         const data = await translate(async () => {
           await need(caller, WORK_ORDER, 'view');
           await documents().get(caller, BOM, bomId);
-          return bomUsage(database(), bomId);
+          const usage = await bomUsage(database(), bomId);
+          const type = app.container
+            .resolve(documentRegistryToken)
+            .get(WORK_ORDER)!;
+          const seen = await documents().viewableNumbers(
+            caller,
+            type,
+            usage.shared.map((row) => String(row.id)),
+          );
+          return {
+            ...usage,
+            shared: usage.shared.filter((row) => seen.has(String(row.id))),
+          };
         });
         return context.json({ data });
       },
@@ -710,20 +775,129 @@ export const manufacturingRoutes: AppApiRouteContribution<Application> =
       },
     );
 
-    router.post(
-      '/manufacturing/salesOrders/:id/workOrders',
+    router.get(
+      '/manufacturing/salesOrders/:id/makeLines',
       describeRoute({
         tags,
-        summary: 'Draft work orders from the chosen lines of a sales order',
-        description: `One draft work order a line, from its default BOM, for the quantity given (what is left when none). Needs view on the sales order and create on the work order. Refusals are \`ACCOUNTING_MFG_*\`.${RECEIPT_NOTE}`,
-        operationId: 'makeSalesOrderWorkOrders',
+        summary: 'What the box "Tạo lệnh sản xuất" of a sales order shows',
+        description:
+          'The lines of the order with a BOM in use: ordered, usable stock, what the work orders not cancelled already ask and their numbers, and a text of the operations (lines with the same text may share a work order). Needs view on the sales order and create on the work order.',
+        operationId: 'getSalesOrderMakeLines',
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
+      }),
+      apiValidator('param', Params),
+      async (context) => {
+        const { id: orderId } = context.req.valid('param');
+        const caller = callerOf(context);
+        const data = await translate(async () => {
+          await documents().get(caller, SALES_ORDER, orderId);
+          await need(caller, WORK_ORDER, 'create');
+          const short = await isShort();
+          const [box, type, canCreateBom] = await Promise.all([
+            makeLinesOf(database(), orderId, short),
+            documents().describe(caller, WORK_ORDER),
+            may(caller, BOM, 'create'),
+          ]);
+          return {
+            ...box,
+            submitLabel: type.submitLabel,
+            canCreateBom,
+            hasOthers: await hasOtherLines(
+              database(),
+              documents(),
+              caller,
+              orderId,
+            ),
+          };
+        });
+        return context.json({ data });
+      },
+    );
+
+    router.get(
+      '/manufacturing/makeLines',
+      describeRoute({
+        tags,
+        summary: 'Lines of other confirmed sales orders still to make',
+        description:
+          'For "Thêm mã từ đơn khác": at most 100 lines of the confirmed sales orders the person may view, other than `exclude`, matching `search` (order number, customer, item). Needs create on the work order.',
+        operationId: 'getOtherMakeLines',
         responses: {
           '200': dataResponse(z.array(z.record(z.string(), z.unknown()))),
           ...errors,
         },
       }),
-      apiValidator('param', Params),
+      apiValidator('query', OtherMakeLines),
+      async (context) => {
+        const query = context.req.valid('query');
+        const caller = callerOf(context);
+        const data = await translate(async () => {
+          await need(caller, WORK_ORDER, 'create');
+          return otherMakeLines(
+            database(),
+            documents(),
+            caller,
+            query,
+            await isShort(),
+          );
+        });
+        return context.json({ data });
+      },
+    );
+
+    router.post(
+      '/manufacturing/workOrders/make',
+      describeRoute({
+        tags,
+        summary: 'Work orders from the picked sales order lines',
+        description: `\`together\`: one work order for all the lines; \`each\`: one for each item (the same item of two sales orders is one row). \`seen\` is the "already asked" figure the person saw: a larger one now refuses with \`ACCOUNTING_MFG_WO_PICK_TAKEN\`. \`send\` submits them. All or nothing. Needs create on the work order and view on the sales orders.${RECEIPT_NOTE}`,
+        operationId: 'makeWorkOrdersFromSales',
+        responses: {
+          '200': dataResponse(z.array(z.record(z.string(), z.unknown()))),
+          ...errors,
+        },
+      }),
       apiValidator('json', MakeWorkOrders),
+      async (context) => {
+        const body = context.req.valid('json');
+        const caller = callerOf(context);
+        const receipt = operationReceipt(
+          context,
+          app.appName,
+          principalOf(context),
+        );
+        const data = await translate(() =>
+          receipted(
+            database(),
+            receipt,
+            'manufacturing.workOrders.make',
+            body,
+            (tx) => makeFromLines(tx, documents(), caller, body),
+            () => need(caller, WORK_ORDER, 'create'),
+          ),
+        );
+        markReplayed(context, receipt);
+        return context.json({ data });
+      },
+    );
+
+    router.post(
+      '/manufacturing/workOrders/:id/report',
+      describeRoute({
+        tags,
+        summary: 'The output of one operation of a work order of several items',
+        description: `One confirmed job card for each row with something made or lost, at the operation of this \`sequence\`; a run begun on the operation is shared out over them. All or nothing. Needs view on the work order and the rights of the job card. Refusals name \`rows.N\`.${RECEIPT_NOTE}`,
+        operationId: 'reportWorkOrderOutput',
+        responses: {
+          '200': dataResponse(z.object({ written: z.number() })),
+          ...errors,
+        },
+      }),
+      apiValidator('param', Params),
+      apiValidator('json', ReportOutput),
       async (context) => {
         const { id: orderId } = context.req.valid('param');
         const body = context.req.valid('json');
@@ -737,13 +911,116 @@ export const manufacturingRoutes: AppApiRouteContribution<Application> =
           receipted(
             database(),
             receipt,
-            `manufacturing.salesOrder.workOrders:${orderId}`,
+            `manufacturing.workOrders.report:${orderId}`,
             body,
-            (tx) =>
-              makeWorkOrders(tx, { documents }, caller, orderId, body.lines),
+            (tx) => reportOutput(tx, documents(), caller, orderId, body),
             async () => {
-              await documents().get(caller, SALES_ORDER, orderId);
-              await need(caller, WORK_ORDER, 'create');
+              await documents().get(caller, WORK_ORDER, orderId);
+            },
+          ),
+        );
+        markReplayed(context, receipt);
+        return context.json({ data });
+      },
+    );
+
+    router.get(
+      '/manufacturing/workOrders/:id/runs',
+      describeRoute({
+        tags,
+        summary: 'The operations of a work order with a run begun on them',
+        description:
+          'Running or paused, by the `sequence` of the operation, until the output is written. Needs view on the work order.',
+        operationId: 'listWorkOrderRuns',
+        responses: {
+          '200': dataResponse(z.array(z.record(z.string(), z.unknown()))),
+          ...errors,
+        },
+      }),
+      apiValidator('param', Params),
+      async (context) => {
+        const { id: orderId } = context.req.valid('param');
+        const caller = callerOf(context);
+        const data = await translate(async () => {
+          await documents().get(caller, WORK_ORDER, orderId);
+          return sharedRuns(database(), orderId);
+        });
+        return context.json({ data });
+      },
+    );
+
+    router.post(
+      '/manufacturing/workOrders/:id/run',
+      describeRoute({
+        tags,
+        summary: 'Starts or pauses the run of an operation all items share',
+        description: `One run for the operation at this \`sequence\`, kept on the job card of one item until the output is written; \`start\` also resumes. Needs view on the work order and the rights of the job card.${RECEIPT_NOTE}`,
+        operationId: 'runWorkOrderOperation',
+        responses: {
+          '200': dataResponse(z.object({ state: z.string().nullable() })),
+          ...errors,
+        },
+      }),
+      apiValidator('param', Params),
+      apiValidator('json', RunOperation),
+      async (context) => {
+        const { id: orderId } = context.req.valid('param');
+        const body = context.req.valid('json');
+        const caller = callerOf(context);
+        const receipt = operationReceipt(
+          context,
+          app.appName,
+          principalOf(context),
+        );
+        const data = await translate(() =>
+          receipted(
+            database(),
+            receipt,
+            `manufacturing.workOrders.run:${orderId}`,
+            body,
+            (tx) => runOperation(tx, documents(), caller, orderId, body),
+            async () => {
+              await documents().get(caller, WORK_ORDER, orderId);
+            },
+          ),
+        );
+        markReplayed(context, receipt);
+        return context.json({ data });
+      },
+    );
+
+    router.post(
+      '/manufacturing/workOrders/:id/receive',
+      describeRoute({
+        tags,
+        summary: 'Finished goods of several items of a work order brought in',
+        description: `One confirmed finished goods entry for each row, all or nothing. Needs view on the work order and the rights of the entry. Refusals name \`rows.N\`.${RECEIPT_NOTE}`,
+        operationId: 'receiveWorkOrderGoods',
+        responses: {
+          '200': dataResponse(z.array(z.record(z.string(), z.unknown()))),
+          ...errors,
+        },
+      }),
+      apiValidator('param', Params),
+      apiValidator('json', ReceiveGoods),
+      async (context) => {
+        const { id: orderId } = context.req.valid('param');
+        const body = context.req.valid('json');
+        const caller = callerOf(context);
+        const receipt = operationReceipt(
+          context,
+          app.appName,
+          principalOf(context),
+        );
+        const data = await translate(() =>
+          receipted(
+            database(),
+            receipt,
+            `manufacturing.workOrders.receive:${orderId}`,
+            body,
+            (tx) => receiveGoods(tx, documents(), caller, orderId, body.rows),
+            async () => {
+              await documents().get(caller, WORK_ORDER, orderId);
             },
           ),
         );

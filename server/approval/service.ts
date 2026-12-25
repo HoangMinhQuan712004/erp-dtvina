@@ -2906,6 +2906,46 @@ export class ApprovalService implements ApprovalGate {
       : true;
   }
 
+  /** As an approver's "Trả lại" to the submitter, by the system and whatever was decided already. */
+  async sendBack(
+    tx: DatabaseConnection,
+    step: {
+      readonly type: string;
+      readonly id: string;
+      readonly actorId: string;
+    },
+  ): Promise<void> {
+    const run = await this.latestRun(tx, step.type, step.id);
+    if (!run || run.status !== 'running') return;
+    await this.lockRun(tx, run.id);
+    const work = this.work(
+      tx,
+      this.documentType(step.type),
+      run,
+      new Date(),
+    );
+    await this.closeOpen(tx, run.id, 'notNeeded');
+    for (const level of run.state.levels)
+      if (level.status === 'active') level.status = 'waiting';
+    run.returnedLevel = run.level ?? 0;
+    run.level = null;
+    run.endedAt = work.now;
+    run.status = 'returned';
+    work.transition = 'return';
+    work.notices.push({
+      key: `approval:run:${run.id}:returned`,
+      kind: 'returned',
+      userId: run.submitterId,
+      type: step.type,
+      number: run.number,
+      submitterId: run.submitterId,
+      actorId: step.actorId,
+      path: runPath(run, 'returned'),
+      runId: run.id,
+    });
+    await this.finish(work);
+  }
+
   /** Rút lại and Huỷ while the run is open end it: its open tasks become "Không cần quyết", or "Đã huỷ" on Huỷ. */
   async afterStep(
     tx: DatabaseConnection,

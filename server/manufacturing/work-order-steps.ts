@@ -2,49 +2,22 @@ import type { DatabaseConnection } from '@nocobase/db';
 
 import { AccountingError } from '../accounting/errors.js';
 import { numberOf, roundTo } from '../accounting/posting-math.js';
-import { text } from '../accounting/records.js';
+import {
+  refreshSalesOrderLines,
+  salesLinesOf,
+} from './work-order-products.js';
 
 type Row = Record<string, unknown>;
 
-/** The statuses a work order counts for its sales order: ERPNext `docstatus = 1` (work_order status.py:538 `update_work_order_qty_in_so`). */
-const SUBMITTED = ['approved', 'active', 'paused', 'completed', 'closed'];
-
 /**
- * What the work orders of one line of a sales order bring: for each submitted order the larger of what it made and what it asked less
- * the process loss; a closed order only what it made (`qty_against_sales_order`, work_order/services/status.py:631). Written on the
- * sales order's line as `workOrderQty` (sales_order_item.json:722). `producedQty` of the line is what the orders have made
- * (:777), the quantity the line's own screens read.
+ * What the work orders of one line of a sales order bring, written on the line as `workOrderQty` and `producedQty`
+ * (`qty_against_sales_order`, work_order/services/status.py:631; sales_order_item.json:722, :777).
  */
 export async function refreshSalesOrderLine(
   tx: DatabaseConnection,
   lineId: string | null,
 ): Promise<void> {
-  if (!lineId) return;
-  const orders = await tx.query
-    .selectFrom('workOrders')
-    .select(['qty', 'producedQty', 'processLossQty', 'status'])
-    .where('salesOrderLineId', '=', lineId)
-    .where('status', 'in', SUBMITTED)
-    .execute<Row>();
-  let asked = 0;
-  let made = 0;
-  for (const order of orders) {
-    const produced = numberOf(order.producedQty);
-    const output =
-      order.status === 'closed'
-        ? produced
-        : Math.max(
-            produced,
-            numberOf(order.qty) - numberOf(order.processLossQty),
-          );
-    asked += output;
-    made += produced;
-  }
-  await tx.query
-    .updateTable('salesOrderItems')
-    .set({ workOrderQty: roundTo(asked, 9), producedQty: roundTo(made, 9) })
-    .where('id', '=', lineId)
-    .execute();
+  if (lineId) await refreshSalesOrderLines(tx, [lineId]);
 }
 
 /** `validate_cancel` (work_order.py:1055): nothing was issued for it and nothing made, or the paper below is cancelled first. */
@@ -94,12 +67,7 @@ export async function workOrderStep(
   },
 ): Promise<void> {
   if (step.transition === 'cancel') await assertNothingDone(tx, step.id);
-  const head = await tx.query
-    .selectFrom('workOrders')
-    .select(['salesOrderLineId'])
-    .where('id', '=', step.id)
-    .executeTakeFirst<Row>();
-  await refreshSalesOrderLine(tx, text(head?.salesOrderLineId));
+  await refreshSalesOrderLines(tx, await salesLinesOf(tx, step.id));
 }
 
 /** The one thing a person still types on an approved order that moves a figure: the extra cost (`total_operating_cost`, operations.py:78). */

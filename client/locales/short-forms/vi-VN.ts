@@ -85,6 +85,8 @@ export const messages = {
     amount: 'Thành tiền',
   },
   orderWork: {
+    inReview: 'Đang chờ duyệt. Hạ số thì lệnh quay về người lập để gửi lại; dừng thì huỷ lệnh.',
+    inReviewEnd: 'Đang chờ duyệt',
     fewerTitle: 'Khách giảm {{item}} từ {{from}} còn {{to}}',
     moreTitle: 'Khách tăng {{item}} từ {{from}} lên {{to}}',
     changeTitle: 'Đơn {{number}} đổi số lượng',

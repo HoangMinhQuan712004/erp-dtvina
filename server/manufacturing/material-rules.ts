@@ -94,6 +94,7 @@ export function entryRules(): DocumentRules {
       for (const name of [
         'itemId',
         'itemName',
+        'workOrderProductId',
         'bomId',
         'uomId',
         'fromWarehouseId',

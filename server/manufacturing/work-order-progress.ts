@@ -19,11 +19,31 @@ export const producedPercent = async (
     .select(['id', 'qty', 'producedQty', 'processLossQty'])
     .where('id', 'in', [...ids])
     .execute<Row>();
+  // Several finished goods: the average of each one's share, none above the whole, and never the whole before all are.
+  const products = await tx.query
+    .selectFrom('workOrderProducts')
+    .select(['documentId', 'qty', 'producedQty', 'processLossQty'])
+    .where('documentId', 'in', [...ids])
+    .execute<Row>();
+  const shares = new Map<string, number[]>();
+  for (const row of products) {
+    const id = String(row.documentId);
+    shares.set(id, [...(shares.get(id) ?? []), percentOf(row)]);
+  }
   return new Map(
     rows.map((row) => {
-      const qty = numberOf(row.qty);
-      const done = numberOf(row.producedQty) + numberOf(row.processLossQty);
-      return [String(row.id), qty > 0 ? roundTo((done / qty) * 100, 2) : 0];
+      const own = shares.get(String(row.id));
+      if (!own) return [String(row.id), roundTo(percentOf(row), 2)];
+      const all = own.every((value) => value >= 100);
+      const mean =
+        own.reduce((sum, value) => sum + Math.min(value, 100), 0) / own.length;
+      return [String(row.id), all ? 100 : Math.min(roundTo(mean, 2), 99.99)];
     }),
   );
+};
+
+const percentOf = (row: Row): number => {
+  const qty = numberOf(row.qty);
+  const done = numberOf(row.producedQty) + numberOf(row.processLossQty);
+  return qty > 0 ? (done / qty) * 100 : 0;
 };

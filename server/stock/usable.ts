@@ -260,6 +260,13 @@ export async function usableParts(
     'workOrder',
     inItems(knex('work_orders as w'), 'w.item_id')
       .whereIn('w.status', RUNNING_WORK)
+      // An order with rows of finished goods is read from them, below: never from both.
+      .whereNotExists((rows) => {
+        rows
+          .from('work_order_products as p')
+          .select('p.id')
+          .whereRaw('p.document_id = w.id');
+      })
       .whereRaw(
         'w.qty > coalesce(w.produced_qty, 0) + coalesce(w.process_loss_qty, 0)',
       )
@@ -271,6 +278,31 @@ export async function usableParts(
         knex.raw(
           `${atLeastZero('w.qty - coalesce(w.produced_qty, 0) - coalesce(w.process_loss_qty, 0)')} as qty`,
         ),
+        ...doc('w'),
+      ),
+  );
+
+  const goodLeft =
+    'g.qty - coalesce(g.produced_qty, 0) - coalesce(g.process_loss_qty, 0)';
+  await read(
+    'making',
+    'workOrder',
+    inItems(
+      knex('work_order_products as g').join(
+        'work_orders as w',
+        'w.id',
+        'g.document_id',
+      ),
+      'g.item_id',
+    )
+      .whereIn('w.status', RUNNING_WORK)
+      .whereRaw(`${goodLeft} > 0`)
+      .select(
+        'g.item_id as item',
+        knex.raw('coalesce(g.fg_warehouse_id, w.fg_warehouse_id) as warehouse'),
+        'w.expected_end_date as date',
+        'g.item_name as subject',
+        knex.raw(`${atLeastZero(goodLeft)} as qty`),
         ...doc('w'),
       ),
   );

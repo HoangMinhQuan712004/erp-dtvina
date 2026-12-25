@@ -229,6 +229,11 @@ export function WorkDialog({
                         qty: n(order.qty),
                       })}
                     </span>
+                    {order.status === 'review' ? (
+                      <span className='w-full text-13 text-tone-amber-foreground'>
+                        {t_(ending ? 'inReviewEnd' : 'inReview')}
+                      </span>
+                    ) : null}
                   </div>
                 ))}
                 {impact.lines.length > 1 ? (

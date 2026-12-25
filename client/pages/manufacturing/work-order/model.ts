@@ -95,3 +95,25 @@ export const worksOnPhone = (
   !['review', 'completed', 'closed', 'cancelled'].includes(
     textOf(record.status),
   );
+
+/** A work order of several items keeps their names one a line (searched as one text); shown as "A và 2 mã nữa". */
+export function itemsLabel(
+  value: unknown,
+  t: (key: string, options?: Record<string, unknown>) => string,
+): string {
+  const names = (typeof value === 'string' ? value : '')
+    .split('\n')
+    .filter(Boolean);
+  return names.length > 1
+    ? t('manufacturingScreens.multi.andMore', {
+        first: names[0],
+        count: names.length - 1,
+      })
+    : (names[0] ?? '');
+}
+
+/** All the names, for the text shown on hover. */
+export const itemsTitle = (value: unknown): string | undefined =>
+  typeof value === 'string' && value.includes('\n')
+    ? value.split('\n').join(', ')
+    : undefined;

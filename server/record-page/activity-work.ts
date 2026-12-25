@@ -1,5 +1,6 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
+import { shortItems } from '../manufacturing/work-order-products.js';
 import type { AuditGroupVisibility } from '../audit/service.js';
 import type { DocumentRegistry, DocumentType } from '../documents/registry.js';
 import { docKey } from '../documents/registry.js';
@@ -172,7 +173,9 @@ export async function describeWork(
             qty: number(head.qty),
             uom: names[(text(head.uomId) ?? '')] ?? null,
             item:
-              text(head.itemName) ?? names[(text(head.itemId) ?? '')] ?? '',
+              shortItems(head.itemName) ??
+              names[(text(head.itemId) ?? '')] ??
+              '',
           },
         };
       if (tag === 'stock') work = { ...work, purpose: String(head.purpose) };

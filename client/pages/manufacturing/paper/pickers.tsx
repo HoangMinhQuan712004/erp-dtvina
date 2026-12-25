@@ -15,7 +15,11 @@ import { useErpSettings } from '#hooks/use-erp-settings';
 import { useListData } from '#hooks/use-list-data';
 
 import { textOf } from '../../catalogs/form-model.js';
-import { WORK_ORDER_KEY, WORKING_STATUSES } from '../work-order/model.js';
+import {
+  itemsLabel,
+  WORK_ORDER_KEY,
+  WORKING_STATUSES,
+} from '../work-order/model.js';
 import type { PaperKind } from './model.js';
 
 export function OrderPicker({
@@ -50,7 +54,7 @@ export function OrderPicker({
   ).map((row) => ({
     value: String(row.id),
     label: textOf(row.number),
-    item: textOf(row.itemName),
+    item: itemsLabel(row.itemName, t),
   }));
   return (
     <ChoiceCombobox
