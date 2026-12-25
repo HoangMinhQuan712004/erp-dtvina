@@ -299,6 +299,7 @@ const enUS = {
     quotationMail: {
       subject: 'Quotation {{number}}, {{company}}',
       body: 'Dear {{customer}},\n\n{{company}} is pleased to send you quotation {{number}} dated {{date}}.\n\nTotal value: {{total}}{{taxNote}}\nValid until: {{validTill}}\n\nThe items, quantities and unit prices are set out in the attached file. To confirm your order or to ask for changes, please reply to this email.\n\nKind regards,\n{{sender}}\n{{company}}',
+      replaces: 'This quotation replaces quotation no. {{number}}.',
       taxIncluded: ', VAT included',
     },
     quotationMailTemplates: {

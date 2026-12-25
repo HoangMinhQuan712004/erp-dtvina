@@ -186,6 +186,7 @@ export async function salesHome(
       { field: 'status', op: 'in', value: OPEN },
       { field: 'isLost', op: 'eq', value: false },
       { field: 'isExpired', op: 'eq', value: false },
+      { field: 'isSuperseded', op: 'eq', value: false },
     ]);
     const soon = open.filter((row) => {
       const last = dateText(row.validTill);

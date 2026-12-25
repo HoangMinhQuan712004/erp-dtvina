@@ -81,7 +81,9 @@ const RUNNING = ['approved', 'active'];
 function lateDays(kind: Kind, record: DocumentRecord, day: string): number {
   if (kind === 'delivery' || !RUNNING.includes(textOf(record.status))) return 0;
   if (kind === 'quotation')
-    return record.isExpired === true || record.isLost === true
+    return record.isExpired === true ||
+      record.isLost === true ||
+      record.isSuperseded === true
       ? 0
       : daysPast(textOf(record.validTill), day);
   return numberOf(record.progressDelivered) < 100 && record.skipDeliveryNote !== true
@@ -655,6 +657,7 @@ function SellingListPage({ kind }: { readonly kind: Kind }): ReactElement {
               running,
               { field: 'isLost', op: 'eq' as const, value: false },
               { field: 'isExpired', op: 'eq' as const, value: false },
+              { field: 'isSuperseded', op: 'eq' as const, value: false },
             ],
           },
           {
@@ -663,6 +666,7 @@ function SellingListPage({ kind }: { readonly kind: Kind }): ReactElement {
             conditions: [
               running,
               { field: 'isLost', op: 'eq' as const, value: false },
+              { field: 'isSuperseded', op: 'eq' as const, value: false },
               { field: 'validTill', op: 'gte' as const, value: day },
               {
                 field: 'validTill',
@@ -838,7 +842,7 @@ function SellingListPage({ kind }: { readonly kind: Kind }): ReactElement {
               'transactionDate',
               dateKey,
               ...(kind === 'quotation'
-                ? ['progressOrdered', 'isLost', 'isExpired', 'mailState', 'mailAt', 'mailUnread']
+                ? ['progressOrdered', 'isLost', 'isExpired', 'isSuperseded', 'mailState', 'mailAt', 'mailUnread']
                 : ['progressDelivered', 'progressInvoiced', 'skipDeliveryNote']),
               'grandTotal',
               'currency',

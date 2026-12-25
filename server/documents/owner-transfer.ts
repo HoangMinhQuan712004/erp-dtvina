@@ -17,14 +17,14 @@ export interface LinkedType {
 /**
  * The documents that go with a record, by its type: a customer's open quotations and sales orders. The status that
  * ends a document is read from the type itself (`FINISHED_STATUSES`), the flags here are the quotation's own
- * (`isLost`, `isExpired`, server/sales/commands.ts).
+ * (`isLost`, `isExpired`, `isSuperseded`, server/sales/commands.ts).
  */
 export const LINKED_TYPES: Readonly<Record<string, readonly LinkedType[]>> = {
   customer: [
     {
       type: 'quotation',
       field: 'customer',
-      endedBy: ['isLost', 'isExpired'],
+      endedBy: ['isLost', 'isExpired', 'isSuperseded'],
     },
     { type: 'salesOrder', field: 'customer' },
   ],

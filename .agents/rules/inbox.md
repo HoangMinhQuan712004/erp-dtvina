@@ -272,3 +272,5 @@ operates rule 12 against the dev account's real mentions; `storage/ui-workflow/i
 - Loại tin `reply`: nhận ra ở tin có liên kết `/sales/quotations/<id>?mail=<mailId>` (`noticeKind` trong `rows.ts`). Tiêu đề là tên khách, dòng hai là lời đầu của khách (người không xem giá: câu chung); tin đẩy giữ câu chung.
 - Bấm dòng là đọc ngay trong Hộp thư (`ReplyMessage`, nạp lười): không nút "Mở", không nút phụ trên dòng. Điện thoại có đầu riêng (quay lại, tiêu đề, khách, ⋯), không hàng nút dưới đáy.
 - Tin "không tới khách" dùng cùng khung, tiêu đề "Thư chưa tới khách".
+
+- "Báo giá lại" (nút giữa "Đặt đơn bán" và "Báo mất"): cuộc trao đổi của báo giá mới gồm cả thư của các báo giá nó thay (`quotationChain`, `mail-thread.ts`); thư gửi báo giá mới đi tiếp chuỗi thư cũ và điền địa chỉ khách vừa viết từ đó (`answeredFrom`, không đổi email trên hồ sơ khách). Thư của báo giá đã thay không có "Gửi lại".

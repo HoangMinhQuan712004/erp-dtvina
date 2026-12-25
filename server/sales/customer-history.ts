@@ -134,7 +134,7 @@ export interface CustomerPaper {
 }
 
 const PAPERS = [
-  { type: 'quotation', table: 'quotations', date: 'transactionDate', amount: 'baseGrandTotal', returns: false, state: ['isLost', 'isExpired'] },
+  { type: 'quotation', table: 'quotations', date: 'transactionDate', amount: 'baseGrandTotal', returns: false, state: ['isLost', 'isExpired', 'isSuperseded'] },
   {
     type: 'salesOrder',
     table: 'salesOrders',
@@ -211,7 +211,7 @@ export async function customerPapers(
           .filter((field) => priced || (field !== 'outstandingAmount' && field !== 'grandTotal'))
           .map((field) => [
             field,
-            field === 'isLost' || field === 'isExpired' || field === 'skipDeliveryNote' ? flag(row[field]) : row[field],
+            field === 'isLost' || field === 'isExpired' || field === 'isSuperseded' || field === 'skipDeliveryNote' ? flag(row[field]) : row[field],
           ]),
       ),
       ...(priced ? { amount: roundTo(numberOf(row[kind.amount]), 2) } : {}),

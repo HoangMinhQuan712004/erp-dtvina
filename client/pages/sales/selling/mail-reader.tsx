@@ -37,6 +37,7 @@ export interface MailReaderProps {
   /** Absent: the quotation is not ordered from, or the person may not. */
   readonly onOrder?: () => void;
   readonly onLost?: (words: LostWords | null) => void;
+  readonly onRequote?: (() => void) | undefined;
   /** Whether the person is sent prices: without them there is no file and no words. */
   readonly priced: boolean;
   /** "42.103.800 đ, 3 mặt hàng", under the file's name on a phone. */
@@ -52,6 +53,7 @@ export default function MailReader({
   onResend,
   onOrder,
   onLost,
+  onRequote,
   priced,
   summary,
 }: MailReaderProps): ReactElement {
@@ -63,7 +65,10 @@ export default function MailReader({
   const path = `sales/quotations/${encodeURIComponent(recordId)}/mails/${encodeURIComponent(picked ?? selected)}/pdf`;
   const file = useSentFile(priced ? path : undefined, 0);
   const [viewing, setViewing] = useState(false);
-  const name = `${number}.pdf`;
+  const shown = read.data?.letters.find(
+    (one) => one.id === (picked ?? selected),
+  );
+  const name = `${shown?.number ?? number}.pdf`;
   const view = (letterId: string): void => {
     setPicked(letterId);
     if (!wide) setViewing(true);
@@ -113,6 +118,7 @@ export default function MailReader({
                 asked={selected}
                 onOrder={onOrder}
                 onLost={onLost}
+                onRequote={onRequote}
                 onResend={onResend}
                 onShowFile={priced ? view : undefined}
                 head={

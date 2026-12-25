@@ -34,6 +34,8 @@ export interface Letter {
   readonly unread: boolean;
   readonly line: string | null;
   readonly files: number;
+  /** Set on a letter of a quotation this one replaces. */
+  readonly number?: string;
 }
 
 export interface Conversation {
@@ -51,6 +53,7 @@ export interface Conversation {
     readonly reply: boolean;
     readonly order: boolean;
     readonly lose: boolean;
+    readonly requote: boolean;
   };
   readonly items: {
     readonly name: string;

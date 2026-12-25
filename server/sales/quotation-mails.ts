@@ -70,6 +70,39 @@ export async function quotationMailRows(
     .execute<Row>();
 }
 
+/** The quotation and those it replaced ("Báo giá lại"), newest first: one conversation with the customer. */
+export async function quotationChain(
+  connection: DatabaseConnection,
+  quotationId: string,
+): Promise<string[]> {
+  const chain = [quotationId];
+  while (chain.length < 20) {
+    const row = await connection.query
+      .selectFrom('quotations')
+      .select(['supersedes'])
+      .where('id', '=', chain[chain.length - 1])
+      .executeTakeFirst<Row>();
+    const before = text(row?.supersedes);
+    if (!before || chain.includes(before)) break;
+    chain.push(before);
+  }
+  return chain;
+}
+
+/** The letters of the whole conversation, newest first. */
+export async function conversationRows(
+  connection: DatabaseConnection,
+  quotationId: string,
+): Promise<Row[]> {
+  return await connection.query
+    .selectFrom('quotationMails')
+    .selectAll()
+    .where('quotationId', 'in', await quotationChain(connection, quotationId))
+    .orderBy('quotationMails.createdAt', 'desc')
+    .orderBy('quotationMails.id', 'desc')
+    .execute<Row>();
+}
+
 const listItem = (row: Row, prices: boolean): MailListItem => {
   const incoming = row.direction === 'in';
   const body = ownWords(text(row.body) ?? '')
@@ -99,7 +132,7 @@ export async function listQuotationMails(
   quotationId: string,
   prices: boolean,
 ): Promise<MailListItem[]> {
-  return (await quotationMailRows(connection, quotationId)).map((row) =>
+  return (await conversationRows(connection, quotationId)).map((row) =>
     listItem(row, prices),
   );
 }
@@ -113,7 +146,7 @@ export async function readQuotationMail(
     .selectFrom('quotationMails')
     .selectAll()
     .where('id', '=', mailId)
-    .where('quotationId', '=', quotationId)
+    .where('quotationId', 'in', await quotationChain(connection, quotationId))
     .executeTakeFirst<Row>();
   if (!row)
     throw new DocumentError('DOC_NOT_FOUND', 'The mail does not exist.');
@@ -382,18 +415,20 @@ export async function markMailRead(
 ): Promise<boolean> {
   const row = await readQuotationMail(connection, quotationId, mailId);
   if (row.direction !== 'in') return false;
+  // A letter of a replaced quotation is read on that quotation.
+  const owner = String(row.quotationId);
   let changed = false;
   await connection.transaction(async (tx) => {
     const marked = await tx.query
       .updateTable('quotationMails')
       .set({ readAt: new Date().toISOString() })
-      .where('quotationId', '=', quotationId)
+      .where('quotationId', '=', owner)
       .where('direction', '=', 'in')
       .where('readAt', 'is', null)
       .where('createdAt', '<=', iso(row.createdAt))
       .execute();
     changed = !!marked.updatedCount;
-    if (changed) await summarizeQuotationMails(tx, quotationId);
+    if (changed) await summarizeQuotationMails(tx, owner);
   });
   return changed;
 }

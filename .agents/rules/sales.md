@@ -135,3 +135,9 @@ Spec `docs/design/ban-hang-fields/dot-4-tra-hang.md`, mã `server/sales/return-n
 - Trả lời (`POST …/reply`, có `Idempotency-Key`): từ hộp thư công ty, `In-Reply-To` là thư khách mới nhất, `References` cả chuỗi, chữ ký theo thư báo giá; 10 MB một tệp, 20 MB một thư. Thư gửi đi không có PDF thì `kind` là `reply`, Nhật ký `what: 'reply'`.
 - Người không xem giá: không có nội dung thư, ô trả lời hay tên, địa chỉ khách ở thư; tên người gửi phía mình vẫn hiện.
 - Chữ là "Báo mất" ở mọi chỗ (không còn "Đánh dấu mất").
+
+## Báo giá lại (2026-12-25)
+
+- Báo giá mới ghi `supersedes` (chỉ đặt lúc tạo, `rules.ts` kiểm quyền và `assertRequotable`); báo giá cũ chỉ mang `isSuperseded`, `supersededBy(Number)` khi báo giá mới được duyệt hoặc xác nhận (`replaceOld`), huỷ báo giá mới thì mở lại. `supersededBy*` không được đánh dấu `figure`: lúc xác nhận các số đó bị đặt về 0.
+- Đã thay thì máy chủ chặn đặt đơn, gửi, báo mất, báo giá lại (`SALES_QUOTATION_SUPERSEDED`, chỉ số mới). Chỗ đọc `isLost`/`isExpired` mới phải đọc thêm `isSuperseded`.
+- `server/sales/requote.ts`: bản sao đầy đủ của báo giá, dòng đổi giá thì bỏ chiết khấu và phần cộng thêm cũ. Hộp `requote-dialog.tsx`; "Sửa thêm trên phiếu" là `/sales/quotations/new?requote=<id>`.

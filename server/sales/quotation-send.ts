@@ -20,8 +20,10 @@ import {
   quotationLetterValues,
   type QuotationLetterValues,
 } from './quotation-mail.js';
+import { threadOf } from './mail-thread.js';
 import {
   addOutgoingMail,
+  conversationRows,
   dropOutgoingMail,
   followMail,
   type MailStatusSource,
@@ -57,6 +59,8 @@ export interface QuotationSendDeps {
   readonly letter: (
     values: QuotationLetterValues,
   ) => Promise<{ subject: string; body: string }>;
+  /** "Báo giá này thay cho báo giá số …", for the letter of one quoted again. */
+  readonly replaces: (number: string) => Promise<string>;
 }
 
 /** What may be sent: an open quotation, one a customer has ordered from included. */
@@ -84,10 +88,16 @@ function daysLate(header: Row): number {
 export function notSendable(header: Row): {
   reason:
     | 'SALES_QUOTATION_NOT_OPEN'
+    | 'SALES_QUOTATION_SUPERSEDED'
     | 'SALES_QUOTATION_LOST'
     | 'SALES_QUOTATION_EXPIRED';
   message: string;
 } | null {
+  if (flag(header.isSuperseded))
+    return {
+      reason: 'SALES_QUOTATION_SUPERSEDED',
+      message: `The quotation is replaced by ${text(header.supersededByNumber) ?? 'a new one'}.`,
+    };
   if (!SENDABLE.includes(String(header.status)))
     return {
       reason: 'SALES_QUOTATION_NOT_OPEN',
@@ -177,11 +187,33 @@ async function letterOf(
     language: deps.language(),
   });
   const lines = record.lines as { items?: readonly unknown[] } | undefined;
+  const letter = await deps.letter(values);
+  const thread = await threadFor(deps, id, header);
+  if (thread) {
+    // Said right after the greeting; the letter answers in the thread the customer already has.
+    const note = await deps.replaces(text(header.supersedesNumber) ?? '');
+    letter.body = letter.body.includes('\n\n')
+      ? letter.body.replace('\n\n', () => `\n\n${note}\n\n`)
+      : `${note}\n\n${letter.body}`;
+    if (thread.subject) letter.subject = `Re: ${thread.subject}`;
+  }
   return {
-    letter: await deps.letter(values),
+    letter,
+    thread,
     total: values.total || null,
     items: lines?.items?.length ?? 0,
   };
+}
+
+/** The conversation a quotation that replaces another is sent into, when there is one. */
+async function threadFor(
+  deps: QuotationSendDeps,
+  id: string,
+  header: Row,
+): Promise<ReturnType<typeof threadOf> | null> {
+  if (!text(header.supersedes)) return null;
+  const rows = await conversationRows(deps.connection(), id);
+  return rows.length ? threadOf(rows) : null;
 }
 
 export interface QuotationMailView {
@@ -194,6 +226,8 @@ export interface QuotationMailView {
   readonly customerEmail: string;
   /** The email of the person to contact, written on the quotation (empty when none). */
   readonly contactEmail: string;
+  /** Where the customer last wrote from; empty before any answer. */
+  readonly answeredFrom: string;
   readonly subject: string;
   readonly message: string;
   /** Why the email cannot go now; the PDF can still be taken. */
@@ -223,7 +257,7 @@ export async function quotationMailView(
   const header = await readHeader(connection, id);
   const customer = await customerOf(connection, header);
   const sender = await senderOf(connection, actor.userId);
-  const { letter, total, items } = await letterOf(
+  const { letter, total, items, thread } = await letterOf(
     deps,
     actor,
     id,
@@ -248,6 +282,8 @@ export async function quotationMailView(
     contactPhone: customer.phone,
     customerEmail: customer.email,
     contactEmail: customer.contactEmail,
+    // A customer who wrote back is answered where they wrote from; the profile's addresses stay what they are.
+    answeredFrom: text(thread?.answer?.fromAddress) ?? '',
     subject: letter.subject,
     message: letter.body,
     mail: refusal,
@@ -350,6 +386,7 @@ export async function quotationFile(
   if (state && state.reason !== 'SALES_QUOTATION_EXPIRED')
     refuse(state.reason, state.message, undefined, {
       number: text(header.number) ?? '',
+      by: text(header.supersededByNumber) ?? '',
     });
   return render(deps, actor, id);
 }
@@ -393,7 +430,7 @@ export async function sendQuotation(
   const header = await readHeader(connection, id);
   const number = text(header.number) ?? '';
   const state = notSendable(header);
-  if (state) refuse(state.reason, state.message, undefined, { number });
+  if (state) refuse(state.reason, state.message, undefined, { number, by: text(header.supersededByNumber) ?? '' });
   const addresses = [
     ...new Set(input.to.flatMap((one) => addressesOf(one))),
   ];
@@ -417,7 +454,7 @@ export async function sendQuotation(
     await deps.disk().put(file, bytes);
   }
   const sender = await senderOf(connection, actor.userId);
-  const { letter } = await letterOf(deps, actor, id, header, customer.name, sender.name);
+  const { letter, thread } = await letterOf(deps, actor, id, header, customer.name, sender.name);
   // An email with no real domain is no place to answer to.
   const replyTo =
     sender.email && !/\.(invalid|local)$/iu.test(sender.email)
@@ -460,6 +497,12 @@ export async function sendQuotation(
         subject,
         text: body,
         ...(replyHeader ? { replyTo: replyHeader } : {}),
+        ...(thread?.inReplyTo ? { inReplyTo: `<${thread.inReplyTo}>` } : {}),
+        ...(thread?.references.length
+          ? {
+              references: thread.references.map((one) => `<${one}>`).join(' '),
+            }
+          : {}),
         attachments: [
           {
             filename: fileName,

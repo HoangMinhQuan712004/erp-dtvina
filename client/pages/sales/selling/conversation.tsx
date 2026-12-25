@@ -7,6 +7,7 @@ import {
   ClipboardList,
   Loader2,
   Paperclip,
+  RefreshCw,
   Send,
 } from 'lucide-react';
 import {
@@ -55,6 +56,8 @@ export interface ConversationProps {
   readonly asked?: string | undefined;
   readonly onOrder?: (() => void) | undefined;
   readonly onLost?: ((words: LostWords | null) => void) | undefined;
+  /** "Báo giá lại"; absent when the person may not make a quotation. */
+  readonly onRequote?: (() => void) | undefined;
   /** "Gửi lại" of a letter with the quotation's file; absent when the person may not send it again. */
   readonly onResend?: ((again: MailAgain) => void) | undefined;
   /** Shows the file of this letter beside the conversation; absent, it opens over the screen. */
@@ -85,6 +88,7 @@ export default function ConversationView({
   asked,
   onOrder,
   onLost,
+  onRequote,
   onResend,
   onShowFile,
   head,
@@ -160,11 +164,24 @@ export default function ConversationView({
         type='button'
         variant='outline'
         size='lg'
-        className='!border-border !px-4 !text-foreground pointer-coarse:h-11'
+        className='!border-border !px-4 !text-foreground max-sm:!px-2.5 max-sm:!gap-1 pointer-coarse:h-11'
         onClick={onOrder}
       >
         <ClipboardList data-icon='inline-start' className='text-primary' />
         {t('sales.screens.quotation.makeOrder')}
+      </Button>
+    ) : null;
+  const requote =
+    data.can.requote && onRequote ? (
+      <Button
+        type='button'
+        variant='outline'
+        size='lg'
+        className='!border-border !px-4 !text-foreground max-sm:!px-2.5 max-sm:!gap-1 pointer-coarse:h-11'
+        onClick={onRequote}
+      >
+        <RefreshCw data-icon='inline-start' className='text-primary' />
+        {t('sales.screens.quotation.requote.menu')}
       </Button>
     ) : null;
   const lose =
@@ -173,7 +190,7 @@ export default function ConversationView({
         type='button'
         variant='outline'
         size='lg'
-        className='!border-border !px-4 !text-foreground pointer-coarse:h-11'
+        className='!border-border !px-4 !text-foreground max-sm:!px-2.5 max-sm:!gap-1 pointer-coarse:h-11'
         onClick={() =>
           onLost(
             answered?.line
@@ -241,12 +258,13 @@ export default function ConversationView({
                 onResend={onResend}
                 onAgain={(text) => setRestore({ at: Date.now(), text })}
               />
-              {letter.id === answered?.id && (actions || lose) ? (
+              {letter.id === answered?.id && (actions || requote || lose) ? (
                 <div
                   data-slot='mail-actions'
                   className='flex flex-wrap gap-2 pb-0.5'
                 >
                   {actions}
+                  {requote}
                   {lose}
                 </div>
               ) : null}
@@ -549,7 +567,8 @@ function Words({
         ? letter.status === 'failed'
           ? () => onAgain(body)
           : undefined
-        : onResend
+        : // A letter of a replaced quotation is not sent again: its words are about the old one.
+          onResend && !letter.number
           ? () =>
               onResend({
                 to: [letter.address],

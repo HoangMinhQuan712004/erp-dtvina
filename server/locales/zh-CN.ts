@@ -291,6 +291,7 @@ const zhCN: AppServerResource = {
     quotationMail: {
       subject: '{{company}}报价单 {{number}}',
       body: '尊敬的{{customer}}：\n\n{{company}}谨向贵方发送{{date}}的 {{number}} 号报价单。\n\n总金额：{{total}}{{taxNote}}\n报价有效期：至 {{validTill}}\n\n货物清单、数量及单价详见附件。如需确认订单或调整内容，请直接回复本邮件。\n\n此致\n敬礼\n{{sender}}\n{{company}}',
+      replaces: '本报价单替代编号 {{number}} 的报价单。',
       taxIncluded: '（含增值税）',
     },
     quotationMailTemplates: {

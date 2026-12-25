@@ -79,6 +79,7 @@ async function quotesBlock(
     .where('status', 'in', OPEN)
     .where('isLost', '=', false)
     .where('isExpired', '=', false)
+    .where('isSuperseded', '=', false)
     .where('validTill', '>=', day)
     .where('validTill', '<=', addDays(day, days))
     .execute<Row>();

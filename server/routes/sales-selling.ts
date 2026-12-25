@@ -93,6 +93,12 @@ import {
   sendQuotation,
   type QuotationSendDeps,
 } from '../sales/quotation-send.js';
+import {
+  makeRequote,
+  requoteDraft,
+  requotePreview,
+  type RequoteDeps,
+} from '../sales/requote.js';
 import { accountingServiceToken } from '../accounting/service.js';
 import { deliveryLedger } from '../sales/delivery.js';
 import { deliveryContext, deliveryLots } from '../sales/delivery-context.js';
@@ -203,6 +209,13 @@ const SendQuotation = z
   })
   .strict();
 
+const Requote = z
+  .object({
+    rates: z.array(z.number().nonnegative().finite()).min(1).max(500),
+    validTill: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
+  })
+  .strict();
+
 const forbidden = () =>
   new ApiError({
     status: 'PERMISSION_DENIED',
@@ -277,6 +290,14 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
         return found
           ? renderQuotationMail(values, await found.translator())
           : { subject: values.number, body: '' };
+      },
+      replaces: async (number) => {
+        const found = mailer();
+        return found
+          ? (await found.translator())('salesDocs.quotationMail.replaces', {
+              number,
+            })
+          : '';
       },
     };
     const replyDeps: ReplyDeps = {
@@ -1387,6 +1408,108 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
           );
           return deps.documents().get(caller, QUOTATION, quotationId);
         });
+        markReplayed(context, receipt);
+        return context.json({ data });
+      },
+    );
+
+    const requoteDeps: RequoteDeps = {
+      sales,
+      connection: database,
+      documents: () => deps.documents(),
+    };
+
+    router.get(
+      '/sales/quotations/:id/requote',
+      describeRoute({
+        tags,
+        summary: 'What "Báo giá lại" starts from',
+        description:
+          'The item lines with their prices, the total, the last day filled in, the latest words of the customer and the whole new paper (`draft`). Needs view and submit on the quotation and its price group; only a confirmed quotation, not lost, not replaced, with no order. Refusals are `SALES_QUOTATION_*`.',
+        operationId: 'getSalesQuotationRequote',
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
+      }),
+      apiValidator('param', Params),
+      async (context) => {
+        const { id: quotationId } = context.req.valid('param');
+        const caller = callerOf(context);
+        const data = await translate(async () => {
+          await assertMayCorrect(deps, caller, QUOTATION, quotationId);
+          return requoteDraft(requoteDeps, caller, quotationId);
+        });
+        return context.json({ data });
+      },
+    );
+
+    router.post(
+      '/sales/quotations/:id/requote/preview',
+      describeRoute({
+        tags,
+        summary: 'The money of the new prices',
+        description:
+          '`rates` is one new price per item line, in order. Answers the new total and line amounts as saving would work them out; writes nothing. Needs view and submit on the quotation and its price group.',
+        operationId: 'previewSalesQuotationRequote',
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
+      }),
+      apiValidator('param', Params),
+      apiValidator('json', Requote),
+      async (context) => {
+        const { id: quotationId } = context.req.valid('param');
+        const body = context.req.valid('json');
+        const caller = callerOf(context);
+        const data = await translate(async () => {
+          await assertMayCorrect(deps, caller, QUOTATION, quotationId);
+          return requotePreview(requoteDeps, caller, quotationId, body);
+        });
+        return context.json({ data });
+      },
+    );
+
+    router.post(
+      '/sales/quotations/:id/requote',
+      describeRoute({
+        tags,
+        summary: 'Quote again',
+        description: `Makes a new quotation from this one with the prices in \`rates\` and \`validTill\`, and submits it; one that needs approval waits. This one is marked replaced once the new one is confirmed. Answers the new id, number and status. Needs view and submit on the quotation and the right to create one. Refusals are \`SALES_QUOTATION_*\`.${RECEIPT_NOTE}`,
+        operationId: 'requoteSalesQuotation',
+        responses: {
+          '200': dataResponse(
+            z.object({
+              id: z.string(),
+              number: z.string(),
+              status: z.string(),
+            }),
+          ),
+          ...errors,
+        },
+      }),
+      apiValidator('param', Params),
+      apiValidator('json', Requote),
+      async (context) => {
+        const { id: quotationId } = context.req.valid('param');
+        const body = context.req.valid('json');
+        const caller = callerOf(context);
+        const receipt = operationReceipt(
+          context,
+          app.appName,
+          principalOf(context),
+        );
+        const data = await translate(() =>
+          receipted(
+            database(),
+            receipt,
+            `sales.quotation.requote:${quotationId}`,
+            body,
+            (tx) => makeRequote(tx, requoteDeps, caller, quotationId, body),
+            () => assertMayCorrect(deps, caller, QUOTATION, quotationId),
+          ),
+        );
         markReplayed(context, receipt);
         return context.json({ data });
       },
