@@ -266,3 +266,9 @@ operates rule 12 against the dev account's real mentions; `storage/ui-workflow/i
 - No work or ToDo rows: work lives on `/work`. The Inbox holds approvals and messages.
 - The wide list head is the tabs plus search, type filter (a menu), read all and ⋯; no chip row, and the search box opens on demand or with `/`.
 - A pending approval reads "<type> chờ bạn duyệt" with the party under it; its pane is title and amount, the road strip, the lines with units, and "Mở chứng từ" beside Trả lại and Duyệt.
+
+## Khách trả lời báo giá (2026-12-25)
+
+- Loại tin `reply`: nhận ra ở tin có liên kết `/sales/quotations/<id>?mail=<mailId>` (`noticeKind` trong `rows.ts`). Tiêu đề là tên khách, dòng hai là lời đầu của khách (người không xem giá: câu chung); tin đẩy giữ câu chung.
+- Bấm dòng là đọc ngay trong Hộp thư (`ReplyMessage`, nạp lười): không nút "Mở", không nút phụ trên dòng. Điện thoại có đầu riêng (quay lại, tiêu đề, khách, ⋯), không hàng nút dưới đáy.
+- Tin "không tới khách" dùng cùng khung, tiêu đề "Thư chưa tới khách".

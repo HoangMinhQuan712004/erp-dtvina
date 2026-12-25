@@ -686,6 +686,13 @@ export function activityLines(
     const details = activity.changes?.details ?? {};
     const to = typeof details.to === 'string' ? details.to : '';
     const what = typeof details.what === 'string' ? details.what : '';
+    if (to && what === 'reply')
+      return [
+        {
+          key: 'emailSent',
+          text: t('recordPage.activity.emailReply', { to }),
+        },
+      ];
     if (to)
       return [
         {

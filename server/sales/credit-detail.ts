@@ -1,7 +1,8 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
 import { bypassesOrderCheck, ledgerOutstanding } from '../accounting/credit-limit.js';
-import { numberOf } from '../accounting/posting-math.js';
+import { readCompany } from '../accounting/company.js';
+import { numberOf, precisionOf, roundTo } from '../accounting/posting-math.js';
 import { flag, text } from '../accounting/records.js';
 import { today, type Row } from './shared.js';
 
@@ -75,14 +76,19 @@ export async function creditDetail(
     .where('outstandingAmount', '>', 0)
     .where('dueDate', '<', today())
     .execute<Row>();
+  // Shares of orders leave fractions of a dong: rounded where the figures leave.
+  const places = precisionOf((await readCompany(tx)).defaultCurrency);
   return {
-    ledger: await ledgerOutstanding(tx, customer),
-    orders,
-    deliveries,
+    ledger: roundTo(await ledgerOutstanding(tx, customer), places),
+    orders: orders.map((order) => ({
+      ...order,
+      amount: roundTo(order.amount, places),
+    })),
+    deliveries: roundTo(deliveries, places),
     overdue: {
       count: late.length,
       // What is owed is in the invoice's own currency: its share of the total gives it in the company's money.
-      amount: late.reduce(
+      amount: roundTo(late.reduce(
         (sum, row) =>
           sum +
           (numberOf(row.grandTotal) > 0
@@ -90,7 +96,7 @@ export async function creditDetail(
               numberOf(row.grandTotal)
             : numberOf(row.outstandingAmount)),
         0,
-      ),
+      ), places),
     },
   };
 }

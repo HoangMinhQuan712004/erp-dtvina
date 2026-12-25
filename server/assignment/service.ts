@@ -61,6 +61,8 @@ import {
   sourcesOfDocument,
   sourcesInValues,
   WORK_STEPS,
+  itemFacts,
+  type ItemFacts,
   type Measure,
   type MeasureContext,
   type Ref,
@@ -122,6 +124,7 @@ export interface DeclaredStep {
   readonly on: string;
   readonly splitLines: boolean;
   readonly may?: (values: Record<string, unknown>) => boolean;
+  readonly applies?: WorkStepDeclaration['applies'];
   readonly ready?: WorkStepDeclaration['ready'];
   readonly measure: WorkStepDeclaration['measure'];
 }
@@ -521,6 +524,7 @@ export class AssignmentService implements WorkGate {
         on: 'approved',
         splitLines: Boolean(step.splitLines),
         ...(step.may ? { may: step.may } : {}),
+        ...(step.applies ? { applies: step.applies } : {}),
         ...(step.ready ? { ready: step.ready } : {}),
         measure: step.measure,
       });
@@ -623,6 +627,11 @@ export class AssignmentService implements WorkGate {
           this.measures,
         )
       : new Map();
+  }
+
+  /** What the goods of a paper not saved yet would give work for. */
+  async itemFacts(itemIds: readonly string[]): Promise<ItemFacts> {
+    return itemFacts(this.database.connection(), itemIds, this.measures);
   }
 
   /** What one item has done and has left: the whole source, or only the lines it was split to. */

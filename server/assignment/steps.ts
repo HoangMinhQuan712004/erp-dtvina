@@ -46,6 +46,54 @@ export interface MeasureContext {
   readonly stockOff: (tx: DatabaseConnection) => Promise<boolean>;
 }
 
+/** What the goods of a paper being typed are, for the whole paper at once (the route preview, before it is saved). */
+export interface ItemFacts {
+  /** Any goods chosen at all. */
+  readonly any: boolean;
+  /** At least one that is kept in stock, while Kho is on. */
+  readonly stocked: boolean;
+  /** At least one the company makes: it has a default, active, approved BOM. */
+  readonly made: boolean;
+}
+
+async function withDefaultBom(
+  tx: DatabaseConnection,
+  itemIds: readonly string[],
+): Promise<Set<string>> {
+  if (!itemIds.length) return new Set();
+  const made = await tx.query
+    .selectFrom('boms')
+    .select(['itemId'])
+    .where('itemId', 'in', [...itemIds])
+    .where('status', '=', 'approved')
+    .where('isActive', '=', true)
+    .where('isDefault', '=', true)
+    .execute<Row>();
+  return new Set(made.map((row) => String(row.itemId)));
+}
+
+/** The same rules the `measure`s below read, asked about goods alone. */
+export async function itemFacts(
+  tx: DatabaseConnection,
+  itemIds: readonly string[],
+  context: MeasureContext,
+): Promise<ItemFacts> {
+  const ids = [...new Set(itemIds.filter(Boolean))];
+  const [services, made, stockOff] = [
+    await servicesOf(
+      tx,
+      ids.map((itemCode) => ({ itemCode })),
+    ),
+    await withDefaultBom(tx, ids),
+    await context.stockOff(tx),
+  ];
+  return {
+    any: ids.length > 0,
+    stocked: !stockOff && ids.some((id) => !services.has(id)),
+    made: made.size > 0,
+  };
+}
+
 export interface WorkStepDeclaration {
   readonly sourceType: string;
   readonly partKey: string;
@@ -60,6 +108,8 @@ export interface WorkStepDeclaration {
   readonly ready?: (tx: DatabaseConnection, id: string) => Promise<boolean>;
   /** Whether a source with these header values can ever have this work (the route preview asks before saving). */
   readonly may?: (values: Row) => boolean;
+  /** Whether these goods give this work at all; without it, any goods do. The rule of `measure`, without quantities. */
+  readonly applies?: (facts: ItemFacts) => boolean;
   readonly measure: (
     tx: DatabaseConnection,
     ids: readonly string[],
@@ -171,6 +221,7 @@ export const WORK_STEPS: readonly WorkStepDeclaration[] = [
     title: 'workSteps.tasks.deliver',
     splitLines: true,
     may: (values) => !flag(values.skipDeliveryNote),
+    applies: (facts) => facts.stocked,
     measure: async (tx, ids, context) => {
       if (await context.stockOff(tx)) return byDocument(ids, []);
       const heads = await headsOf(tx, 'salesOrders', ids);
@@ -203,24 +254,14 @@ export const WORK_STEPS: readonly WorkStepDeclaration[] = [
     partKey: 'produce',
     targetType: 'workOrder',
     title: 'workSteps.tasks.produce',
+    applies: (facts) => facts.made,
     // The rule of `workItemsOf(…, forRawMaterial)` (work-order-sales.ts), for a whole page of orders in two
     // statements: every line with a default BOM, with what work orders already took.
     measure: async (tx, ids) => {
       const rows = await rowsOf(tx, 'salesOrderItems', ids);
-      const itemIds = [
+      const withBom = await withDefaultBom(tx, [
         ...new Set(rows.flatMap((row) => text(row.itemCode) ?? [])),
-      ];
-      const made = itemIds.length
-        ? await tx.query
-            .selectFrom('boms')
-            .select(['itemId'])
-            .where('itemId', 'in', itemIds)
-            .where('status', '=', 'approved')
-            .where('isActive', '=', true)
-            .where('isDefault', '=', true)
-            .execute<Row>()
-        : [];
-      const withBom = new Set(made.map((row) => String(row.itemId)));
+      ]);
       return byDocument(
         ids,
         rows
@@ -315,6 +356,7 @@ export const WORK_STEPS: readonly WorkStepDeclaration[] = [
     targetType: 'purchaseReceipt',
     title: 'workSteps.tasks.receive',
     splitLines: true,
+    applies: (facts) => facts.stocked,
     measure: async (tx, ids, context) => {
       if (await context.stockOff(tx)) return byDocument(ids, []);
       const rows = await rowsOf(tx, 'purchaseOrderItems', ids);

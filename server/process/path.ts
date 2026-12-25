@@ -13,7 +13,7 @@ import type {
   AssignmentService,
   WorkItem,
 } from '../assignment/service.js';
-import { documentsBelow } from '../assignment/steps.js';
+import { documentsBelow, type ItemFacts } from '../assignment/steps.js';
 import { readReceivers, roleQueue } from '../assignment/receivers.js';
 import { AUDIT_TABLE } from '../audit/service.js';
 import type { DocumentRegistry, DocumentType } from '../documents/registry.js';
@@ -174,6 +174,8 @@ async function downstream(
   record: Values | null,
   sourceId: string | null,
   deeper: boolean,
+  /** The goods of a paper being typed: only the steps they give work to are named. */
+  goods?: ItemFacts,
 ): Promise<Record<string, unknown>[]> {
   // A step nobody has set is on; only one switched off in Quy trình is not.
   const steps = (await deps.work.steps(typeKey)).filter(
@@ -190,6 +192,7 @@ async function downstream(
   for (const step of steps) {
     const own = declared.get(step.id);
     if (record && own?.may && !own.may(record)) continue;
+    if (goods && !sourceId && !(own?.applies?.(goods) ?? goods.any)) continue;
     // A saved document says exactly whether there is anything to do.
     if (sourceId) {
       const measure = (await deps.work.measure(step.id, [sourceId])).get(
@@ -238,6 +241,8 @@ export interface PreviewInput {
   readonly type: string;
   readonly id?: string;
   readonly values?: Values;
+  /** The goods on the lines being typed; absent for a paper without lines. */
+  readonly items?: readonly string[];
 }
 
 /** "Gửi đi sẽ qua ai": the path of the document being typed. The caller must be able to create or send it. */
@@ -359,9 +364,14 @@ export async function previewPath(
     record,
     input.id ?? null,
     true,
+    input.items && !input.id
+      ? await deps.work.itemFacts(input.items)
+      : undefined,
   );
   const fields = new Set(await deps.approval.flowFields(type.key));
   return {
+    /** A translation key or the words themselves, as `typeTitle` elsewhere. */
+    typeTitle: type.title,
     submitter: person(maker),
     /** Null when the type has no flow: Gửi duyệt approves at once. */
     approval: approval

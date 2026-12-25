@@ -449,3 +449,8 @@ POSTGRES_PORT=<port> POSTGRES_USER=nocobase POSTGRES_PASSWORD=nocobase POSTGRES_
 - Nothing sent in 60 days means no connection. A lease row lets one process read; the connection is closed after each pass (30 s limit, backoff to 30 min).
 - Keep `UIDVALIDITY` and the last UID; a pass with no new mail stops after EXAMINE. At most 200 headers a pass, bodies only for matched mail, attachments streamed, one query to match them all.
 - Measured with a fake IMAP server and SQLite: no-new-mail pass 193-209 ms; first pass with 10 new mails and 2 MB of files 12 s (in the background, the fake server's chunked downloads); process RSS +52 MB after the first pass, then flat over 5 more. Opening a quotation: +1 indexed query (~0.1 ms), no network call; the list: +0 queries.
+
+## The customer conversation (2026-12-25)
+
+- One request per opened message or quotation dialog (`…/conversation`): header, every letter's line and only the opened letter's content; the list adds no request and no query per row. The block is a lazy chunk in Hộp thư.
+- Measured on the trial (SQLite, 16 letters): 42 to 61 ms, 6,6 kB. Bundle size before and after was not measured (no production build on the shared 8 GB machine).

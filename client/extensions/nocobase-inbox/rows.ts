@@ -30,13 +30,15 @@ export type InboxTab = (typeof INBOX_TABS)[number];
 /**
  * The chips: a row is an approval (a task, or a notice about one: forwarded, reminder, result), assigned work (a task
  * or a notice of work or of a record handed over by Assign To), a mention in a comment, an Excel notice, an accounting
- * notice (mail, repeats, depreciation, posting queue), any other (system) notice, or (in Done) a round I sent
+ * notice (mail, repeats, depreciation, posting queue), a customer's answer to a quotation, any other (system) notice,
+ * or (in Done) a round I sent
  * (inbox.md rule 24). The older `?kind=info` meant every notice and now reads as `system`.
  */
 export const INBOX_KINDS = [
   'approval',
   'work',
   'mention',
+  'reply',
   'excel',
   'accounting',
   'system',
@@ -183,6 +185,9 @@ export function noticeKind(item: InboxItem): InboxKind {
   if (!path) return 'system';
   const [route = '', query = ''] = path.split('?');
   const params = new URLSearchParams(query);
+  // A customer answered a quotation, or its letter did not arrive (`server/sales/reply-notify.ts`).
+  if (params.has('mail') && /^\/sales\/quotations\/[^/]+$/u.test(route))
+    return 'reply';
   if (
     params.has('approvalTask') ||
     params.has('approvalItem') ||
@@ -531,6 +536,7 @@ export function chipCounts(
     approval: 0,
     work: 0,
     mention: 0,
+    reply: 0,
     excel: 0,
     accounting: 0,
     system: 0,

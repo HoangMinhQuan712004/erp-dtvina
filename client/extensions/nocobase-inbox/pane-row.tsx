@@ -218,9 +218,12 @@ function PaneRow({
   const due = dueWords(row.dueAt, row.overdue, now, language, t);
   const docLink = row.doc ? docHref(row.doc.type, row.doc.id) : undefined;
   const target = row.href ?? docLink;
-  // A row with nothing to press (a plain system notice) keeps its time on hover.
+  // A row with nothing to press (a plain system notice, a customer's answer the pane already shows whole) keeps its
+  // time on hover.
   const hasActions =
-    target !== undefined || (row.item ? excelTaskOf(row.item) !== null : false);
+    row.kind !== 'reply' &&
+    (target !== undefined ||
+      (row.item ? excelTaskOf(row.item) !== null : false));
   const overlay =
     "after:absolute after:inset-0 after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset";
   const mainClass = cn(

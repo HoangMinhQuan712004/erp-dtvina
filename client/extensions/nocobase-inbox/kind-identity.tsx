@@ -5,6 +5,7 @@ import {
   ClipboardListIcon,
   FileSpreadsheetIcon,
   ReceiptTextIcon,
+  ReplyIcon,
   SendIcon,
   Undo2Icon,
   ShieldIcon,
@@ -27,6 +28,8 @@ export function kindIdentity(kind: InboxKind): {
       return { tone: 'blue', icon: <ClipboardListIcon /> };
     case 'mention':
       return { tone: 'magenta', icon: <AtSignIcon /> };
+    case 'reply':
+      return { tone: 'blue', icon: <ReplyIcon /> };
     case 'sent':
       return { tone: 'lime', icon: <SendIcon /> };
     case 'excel':

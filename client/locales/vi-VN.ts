@@ -7348,6 +7348,7 @@ const viVN: AppResource = {
       moved: 'đã chuyển trạng thái từ {{from}} sang {{to}}',
       ownerChanged: 'đã đổi người phụ trách từ {{from}} sang {{to}}',
       emailSent: 'đã gửi {{what}} cho {{to}}',
+      emailReply: 'đã trả lời khách, gửi tới {{to}}',
       emailReceived: '{{from}} đã trả lời thư',
       printed: 'đã in',
       printedWith: 'đã in theo mẫu {{template}}',

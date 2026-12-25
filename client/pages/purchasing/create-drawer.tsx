@@ -14,6 +14,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import {
   approverOf,
   firstApproverOf,
+  goodsOf,
   sendWording,
   SendEstimateContext,
   useSendPreview,
@@ -293,7 +294,11 @@ export function PurchaseCreateDrawer({
     if (description?.submitLabel !== 'submit' || !draft) return undefined;
     return { ...createBody(description, draft).values, ...estimate };
   }, [description, draft, estimate]);
-  const preview = useSendPreview(typeKey, header);
+  const preview = useSendPreview(
+    typeKey,
+    header,
+    header && draft ? goodsOf(draft) : undefined,
+  );
   const approver = firstApproverOf(preview);
   // A page's own words stand ("Trả hàng"); the general send words, its own or ours, follow the road these values take.
   const generic =

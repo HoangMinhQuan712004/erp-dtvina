@@ -69,9 +69,13 @@ import {
 import {
   editedCells,
   numberOf,
-  relatedDocuments, viewableCount,
+  relatedDocuments,
+  viewableCount,
 } from '../../purchasing/model.js';
-import { LinkedDocuments, linkedRows } from '../../catalogs/linked-documents.js';
+import {
+  LinkedDocuments,
+  linkedRows,
+} from '../../catalogs/linked-documents.js';
 import { useMoneySide } from '../../../hooks/use-money-side.js';
 import { PAYMENT_ENTRY } from '../receipts/model.js';
 import { PAYMENT_PATH } from '../receipts/paths.js';
@@ -79,7 +83,11 @@ import { useMoney } from '../../purchasing/shared-hooks.js';
 import { useCatalogRows } from '../../stock/catalog-rows.js';
 import { today } from '../../accounting/invoices/draft.js';
 import { SellingViewLeft, SellingViewMain } from './selling-view.js';
-import { ReturnedNotice, ReturnOfNotice, ReturnSourceLink } from '../return/notice.js';
+import {
+  ReturnedNotice,
+  ReturnOfNotice,
+  ReturnSourceLink,
+} from '../return/notice.js';
 import { CancelledNotice, UnbilledNotice } from './unbilled-notice.js';
 import { StockLedgerTab } from '../../stock/ledger-tab.js';
 import { useCreateMenuState } from '#lib/create-menu';
@@ -87,7 +95,6 @@ import { SellingChip } from './chips.js';
 import {
   DELIVERY_KEY,
   DELIVERY_PATH,
-  FROM_QUOTATION_PARAM,
   ORDER_KEY,
   ORDER_PATH,
   QUOTATION_KEY,
@@ -97,7 +104,6 @@ import { goesOver, useCreditStatus } from './credit-status.js';
 import { useSalesDefaults } from './defaults.js';
 import {
   CloseOrderDialog,
-  LostDialog,
   UpdateItemsDialog,
   type CloseLine,
 } from './dialogs.js';
@@ -111,7 +117,9 @@ import { mailsOf } from './mail-words.js';
 import { EndOrderWorkDialog } from './work-dialog.js';
 import { useEndImpact } from './work-impact.js';
 import { deliveryShown, orderShown, quotationShown } from './model.js';
-import { ExpiredOrderDialog } from './order-expired.js';
+import type { LostWords } from './conversation-data.js';
+import { LostDialog } from './lost-dialog.js';
+import { useOrderFromQuotation } from './use-order-from-quotation.js';
 
 type Kind = 'quotation' | 'order' | 'delivery';
 
@@ -156,7 +164,11 @@ const PATHS: Readonly<Record<string, string>> = {
   salesInvoice: '/sales/sales-invoices',
 };
 
-function LinksTab({ bundle }: { readonly bundle: RecordPageBundle }): ReactElement {
+function LinksTab({
+  bundle,
+}: {
+  readonly bundle: RecordPageBundle;
+}): ReactElement {
   const { t } = useTranslation();
   return (
     <LinkedDocuments
@@ -213,7 +225,9 @@ function InfoTab({
   const stamp = textOf(record.updatedAt);
   const stored = description ? draftOf(description, record) : undefined;
   const kept =
-    description && stored && edits &&
+    description &&
+    stored &&
+    edits &&
     (edits.stamp === stamp ||
       changesOf(description, edits.base, edits.draft) !== undefined)
       ? edits
@@ -224,9 +238,14 @@ function InfoTab({
     recordId,
     kind === 'order' && ['draft', 'review', 'returned'].includes(status),
   );
-  if (!description || !stored || !draft) return <Skeleton className='h-40 w-full' />;
+  if (!description || !stored || !draft)
+    return <Skeleton className='h-40 w-full' />;
   const edit = (next: CatalogDraft): void => {
-    onEdit({ stamp: kept?.stamp ?? stamp, base: kept?.base ?? stored, draft: next });
+    onEdit({
+      stamp: kept?.stamp ?? stamp,
+      base: kept?.base ?? stored,
+      draft: next,
+    });
     if (Object.keys(page.errors).length) page.replaceErrors({});
   };
   const editable =
@@ -272,12 +291,19 @@ function InfoTab({
           : dayText(textOf(record.transactionDate)),
     },
     // A return note names the note it returns (phieu-giao-phieu-tra-1440: "Trả theo phiếu").
-    ...(kind === 'delivery' && record.isReturn === true && textOf(record.returnAgainst)
+    ...(kind === 'delivery' &&
+    record.isReturn === true &&
+    textOf(record.returnAgainst)
       ? [
           {
             key: 'returnAgainst',
             label: t('sales.returns.from.deliveryNote'),
-            value: <ReturnSourceLink type={DELIVERY_KEY} id={textOf(record.returnAgainst)} />,
+            value: (
+              <ReturnSourceLink
+                type={DELIVERY_KEY}
+                id={textOf(record.returnAgainst)}
+              />
+            ),
           },
         ]
       : []),
@@ -338,8 +364,9 @@ function InfoTab({
                       : 'sales.screens.delivery.warehouse',
                   ),
                   value: textOf(
-                    page.bundle.refs?.catalogs?.warehouse?.[textOf(record.setWarehouse)]
-                      ?.name ?? record.setWarehouse,
+                    page.bundle.refs?.catalogs?.warehouse?.[
+                      textOf(record.setWarehouse)
+                    ]?.name ?? record.setWarehouse,
                   ),
                 },
               ]
@@ -380,8 +407,9 @@ function InfoTab({
                   key: 'warehouse',
                   label: t('sales.screens.order.warehouse'),
                   value: textOf(
-                    page.bundle.refs?.catalogs?.warehouse?.[textOf(record.setWarehouse)]
-                      ?.name ?? record.setWarehouse,
+                    page.bundle.refs?.catalogs?.warehouse?.[
+                      textOf(record.setWarehouse)
+                    ]?.name ?? record.setWarehouse,
                   ),
                 },
               ]
@@ -406,28 +434,43 @@ function InfoTab({
         roundingMethod={defaults.roundingMethod}
         credit={credit}
         note={
-          kind === 'delivery' && status === 'cancelled' && textOf(record.statusChangedAt) ? (
+          kind === 'delivery' &&
+          status === 'cancelled' &&
+          textOf(record.statusChangedAt) ? (
             <CancelledNotice
               date={textOf(record.statusChangedAt).slice(0, 10)}
               stock={!stockOff}
               type={DELIVERY_KEY}
               recordId={recordId}
             />
-          ) : kind === 'delivery' && record.isReturn === true && textOf(record.returnAgainst) ? (
+          ) : kind === 'delivery' &&
+            record.isReturn === true &&
+            textOf(record.returnAgainst) ? (
             <ReturnOfNotice type={DELIVERY_KEY} id={recordId} record={record} />
           ) : kind === 'delivery' && numberOf(record.progressReturned) > 0 ? (
-            <ReturnedNotice type={DELIVERY_KEY} id={recordId} percent={numberOf(record.progressReturned)} />
+            <ReturnedNotice
+              type={DELIVERY_KEY}
+              id={recordId}
+              percent={numberOf(record.progressReturned)}
+            />
           ) : kind === 'delivery' &&
             ['toBill', 'partlyBilled'].includes(deliveryShown(record)) &&
             textOf(record.postingDate) ? (
             <UnbilledNotice date={textOf(record.postingDate)} today={today()} />
           ) : undefined
         }
-        {...(kind === 'delivery' && !accountingOff &&
+        {...(kind === 'delivery' &&
+        !accountingOff &&
         description.lines
           .find((line) => line.key === 'items')
           ?.fields.some((field) => field.name === 'rate')
-          ? { posted: { type: DELIVERY_KEY, id: recordId, version: page.refreshKey } }
+          ? {
+              posted: {
+                type: DELIVERY_KEY,
+                id: recordId,
+                version: page.refreshKey,
+              },
+            }
           : {})}
         bar={
           // The bar stands after the first change; a phone keeps it for the one step the head no longer holds.
@@ -444,7 +487,11 @@ function InfoTab({
                 pageSaves: true,
                 send:
                   phone && step?.canSubmit
-                    ? { label: step.label, disabled: step.busy, onSelect: step.send }
+                    ? {
+                        label: step.label,
+                        disabled: step.busy,
+                        onSelect: step.send,
+                      }
                     : undefined,
                 onDiscard: () => {
                   onEdit(undefined);
@@ -474,7 +521,13 @@ function BundleReport({
   return null;
 }
 
-function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string }): ReactElement {
+function SellingRecord({
+  kind,
+  id,
+}: {
+  readonly kind: Kind;
+  readonly id: string;
+}): ReactElement {
   const spec = SPEC[kind];
   const Icon = spec.icon;
   const { t } = useTranslation();
@@ -500,7 +553,7 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
   const [closing, setClosing] = useState(false);
   const [ending, setEnding] = useState<'cancel' | 'close'>();
   const [updating, setUpdating] = useState(false);
-  const [losing, setLosing] = useState(false);
+  const [losing, setLosing] = useState<{ words?: LostWords | null }>();
   const [sending, setSending] = useState<boolean | MailAgain>(false);
   const [params, setParams] = usePageSearchParams();
   const openMail = useCallback(
@@ -521,8 +574,10 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
   const shownMail = asked?.startsWith('at:')
     ? mails.reduce<string | undefined>((best, one, index) => {
         const at = Date.parse(asked.slice(3));
-        const gap = (row: (typeof mails)[number]) => Math.abs(Date.parse(row.at) - at);
-        return best === undefined || gap(one) < gap(mails.find((m) => m.id === best) ?? mails[index])
+        const gap = (row: (typeof mails)[number]) =>
+          Math.abs(Date.parse(row.at) - at);
+        return best === undefined ||
+          gap(one) < gap(mails.find((m) => m.id === best) ?? mails[index])
           ? one.id
           : best;
       }, undefined)
@@ -544,35 +599,7 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
     return () => window.clearTimeout(timer);
   }, [onItsWay, bundle]);
   // "Đặt đơn bán" on a quotation past its last day asks for a new one first.
-  const [expired, setExpired] = useState<{
-    readonly since: string;
-    readonly canChange: boolean;
-  }>();
-  const openOrder = (): void =>
-    void navigate({
-      pathname: `${ORDER_PATH}/new`,
-      search: `?${FROM_QUOTATION_PARAM}=${encodeURIComponent(id)}`,
-    });
-  const startOrder = async (): Promise<void> => {
-    try {
-      const { data } = await api.request<{
-        data: {
-          expired: { since: string } | null;
-          canChangeValidTill: boolean;
-        };
-      }>({ path: `sales/quotations/${encodeURIComponent(id)}/orderable` });
-      if (data.expired) {
-        setExpired({
-          since: data.expired.since,
-          canChange: data.canChangeValidTill,
-        });
-        return;
-      }
-    } catch {
-      // The order form asks the server again at "Xác nhận".
-    }
-    openOrder();
-  };
+  const ordering = useOrderFromQuotation(id, textOf(bundle?.record.number));
   const pageRef = useRef<RecordPageContextValue>(undefined);
   // A draft return opens again in the short return form, which saves its own way.
   const endImpact = useEndImpact(
@@ -586,7 +613,8 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
     problems,
   );
   // "Tạo ▾" of an order: what other modules register (`#lib/create-menu`), the delivery note first.
-  const { createItems: orderCreateItems, dialog: createDialog } = useCreateMenuState(ORDER_KEY, t);
+  const { createItems: orderCreateItems, dialog: createDialog } =
+    useCreateMenuState(ORDER_KEY, t);
   const noAccounting = useFeatureOff('accounting');
   // "Thu trước" in "Tạo": for who may take a customer's money.
   const collectRight = useDocumentCan(PAYMENT_ENTRY, 'create').can;
@@ -595,7 +623,10 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
     description !== undefined &&
     edits !== undefined &&
     changesOf(description, edits.base, edits.draft) !== undefined;
-  const money = useMoney(textOf(bundle?.record.currency), defaults.companyCurrency);
+  const money = useMoney(
+    textOf(bundle?.record.currency),
+    defaults.companyCurrency,
+  );
   const credit = useCreditStatus(
     textOf(bundle?.record.customer),
     id,
@@ -644,7 +675,8 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
     ) &&
     (kind === 'delivery' || record?.isReturn !== true);
   const viewingBack = viewing && record?.isReturn === true;
-  const { createItems: noteCreateItems, dialog: noteDialog } = useCreateMenuState(DELIVERY_KEY, t);
+  const { createItems: noteCreateItems, dialog: noteDialog } =
+    useCreateMenuState(DELIVERY_KEY, t);
   // The view's one main button is the next thing to do: deliver, else invoice. The rest stays in "Tạo".
   // "Thu trước": what is still to invoice can be paid ahead; after that the money is on the invoice.
   const advanceOf = (
@@ -685,13 +717,17 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
     // For who only takes money, "Thu tiền" is the next thing to do.
     (kind === 'order' && record ? advanceOf(record)[0] : undefined);
   // Beside it, a delivery note keeps "Khách trả hàng" in the head.
-  const beside = kind === 'delivery' ? offered.find((item) => item !== next) : undefined;
+  const beside =
+    kind === 'delivery' ? offered.find((item) => item !== next) : undefined;
   // Over the limit: the button of the credit controller reads "Vẫn xác nhận", as a choice not recommended.
   const grand = numberOf(record?.baseGrandTotal);
   const over =
     kind === 'order' &&
     credit?.controller === true &&
-    goesOver(credit, grand * ((100 - numberOf(record?.progressInvoiced)) / 100));
+    goesOver(
+      credit,
+      grand * ((100 - numberOf(record?.progressInvoiced)) / 100),
+    );
 
   const unsaved = returned.active ? returned.dirty : dirty;
   const saveNow = returned.active ? returned.save : save;
@@ -704,7 +740,10 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
           try {
             await saveNow();
           } catch {
-            toaster.show({ type: 'error', title: t('sales.screens.saveFirstFailed') });
+            toaster.show({
+              type: 'error',
+              title: t('sales.screens.saveFirstFailed'),
+            });
             return;
           }
         }
@@ -725,11 +764,14 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
   };
 
   const storedLines = (
-    (record?.lines as Record<string, Record<string, unknown>[]> | undefined)?.items ?? []
+    (record?.lines as Record<string, Record<string, unknown>[]> | undefined)
+      ?.items ?? []
   ).map((line): CloseLine => ({
     key: textOf(line.id),
     name: textOf(
-      bundle?.refs?.catalogs?.item?.[textOf(line.itemCode)]?.name ?? line.itemName ?? '',
+      bundle?.refs?.catalogs?.item?.[textOf(line.itemCode)]?.name ??
+        line.itemName ??
+        '',
     ),
     unit: uoms.name(line.uom),
     qty: line.qty,
@@ -779,10 +821,17 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
         // The mock of a cancelled note has no "Sửa đổi" and the menu no "Tạo bản sao": a note is made from its order again.
         copyable={kind !== 'delivery'}
         icon={Icon}
-        {...(viewing ? { typeLabel: () => `shortForms.view.types.${viewingBack ? 'returnNote' : kind}` } : {})}
+        {...(viewing
+          ? {
+              typeLabel: () =>
+                `shortForms.view.types.${viewingBack ? 'returnNote' : kind}`,
+            }
+          : {})}
         tone='blue'
         list={{ label: t(`sales.screens.${kind}.title`), to: listTo }}
-        recordHref={(other) => `${spec.path}/${encodeURIComponent(other)}${search}`}
+        recordHref={(other) =>
+          `${spec.path}/${encodeURIComponent(other)}${search}`
+        }
         title={(current) => textOf(current.record.number)}
         badges={(current) => (
           <>
@@ -805,9 +854,10 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
         createItems={
           kind === 'order'
             ? (current) =>
-                [...orderCreateItems(current), ...advanceOf(current.record)].filter(
-                  (item) => item.key !== next?.key,
-                )
+                [
+                  ...orderCreateItems(current),
+                  ...advanceOf(current.record),
+                ].filter((item) => item.key !== next?.key)
             : () => []
         }
         fieldLabel={(name) => {
@@ -833,7 +883,9 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
           const status = textOf(current.record.status);
           if (!canSubmit || kind === 'delivery') return [];
           if (kind === 'order')
-            return ['approved', 'active', 'paused', 'completed'].includes(status)
+            return ['approved', 'active', 'paused', 'completed'].includes(
+              status,
+            )
               ? [
                   {
                     key: 'updateItems',
@@ -850,7 +902,21 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
                   key: 'markLost',
                   label: t('sales.screens.quotation.lost.menu'),
                   icon: ThumbsDown,
-                  onSelect: () => setLosing(true),
+                  onSelect: () => {
+                    const said = mails.find(
+                      (one) =>
+                        one.direction === 'in' && one.status === 'received',
+                    );
+                    setLosing({
+                      words: said?.preview
+                        ? {
+                            text: said.preview,
+                            name: said.name ?? said.address,
+                            at: said.at,
+                          }
+                        : null,
+                    });
+                  },
                 },
               ]
             : [];
@@ -874,7 +940,9 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
               typedLines(viewing ? undefined : edits?.draft.lines.items) ??
               (bundle ? storedLines.length : undefined),
             fields: [
-              ...(description ? formFields(description).map((field) => field.name) : []),
+              ...(description
+                ? formFields(description).map((field) => field.name)
+                : []),
               'lines',
             ],
             content: (page) => {
@@ -961,7 +1029,7 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
               key: 'order',
               label: t('sales.screens.quotation.makeOrder'),
               icon: ClipboardList,
-              onSelect: () => void startOrder(),
+              onSelect: ordering.start,
             });
           // "Gửi khách": an approved quotation, not lost, goes to the customer by email with its PDF (an expired one opens the
           // box too: it moves the last day there before sending).
@@ -1010,7 +1078,10 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
               },
             });
           // The last step is the main button: a quotation is ordered, sending it stands beside.
-          if (viewing) steps.sort((a, b) => Number(a.key === 'order') - Number(b.key === 'order'));
+          if (viewing)
+            steps.sort(
+              (a, b) => Number(a.key === 'order') - Number(b.key === 'order'),
+            );
           return steps;
         }}
         submitGate={gate}
@@ -1019,8 +1090,12 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
         stateActionsLast
         fillActionsOnPhone
         frame={viewing ? 'record' : 'document'}
-        {...(kind === 'delivery' && !noAccounting && prices ? { ledgerType: DELIVERY_KEY } : {})}
-        {...(kind === 'delivery' && status !== 'draft' && status !== 'cancelled' ? { headerPrintLabel: t('sales.screens.delivery.print') } : {})}
+        {...(kind === 'delivery' && !noAccounting && prices
+          ? { ledgerType: DELIVERY_KEY }
+          : {})}
+        {...(kind === 'delivery' && status !== 'draft' && status !== 'cancelled'
+          ? { headerPrintLabel: t('sales.screens.delivery.print') }
+          : {})}
         {...(viewingBack ? { printPrimary: true } : {})}
         dirtyCount={
           returned.active
@@ -1035,7 +1110,11 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
           setEdits(undefined);
           returned.discard();
         }}
-        watch={[`documents/${spec.key}`, `documents/${ORDER_KEY}`, `documents/${QUOTATION_KEY}`]}
+        watch={[
+          `documents/${spec.key}`,
+          `documents/${ORDER_KEY}`,
+          `documents/${QUOTATION_KEY}`,
+        ]}
       />
       {createDialog}
       {noteDialog}
@@ -1086,16 +1165,16 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
           <MailReader
             recordId={id}
             number={textOf(bundle.record.number)}
-            mails={mails}
             selected={shownMail}
-            onSelect={openMail}
             onClose={() => openMail(null)}
             priced={bundle.record.grandTotal !== undefined}
             summary={[
               bundle.record.grandTotal === undefined
                 ? ''
                 : money(numberOf(bundle.record.grandTotal)),
-              t('sales.screens.quotation.send.items', { count: storedLines.length }),
+              t('sales.screens.quotation.send.items', {
+                count: storedLines.length,
+              }),
             ]
               .filter(Boolean)
               .join(', ')}
@@ -1111,32 +1190,25 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
               ? {
                   onOrder: () => {
                     openMail(null);
-                    void startOrder();
+                    ordering.start();
                   },
                 }
               : {})}
+            onLost={(words) => {
+              openMail(null);
+              setLosing({ words });
+            }}
           />
         </Suspense>
       ) : null}
-      {expired && bundle ? (
-        <ExpiredOrderDialog
-          recordId={id}
-          number={textOf(bundle.record.number)}
-          since={expired.since}
-          canChange={expired.canChange}
-          onClose={() => setExpired(undefined)}
-          onDone={() => {
-            setExpired(undefined);
-            openOrder();
-          }}
-        />
-      ) : null}
+      {ordering.dialog}
       {losing && bundle ? (
         <LostDialog
           recordId={id}
           number={textOf(bundle.record.number)}
-          onClose={() => setLosing(false)}
-          onDone={() => setLosing(false)}
+          words={losing.words}
+          onClose={() => setLosing(undefined)}
+          onDone={() => setLosing(undefined)}
         />
       ) : null}
     </>

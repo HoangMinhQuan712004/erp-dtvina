@@ -14,7 +14,6 @@ import { ItemUnitSelect } from '#components/item-unit-select';
 import { recordPath } from '#components/record-page/model';
 import { ShortItem } from '#components/short-form';
 import { Button } from '#components/ui/button';
-import { Checkbox } from '#components/ui/checkbox';
 import { Textarea } from '#components/ui/textarea';
 import { announceDataChange } from '#hooks/use-data-changes';
 import {
@@ -26,7 +25,7 @@ import { DocControl } from '../../accounting/payments/doc-control.js';
 import { formatAmount, textOf } from '../../catalogs/form-model.js';
 import { newLineKey, numberOf } from '../../purchasing/model.js';
 import { refusalText } from './refusal-text.js';
-import { LOST_REASONS, ORDER_KEY, QUOTATION_KEY } from './config.js';
+import { ORDER_KEY } from './config.js';
 import { WorkDialog } from './work-dialog.js';
 import { useTellOwners, type OrderImpact, type WorkAnswer } from './work-impact.js';
 
@@ -209,123 +208,6 @@ export function CloseOrderDialog({
             value={reason}
             maxLength={500}
             onChange={(event) => setReason(event.target.value)}
-          />
-        </DocField>
-      </div>
-    </DocDialog>
-  );
-}
-
-/**
- * "Đánh dấu mất" of an open quotation (`POST /api/sales/quotations/:id/markLost`): at least one of five reasons and a free note. The
- * quotation stays approved; the list and the chip say "Mất".
- */
-export function LostDialog({
-  recordId,
-  number,
-  onClose,
-  onDone,
-}: {
-  readonly recordId: string;
-  readonly number: string;
-  readonly onClose: () => void;
-  readonly onDone: () => void;
-}): ReactElement {
-  const { t } = useTranslation();
-  const api = useApiClient();
-  const toaster = useToaster();
-  const submission = useSubmission();
-  const [picked, setPicked] = useState<readonly string[]>([]);
-  const [note, setNote] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<string>();
-
-  async function save(): Promise<void> {
-    const path = `sales/quotations/${encodeURIComponent(recordId)}/markLost`;
-    const json = { reasons: picked, ...(note.trim() ? { note: note.trim() } : {}) };
-    setBusy(true);
-    setFailure(undefined);
-    try {
-      const sent = await submission.run({ path, json }, (key, signal) =>
-        api
-          .request({
-            path,
-            method: 'POST',
-            json,
-            headers: { 'Idempotency-Key': key },
-            signal,
-          })
-          .then(() => true),
-      );
-      if (!sent) {
-        setBusy(false);
-        return;
-      }
-    } catch (error) {
-      settleSubmission(submission, error);
-      setFailure(refusalText(error, t, t('sales.screens.quotation.lost.failed')));
-      setBusy(false);
-      return;
-    }
-    announceDataChange({ scopes: [`documents/${QUOTATION_KEY}`] });
-    toaster.show({
-      type: 'success',
-      title: t('sales.screens.quotation.lost.done', { number }),
-    });
-    onDone();
-  }
-
-  return (
-    <DocDialog
-      open
-      onClose={onClose}
-      size='md'
-      title={t('sales.screens.quotation.lost.title', { number })}
-      busy={busy}
-      dirty={picked.length > 0 || Boolean(note)}
-      primary={{
-        label: t('sales.screens.quotation.lost.confirm'),
-        onSelect: () => void save(),
-        disabled: picked.length === 0,
-      }}
-    >
-      <div className='grid gap-3 px-4 py-3 sm:px-(--overlay-pad)'>
-        <p className='text-sm text-muted-foreground'>
-          {t('sales.screens.quotation.lost.text')}
-        </p>
-        {failure ? (
-          <p role='alert' className='text-13 text-destructive'>
-            {failure}
-          </p>
-        ) : null}
-        <fieldset className='grid gap-1'>
-          <legend className='mb-1 text-13 font-medium'>
-            {t('sales.screens.quotation.lost.reasons')}
-          </legend>
-          {LOST_REASONS.map((reason) => (
-            <label
-              key={reason}
-              className='flex min-h-9 items-center gap-2 text-sm pointer-coarse:min-h-11'
-            >
-              <Checkbox
-                checked={picked.includes(reason)}
-                onCheckedChange={(on) =>
-                  setPicked((held) =>
-                    on ? [...held, reason] : held.filter((one) => one !== reason),
-                  )
-                }
-              />
-              {t(`sales.screens.quotation.lost.reason.${reason}`)}
-            </label>
-          ))}
-        </fieldset>
-        <DocField label={t('sales.screens.quotation.lost.note')} htmlFor='lost-note'>
-          <Textarea
-            id='lost-note'
-            rows={2}
-            value={note}
-            maxLength={500}
-            onChange={(event) => setNote(event.target.value)}
           />
         </DocField>
       </div>

@@ -19,7 +19,7 @@ index b3caaeac4a791a40144cbfa7803501bbcb6a9e2f..5bd627ef09b4e0237fb3da0aef945001
  export declare function createEmailChannelDefinition(): NotificationChannelDefinition<EmailChannelConfig, EmailRecipient, EmailMessage, PreparedEmailMessage>;
  /** Recipient and message of every email channel; the sending provider comes from configuration. */
 diff --git a/dist/server/email/channel.js b/dist/server/email/channel.js
-index 33d6a0cd2b68af57f33e460450d8a872beaeed43..60981aae21faa57e450ae9dedc31b97a3efc877c 100644
+index 33d6a0cd2b68af57f33e460450d8a872beaeed43..90fd730f822c99039866107ac7d505d6aa161b7a 100644
 --- a/dist/server/email/channel.js
 +++ b/dist/server/email/channel.js
 @@ -1,3 +1,6 @@
@@ -29,15 +29,18 @@ index 33d6a0cd2b68af57f33e460450d8a872beaeed43..60981aae21faa57e450ae9dedc31b97a
  export function validateEmailMessage(value) {
      if (!value || typeof value !== 'object' || Array.isArray(value))
          throw new Error('Email message is required.');
-@@ -10,6 +13,7 @@ export function validateEmailMessage(value) {
+@@ -9,7 +12,10 @@ export function validateEmailMessage(value) {
+             'html',
              'from',
              'replyTo',
++            'inReplyTo',
++            'references',
              'actionUrl',
 +            'attachments',
          ].includes(key))
              throw new Error(`Unsupported Email message field "${key}".`);
      }
-@@ -25,10 +29,13 @@ export function validateEmailMessage(value) {
+@@ -25,10 +31,18 @@ export function validateEmailMessage(value) {
          (message.html !== undefined && typeof message.html !== 'string') ||
          (!message.text?.trim() && !message.html?.trim()))
          throw new Error('Email subject and text or html are required.');
@@ -48,14 +51,21 @@ index 33d6a0cd2b68af57f33e460450d8a872beaeed43..60981aae21faa57e450ae9dedc31b97a
 +            (typeof message[key] !== 'string' ||
 +                !(key === 'replyTo' ? message[key].split(/,\s*/) : [message[key]]).every(isEmail)))
              throw new Error(`Email ${key} must be an email address.`);
++    // ERP patch: an answer stays in its thread; only Message-IDs in angle brackets may be named.
++    for (const key of ['inReplyTo', 'references'])
++        if (message[key] !== undefined &&
++            (typeof message[key] !== 'string' || !/^<[^<>\s]+>(?: <[^<>\s]+>)*$/.test(message[key])))
++            throw new Error(`Email ${key} must be a list of message ids.`);
 +    const attachments = validateAttachments(message.attachments);
      return {
          message: {
              to: message.to,
-@@ -37,12 +44,77 @@ export function validateEmailMessage(value) {
+@@ -37,12 +51,79 @@ export function validateEmailMessage(value) {
              html: message.html,
              from: message.from,
              replyTo: message.replyTo,
++            ...(message.inReplyTo ? { inReplyTo: message.inReplyTo } : {}),
++            ...(message.references ? { references: message.references } : {}),
 +            ...(attachments ? { attachments } : {}),
          },
          recipients: addresses.map((address) => ({ address })),
@@ -207,7 +217,7 @@ index fa56352bb4ba182630bf8462865754de03348a19..52da4fe737a907aaa6efed67e7b7a019
      send({ message, deliveryId, signal, }) {
          return this.sender.send({ ...message.content, to: message.to }, { idempotencyKey: deliveryId, signal });
 diff --git a/dist/server/email/types.d.ts b/dist/server/email/types.d.ts
-index f5350914e730994578f7b6cd66a81fccf5618b68..16c9b81cd89928fe6e04f5fcc4207fd463a6ce0f 100644
+index f5350914e730994578f7b6cd66a81fccf5618b68..501dc36c0ffd7c99fe2255bba25ee4be672bd92c 100644
 --- a/dist/server/email/types.d.ts
 +++ b/dist/server/email/types.d.ts
 @@ -1,6 +1,23 @@
@@ -234,10 +244,13 @@ index f5350914e730994578f7b6cd66a81fccf5618b68..16c9b81cd89928fe6e04f5fcc4207fd4
  export interface EmailMessage {
      readonly subject: string;
      readonly to: string | readonly [string, ...string[]];
-@@ -8,10 +25,15 @@ export interface EmailMessage {
+@@ -8,10 +25,18 @@ export interface EmailMessage {
      readonly html?: string;
      readonly from?: string;
      readonly replyTo?: string;
++    /** ERP patch: the thread of an answer. */
++    readonly inReplyTo?: string;
++    readonly references?: string;
 +    /** ERP patch. */
 +    readonly attachments?: readonly EmailAttachmentRef[];
  }

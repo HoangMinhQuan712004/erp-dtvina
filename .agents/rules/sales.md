@@ -126,3 +126,12 @@ Spec `docs/design/ban-hang-fields/dot-4-tra-hang.md`, mã `server/sales/return-n
 - Sai mật khẩu hộp thư: `quotationMailbox.error = 'password'`, mục Gửi email trong Tình trạng hệ thống thành Hỏng và cảnh báo quản trị đi theo luật cảnh báo sẵn có. Lỗi khác: lùi dần tới 30 phút.
 - Reply-To gồm địa chỉ công ty (chỉ khi đang đọc được hộp thư) và email thật của người gửi; bản vá `@nocobase/app-plugin-notification-providers` cho phép `replyTo` nhiều địa chỉ cách nhau bằng dấu phẩy.
 - Máy chủ thư giả để thử: `storage/ui-workflow/qt-bo-o/thu-gia/` (`smtp.mjs`, `imap.mjs`, `thu.mjs`).
+
+## Trả lời khách trong phần mềm (2026-12-25)
+
+- Một khối cuộc trao đổi cho ba chỗ (`conversation.tsx`): Hộp thư, hộp "Thư với khách", điện thoại. Đầu vào duy nhất `GET /api/sales/quotations/:id/conversation` (`quotation-conversation.ts`); nội dung thư cũ chỉ tải khi mở dòng.
+- Thư cũ nhất ở trên; thư mới nhất và thư được chỉ tới mở sẵn; quá 5 thư thì đoạn giữa gập, mỗi khoảng gập ghi số của riêng nó.
+- Nút dưới thư khách (Đặt đơn bán, Báo mất) chỉ khi làm được; "Gửi trả lời" là nút đặc duy nhất, khoá khi trống. Bản nháp giữ trên máy theo từng báo giá, chung giữa Hộp thư và báo giá.
+- Trả lời (`POST …/reply`, có `Idempotency-Key`): từ hộp thư công ty, `In-Reply-To` là thư khách mới nhất, `References` cả chuỗi, chữ ký theo thư báo giá; 10 MB một tệp, 20 MB một thư. Thư gửi đi không có PDF thì `kind` là `reply`, Nhật ký `what: 'reply'`.
+- Người không xem giá: không có nội dung thư, ô trả lời hay tên, địa chỉ khách ở thư; tên người gửi phía mình vẫn hiện.
+- Chữ là "Báo mất" ở mọi chỗ (không còn "Đánh dấu mất").

@@ -7409,6 +7409,7 @@ const enUS = {
       moved: 'moved the status from {{from}} to {{to}}',
       ownerChanged: 'changed the owner from {{from}} to {{to}}',
       emailSent: 'sent the {{what}} to {{to}}',
+      emailReply: 'answered the customer at {{to}}',
       emailReceived: '{{from}} answered the letter',
       printed: 'printed it',
       printedWith: 'printed it with the {{template}} template',
