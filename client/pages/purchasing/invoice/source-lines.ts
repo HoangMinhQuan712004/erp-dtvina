@@ -6,6 +6,7 @@ import {
   type SourceHeadDiscount,
   type SourceLineDiscount,
 } from '#lib/source-discount';
+import type { HeadTax } from '#lib/source-tax';
 import type { CatalogDraft, LineDraft } from '../../catalogs/form-model.js';
 
 export interface SourceLine extends SourceLineDiscount {
@@ -19,6 +20,7 @@ export interface SourceLine extends SourceLineDiscount {
   readonly orderId?: string | null;
   readonly orderLineId?: string | null;
   readonly itemTaxTemplate?: string | null;
+  readonly headTax?: HeadTax | null;
 }
 
 export interface SourceDocument extends SourceHeadDiscount {
@@ -121,7 +123,8 @@ export function addressSources(params: URLSearchParams): {
   readonly order: string;
 } {
   const [type, from = ''] = (params.get('source') ?? '').split(':');
-  const receipts = params.get('receipt') ?? (type === 'purchaseReceipt' ? from : '');
+  const receipts =
+    params.get('receipt') ?? (type === 'purchaseReceipt' ? from : '');
   return {
     receipts: receipts.split(',').filter(Boolean),
     order: params.get('order') ?? (type === 'purchaseOrder' ? from : ''),

@@ -101,6 +101,7 @@ import { Textarea } from '#components/ui/textarea';
 import { announceDataChange, useDataChange } from '#hooks/use-data-changes';
 import { useOneRun } from '#hooks/use-one-run';
 import { markRecordGone, useListData } from '#hooks/use-list-data';
+import { showRecord, shownMark } from '#lib/content-mark';
 import {
   isPendingSubmission,
   PENDING_SUBMISSION_MESSAGE,
@@ -736,6 +737,10 @@ export function RecordPage(props: RecordPageProps): ReactElement {
     !lazy || openTab === LOG_TAB,
   );
   const data = bundle.data?.data;
+  const onScreen = data?.record;
+  useEffect(() => {
+    if (onScreen) showRecord(type, onScreen);
+  }, [type, onScreen]);
   usePageBreadcrumb(
     presentation === 'drawer'
       ? null
@@ -1322,12 +1327,16 @@ function LoadedRecordPage({
     try {
       const [path, json] =
         name === 'cancel'
-          ? [`${recordPath(type, recordId)}/cancel`, {}]
+          ? [
+              `${recordPath(type, recordId)}/cancel`,
+              { mark: shownMark(type, recordId) },
+            ]
           : [
               `${recordPath(type, recordId)}/transitions/${name}`,
               {
                 ...(reason ? { reason } : {}),
                 expectVersion: process?.version,
+                mark: shownMark(type, recordId),
               },
             ];
       const sent = await stepSubmissions.run(

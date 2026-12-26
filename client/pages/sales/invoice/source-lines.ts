@@ -6,6 +6,7 @@ import {
   type SourceHeadDiscount,
   type SourceLineDiscount,
 } from '#lib/source-discount';
+import type { HeadTax } from '#lib/source-tax';
 import type { CatalogDraft, LineDraft } from '../../catalogs/form-model.js';
 
 /**
@@ -23,6 +24,7 @@ export interface SourceLine extends SourceLineDiscount {
   readonly rate: number;
   readonly warehouse?: string | null;
   readonly itemTaxTemplate?: string | null;
+  readonly headTax?: HeadTax | null;
   readonly orderId?: string | null;
   readonly orderLineId?: string | null;
 }

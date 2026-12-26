@@ -58,6 +58,41 @@ export interface OpenOrder {
   } | null;
 }
 
+/** What is owed to a supplier in one currency: debts netted with the returns and the money ahead, named beside. */
+export interface Balance {
+  owed: number;
+  returned: number;
+  advanced: number;
+}
+
+export function balancesOf(
+  entries: readonly PayableEntry[],
+): Record<string, Balance> {
+  const out: Record<string, Balance> = {};
+  for (const entry of entries) {
+    // Goods received and not yet invoiced are not on the payables list either.
+    if (entry.kind === 'unbilled') continue;
+    const one = (out[entry.currency] ??= {
+      owed: 0,
+      returned: 0,
+      advanced: 0,
+    });
+    if (entry.kind === 'debt') one.owed += entry.amount;
+    else {
+      one.owed -= entry.amount;
+      if (entry.voucherType === 'purchaseInvoice') one.returned += entry.amount;
+      else one.advanced += entry.amount;
+    }
+  }
+  for (const [currency, one] of Object.entries(out)) {
+    const places = precisionOf(currency);
+    one.owed = roundTo(one.owed, places);
+    one.returned = roundTo(one.returned, places);
+    one.advanced = roundTo(one.advanced, places);
+  }
+  return out;
+}
+
 /** Approved invoices that still owe and may be paid: one on hold is left out. */
 export async function openInvoices(
   connection: DatabaseConnection,

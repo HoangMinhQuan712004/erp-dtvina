@@ -396,6 +396,8 @@ export function creditLimitError(
       customerName: name,
       outstanding: crossing.outstanding,
       limit: crossing.limit,
+      // The sentence says by how much.
+      excess: Math.round((crossing.outstanding - crossing.limit) * 100) / 100,
       ...(shortEntry ? { context: 'manager' } : {}),
     },
   );

@@ -5,6 +5,7 @@
  */
 import type { DatabaseConnection } from '@nocobase/db';
 
+import { upWhole, wholeUnitsOf } from '../catalogs/uom.js';
 import type { DocumentRegistry } from '../documents/registry.js';
 import type { DocumentCaller, DocumentService } from '../documents/service.js';
 import { DocumentError } from '../documents/values.js';
@@ -14,7 +15,120 @@ import { previousRows } from './job-card.js';
 import { numberOf } from './material-common.js';
 import { readManufacturingSettings } from './settings.js';
 import { materialsOfOrders } from './work-order-papers.js';
+import { usableParts } from '../stock/usable.js';
 import { workItemsOf } from './work-order-sales.js';
+
+interface Shortage {
+  qty: number;
+  date: string | null;
+  orders: string[];
+  uomId?: string;
+  /** The warehouses the orders take the item from; none: any. */
+  places: Set<string>;
+}
+
+interface Supply {
+  /** Still short in the workshop, what is coming included. */
+  readonly qty: number;
+  /** Left to ask for. */
+  readonly rest: number;
+  readonly supply: NonNullable<StepRow['supply']>;
+  /** The paper to open when nothing is left to ask for. */
+  readonly open?: { readonly key: string; readonly to: string };
+}
+
+const PAPERS: Readonly<Record<string, string>> = {
+  materialRequest: '/purchasing/material-requests',
+  purchaseOrder: '/purchasing/purchase-orders',
+  purchaseInvoice: '/purchasing/purchase-invoices',
+  stockEntry: '/stock/entries',
+};
+
+/**
+ * Of each shortage, what is already coming and what is asked for and not ordered, as "Hàng sắp hết" counts them (a draft, a
+ * refused, a cancelled or a closed paper counts for nothing). The sum of the orders is rounded once for a unit counted whole.
+ */
+async function supplyOf(
+  connection: DatabaseConnection,
+  short: ReadonlyMap<string, Shortage>,
+  readableOf: (type: string, ids: readonly string[]) => Promise<Row[]>,
+): Promise<Map<string, Supply>> {
+  const out = new Map<string, Supply>();
+  if (!short.size) return out;
+  const whole = await wholeUnitsOf(
+    connection,
+    [...short.values()].map((held) => held.uomId),
+  );
+  const parts = await usableParts(connection, [...short.keys()]);
+  const mine = parts.filter((part) => {
+    const places = short.get(part.item)?.places;
+    return (
+      part.qty > 0 &&
+      (!part.warehouse || !places?.size || places.has(part.warehouse))
+    );
+  });
+  const readable = new Set<string>();
+  for (const type of Object.keys(PAPERS)) {
+    const ids = [
+      ...new Set(
+        mine
+          .filter((part) => part.documentType === type && part.documentId)
+          .map((part) => part.documentId!),
+      ),
+    ];
+    if (!ids.length) continue;
+    for (const record of await readableOf(type, ids))
+      readable.add(String(record.id));
+  }
+  for (const [itemId, held] of short) {
+    const counted = whole.has(held.uomId ?? '');
+    const qty = upWhole(held.qty, counted);
+    let rest = qty;
+    const supply: NonNullable<StepRow['supply']>[number][] = [];
+    let open: Supply['open'];
+    for (const [kind, kinds] of [
+      ['coming', ['purchase', 'billed', 'transit']],
+      ['asked', ['requested']],
+    ] as const) {
+      const found = mine.filter(
+        (part) =>
+          part.item === itemId && (kinds as readonly string[]).includes(part.kind),
+      );
+      const covered = upWhole(
+        Math.min(
+          rest,
+          found.reduce((sum, part) => sum + part.qty, 0),
+        ),
+        counted,
+      );
+      if (!(covered > 0)) continue;
+      rest = round(Math.max(rest - covered, 0));
+      const papers = new Map(
+        found
+          .filter((part) => part.number && part.documentType)
+          .map((part) => [
+            part.documentId,
+            {
+              number: part.number!,
+              ...(readable.has(part.documentId!)
+                ? { to: `${PAPERS[part.documentType!]}/${part.documentId}` }
+                : {}),
+            },
+          ]),
+      );
+      supply.push({ kind, qty: covered, papers: [...papers.values()] });
+      const first = [...papers.values()].find((paper) => paper.to);
+      // The request still waiting is opened before the order on its way.
+      if (first?.to)
+        open = {
+          key: kind === 'asked' ? 'openRequest' : 'openPurchase',
+          to: first.to,
+        };
+    }
+    out.set(itemId, { qty, rest: upWhole(rest, counted), supply, open });
+  }
+  return out;
+}
 
 export interface ManufacturingBoardDeps {
   readonly documents: DocumentService;
@@ -117,6 +231,7 @@ interface Draft {
   readonly note?: string;
   readonly place?: string;
   readonly received?: { readonly done: number; readonly of: number };
+  readonly supply?: StepRow['supply'];
   readonly to: string;
   action: {
     readonly key: string;
@@ -175,6 +290,7 @@ async function rowsOf(
       ...(row.holder ? { holder: row.holder } : {}),
       ...(row.place ? { warehouse: row.place } : {}),
       ...(row.received ? { received: row.received } : {}),
+      ...(row.supply?.length ? { supply: row.supply } : {}),
       to: row.to,
       action: row.action,
     };
@@ -393,10 +509,7 @@ export async function manufacturingExtras(
   if (running) {
     const orders: Draft[] = [];
     const waiting: Draft[] = [];
-    const short = new Map<
-      string,
-      { qty: number; date: string | null; orders: string[]; uomId?: string }
-    >();
+    const short = new Map<string, Shortage>();
     const materials = await materialsOfOrders(
       connection,
       running.records.map((order) => String(order.id)),
@@ -411,15 +524,18 @@ export async function manufacturingExtras(
       const date = day(order.expectedEndDate);
       const pending = rows.filter((row) => row.pending > 0);
       const missing = rows.filter((row) => row.short > 0);
-      for (const row of missing) {
+      for (const row of rows.filter((one) => one.bare > 0)) {
         const held = short.get(row.itemId) ?? {
           qty: 0,
           date: null,
           orders: [],
           uomId: row.uomId ?? undefined,
+          places: new Set<string>(),
         };
-        held.qty = round(held.qty + row.short);
-        held.orders.push(text(order.number));
+        held.qty = round(held.qty + row.bare);
+        if (row.sourceWarehouseId) held.places.add(row.sourceWarehouseId);
+        if (!held.orders.includes(text(order.number)))
+          held.orders.push(text(order.number));
         if (date && (!held.date || date < held.date)) held.date = date;
         short.set(row.itemId, held);
       }
@@ -522,24 +638,48 @@ export async function manufacturingExtras(
       })),
       listTo('/manufacturing/work-orders', open),
     );
+    const supplied = forStore
+      ? new Map<string, Supply>()
+      : await supplyOf(connection, short, async (type, ids) =>
+          // A paper the person may not see keeps its number, without a link.
+          (await viewable(deps, caller, type))
+            ? documents.getMany(caller, type, ids).catch((error: unknown) => {
+                if (denied(error)) return [];
+                throw error;
+              })
+            : [],
+        );
     if (!forStore)
       await add(
         'short',
-        [...short].map(([itemId, held]) => ({
-          id: itemId,
-          number: held.orders.slice(0, 3).join(', '),
-          date: held.date,
-          itemId,
-          qty: held.qty,
-          uomId: held.uomId,
-          to: '/purchasing/material-requests',
-          action: canBuy
-            ? {
-                key: 'request',
-                to: `/purchasing/material-requests/new?item=${itemId}&qty=${held.qty}`,
-              }
-            : null,
-        })),
+        [...short].map(([itemId, held]) => {
+          const found = supplied.get(itemId);
+          const qty = found?.qty ?? held.qty;
+          const rest = found?.rest ?? qty;
+          const open = found?.open;
+          return {
+            id: itemId,
+            number: held.orders.slice(0, 3).join(', '),
+            date: held.date,
+            itemId,
+            qty,
+            uomId: held.uomId,
+            supply: found?.supply,
+            to: '/purchasing/material-requests',
+            // All of it asked for or coming: the button opens that paper instead of asking twice.
+            action:
+              rest > 0
+                ? canBuy
+                  ? {
+                      key: 'request',
+                      to: `/purchasing/material-requests/new?item=${itemId}&qty=${rest}`,
+                    }
+                  : null
+                : open
+                  ? open
+                  : null,
+          };
+        }),
         '/purchasing/material-requests',
         { counted: false },
       );

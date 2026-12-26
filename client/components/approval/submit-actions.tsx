@@ -1,3 +1,4 @@
+import { shownMark } from '#lib/content-mark';
 import { resendNote } from '#components/approval/resend-note';
 import {
   approverOf,
@@ -186,6 +187,7 @@ export function useSubmitStep({
       const note = name === 'submit' ? resendNote.get(recordId) : '';
       const json = {
         expectVersion: version,
+        mark: shownMark(type, recordId),
         ...(note ? { reason: note.slice(0, 500) } : {}),
       };
       const sent = await submissions.run(

@@ -1,4 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { slashed } from '#lib/day-text';
 import { useSyncExternalStore, type ReactElement } from 'react';
 
 import {
@@ -15,13 +16,15 @@ import { modifiedStore, setModified } from '#lib/content-mark';
 
 /** The hour, with the day when it is not today's. */
 function clockOf(at: Date, language: string): string {
-  return new Intl.DateTimeFormat(language, {
-    hour: '2-digit',
-    minute: '2-digit',
-    ...(at.toDateString() === new Date().toDateString()
-      ? {}
-      : { day: '2-digit', month: '2-digit' }),
-  }).format(at);
+  return slashed(
+    new Intl.DateTimeFormat(language, {
+      hour: '2-digit',
+      minute: '2-digit',
+      ...(at.toDateString() === new Date().toDateString()
+        ? {}
+        : { day: '2-digit', month: '2-digit' }),
+    }).format(at),
+  );
 }
 
 /**
@@ -30,7 +33,10 @@ function clockOf(at: Date, language: string): string {
  */
 export function RecordModifiedDialog(): ReactElement {
   const { t, i18n } = useTranslation();
-  const found = useSyncExternalStore(modifiedStore.subscribe, modifiedStore.read);
+  const found = useSyncExternalStore(
+    modifiedStore.subscribe,
+    modifiedStore.read,
+  );
   const time = found?.at ? clockOf(new Date(found.at), i18n.language) : '';
   return (
     <AlertDialog
@@ -48,7 +54,9 @@ export function RecordModifiedDialog(): ReactElement {
             })}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {t('recordModified.text')}
+            {t(
+              found?.typed ? 'recordModified.text' : 'recordModified.textUntyped',
+            )}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

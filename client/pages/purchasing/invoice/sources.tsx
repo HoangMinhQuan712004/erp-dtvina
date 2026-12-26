@@ -14,6 +14,7 @@ import {
 import { Button } from '#components/ui/button';
 import { useListData } from '#hooks/use-list-data';
 import { dayText } from '#lib/day-text';
+import { sourceTax } from '#lib/source-tax';
 
 import type { CatalogDraft } from '../../catalogs/form-model.js';
 import {
@@ -50,8 +51,12 @@ function useApply({ draft, commit, change }: Apply) {
       },
       picked,
     );
-    commit(next);
-    const template = textOf(picked[0]?.document.taxesAndCharges);
+    const tax = sourceTax(
+      next,
+      picked.flatMap((one) => one.document.lines),
+    );
+    commit(tax.draft);
+    const template = tax.template;
     if (template && template !== draft().values.taxesAndCharges)
       change({
         ...draft(),
@@ -84,17 +89,13 @@ export function SourcesFromAddress(apply: Apply): null {
           // What the order already received is invoiced from its receipts, the rest from the order itself.
           ...sources.receipts
             .filter((one) => one.lines.some((line) => line.orderId === order))
-            .map(
-              (document): Picked => ({
-                kind: 'receipt',
-                document: {
-                  ...document,
-                  lines: document.lines.filter(
-                    (line) => line.orderId === order,
-                  ),
-                },
-              }),
-            ),
+            .map((document): Picked => ({
+              kind: 'receipt',
+              document: {
+                ...document,
+                lines: document.lines.filter((line) => line.orderId === order),
+              },
+            })),
           ...sources.orders
             .filter((one) => one.id === order)
             .map((document): Picked => ({ kind: 'order', document })),

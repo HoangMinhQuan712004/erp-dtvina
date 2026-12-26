@@ -250,6 +250,7 @@ export const docRoad = {
   sentAt: 'Gửi {{time}}',
   times: 'Lần {{count}}',
   approvedAt: 'Duyệt {{time}}',
+  justApproved: 'Duyệt vừa xong',
   waiting: 'Đang chờ',
   returned: 'Trả lại',
   skipped: 'Bỏ qua',

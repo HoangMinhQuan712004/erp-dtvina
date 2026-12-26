@@ -60,6 +60,8 @@ export interface ViewStep {
   };
   readonly title: ReactNode;
   readonly aside?: ReactNode;
+  /** Read by resting the pointer on the figures and the bar. */
+  readonly hint?: string;
   /** 0 to 100. */
   readonly percent: number;
   readonly tone: ViewTone;
@@ -142,6 +144,7 @@ export function ViewProgress({
           key={step.key}
           data-step={step.key}
           data-current={step.key === current || undefined}
+          title={step.hint}
         >
           <span data-view-step-head>
             <span data-view-step-name>
@@ -186,7 +189,9 @@ export function ViewDone({
   percent,
   className,
   word,
+  hint,
 }: {
+  readonly hint?: string;
   /** What the figure is, said only on a phone card, which has no column heading ("đã nhận 0"). */
   readonly word?: string;
   readonly done: ReactNode;
@@ -196,7 +201,12 @@ export function ViewDone({
 }): ReactElement {
   const tone = toneOfPercent(percent);
   return (
-    <span data-view-done data-tone={tone} className={cn(className)}>
+    <span
+      data-view-done
+      data-tone={tone}
+      className={cn(className)}
+      title={hint}
+    >
       <span>
         <span>
           {word ? <span data-view-card-word>{word} </span> : null}

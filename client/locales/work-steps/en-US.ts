@@ -250,6 +250,7 @@ export const docRoad = {
   sentAt: 'Sent {{time}}',
   times: 'Round {{count}}',
   approvedAt: 'Approved {{time}}',
+  justApproved: 'Just approved',
   waiting: 'Waiting',
   returned: 'Sent back',
   skipped: 'Skipped',

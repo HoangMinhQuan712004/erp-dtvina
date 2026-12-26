@@ -113,6 +113,8 @@ export const inboxPage = {
       unsent: '{{title}} was not sent and is still in your list.',
     },
     approveNext: 'Approve and go to the next',
+    openNext: 'Open the next one',
+    close: 'Close',
     approvedHint: 'Approved. You can still undo it.',
   },
   facts: {

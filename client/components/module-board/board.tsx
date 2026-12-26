@@ -47,6 +47,12 @@ interface Row {
   readonly note?: string;
   readonly warehouse?: string;
   readonly have?: number;
+  /** What is already asked for or on its way against the row's quantity. */
+  readonly supply?: readonly {
+    readonly kind: 'asked' | 'coming';
+    readonly qty: number;
+    readonly papers: readonly { readonly number: string; readonly to?: string }[];
+  }[];
   readonly group?: string;
   /** Who the row's work is assigned to, when it is not the reader. */
   readonly holder?: string;
@@ -181,6 +187,45 @@ function DateChip({
   );
 }
 
+/** "Đã yêu cầu 53 (YCVT-2026-00042)": the paper is a link only for who may open it. */
+function SupplyLines({ row }: { readonly row: Row }): ReactElement | null {
+  const { t, i18n } = useTranslation();
+  if (!row.supply?.length) return null;
+  return (
+    <span className='block text-[13px]' data-slot='board-supply'>
+      {row.supply.map((part) => (
+        <span key={part.kind} className='flex flex-wrap items-baseline gap-x-2'>
+          <span className='font-semibold text-(--status-info)'>
+            {t(`homeBoard.supply.${part.kind}`, {
+              qty: formatAmount(String(part.qty), i18n.language),
+              uom: row.uom ?? '',
+            })}
+          </span>
+          {part.papers.map((paper) =>
+            paper.to ? (
+              <Link
+                key={paper.number}
+                to={paper.to}
+                className='whitespace-nowrap text-primary pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'
+                onClick={(event) => event.stopPropagation()}
+              >
+                {paper.number}
+              </Link>
+            ) : (
+              <span
+                key={paper.number}
+                className='whitespace-nowrap text-muted-foreground'
+              >
+                {paper.number}
+              </span>
+            ),
+          )}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function ItemCell({
   row,
   numbered,
@@ -227,6 +272,7 @@ function ItemCell({
             {t('homeBoard.assignedTo', { name: row.holder })}
           </span>
         ) : null}
+        <SupplyLines row={row} />
         {party ? (
           <span className='block text-[13px] text-muted-foreground @min-[800px]/board:hidden'>
             <span className='block'>{party.name}</span>
@@ -448,7 +494,10 @@ export function ModuleBoard({
           <ItemCell
             row={row}
             below={columns.includes('reason') ? cell(row, 'reason') : undefined}
-            numbered={!columns.includes('party')}
+            // With a "Chứng từ" column the number is already there: not again under the name.
+            numbered={
+              !columns.includes('party') && !columns.includes('record')
+            }
             party={
               columns.includes('party')
                 ? {
@@ -472,9 +521,11 @@ export function ModuleBoard({
             >
               {row.party ?? t('homeBoard.notChosen')}
             </span>
-            <span className='block truncate text-[13px] text-muted-foreground'>
-              {row.number}
-            </span>
+            {columns.includes('record') ? null : (
+              <span className='block truncate text-[13px] text-muted-foreground'>
+                {row.number}
+              </span>
+            )}
           </span>
         );
       case 'qty':
@@ -1009,6 +1060,7 @@ export function ModuleBoard({
                             </span>
                           ) : null}
                         </Link>
+                        <SupplyLines row={row} />
                         {action(row, index === 0)}
                       </div>
                     </li>

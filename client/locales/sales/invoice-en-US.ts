@@ -103,8 +103,9 @@ export const invoice = {
         lateBody:
           'Delivery note {{number}} left on {{left}}, the invoice is dated {{day}}. Decree 254/2026 Article 9 clause 1: the invoice for goods is due when ownership or the right to use passes to the buyer, whether or not it was paid.',
         notMovedHead: 'The goods have not left the warehouse.',
-        notMovedBody:
-          'The invoice does not issue stock and has no delivery note for: {{items}}.',
+        notMovedBody: 'No delivery note: {{items}}.',
+        more: 'More',
+        less: 'Less',
         rateHead: 'Price differs from the order.',
         rateBody: 'The price of {{items}} differs from the sales order.',
         onlyWarning:

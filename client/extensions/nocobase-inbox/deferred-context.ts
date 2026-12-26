@@ -16,6 +16,8 @@ export interface DeferredApproval {
 export interface DeferredApi {
   /** The tasks approved and not yet sent or confirmed: their rows already read "Đã duyệt". */
   readonly waiting: ReadonlySet<string>;
+  /** The tasks whose approval the server has taken since the page opened: they are decided, whatever was read before. */
+  readonly sent: ReadonlySet<string>;
   /** Approves one or several tasks after the undo window; one toast, one undo. */
   readonly defer: (approvals: readonly DeferredApproval[]) => void;
   /** Called with the ids of tasks whose request failed, after their rows returned. */

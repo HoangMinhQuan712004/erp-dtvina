@@ -147,6 +147,7 @@ const enUS = {
     title: '{{name}} changed this record at {{time}}',
     somebody: 'Somebody else',
     text: 'What you typed is not saved. Loading the new version drops it; to copy it out first, choose Not now.',
+    textUntyped: 'Load the new version, then press again.',
     stay: 'Not now',
     load: 'Load new version',
   },

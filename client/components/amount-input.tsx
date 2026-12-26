@@ -29,8 +29,11 @@ export function AmountInput({
   value,
   onValue,
   onBlur,
+  plain = false,
   ...rest
 }: {
+  /** The box alone, with no frame and no wrapper of its own: for the big figure of a form, styled by where it stands. */
+  readonly plain?: boolean;
   readonly value: number | string | undefined;
   readonly onValue: (value: number | string) => void;
 } & Omit<
@@ -56,6 +59,44 @@ export function AmountInput({
   });
   const said =
     draft !== null && isShorthand(draft) && typeof value === 'number';
+  const typing: ComponentProps<'input'> = {
+    value: shown,
+    onBlur: (event) => {
+      setDraft(null);
+      onBlur?.(event);
+    },
+    onChange: (event) => {
+      const raw = event.target.value;
+      if (isShorthand(raw)) {
+        setDraft(raw);
+        onValue(parseShorthand(raw, marks) ?? '');
+        return;
+      }
+      const at = event.target.selectionStart ?? raw.length;
+      const significant = raw.slice(0, at).replaceAll(marks.group, '').length;
+      const text = groupTyped(raw, marks);
+      // Put the caret after the same count of characters that are not separators.
+      let seen = 0;
+      let position = 0;
+      while (position < text.length && seen < significant) {
+        if (text[position] !== marks.group) seen += 1;
+        position += 1;
+      }
+      caret.current = position;
+      setDraft(text);
+      onValue(parseTyped(text, marks));
+    },
+  };
+  if (plain)
+    return (
+      <input
+        {...rest}
+        ref={ref}
+        type='text'
+        inputMode={rest.inputMode ?? 'decimal'}
+        {...typing}
+      />
+    );
   return (
     <div className='relative min-w-0'>
       <Input
@@ -64,34 +105,7 @@ export function AmountInput({
         ref={ref}
         type='text'
         inputMode='text'
-        value={shown}
-        onBlur={(event) => {
-          setDraft(null);
-          onBlur?.(event);
-        }}
-        onChange={(event) => {
-          const raw = event.target.value;
-          if (isShorthand(raw)) {
-            setDraft(raw);
-            onValue(parseShorthand(raw, marks) ?? '');
-            return;
-          }
-          const at = event.target.selectionStart ?? raw.length;
-          const significant = raw
-            .slice(0, at)
-            .replaceAll(marks.group, '').length;
-          const text = groupTyped(raw, marks);
-          // Put the caret after the same count of characters that are not separators.
-          let seen = 0;
-          let position = 0;
-          while (position < text.length && seen < significant) {
-            if (text[position] !== marks.group) seen += 1;
-            position += 1;
-          }
-          caret.current = position;
-          setDraft(text);
-          onValue(parseTyped(text, marks));
-        }}
+        {...typing}
       />
       {said ? (
         // Inside the box, so that leaving it changes nothing around it: a click that blurs the box still lands.

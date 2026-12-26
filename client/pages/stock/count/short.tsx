@@ -576,7 +576,8 @@ export function ShortCountFields({
             'batch',
             t(opening ? 'stockShort.lotNo' : 'stockShort.lot'),
             'text',
-            SHORT_WIDTH.lot,
+            // A lot number is read off the drum: one line, never broken at its hyphen.
+            '10rem',
           ),
         ]
       : []),
@@ -625,7 +626,7 @@ export function ShortCountFields({
       ]
     : [
         item,
-        ...lotColumns.map((one) => ({ ...one, width: '128px' })),
+        ...lotColumns,
         column('book', t('stockScreens.count.lines.book'), 'quantity', '72px'),
         column(
           'counted',
@@ -634,7 +635,7 @@ export function ShortCountFields({
           '88px',
         ),
         { ...uom, width: '52px' },
-        column('diff', t('stockScreens.count.lines.diff'), 'text', '84px'),
+        column('diff', t('stockScreens.count.lines.diff'), 'text', '7rem'),
         ...(priced
           ? [
               column('rate', t('stockShort.rate'), 'rate', '112px'),
@@ -936,7 +937,10 @@ export function ShortCountFields({
             : 'stockShort.count.linesCount',
         )}
         count={t('shortForms.frame.items', {
-          count: rows.filter((row) => row.values.itemCode).length,
+          // Items, not lines: one counted lot by lot is still one item.
+          count: new Set(
+            rows.map((row) => row.values.itemCode).filter(Boolean),
+          ).size,
         })}
       >
         {opening ? (

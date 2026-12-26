@@ -2,6 +2,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { useEffect, type ReactElement, type ReactNode } from 'react';
 
+import { AmountInput } from '#components/amount-input';
 import type { DescribedField } from '#components/document-list';
 import {
   DocBar,
@@ -312,16 +313,14 @@ export function BomShortForm({
             error={problems.quantity}
             unit={unit}
           >
-            <Input
+            <AmountInput
+              plain
+              data-slot='input'
               id={fieldId(idPrefix, 'quantity')}
-              inputMode='decimal'
               aria-label={text('per')}
               value={quantity}
               onFocus={(event) => event.currentTarget.select()}
-              onChange={(event) => {
-                const next = event.target.value.replace(',', '.');
-                if (/^\d*\.?\d*$/u.test(next)) setValues({ quantity: next });
-              }}
+              onValue={(next) => setValues({ quantity: String(next) })}
             />
           </ShortAmount>
           <ShortFacts>
@@ -400,7 +399,9 @@ export function BomShortForm({
       <ShortToolbar
         title={text('materials')}
         count={text('kinds', {
-          count: items.filter((row) => row.values.itemId).length,
+          count: new Set(
+            items.map((row) => row.values.itemId).filter(Boolean),
+          ).size,
         })}
       />
       <ShortTable>

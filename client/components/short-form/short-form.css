@@ -37,8 +37,10 @@
   min-width: 0;
   min-height: 0;
 }
+/* The error strip's edges stand where the columns' content does (their padding at each width below), 8px under the
+   head or the tabs. */
 [data-short-strip]:not(:empty) {
-  padding: 0 16px;
+  padding: 8px 16px 0;
 }
 [data-short-columns] {
   display: flex;
@@ -812,6 +814,22 @@
   border-top: 1px solid var(--short-hair);
 }
 
+/* A table taller than its lines, with no "add" line under them: the last line closes itself from edge to edge, square.
+   Where the frame hugs the lines that rule falls under the frame's own border and the frame clips it. */
+[data-short-table]:not(:has([data-slot='doc-line-add'])) [role='table'] {
+  overflow-y: hidden;
+}
+[data-short-table]:not(:has([data-slot='doc-line-add'])) [role='rowgroup'] {
+  margin-bottom: -1px;
+  border-bottom-right-radius: 0 !important;
+  border-bottom-left-radius: 0 !important;
+}
+[data-short-table]:not(:has([data-slot='doc-line-add']))
+  [role='row'][data-doc-row]:not(:has(~ [data-doc-row]))
+  > [role='cell'] {
+  border-bottom: 1px solid var(--border);
+}
+
 /* The item cell. */
 [data-short-item] {
   display: flex;
@@ -917,6 +935,9 @@
   [data-short-right] {
     padding: 16px 20px 15px;
   }
+  [data-short-strip]:not(:empty) {
+    padding-inline: 20px;
+  }
   [data-short-table] {
     flex: 1 0 auto;
     min-height: 228px;
@@ -951,6 +972,9 @@
     overflow-y: auto;
     padding: 20px 22px;
   }
+  [data-short-strip]:not(:empty) {
+    padding-inline: 18px 22px;
+  }
   [data-short-table] {
     flex: 1 0 0;
     min-height: 260px;
@@ -965,6 +989,9 @@
   }
   [data-short-right] {
     padding: 20px 24px;
+  }
+  [data-short-strip]:not(:empty) {
+    padding-inline: 22px 24px;
   }
 }
 
@@ -1195,6 +1222,9 @@
   [data-short-right] {
     gap: 12px;
     padding: 0 12px 12px;
+  }
+  [data-short-strip]:not(:empty) {
+    padding-inline: 12px;
   }
   [data-short-fact] {
     min-height: 46px;
@@ -4055,5 +4085,56 @@
 @container doc (min-width: 640px) and (max-width: 899px) {
   [data-short-left] > [data-short-mails] {
     grid-column: 1 / -1;
+  }
+}
+
+/* The words of a payment's progress wrap, so that a long figure at the right never covers them. */
+[data-slot='pay-totals'] > [data-short-middle] {
+  grid-template-rows: auto auto;
+}
+[data-slot='pay-totals'] > [data-short-middle] [data-short-total-label] {
+  white-space: normal;
+}
+
+/* The cell of a tax cash payments took away is as wide as its words (#268). */
+[data-short-totals] > [data-short-total][data-row='tax']:has([data-slot='vat-lost']) {
+  flex: none;
+  min-width: max-content;
+}
+
+/* Money taken or paid with things to deduct (#279): the table shrinks and scrolls inside itself, three rows always in
+   sight, "Trừ bớt" stands whole under it and scrolls alone when long, the totals stay. */
+@container doc (min-width: 1180px) {
+  [data-short-right]:has([data-slot='pay-deduct']) [data-short-table] {
+    flex: 1 0 0;
+    min-height: 228px;
+    overflow: hidden;
+  }
+  [data-short-right]:has([data-slot='pay-deduct']) [data-short-table] * {
+    min-height: 0;
+  }
+  [data-short-right]:has([data-slot='pay-deduct'])
+    [data-short-table]
+    [data-slot='table-container'] {
+    overflow: auto;
+  }
+  [data-short-right] [data-slot='pay-deduct'] {
+    flex: 0 1 auto;
+    align-content: start;
+    min-height: 120px;
+    overflow-y: auto;
+  }
+}
+
+/* The things to deduct stand two across whatever their kind, so the table above keeps a row more (#279). */
+@container doc (min-width: 640px) {
+  [data-short-right] [data-slot='pay-deduct'] > div:last-child {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+  }
+  [data-short-right]
+    [data-slot='pay-deduct']
+    :is([data-slot='pay-credits'], [data-slot='pay-advances']) {
+    display: contents;
   }
 }

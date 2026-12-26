@@ -376,6 +376,7 @@ function ItemViewMain({
       .reduce((sum, row) => sum + row.qty, 0);
   const operations = linesOf(page, 'operations');
   const materials = linesOf(page, 'items');
+  const materialCount = new Set(materials.map((row) => textOf(row.itemId))).size;
   const filter = JSON.stringify([
     { field: 'workOrderId', op: 'eq', value: id },
   ]);
@@ -716,8 +717,8 @@ function ItemViewMain({
           title={text('materials')}
           count={
             issued && !noStock && confirmed
-              ? text('kindsLeft', { count: materials.length, left: issued })
-              : text('kinds', { count: materials.length })
+              ? text('kindsLeft', { count: materialCount, left: issued })
+              : text('kinds', { count: materialCount })
           }
         >
           {buys && buyable > 1 ? (

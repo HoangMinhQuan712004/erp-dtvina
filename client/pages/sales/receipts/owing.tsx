@@ -17,6 +17,8 @@ interface Owing {
     readonly overdue: number;
     readonly thisWeek: number;
     readonly debt: number;
+    /** `debt` less the returns not paid back and the money held: what Công nợ phải thu says they owe. */
+    readonly total: number;
     /** Below zero: what the customer is owed for returns. */
     readonly returns: number;
   };
@@ -66,7 +68,7 @@ export function OwingCustomers({
         currency: row.currency,
         overdue: row.own.overdue,
         thisWeek: row.own.thisWeek,
-        debt: refund ? -row.own.returns : row.own.debt,
+        debt: refund ? -row.own.returns : row.own.total,
         days: row.note?.days,
       })}
       words={{

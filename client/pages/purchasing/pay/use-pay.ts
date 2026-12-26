@@ -155,6 +155,7 @@ export function usePayData(
             ...(toNumber(form.discount) > 0
               ? { discount: toNumber(form.discount) }
               : {}),
+            ...(creditsTotal(form) > 0 ? { offset: creditsTotal(form) } : {}),
           }
         : null,
     ),

@@ -1,5 +1,10 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
+import {
+  headTaxes,
+  lineTemplates,
+  ORDER_TAX_TABLES,
+} from '../documents/source-taxes.js';
 import { readCompany } from '../accounting/company.js';
 import { numberOf, precisionOf, roundTo } from '../accounting/posting-math.js';
 import { dateText, flag, text } from '../accounting/records.js';
@@ -245,11 +250,24 @@ export async function invoiceSources(tx: DatabaseConnection, supplier: string) {
         .orderBy('sort')
         .execute<Row>()
     : [];
+  // A receipt carries no tax of its own: each line takes the tax of the order it came from.
+  const orderTax = await headTaxes(
+    tx,
+    ORDER_TAX_TABLES.purchase,
+    lines.flatMap((line) => text(line.purchaseOrder) ?? []),
+  );
+  const orderTemplates = await lineTemplates(
+    tx,
+    'purchaseOrderItems',
+    lines.flatMap((line) => text(line.purchaseOrderItem) ?? []),
+  );
   return receipts.map((receipt) => ({
     id: String(receipt.id),
     taxesAndCharges: text(receipt.taxesAndCharges),
     applyDiscountOn: text(receipt.applyDiscountOn),
-    additionalDiscountPercentage: numberOf(receipt.additionalDiscountPercentage),
+    additionalDiscountPercentage: numberOf(
+      receipt.additionalDiscountPercentage,
+    ),
     discountAmount: numberOf(receipt.discountAmount),
     number: text(receipt.number),
     postingDate: dateText(receipt.postingDate),
@@ -282,7 +300,11 @@ export async function invoiceSources(tx: DatabaseConnection, supplier: string) {
         discountAmount: numberOf(line.discountAmount),
         orderId: text(line.purchaseOrder),
         orderLineId: text(line.purchaseOrderItem),
-        itemTaxTemplate: text(line.itemTaxTemplate),
+        itemTaxTemplate:
+          text(line.itemTaxTemplate) ??
+          orderTemplates.get(text(line.purchaseOrderItem) ?? '') ??
+          null,
+        headTax: orderTax.get(text(line.purchaseOrder) ?? '') ?? null,
       }))
       .filter((line) => line.qty > 0),
   }));
@@ -415,6 +437,11 @@ export async function orderSources(tx: DatabaseConnection, supplier: string) {
         .orderBy('sort')
         .execute<Row>()
     : [];
+  const orderTax = await headTaxes(
+    tx,
+    ORDER_TAX_TABLES.purchase,
+    orders.map((row) => String(row.id)),
+  );
   return orders.map((order) => ({
     id: String(order.id),
     number: text(order.number),
@@ -443,6 +470,7 @@ export async function orderSources(tx: DatabaseConnection, supplier: string) {
         discountPercentage: numberOf(line.discountPercentage),
         discountAmount: numberOf(line.discountAmount),
         itemTaxTemplate: text(line.itemTaxTemplate),
+        headTax: orderTax.get(String(order.id)) ?? null,
       }))
       .filter((line) => line.qty > 0),
   }));

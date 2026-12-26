@@ -273,6 +273,20 @@ const zhCN: AppServerResource = {
   },
   accounting: { notices: accountingNotices },
   manufacturingNotices: {
+    salesOrderChanged: {
+      cancel: {
+        title: '{{actor}} 取消了销售订单 {{order}}',
+        body: '您的生产工单随之变更：{{orders}}。',
+      },
+      close: {
+        title: '{{actor}} 关闭了销售订单 {{order}}',
+        body: '您的生产工单随之变更：{{orders}}。',
+      },
+      change: {
+        title: '{{actor}} 修改了销售订单 {{order}}',
+        body: '您的生产工单随之变更：{{orders}}。',
+      },
+    },
     machineStopped: {
       title: '{{machine}} 已停机',
       body: '原因：{{reason}}。受影响工单：{{orders}}。',

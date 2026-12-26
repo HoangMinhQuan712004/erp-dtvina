@@ -723,7 +723,7 @@ export function ReturnForm({
         : money && !refusal
           ? t('purchasingReturns.bill.later', {
               goods: withUnit(money.goods),
-              tax: withUnit(money.taxLater),
+              tax: withUnit(money.taxIfLater),
             })
           : t('purchasingReturns.bill.laterPlain');
   const billChoice = (by: 'supplier' | 'buyer'): ReactElement => {

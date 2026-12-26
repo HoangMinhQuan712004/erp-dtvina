@@ -281,6 +281,20 @@ const enUS = {
   },
   accounting: { notices: accountingNotices },
   manufacturingNotices: {
+    salesOrderChanged: {
+      cancel: {
+        title: '{{actor}} cancelled sales order {{order}}',
+        body: 'Your work orders changed with it: {{orders}}.',
+      },
+      close: {
+        title: '{{actor}} closed sales order {{order}}',
+        body: 'Your work orders changed with it: {{orders}}.',
+      },
+      change: {
+        title: '{{actor}} changed sales order {{order}}',
+        body: 'Your work orders changed with it: {{orders}}.',
+      },
+    },
     machineStopped: {
       title: '{{machine}} stopped',
       body: 'Why: {{reason}}. Orders affected: {{orders}}.',

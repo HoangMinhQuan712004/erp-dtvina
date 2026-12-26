@@ -82,7 +82,7 @@ interface Box {
 }
 
 /** The boxes of the newest round, then where the document goes once everyone has agreed. */
-function useBoxes(road: DocumentRoad): Box[] {
+function useBoxes(road: DocumentRoad, justApproved?: string): Box[] {
   const shownName = useShownName();
   const { t } = useTranslation();
   const when = useWhen();
@@ -109,15 +109,20 @@ function useBoxes(road: DocumentRoad): Box[] {
       state: 'done',
     },
     ...round.levels.map((level): Box => {
-      const state = levelState(round, level);
-      const person = levelPerson(level);
+      // The reader's own yes, still on its way: the step says it at once and names only them (#267).
+      const mine = level.tasks.find(
+        (task) => task.taskId === justApproved && task.status === 'pending',
+      );
+      const state = mine ? 'done' : levelState(round, level);
+      const person = mine?.assignee ?? levelPerson(level);
       const at = levelDecidedAt(level);
       return {
         key: `level:${level.index}`,
         node: level.node,
         label: level.title,
-        word:
-          level.status === 'skipped'
+        word: mine
+          ? t('docRoad.justApproved')
+          : level.status === 'skipped'
             ? t('docRoad.skipped')
             : state === 'done'
               ? t('docRoad.approvedAt', { time: when(at) })
@@ -167,17 +172,20 @@ function useBoxes(road: DocumentRoad): Box[] {
 
 export function RoadStrip({
   road,
+  justApproved,
 }: {
   readonly road: DocumentRoad;
+  /** The task the reader has just approved, while the road does not say so yet. */
+  readonly justApproved?: string;
 }): ReactElement | null {
-  const boxes = useBoxes(road);
+  const boxes = useBoxes(road, justApproved);
   // A document that asks nobody's approval has no strip: its work shows in "Quy trình".
   if (!asksApproval(road.rounds[0]) || !boxes.length) return null;
   const cells: StripCell[] = boxes.map((box) => ({
     key: box.key,
     label: box.label,
     word: box.word,
-    lead: box.person ? lead(box.person) : <Send className='size-4' />,
+    lead: box.person ? lead(box.person) : <Send className='size-4 shrink-0' />,
     name: box.name,
     ...(box.key === 'after' ? { note: box.note } : {}),
     state: box.state,

@@ -197,6 +197,7 @@ export const errors = {
     'Chưa chọn nơi ghi khoản chiết khấu được hưởng.',
   PURCHASING_PAY_NOTHING: 'Chưa có khoản nào để trả.',
   PURCHASING_PAY_SOURCE: 'Chọn tiền mặt hoặc một tài khoản ngân hàng.',
+  PURCHASING_PAY_OVER_total: 'Số trả nhiều hơn số người bán còn nợ lại.',
   PURCHASING_PAY_OVER: 'Số trả nhiều hơn số còn nợ của {{number}}.',
   PURCHASING_MR_NO_ITEMS: 'Yêu cầu chưa có dòng hàng nào.',
   PURCHASING_MR_QTY: '{{item}}: số lượng phải lớn hơn 0.',

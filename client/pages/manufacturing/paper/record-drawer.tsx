@@ -322,7 +322,11 @@ function PaperRecord({
 
   const held = bundle?.record.lines as
     Record<string, readonly unknown[]> | undefined;
-  const rows = Array.isArray(held?.items) ? held.items.length : undefined;
+  // Materials, not lines: one split over two batches counts once.
+  const rows = Array.isArray(held?.items)
+    ? new Set(held.items.map((row) => (row as { itemId?: unknown }).itemId))
+        .size
+    : undefined;
   const kind = bundle ? kindOfRecord(bundle.record) : 'transfer';
   const Icon =
     type === ENTRY_KEY

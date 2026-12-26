@@ -87,6 +87,10 @@ export interface CashWarning {
 }
 
 export interface PayOpen {
+  /** By currency: what is owed with returns and money ahead netted off. */
+  readonly balance?: Readonly<
+    Record<string, { owed: number; returned: number; advanced: number }>
+  >;
   readonly asOf: string;
   readonly weekEnd: string;
   readonly currency: string;
@@ -106,6 +110,8 @@ export interface PayPreview {
   readonly ahead: number;
   readonly total: number;
   readonly owed: number;
+  readonly returned?: number;
+  readonly advanced?: number;
   readonly remaining: number;
   readonly cashWarning: CashWarning | null;
   readonly count: number;
@@ -174,6 +180,8 @@ export interface PaymentDetail {
     'invoiceId' | 'number' | 'billNo' | 'amount'
   >[];
   readonly owed: number;
+  readonly returned?: number;
+  readonly advanced?: number;
   readonly remaining: number;
   readonly count: number;
   readonly of: number;

@@ -89,6 +89,13 @@ export function ShortTax({
     maximumFractionDigits: 4,
   });
   const deductible = one && one.values.vatDeductible !== 'false';
+  // Lines that bear no tax ("Không chịu thuế", 0%) leave nothing to deduct (#274).
+  const nothingToDeduct =
+    !typed &&
+    machine === 0 &&
+    items.some(
+      (row) => Number(row.values.qty) * Number(row.values.rate) !== 0,
+    );
   const picked = now.values.taxesAndCharges ?? '';
   const chosen = String(refs?.[field?.catalog ?? '']?.[picked]?.name ?? '');
   const signed = (row: LineDraft): number =>
@@ -133,7 +140,7 @@ export function ShortTax({
       className='pointer-coarse:h-11'
     />
   ) : null;
-  const deductibleBox = one ? (
+  const deductibleBox = one && !nothingToDeduct ? (
     <label className='flex min-h-6 items-center gap-2 pointer-coarse:min-h-11'>
       <Checkbox
         checked={deductible}

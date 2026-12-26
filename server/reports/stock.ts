@@ -1,5 +1,6 @@
 /** Kho: nhập xuất tồn, sổ kho, lô và hạn dùng, hàng sắp hết. Stock value is cost money. */
 import type { Knex } from 'knex';
+import { upWhole, wholeUnitsOf } from '../catalogs/uom.js';
 
 import { projectedOf } from '../purchasing/projected.js';
 import { reorderNeed } from '../purchasing/reorder-need.js';
@@ -403,6 +404,17 @@ export async function stockLow(ctx: ReportContext, query: ReportQuery): Promise<
     warehouseOptions(knex, reach),
   ]);
   const projected = projectedOf(parts);
+  // The stock units that take whole numbers: what is asked for in them goes up to a whole one.
+  const units = await byIds(codes, (part) =>
+    knex('items').whereIn('id', part).select('id', 'uom'),
+  );
+  const whole = await wholeUnitsOf(
+    ctx.connection,
+    units.map((row) => String(row.uom)),
+  );
+  const countedWhole = new Set(
+    units.filter((row) => whole.has(String(row.uom))).map((row) => String(row.id)),
+  );
   // The newest purchase of each item names its last supplier.
   const bought = await visible(
     ctx,
@@ -451,9 +463,12 @@ export async function stockLow(ctx: ReportContext, query: ReportQuery): Promise<
         min: level,
         max: num(row.max_level) || null,
         coming: round(coming),
-        need: reorderNeed(
-          { level, max: num(row.max_level), qty: num(row.reorder_qty) },
-          projected.get(`${item}|${warehouse}`) ?? 0,
+        need: upWhole(
+          reorderNeed(
+            { level, max: num(row.max_level), qty: num(row.reorder_qty) },
+            projected.get(`${item}|${warehouse}`) ?? 0,
+          ),
+          countedWhole.has(item),
         ),
         requested: requests.length > 0,
         requestNumber: request?.number ?? null,

@@ -337,6 +337,10 @@ export const messages = {
     owed: 'Owed back',
     reason: 'Reason',
   },
+  supply: {
+    asked: '{{qty}} {{uom}} requested',
+    coming: '{{qty}} {{uom}} on the way',
+  },
   actions: {
     viewOrder: 'View order',
     restock: 'Restock',
@@ -350,6 +354,8 @@ export const messages = {
     request: 'Request purchase',
     start: 'Start',
     carryOn: 'Carry on',
+    openRequest: 'Open request',
+    openPurchase: 'Open purchase order',
     returnLeft: 'Return material',
     order: 'Make order',
     deliver: 'Make delivery',

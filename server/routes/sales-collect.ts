@@ -510,6 +510,7 @@ export const salesCollectRoutes: AppApiRouteContribution<Application> =
             ],
             invoices: found.invoices,
             credits: found.credits,
+            balance: found.balance,
             orders: found.orders,
             advances: found.advances,
             sources: await paymentSources(connection(), found.company),
@@ -575,10 +576,9 @@ export const salesCollectRoutes: AppApiRouteContribution<Application> =
         const paidInvoices = made.allocations.filter(
           (one) => one.type === 'salesInvoice',
         );
-        const owed = roundTo(
-          invoices.reduce((total, one) => total + one.outstanding, 0),
-          places,
-        );
+        // Net, as Công nợ phải thu says it: returns not paid back and money held are already off.
+        const balance = found.balance[currency];
+        const owed = balance?.owed ?? 0;
         // Named invoices with an amount: what the amount holds beyond them is received ahead, as collecting does.
         const rest =
           body.allocations && body.amount !== undefined
@@ -615,8 +615,10 @@ export const salesCollectRoutes: AppApiRouteContribution<Application> =
             credits,
             ahead: rest,
             total: received,
-            owed,
-            remaining: roundTo(owed - sum(paidInvoices), places),
+            owed: Math.max(0, owed),
+            returned: balance?.returned ?? 0,
+            advanced: balance?.advanced ?? 0,
+            remaining: Math.max(0, roundTo(owed - received, places)),
             count: paidInvoices.length,
             of: invoices.length,
             // What confirming would write, from the server's accounts; empty with Kế toán off or in another currency.
@@ -1445,12 +1447,8 @@ export const salesCollectRoutes: AppApiRouteContribution<Application> =
           refund ? record.paidFromAccountType : record.paidToAccountType,
         );
         const source = sources.find((one) => one.id === through?.id);
-        const owed = roundTo(
-          found.invoices
-            .filter((one) => one.currency === currency)
-            .reduce((sum, one) => sum + one.outstanding, 0),
-          places,
-        );
+        const balance = found.balance[currency];
+        const owed = balance?.owed ?? 0;
         const settling = [...onInvoices.values()].reduce(
           (sum, one) => sum + one,
           0,
@@ -1512,8 +1510,22 @@ export const salesCollectRoutes: AppApiRouteContribution<Application> =
               total: numberOf(row.baseGrandTotal) || numberOf(row.grandTotal),
               amount: onOrders.get(String(row.id)) ?? 0,
             })),
-            owed,
-            remaining: draft ? roundTo(owed - settling + taken, places) : owed,
+            owed: Math.max(0, owed),
+            returned: balance?.returned ?? 0,
+            advanced: balance?.advanced ?? 0,
+            remaining: Math.max(
+              0,
+              draft
+                ? roundTo(
+                    owed -
+                      settling +
+                      taken -
+                      [...onOrders.values()].reduce((sum, one) => sum + one, 0) -
+                      (refund ? 0 : numberOf(record.unallocatedAmount)),
+                    places,
+                  )
+                : owed,
+            ),
             count: onInvoices.size,
             of: rows.length,
             advances: found.advances.filter(

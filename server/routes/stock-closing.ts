@@ -128,7 +128,11 @@ export const stockClosingRoutes: AppApiRouteContribution<Application> = defineAp
         .map((row) => ({ batchNo: String(row.name), unitCost: Number(row.unit_cost), expiryDate: dateText(row.expiry_date), qty: held.get(String(row.name)) ?? 0, receiptVoucherNo: numbers.get(String(row.receipt_voucher_no)) || (row.receipt_voucher_no ?? null), receiptDate: dateText(typeof row.created_at === 'number' || /^\d+(\.\d+)?$/u.test(String(row.created_at)) ? new Date(Number(row.created_at) < 1e11 ? Number(row.created_at) * 1000 : Number(row.created_at)) : row.created_at) }))
         .filter((row) => query.withStock !== '1' || row.qty > 0)
         .sort((a, b) => Number(b.qty > 0) - Number(a.qty > 0) || a.batchNo.localeCompare(b.batchNo));
-      if (books) return context.json({ data: rows });
+      // Reading the ledger is not reading money: a person kept from the cost group gets the lots without their cost.
+      if (books) {
+        const costs = await app.container.resolve(documentServiceToken).seesMoney(callerOf(context), 'cost');
+        return context.json({ data: costs ? rows : rows.map((row) => ({ ...row, unitCost: null })) });
+      }
       // What a lot cost and the receipt that brought it stay with the books.
       return context.json({
         data: rows.map((row) => ({

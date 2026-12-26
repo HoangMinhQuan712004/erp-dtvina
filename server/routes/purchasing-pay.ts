@@ -33,6 +33,7 @@ import {
   chosen,
   isDebtType,
   listPayments,
+  balancesOf,
   openInvoices,
   openOrders,
   owedWhenPaid,
@@ -109,6 +110,8 @@ const PreviewBody = z
     source: id.optional(),
     date: day.optional(),
     discount: money.optional(),
+    /** What the returns ticked take off, so that what stays owed does not count them twice. */
+    offset: money.optional(),
   })
   .strict();
 const PayBody = z
@@ -316,14 +319,13 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
           receiptScope === false ? new Set<string>() : receiptScope,
         landedCostVoucher: costScope === false ? new Set<string>() : costScope,
       };
-      const prepaid = (
-        await payableEntries(connection(), {
-          today,
-          companyCurrency: company,
-          supplier,
-          visible,
-        })
-      ).filter((entry) => entry.kind === 'prepaid');
+      const entries = await payableEntries(connection(), {
+        today,
+        companyCurrency: company,
+        supplier,
+        visible,
+      });
+      const prepaid = entries.filter((entry) => entry.kind === 'prepaid');
       // What a return invoice leaves the supplier owing is offered apart from money paid ahead.
       const credits = prepaid.filter(
         (entry) => entry.voucherType === 'purchaseInvoice',
@@ -352,6 +354,7 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
           prepaid.filter((entry) => entry.voucherType !== 'purchaseInvoice'),
         ),
         credits: await creditsOf(credits),
+        balance: balancesOf(entries),
       };
     }
 
@@ -497,6 +500,7 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
             orders: found.orders,
             advances: found.advances,
             credits: found.credits,
+            balance: found.balance,
             sources: await paySources(connection(), found.company),
             cashWarning: await warningOf(
               supplier,
@@ -620,18 +624,28 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
         const paidInvoices = made.allocations.filter(
           (one) => one.type !== 'purchaseOrder',
         );
-        const owed = roundTo(
-          invoices.reduce((total, one) => total + one.outstanding, 0),
-          places,
-        );
+        // Net, as Công nợ phải trả says it: returns not paid back and money paid ahead are already off.
+        const balance = found.balance[currency];
+        const owed = balance?.owed ?? 0;
         return context.json({
           data: {
             currency,
             allocations: made.allocations,
             ahead: made.rest,
             total: roundTo(sum(made.allocations) + made.rest, places),
-            owed,
-            remaining: roundTo(owed - sum(paidInvoices), places),
+            owed: Math.max(0, owed),
+            returned: balance?.returned ?? 0,
+            advanced: balance?.advanced ?? 0,
+            remaining: Math.max(
+              0,
+              roundTo(
+                owed -
+                  sum(made.allocations) -
+                  made.rest +
+                  (body.offset ?? 0),
+                places,
+              ),
+            ),
             cashWarning:
               body.source === 'cash'
                 ? await warningOf(
@@ -712,6 +726,7 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
                 'PURCHASING_PAY_OVER',
                 'More than the supplier owes back.',
                 'credits',
+                { context: 'total' },
               );
             return one;
           });
@@ -1112,12 +1127,8 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
         const sources = await paySources(connection(), found.company);
         const through = paidThrough(record, record.paidFromAccountType);
         const source = sources.find((one) => one.id === through?.id);
-        const owed = roundTo(
-          found.invoices
-            .filter((one) => one.currency === currency)
-            .reduce((sum, one) => sum + one.outstanding, 0),
-          places,
-        );
+        const balance = found.balance[currency];
+        const owed = balance?.owed ?? 0;
         const settling = [...onInvoices.values()].reduce(
           (sum, one) => sum + one,
           0,
@@ -1170,8 +1181,22 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
               total: numberOf(row.baseGrandTotal) || numberOf(row.grandTotal),
               amount: onOrders.get(String(row.id)) ?? 0,
             })),
-            owed,
-            remaining: draft ? roundTo(owed - settling, places) : owed,
+            owed: Math.max(0, owed),
+            returned: balance?.returned ?? 0,
+            advanced: balance?.advanced ?? 0,
+            remaining: Math.max(
+              0,
+              draft
+                ? roundTo(
+                    owed -
+                      settling -
+                      [...onOrders.values()].reduce((sum, one) => sum + one, 0) -
+                      numberOf(record.unallocatedAmount) +
+                      credits.reduce((sum, one) => sum + one.amount, 0),
+                    places,
+                  )
+                : owed,
+            ),
             count: onInvoices.size,
             of: rows.length,
             advances: found.advances.filter((entry) => entry.paymentId !== id),

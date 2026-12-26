@@ -4,8 +4,11 @@
  */
 import { useTranslation } from '@nocobase/i18n/client';
 import { Banknote, ClipboardList, Receipt, Truck } from 'lucide-react';
-import type { ReactElement } from 'react';
+import { Fragment, type ReactElement, type ReactNode } from 'react';
+import { Link } from 'react-router';
 
+import { useListData } from '#hooks/use-list-data';
+import { savedLineTax } from '#lib/line-tax';
 import { documentDiscount } from '#components/short-form/document-discount';
 import { DocLines, type DocLineColumn } from '#components/document-form';
 import type { RecordPageContextValue } from '#components/record-page/context';
@@ -39,6 +42,7 @@ import { useCreditStatus } from '../selling/credit-status.js';
 import { documentTax } from '../selling/document-tax.js';
 import { CustomerDebt, PartySub } from '../selling/view-bits.js';
 import { ReturnMade } from './return-made.js';
+import { useHeads } from './short/use-heads.js';
 import { daysSince } from '../selling/days.js';
 import { useSalesDefaults } from '../selling/defaults.js';
 
@@ -49,6 +53,10 @@ const linesOf = (page: RecordPageContextValue): Line[] =>
     (page.bundle.record.lines as Record<string, Line[]> | undefined)?.items ??
     []
   ).map((line) => ({ ...line, id: textOf(line.id) }));
+
+const idsOf = (lines: readonly Line[], field: string): string[] => [
+  ...new Set(lines.map((line) => textOf(line[field])).filter(Boolean)),
+];
 
 const refName = (
   page: RecordPageContextValue,
@@ -191,6 +199,19 @@ export function InvoiceViewMain({
       : related
   ).find((item) => item.type === 'deliveryNote');
   const prices = lines.some((line) => line.rate !== undefined);
+  // Every order and note the rows bill, not the first of each.
+  const orderIds = idsOf(lines, 'salesOrder');
+  const orderHeads = useHeads('salesOrder', orderIds.length > 1 ? orderIds : []);
+  const noteIds = idsOf(lines, 'deliveryNote');
+  const noteHeads = useHeads(
+    'deliveryNote',
+    record.isReturn !== true && noteIds.length > 1 ? noteIds : [],
+  );
+  const takenBack = useListData<{
+    data: { lines?: { items?: unknown[] } };
+  }>(`documents/deliveryNote/records/${encodeURIComponent(note?.id ?? '')}`, {
+    active: record.isReturn === true && Boolean(note?.id),
+  }).data?.data.lines?.items;
   const grand = numberOf(record.roundedTotal || record.grandTotal);
   const net = numberOf(record.netTotal);
   const discount = documentDiscount({
@@ -212,34 +233,76 @@ export function InvoiceViewMain({
     );
 
   const steps: ViewStep[] = [];
+  const linksTo = (path: string, heads: typeof orderHeads): ReactNode =>
+    heads.map((head, index) => (
+      <Fragment key={head.id}>
+        {index ? ', ' : ''}
+        <Link
+          to={`${path}/${encodeURIComponent(head.id)}`}
+          className='text-primary hover:underline'
+        >
+          {head.number || '…'}
+        </Link>
+      </Fragment>
+    ));
   if (order?.id)
     steps.push({
       key: 'order',
       icon: <ClipboardList aria-hidden />,
       label: t('sales.screens.delivery.order'),
-      link: {
-        text: order.number ?? '',
-        to: `${ORDER_PATH}/${encodeURIComponent(order.id)}`,
-        short: 1,
-      },
+      link:
+        orderHeads.length > 1
+          ? {
+              text: linksTo(ORDER_PATH, orderHeads),
+              tone: 'plain',
+              short: orderHeads.length,
+            }
+          : {
+              text: order.number ?? '',
+              to: `${ORDER_PATH}/${encodeURIComponent(order.id)}`,
+              short: 1,
+            },
       title: t('shortForms.view.ordered'),
       percent: 100,
       tone: 'done',
     });
+  // What a note took out, of all the rows; an invoice that takes the goods out itself, and a return, count their own.
+  const returnedGoods = record.isReturn === true;
+  const delivered =
+    returnedGoods || record.updateStock === true
+      ? lines.length
+      : lines.filter((line) => textOf(line.deliveryNote)).length;
+  const whole = delivered >= lines.length;
   if (note?.id || record.updateStock === true)
     steps.push({
       key: 'delivery',
       icon: <Truck aria-hidden />,
       label: t('shortForms.view.delivery'),
-      link: note?.id
+      link:
+        noteHeads.length > 1
+          ? {
+              text: linksTo(DELIVERY_PATH, noteHeads),
+              tone: 'plain',
+              short: noteHeads.length,
+            }
+          : note?.id
         ? {
             text: note.number ?? '',
             to: `${DELIVERY_PATH}/${encodeURIComponent(note.id)}`,
           }
         : { text: t('shortForms.view.byInvoice'), tone: 'plain' },
-      title: t('shortForms.view.wholeItems', { count: lines.length }),
-      percent: 100,
-      tone: 'done',
+      title: whole
+        ? t('shortForms.view.wholeItems', {
+            count: returnedGoods
+              ? (takenBack?.length ?? lines.length)
+              : lines.length,
+          })
+        : t('shortForms.view.partLines', {
+            done: delivered,
+            total: lines.length,
+          }),
+      percent: whole ? 100 : Math.round((delivered / lines.length) * 100),
+      tone: whole ? 'done' : 'part',
     });
   if (!returned && prices) {
     steps.push({
@@ -294,8 +357,20 @@ export function InvoiceViewMain({
   };
   const noTax = t('shortForms.view.noTax');
   const tax = documentTax(page, number, noTax);
+  // A line that shows its tax by name ("Không chịu thuế GTGT") needs the wide column (#282).
+  const wordedTax = lines.some(
+    (line, index) =>
+      textOf(line.itemTaxTemplate) !== '' &&
+      savedLineTax(
+        page.bundle.record,
+        index,
+        refName(page, 'itemTaxTemplate', line.itemTaxTemplate),
+        true,
+      ).rate === null,
+  );
   const taxWidth =
-    tax === noTax && lines.every((line) => !textOf(line.itemTaxTemplate))
+    wordedTax ||
+    (tax === noTax && lines.every((line) => !textOf(line.itemTaxTemplate)))
       ? 'var(--col-tax-view,136px)'
       : 'var(--col-tax-view,66px)';
   const columns: DocLineColumn[] = [
@@ -376,12 +451,18 @@ export function InvoiceViewMain({
         return numberOf(line.discountPercentage) > 0
           ? number(line.discountPercentage)
           : '';
-      case 'tax':
-        return (
-          shortTaxName(
-            refName(page, 'itemTaxTemplate', line.itemTaxTemplate),
-          ) || tax
+      case 'tax': {
+        const name = refName(page, 'itemTaxTemplate', line.itemTaxTemplate);
+        const { rate } = savedLineTax(
+          page.bundle.record,
+          lines.indexOf(line),
+          name,
+          textOf(line.itemTaxTemplate) !== '',
         );
+        return rate === null
+          ? shortTaxName(name) || tax
+          : `${number(rate)}%`;
+      }
       case 'taxAmount':
         return (
           <span className='font-normal'>{number(taxOf(line))}</span>

@@ -13,7 +13,12 @@ import {
 } from '#components/approval/road-model';
 import { afterWords } from './after-words.js';
 import { RoadStrip } from '#components/approval/road-view';
-import { formatAmount, formatMoney, isMoneyField, moneyFieldAmong } from '#components/approval/money';
+import {
+  formatAmount,
+  formatMoney,
+  isMoneyField,
+  moneyFieldAmong,
+} from '#components/approval/money';
 import {
   formatValue,
   personName,
@@ -93,11 +98,15 @@ export function ApprovalDrawerContent({
   approved,
   hasNext,
   onApprove,
+  onNext,
+  onClose,
   onDecided,
   head,
   pane = false,
   bar,
 }: {
+  readonly onNext: () => void;
+  readonly onClose: () => void;
   /**
    * The two-column pane (inbox.md rule 21): the head is drawn at the top of the scrolling column, which sits on the
    * pane's soft ground and is at most 760 px wide, instead of being a fixed bar above the scroller.
@@ -120,7 +129,10 @@ export function ApprovalDrawerContent({
 }): ReactElement {
   const { t } = useTranslation();
   const taskId = row.selection.kind === 'task' ? row.selection.id : '';
-  const detail = useListData<{ data: TaskDetail }>(taskPath(taskId));
+  // A decision is announced (`announceDecision`): the task is read again, so the drawer says what it is now.
+  const detail = useListData<{ data: TaskDetail }>(taskPath(taskId), {
+    scopes: ['approvals'],
+  });
   const task = detail.data?.data;
   if (detail.error && !task) {
     const refusal = refusalOf(detail.error);
@@ -173,6 +185,8 @@ export function ApprovalDrawerContent({
       approved={approved}
       hasNext={hasNext}
       onApprove={onApprove}
+      onNext={onNext}
+      onClose={onClose}
       onDecided={onDecided}
       head={head}
       pane={pane}
@@ -226,12 +240,16 @@ function Loaded({
   approved,
   hasNext,
   onApprove,
+  onNext,
+  onClose,
   onDecided,
   head,
   pane,
   bar,
   reload,
 }: {
+  readonly onNext: () => void;
+  readonly onClose: () => void;
   readonly bar: ReactNode;
   readonly pane: boolean;
   readonly task: TaskDetail;
@@ -253,7 +271,11 @@ function Loaded({
   const api = useApiClient();
   const progress = useListData<{ data: readonly ProgressRound[] }>(
     progressPath(task.type, task.recordId),
+    { scopes: ['approvals'] },
   );
+  // A task decided while this drawer showed it ends with one way on, not with the buttons of the decision.
+  const [openedWaiting] = useState(task.status === 'pending');
+  const over = approved || (openedWaiting && task.status !== 'pending');
   const record = useListData<{ data: unknown }>(
     `documents/${encodeURIComponent(task.type)}/records/${encodeURIComponent(task.recordId)}`,
   );
@@ -295,6 +317,8 @@ function Loaded({
     .slice(0, PARTICULARS);
 
   const waiting = task.status === 'pending' && !approved;
+  const justApproved =
+    approved || (over && task.status === 'approved') ? task.taskId : undefined;
   const typeName = t(task.typeTitle, { defaultValue: task.typeTitle });
   const partyName = task.document?.supplierName ?? task.document?.customerName;
   const party = typeof partyName === 'string' ? partyName : '';
@@ -329,6 +353,18 @@ function Loaded({
           })
       : t('inboxPage.drawer.waiting')
     : t(ownKey);
+
+  const leading = pane ? (
+    <Button
+      variant='outline'
+      className='!border-border !text-foreground pointer-coarse:min-h-11'
+      nativeButton={false}
+      data-action='open-target'
+      render={<Link to={docHref(task.type, task.recordId) ?? ''} />}
+    >
+      {t('inboxPage.row.openDocument')}
+    </Button>
+  ) : undefined;
 
   return (
     <div className={cn('flex h-full min-h-0 flex-col', pane && 'bg-muted/40')}>
@@ -420,7 +456,9 @@ function Loaded({
               </div>
             </div>
 
-            {withRoad && road ? <RoadStrip road={road} /> : null}
+            {withRoad && road ? (
+              <RoadStrip road={road} justApproved={justApproved} />
+            ) : null}
 
             <dl
               className={cn(
@@ -458,9 +496,7 @@ function Loaded({
               <dt className='text-muted-foreground'>
                 {t('inboxPage.drawer.sentAt')}
               </dt>
-              <dd>
-                {momentText(task.submittedAt)}
-              </dd>
+              <dd>{momentText(task.submittedAt)}</dd>
               {task.delegatedFrom ? (
                 <>
                   <dt className='text-muted-foreground'>
@@ -518,7 +554,13 @@ function Loaded({
                 {levels.map((level) => (
                   <LevelStep
                     key={level.index}
-                    level={level}
+                    level={
+                      justApproved &&
+                      level.status === 'active' &&
+                      task.level?.index === level.index
+                        ? { ...level, status: 'passed', tasks: [] }
+                        : level
+                    }
                     levels={levels}
                     mine={task.level?.index === level.index && waiting}
                   />
@@ -534,55 +576,76 @@ function Loaded({
           </div>
         </div>
       </div>
-      <ApprovalDecisionBar
-        key={task.taskId}
-        task={task}
-        sticky
-        leading={
-          pane ? (
+      {over ? (
+        <div
+          data-slot='inbox-decided-bar'
+          className='sticky bottom-0 z-10 flex flex-wrap items-center gap-2 border-t bg-background p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-1px_0_var(--border)]'
+        >
+          {leading}
+          <span
+            role='status'
+            className='me-auto min-w-0 text-sm font-medium text-muted-foreground max-sm:order-first max-sm:w-full'
+          >
+            {approved && task.status === 'pending'
+              ? t('inboxPage.decide.approvedHint')
+              : t(ownKey)}
+          </span>
+          {hasNext ? (
+            <Button
+              className='max-sm:flex-1 pointer-coarse:min-h-11'
+              onClick={onNext}
+            >
+              {t('inboxPage.decide.openNext')}
+            </Button>
+          ) : (
             <Button
               variant='outline'
-              className='!border-border !text-foreground pointer-coarse:min-h-11'
-              nativeButton={false}
-              data-action='open-target'
-              render={<Link to={docHref(task.type, task.recordId) ?? ''} />}
+              className='max-sm:flex-1 pointer-coarse:min-h-11'
+              onClick={onClose}
             >
-              {t('inboxPage.row.openDocument')}
+              {t('inboxPage.decide.close')}
             </Button>
-          ) : undefined
-        }
-        deferApprove={(comment, andNext) => {
-          // Work goes on only when this is the last level still open.
-          const last = !counted.some(
-            (level) =>
-              level.index > (task.level?.index ?? 0) &&
-              level.status !== 'passed' &&
-              level.status !== 'carried',
-          );
-          const sentence = (found: DocumentRoad | undefined) =>
-            afterWords(found, t, i18n.language);
-          // Approved before the road arrived: ask for it now, the toast says it when it answers.
-          const sent = !last
-            ? undefined
-            : road
-              ? sentence(road)
-              : api
-                  .request<{ data: DocumentRoad }>({
-                    path: `work/route/${encodeURIComponent(task.type)}/${encodeURIComponent(task.recordId)}`,
-                  })
-                  .then(
-                    (response) => sentence(response.data),
-                    () => undefined,
-                  );
-          onApprove(comment, andNext, sent);
-        }}
-        hasNext={hasNext}
-        approved={approved}
-        onDecided={() => {
-          reload();
-          onDecided();
-        }}
-      />
+          )}
+        </div>
+      ) : (
+        <ApprovalDecisionBar
+          key={task.taskId}
+          task={task}
+          sticky
+          leading={leading}
+          deferApprove={(comment, andNext) => {
+            // Work goes on only when this is the last level still open.
+            const last = !counted.some(
+              (level) =>
+                level.index > (task.level?.index ?? 0) &&
+                level.status !== 'passed' &&
+                level.status !== 'carried',
+            );
+            const sentence = (found: DocumentRoad | undefined) =>
+              afterWords(found, t, i18n.language);
+            // Approved before the road arrived: ask for it now, the toast says it when it answers.
+            const sent = !last
+              ? undefined
+              : road
+                ? sentence(road)
+                : api
+                    .request<{ data: DocumentRoad }>({
+                      path: `work/route/${encodeURIComponent(task.type)}/${encodeURIComponent(task.recordId)}`,
+                    })
+                    .then(
+                      (response) => sentence(response.data),
+                      () => undefined,
+                    );
+            onApprove(comment, andNext, sent);
+          }}
+          hasNext={hasNext}
+          approved={approved}
+          onDecided={() => {
+            reload();
+            onDecided();
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -600,9 +663,7 @@ function MakesFacts({
   const qty = Number(record?.qty ?? record?.quantity);
   if (typeof name !== 'string' || !name || !Number.isFinite(qty)) return null;
   const due = record?.expectedEndDate;
-  const unit = uomName(
-    typeof record?.uomId === 'string' ? record.uomId : null,
-  );
+  const unit = uomName(typeof record?.uomId === 'string' ? record.uomId : null);
   return (
     <div
       data-testid='inbox-drawer-makes'
@@ -694,7 +755,10 @@ function FactLines({
         {lines.slice(0, 8).map((line) => {
           const fact = of(line.key);
           return (
-            <li key={line.key} className='flex items-center gap-2 px-3.5 py-2.5'>
+            <li
+              key={line.key}
+              className='flex items-center gap-2 px-3.5 py-2.5'
+            >
               {line.item ? (
                 <ItemThumb
                   itemId={line.item}

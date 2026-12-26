@@ -243,8 +243,17 @@ export async function defaultEntryRows(
         );
     }
     if (take <= 0) continue;
-    if (whole.has(String(item.stockUomId)))
+    if (whole.has(String(item.stockUomId))) {
       take = Math.ceil(roundTo(take, 3));
+      // Rounding up never fills more than the workshop still holds of what was issued.
+      const held = roundTo(
+        numberOf(item.transferredQty) -
+          numberOf(item.returnedQty) -
+          numberOf(item.consumedQty),
+        9,
+      );
+      if (!order.head.skipTransfer && held > 0) take = Math.min(take, held);
+    }
     rows.push({
       itemId: item.itemId,
       itemName: item.itemName,

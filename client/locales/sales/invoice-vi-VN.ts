@@ -100,8 +100,9 @@ export const invoice = {
         lateBody:
           'Phiếu giao {{number}} giao hàng ngày {{left}}, hoá đơn ngày {{day}}. Nghị định 254/2026 Điều 9 khoản 1: thời điểm lập hoá đơn bán hàng hoá là thời điểm chuyển giao quyền sở hữu hoặc quyền sử dụng hàng hoá cho người mua, không phân biệt đã thu tiền hay chưa.',
         notMovedHead: 'Hàng chưa rời kho.',
-        notMovedBody:
-          'Hoá đơn không xuất kho và chưa có phiếu giao hàng cho: {{items}}.',
+        notMovedBody: 'Chưa có phiếu giao: {{items}}.',
+        more: 'Xem',
+        less: 'Thu gọn',
         rateHead: 'Đơn giá khác đơn bán.',
         rateBody: 'Đơn giá của {{items}} khác đơn giá trên đơn bán.',
         onlyWarning: 'Đây chỉ là cảnh báo, vẫn xác nhận được.',

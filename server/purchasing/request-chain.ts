@@ -125,5 +125,6 @@ async function assertMayTake(
       'PURCHASING_MR_LINK',
       'A line names a material request that is not open to you.',
       'lines',
+      { number: typeof record?.number === 'string' ? record.number : '' },
     );
 }

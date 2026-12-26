@@ -2,6 +2,12 @@ import type { DatabaseConnection } from '@nocobase/db';
 
 import { dateText, text } from '../accounting/records.js';
 import { numberOf } from '../accounting/posting-math.js';
+import {
+  headTaxes,
+  lineTemplates,
+  ORDER_TAX_TABLES,
+  type HeadTax,
+} from '../documents/source-taxes.js';
 import { billableLines } from './invoice-progress.js';
 import type { Row } from './shared.js';
 
@@ -24,6 +30,8 @@ export interface InvoiceSourceLine {
   readonly discountAmount: number;
   readonly warehouse: string | null;
   readonly itemTaxTemplate: string | null;
+  /** The tax of the head of the document the line comes from: its own, else its order's. */
+  readonly headTax: HeadTax | null;
   /** On a note's line: the order and the order line it was made from. */
   readonly orderId: string | null;
   readonly orderLineId: string | null;
@@ -67,6 +75,38 @@ async function linesOf(
       line.remaining,
     ]),
   );
+  // A delivery note that carries no tax takes the tax of the order each line came from (lỗi #266).
+  const orderOf = (row: Row): string =>
+    kind === 'deliveryNote'
+      ? (text(row.againstSalesOrder) ?? '')
+      : String(head.id);
+  const orderTax = await headTaxes(
+    tx,
+    ORDER_TAX_TABLES.sales,
+    rows.map(orderOf),
+  );
+  const noteTax =
+    kind === 'deliveryNote'
+      ? (
+          await headTaxes(
+            tx,
+            {
+              head: 'deliveryNotes',
+              items: 'deliveryNoteItems',
+              taxes: 'deliveryNoteTaxes',
+            },
+            [String(head.id)],
+          )
+        ).get(String(head.id))
+      : undefined;
+  const orderTemplates =
+    kind === 'deliveryNote'
+      ? await lineTemplates(
+          tx,
+          'salesOrderItems',
+          rows.flatMap((row) => text(row.soDetail) ?? []),
+        )
+      : new Map<string, string>();
   return rows.flatMap((row) => {
     const remaining = left.get(String(row.id)) ?? 0;
     if (!(remaining > 0)) return [];
@@ -83,7 +123,11 @@ async function linesOf(
         discountPercentage: numberOf(row.discountPercentage),
         discountAmount: numberOf(row.discountAmount),
         warehouse: text(row.warehouse),
-        itemTaxTemplate: text(row.itemTaxTemplate),
+        itemTaxTemplate:
+          text(row.itemTaxTemplate) ??
+          orderTemplates.get(text(row.soDetail) ?? '') ??
+          null,
+        headTax: noteTax ?? orderTax.get(orderOf(row)) ?? null,
         orderId: kind === 'deliveryNote' ? text(row.againstSalesOrder) : null,
         orderLineId: kind === 'deliveryNote' ? text(row.soDetail) : null,
       },

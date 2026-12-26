@@ -112,6 +112,8 @@ export const inboxPage = {
       unsent: '{{title}} 未能发送，仍在你的列表中。',
     },
     approveNext: '批准并处理下一项',
+    openNext: '打开下一项',
+    close: '关闭',
     approvedHint: '已批准，你仍可以撤销。',
   },
   facts: {

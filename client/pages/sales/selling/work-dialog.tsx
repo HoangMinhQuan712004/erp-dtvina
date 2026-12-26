@@ -9,6 +9,7 @@ import { type ReactElement, useState } from 'react';
 import { Link } from 'react-router';
 import { cn } from 'cn';
 
+import { shownMark } from '#lib/content-mark';
 import { DocDialog } from '#components/document-form';
 import { Checkbox } from '#components/ui/checkbox';
 import { Textarea } from '#components/ui/textarea';
@@ -81,6 +82,20 @@ const sums = (line: OrderImpact['lines'][number]) => ({
   made: line.workOrders.reduce((sum, order) => sum + order.made, 0),
   floor: line.workOrders.reduce((sum, order) => sum + order.floor, 0),
 });
+
+/** What stays where when these work orders stop (#284); nothing to say when nothing was made or issued. */
+function leftBehind(
+  orders: OrderImpact['lines'][number]['workOrders'],
+  say: (key: string) => string,
+): string {
+  const stock = orders.some((order) => order.made > 0);
+  const wip = orders.some((order) => order.wip);
+  const issued = orders.some((order) => order.issued);
+  return [
+    ...(stock ? [say('keptStock')] : []),
+    ...(wip ? [say('keptFloor')] : issued ? [say('keptMaterial')] : []),
+  ].join('. ');
+}
 
 /** Which answers change something on fewer: one that ends as "keep" does is not offered (#231). */
 const useful = (line: OrderImpact['lines'][number]) => {
@@ -254,6 +269,14 @@ export function WorkDialog({
                         })}
                       </span>
                     )}
+                    {order.wip ? (
+                      <span className='w-full text-13 text-muted-foreground'>
+                        {t_('wip', {
+                          qty: n(order.wip.qty),
+                          step: order.wip.step,
+                        })}
+                      </span>
+                    ) : null}
                     {order.status === 'review' ? (
                       <span className='w-full text-13 text-tone-amber-foreground'>
                         {t_(ending ? 'inReviewEnd' : 'inReview')}
@@ -325,7 +348,13 @@ export function WorkDialog({
                           {
                             value: 'stop' as const,
                             title: t_(several ? 'dropGood' : 'stopDrop'),
-                            hint: t_(several ? 'dropGoodHint' : made > 0 ? 'endStopHint' : 'stopDropHint'),
+                            hint: [
+                              ...(several ? [t_('dropGoodHint')] : []),
+                              leftBehind(line.workOrders, t_) ||
+                                (several ? '' : t_('stopDropHint')),
+                            ]
+                              .filter(Boolean)
+                              .join('. '),
                             disabled: !allowed,
                           },
                         ]
@@ -371,8 +400,11 @@ export function WorkDialog({
                                 made: n(made),
                                 short: n(Math.max(line.to - made, 0)),
                               }),
+                              leftBehind(line.workOrders, t_),
                               ...(several ? [t_('dropGoodHint')] : []),
-                            ].join('. '),
+                            ]
+                              .filter(Boolean)
+                              .join('. '),
                             disabled: !allowed,
                           },
                         ]
@@ -400,7 +432,10 @@ export function WorkDialog({
               {
                 value: 'stop',
                 title: t_('stop'),
-                hint: t_('endStopHint'),
+                hint: leftBehind(
+                  impact.lines.flatMap((line) => line.workOrders),
+                  t_,
+                ),
                 disabled: !allAllowed,
               },
               {
@@ -448,7 +483,7 @@ export function WorkDialog({
               ))}
               {!request.draft ? (
                 <span className='block text-muted-foreground'>
-                  {t_('requestConfirmed')}
+                  {t_(request.locked ? 'requestLocked' : 'requestConfirmed')}
                 </span>
               ) : null}
             </span>
@@ -507,6 +542,7 @@ export function EndOrderWorkDialog({
       reason: answer.reason,
       work: answer.work,
       requests: answer.requests,
+      mark: shownMark('salesOrder', orderId),
     };
     setBusy(true);
     setFailure(undefined);

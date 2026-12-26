@@ -1329,7 +1329,9 @@ export function ShortEntryFields({
             ? 'stockShort.lines.receive'
             : `stockShort.lines.${purpose}`,
         )}
-        count={t('shortForms.frame.items', { count: picked.length })}
+        count={t('shortForms.frame.items', {
+          count: new Set(picked.map((row) => row.values.itemCode)).size,
+        })}
       >
         {scan}
         {!receiving &&

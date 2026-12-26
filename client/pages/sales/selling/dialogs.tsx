@@ -4,6 +4,7 @@ import { cn } from 'cn';
 import { Plus, Trash2 } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
+import { shownMark } from '#lib/content-mark';
 import type {
   CatalogRefs,
   DocumentTypeDescription,
@@ -95,6 +96,7 @@ export function CloseOrderDialog({
     const json = {
       reason: reason.trim(),
       ...(version === undefined ? {} : { expectVersion: version }),
+      mark: shownMark(ORDER_KEY, recordId),
     };
     setBusy(true);
     try {

@@ -113,6 +113,8 @@ export const inboxPage = {
       unsent: '{{title}} chưa gửi được, vẫn còn trong danh sách của bạn.',
     },
     approveNext: 'Duyệt và sang việc kế tiếp',
+    openNext: 'Mở việc kế tiếp',
+    close: 'Đóng',
     approvedHint: 'Đã duyệt. Bạn vẫn hoàn tác được.',
   },
   facts: {

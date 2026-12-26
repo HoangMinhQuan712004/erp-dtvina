@@ -128,8 +128,9 @@
 }
 
 /* The mock's lines are 54px (the shared frame's are 62px), and the operations stand 24px under them. */
+/* `auto`, never a fixed height: every cell of a line is as tall as the line, its ground and rules with it. */
 .mfg-short:is(.mfg-bom, .mfg-wo, .mfg-paper) [data-short-table] [role='cell'] {
-  height: 54px;
+  height: auto;
   min-height: 54px;
 }
 .mfg-short:is(.mfg-bom, .mfg-wo, .mfg-paper) [data-slot='operations-flow'] {
@@ -148,7 +149,7 @@
   [data-short-table]
   [data-doc-cell]:not([data-doc-role='name'])
   :is(input:not([type='checkbox']), [role='combobox'], button[aria-haspopup]) {
-  height: 46px !important;
+  height: 52px !important;
 }
 @media (pointer: coarse) {
   .mfg-short [data-mfg-made] button[role='combobox'] {
@@ -182,7 +183,8 @@
   height: 8px;
   overflow: hidden;
   border-radius: 99px;
-  background: color-mix(in oklab, var(--status-success) 25%, var(--card));
+  /* Neutral, so that a bar at nought reads empty. */
+  background: var(--muted);
 }
 .mfg-short [data-mfg-after] > i > i {
   display: block;
@@ -191,9 +193,6 @@
 }
 .mfg-short [data-mfg-after][data-short] b {
   color: var(--destructive);
-}
-.mfg-short [data-mfg-after][data-short] > i {
-  background: color-mix(in oklab, var(--destructive) 25%, var(--card));
 }
 .mfg-short [data-mfg-after][data-short] > i > i {
   background: var(--destructive);
@@ -268,6 +267,12 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
+}
+/* A phone's half of a row holds five figures of the big size: past that each of the two takes the whole row. */
+@media (max-width: 639px) {
+  .mfg-short [data-mfg-outputs][data-long] {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .mfg-short [data-mfg-output] {
   display: grid;
@@ -718,7 +723,10 @@
 
 /* A draft work order of several items: the figures sit on the line of their names, and only the one typed is a box. */
 .mfg-short.mfg-wo .mfg-draft[data-short-table] [data-doc-row] > [role='cell'],
-.mfg-short.mfg-wo .mfg-draft[data-short-table] [data-doc-row] > [data-row-index] {
+.mfg-short.mfg-wo
+  .mfg-draft[data-short-table]
+  [data-doc-row]
+  > [data-row-index] {
   align-items: center;
 }
 .mfg-short.mfg-wo .mfg-draft[data-short-table] [data-doc-cell][data-doc-cell] {
@@ -811,7 +819,9 @@
     width: auto;
     min-width: 0;
   }
-  .mfg-short.mfg-wo [data-short-toolbar]:has([data-draft-add]) [data-short-actions] {
+  .mfg-short.mfg-wo
+    [data-short-toolbar]:has([data-draft-add])
+    [data-short-actions] {
     flex: none;
     width: auto;
   }

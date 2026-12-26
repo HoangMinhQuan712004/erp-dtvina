@@ -119,6 +119,36 @@ export interface OpenInput {
   readonly visible: VisibleInvoices;
 }
 
+/** What a party owes in one currency: everything open netted, with the returns and the money ahead it already counts. */
+export interface Balance {
+  owed: number;
+  returned: number;
+  advanced: number;
+}
+
+function balancesOf(
+  entries: readonly ReceivableEntry[],
+): Record<string, Balance> {
+  const out: Record<string, Balance> = {};
+  for (const entry of entries) {
+    const one = (out[entry.currency] ??= {
+      owed: 0,
+      returned: 0,
+      advanced: 0,
+    });
+    one.owed += entry.outstanding;
+    if (entry.kind === 'return') one.returned -= entry.outstanding;
+    else if (entry.kind === 'advance') one.advanced -= entry.outstanding;
+  }
+  for (const [currency, one] of Object.entries(out)) {
+    const places = precisionOf(currency);
+    one.owed = roundTo(one.owed, places);
+    one.returned = roundTo(one.returned, places);
+    one.advanced = roundTo(one.advanced, places);
+  }
+  return out;
+}
+
 /** What is open on a customer: the invoices owed (due first), the returns not paid back, the money held. */
 export async function openOf(
   connection: DatabaseConnection,
@@ -127,6 +157,7 @@ export async function openOf(
   invoices: OpenInvoice[];
   credits: OpenReturn[];
   advances: Advance[];
+  balance: Record<string, Balance>;
 }> {
   const entries = await receivableEntries(connection, input);
   const labels = await receivableLabels(connection, entries);
@@ -163,6 +194,7 @@ export async function openOf(
     invoices,
     credits,
     advances: await advancesOf(connection, ahead, labels),
+    balance: balancesOf(entries),
   };
 }
 

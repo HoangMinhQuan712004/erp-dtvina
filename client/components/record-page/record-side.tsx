@@ -1,6 +1,8 @@
 import { copyText, useToaster } from '@nocobase/app-client';
+import { slashed } from '#lib/day-text';
 import { useTranslation } from '@nocobase/i18n/client';
-import { ChevronDown,
+import {
+  ChevronDown,
   ArrowDownRight,
   ArrowUpLeft,
   Link2,
@@ -238,10 +240,12 @@ function PendingRow({ work }: { readonly work: PendingWork }): ReactElement {
           {work.work.map((item) => {
             const sentence = pendingWorkSentence(item);
             const due = item.dueAt
-              ? new Date(item.dueAt).toLocaleDateString(i18n.language, {
-                  day: '2-digit',
-                  month: '2-digit',
-                })
+              ? slashed(
+                  new Date(item.dueAt).toLocaleDateString(i18n.language, {
+                    day: '2-digit',
+                    month: '2-digit',
+                  }),
+                )
               : null;
             return (
               <li
@@ -358,9 +362,11 @@ export function OwnerRow({
   );
   const Frame = box ? Fragment : PropertyRow;
   return (
-    <Frame {...((box ? {} : { label: t('recordPage.blocks.owner') }) as {
-      label: string;
-    })}>
+    <Frame
+      {...((box ? {} : { label: t('recordPage.blocks.owner') }) as {
+        label: string;
+      })}
+    >
       {canChange ? (
         <button
           ref={setButton}
@@ -374,7 +380,11 @@ export function OwnerRow({
           className='group/item -mx-2 flex min-h-8 min-w-0 flex-1 items-center gap-2 rounded-(--radius-control) px-2 text-left outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11'
           onClick={() => setOpen(true)}
         >
-          {box ? <span className='min-w-0 truncate'>{name ?? person}</span> : person}
+          {box ? (
+            <span className='min-w-0 truncate'>{name ?? person}</span>
+          ) : (
+            person
+          )}
           {box ? (
             <ChevronDown
               aria-hidden

@@ -1,3 +1,4 @@
+import { owedNote } from '#components/short-form/owed-note';
 import { freeOf } from '#components/pending-note';
 import { FRAME_FILL_FLUSH } from '#components/document-form/frame-fill';
 import {
@@ -1043,7 +1044,11 @@ export function PayFields({
             className='h-auto justify-self-start p-0 text-13 pointer-coarse:min-h-11'
             onClick={() => {
               for (const one of dueNow)
-                data?.tick('invoices', one.id, String(freeOf(one.outstanding, one)));
+                data?.tick(
+                  'invoices',
+                  one.id,
+                  String(freeOf(one.outstanding, one)),
+                );
             }}
           >
             {first && first.daysOverdue > 0
@@ -1158,15 +1163,19 @@ export function PayFields({
           />
         </div>
       );
-    const owedNow = (open?.invoices ?? [])
-      .filter((one) => one.currency === currency)
-      .reduce((sum, one) => sum + one.outstanding, 0);
+    const balance = open?.balance?.[currency];
+    const owedNow = Math.max(0, balance?.owed ?? 0);
+    const netted = balance ? owedNote(t, balance, debt) : '';
     const refundable = refundRows.reduce((sum, row) => sum + row.figure, 0);
     const refunded = sumOf(form.credits);
+    // The money typed, which may pass the net debt while returns are left unticked.
+    const rate = toNumber(form.exchangeRate) || 1;
     const paidNow =
-      owed !== undefined && remaining !== undefined
-        ? Math.max(0, owed - remaining)
-        : 0;
+      live && toNumber(form.amount) > 0
+        ? Math.round((toNumber(form.amount) / rate) * 100) / 100
+        : owed !== undefined && remaining !== undefined
+          ? Math.max(0, owed - remaining)
+          : 0;
     const textFact = (
       name: 'referenceNo' | 'payerName',
       label: string,
@@ -1250,6 +1259,19 @@ export function PayFields({
     };
     const offsets =
       kind === 'invoices' && (credits.length > 0 || advances.length > 0);
+    // Money taken beyond the net debt: said so, never as "nothing left to collect". Money for orders is meant.
+    const over =
+      kind === 'invoices' && owed !== undefined
+        ? Math.max(0, Math.round((paidNow - ordered - owed) * 100) / 100)
+        : 0;
+    const unticked = credits.reduce(
+      (sum, one) =>
+        sum +
+        Math.max(0, one.amount - toNumber(form.credits[one.invoiceId] ?? '')),
+      0,
+    );
+    const paidAhead = advances.reduce((sum, one) => sum + one.amount, 0);
+    const warn = { color: 'var(--status-warning)' };
     const ledgerRows = noAccounting
       ? []
       : detail?.status === 'draft'
@@ -1279,8 +1301,10 @@ export function PayFields({
                   ? refundable
                     ? t('salesShort.weOwe', { amount: debt(refundable) })
                     : undefined
-                  : owedNow
-                    ? t('salesShort.owing', { amount: debt(owedNow) })
+                  : owedNow || netted
+                    ? [t('salesShort.owing', { amount: debt(owedNow) }), netted]
+                        .filter(Boolean)
+                        .join(', ')
                     : undefined
               }
               error={problems.customer}
@@ -1618,6 +1642,19 @@ export function PayFields({
         {offsets ? (
           <section data-slot='pay-deduct' className='grid flex-none gap-2'>
             <h3 className='text-15 font-bold'>{t('salesShort.deduct')}</h3>
+            {over > 0 && (unticked > 0 || paidAhead > 0) ? (
+              <p
+                data-slot='pay-over-hint'
+                className='text-13 font-medium'
+                style={warn}
+              >
+                {unticked > 0
+                  ? t('shortForms.view.uncredited', { amount: debt(unticked) })
+                  : t('shortForms.view.aheadUnused', {
+                      amount: debt(paidAhead),
+                    })}
+              </p>
+            ) : null}
             <div className='grid gap-3 @min-[64rem]/doc:grid-cols-2'>
               {credits.length ? (
                 <div
@@ -1780,7 +1817,7 @@ export function PayFields({
           middle={
             kind === 'invoices' &&
             owed !== undefined &&
-            owed > 0 &&
+            (owed > 0 || over > 0) &&
             remaining !== undefined ? (
               <>
                 <span data-short-total-label data-row='owed'>
@@ -1797,8 +1834,8 @@ export function PayFields({
                     <span
                       className='block h-full'
                       style={{
-                        width: `${Math.min(100, (paidNow / owed) * 100)}%`,
-                        background: 'var(--status-success)',
+                        width: `${over > 0 ? 100 : Math.min(100, (paidNow / owed) * 100)}%`,
+                        background: `var(--status-${over > 0 ? 'warning' : 'success'})`,
                       }}
                     />
                   </span>
@@ -1813,17 +1850,27 @@ export function PayFields({
                   label: t('salesCollect.columns.refundLeft'),
                   value: money(Math.max(0, refundable - refunded)),
                 }
-              : kind === 'invoices' && remaining !== undefined
+              : over > 0
                 ? {
-                    key: 'remaining',
-                    label: t('salesCollect.columns.outstanding'),
-                    value: money(remaining),
+                    key: 'over',
+                    label: (
+                      <span style={warn}>
+                        {t('shortForms.view.overCollected')}
+                      </span>
+                    ),
+                    value: <span style={warn}>{money(over)}</span>,
                   }
-                : {
-                    key: 'received',
-                    label: t('salesShort.amountIn'),
-                    value: sourceMoney(toNumber(form.amount)),
-                  }
+                : kind === 'invoices' && remaining !== undefined
+                  ? {
+                      key: 'remaining',
+                      label: t('salesCollect.columns.outstanding'),
+                      value: money(remaining),
+                    }
+                  : {
+                      key: 'received',
+                      label: t('salesShort.amountIn'),
+                      value: sourceMoney(toNumber(form.amount)),
+                    }
           }
         />
       </ShortForm>

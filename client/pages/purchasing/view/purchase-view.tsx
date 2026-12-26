@@ -47,7 +47,13 @@ import { RECEIPT_PATH, ORDER_PATH } from '../config.js';
 import { useOrderLines } from '../receipt/use-order-lines.js';
 import { ReceiptStrip } from './receipt-strip.js';
 import { receivedWords, type ReceivedRow } from './received-words.js';
-import { INVOICE_PATH } from '../invoice/goods-model.js';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '#components/ui/popover';
+import { savedLineTax } from '#lib/line-tax';
+import { INVOICE_PATH, useInvoiceGoods } from '../invoice/goods-model.js';
 import { numberOf, relatedDocuments } from '../model.js';
 import { REQUEST_PATH } from '../request/model.js';
 import {
@@ -85,6 +91,8 @@ interface Payables {
     readonly currency: string;
     readonly debt: number;
     readonly overdue: number;
+    /** Returns not paid back and money paid ahead. */
+    readonly prepaid?: number;
   }[];
 }
 
@@ -110,6 +118,8 @@ export function PurchaseViewLeft({
       row.supplier === supplier &&
       (!currency || row.currency === currency),
   );
+  // What is owed with returns and money ahead netted off, as on the payment form and Công nợ phải trả.
+  const net = owed ? Math.max(0, owed.debt - (owed.prepaid ?? 0)) : 0;
   // Only for those who see the price of what is bought.
   const showsPrices = linesOf(page).some((line) => line.rate !== undefined);
   const number = (value: number): string =>
@@ -160,7 +170,7 @@ export function PurchaseViewLeft({
             {/* A phone says the debt under the name, in place of the block below (mock xem-dien-thoai). */}
             {showsPrices && owed && owed.debt > 0 ? (
               <span data-view-narrow data-view-debt>
-                {t('shortForms.view.owing', { amount: number(owed.debt) })}
+                {t('shortForms.view.owing', { amount: number(net) })}
                 {owed.overdue > 0
                   ? `, ${t('shortForms.view.overdue').toLocaleLowerCase(i18n.language)} ${number(owed.overdue)}`
                   : null}
@@ -173,8 +183,13 @@ export function PurchaseViewLeft({
           <div data-slot='supplier-owed' className='grid gap-1.5'>
             <div data-short-link className='flex-wrap gap-x-2'>
               <span>{t('shortForms.purchaseView.owedTo')}</span>
-              <b className='tabular-nums'>{number(owed.debt)}</b>
+              <b className='tabular-nums'>{number(net)}</b>
             </div>
+            {owed.prepaid ? (
+              <p data-slot='owed-netted' className='text-12 text-muted-foreground'>
+                {t('shortForms.view.netPrepaid', { amount: number(owed.prepaid) })}
+              </p>
+            ) : null}
             <div
               data-short-meter
               role='progressbar'
@@ -283,6 +298,33 @@ export function PurchaseViewLeft({
   );
 }
 
+/**
+ * "Thuế GTGT" of an invoice whose cash payments took tax away: a few words beside the label, so the strip keeps its
+ * height (#268); the whole sentence on hover, or on a tap.
+ */
+function VatLost({
+  short,
+  full,
+}: {
+  readonly short: string;
+  readonly full: string;
+}): ReactElement {
+  return (
+    <Popover>
+      <PopoverTrigger
+        data-slot='vat-lost'
+        title={full}
+        className='ml-2 cursor-help text-xs font-normal whitespace-nowrap text-tone-amber-foreground underline decoration-dotted underline-offset-2'
+      >
+        {short}
+      </PopoverTrigger>
+      <PopoverContent side='top' className='w-64 text-13'>
+        {full}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 /** The orders a receipt took from, each a link; nothing when it stands alone. */
 function orderLinks(page: RecordPageContextValue): ReactElement | null {
   const orders = relatedDocuments(page.bundle).flatMap((item) =>
@@ -318,6 +360,13 @@ export function PurchaseViewMain({
   const money = useMoney(textOf(record.currency), defaults.companyCurrency);
   const uoms = useCatalogRows('uom');
   const lines = linesOf(page);
+  const vatLost = useInvoiceGoods(
+    kind === 'invoice' ? textOf(record.id) : undefined,
+  )?.vatLost;
+  const companyMoney = useMoney(
+    defaults.companyCurrency,
+    defaults.companyCurrency,
+  );
   // What a receipt's order still waits for (mock xem-phieu-nhan).
   const orderLines = useOrderLines(
     lines.map((line) => textOf(line.purchaseOrder)),
@@ -356,6 +405,11 @@ export function PurchaseViewMain({
     new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 6 }).format(
       numberOf(value),
     );
+  // Kept in the company's currency: named only on an invoice written in another one.
+  const lostFigure = (value: number): string =>
+    textOf(record.currency) === defaults.companyCurrency
+      ? number(value)
+      : companyMoney(value);
   const grand = numberOf(record.roundedTotal || record.grandTotal);
   const net = numberOf(record.netTotal);
   const discount = documentDiscount({
@@ -564,6 +618,17 @@ export function PurchaseViewMain({
       field === 'rejectedQty' ? numberOf(line[field]) > 0 : textOf(line[field]),
     );
   const done = 'var(--col-done,128px)';
+  // A line that shows its tax by name ("Không chịu thuế GTGT") needs the wide column (#282).
+  const wordedTax = lines.some(
+    (line, index) =>
+      textOf(line.itemTaxTemplate) !== '' &&
+      savedLineTax(
+        page.bundle.record,
+        index,
+        refName(page, 'itemTaxTemplate', line.itemTaxTemplate),
+        true,
+      ).rate === null,
+  );
   const columns: DocLineColumn[] = [
     { key: 'item', header: t('homeBoard.columns.item'), role: 'name' },
     // An invoice gives the room to its tax money and its store: the lot stands only when a line has one.
@@ -648,7 +713,9 @@ export function PurchaseViewMain({
                   'tax',
                   t('shortForms.view.tax'),
                   'percent',
-                  'var(--col-tax-view,66px)',
+                  wordedTax
+                    ? 'var(--col-tax-view,136px)'
+                    : 'var(--col-tax-view,66px)',
                 ),
                 ...(kind === 'invoice'
                   ? [
@@ -682,12 +749,14 @@ export function PurchaseViewMain({
       : []),
   ];
 
-  /** The percent a line is taxed at: its own template says it in its name, else the document's single rate. */
-  const taxRate = (line: Line): number | null => {
-    const name = refName(page, 'itemTaxTemplate', line.itemTaxTemplate);
-    const said = /(\d+(?:[.,]\d+)?)\s*%/u.exec(name)?.[1];
-    return said ? Number(said.replace(',', '.')) : documentRate;
-  };
+  /** What was recorded of a line's tax (#282). */
+  const taxOf = (line: Line) =>
+    savedLineTax(
+      record,
+      lines.indexOf(line),
+      refName(page, 'itemTaxTemplate', line.itemTaxTemplate),
+      textOf(line.itemTaxTemplate) !== '',
+    );
 
   const doneCell = (
     line: Line,
@@ -797,7 +866,7 @@ export function PurchaseViewMain({
           ? number(line.discountPercentage)
           : '';
       case 'tax': {
-        const rate = taxRate(line);
+        const { rate } = taxOf(line);
         return rate === null
           ? shortTaxName(
               refName(page, 'itemTaxTemplate', line.itemTaxTemplate),
@@ -805,7 +874,8 @@ export function PurchaseViewMain({
           : `${number(rate)}%`;
       }
       case 'taxAmount': {
-        const rate = taxRate(line);
+        const { rate, amount } = taxOf(line);
+        if (amount !== null) return number(amount);
         return rate === null
           ? ''
           : number(Math.round((numberOf(line.amount) * rate) / 100));
@@ -914,12 +984,38 @@ export function PurchaseViewMain({
             {
               key: 'tax',
               label:
-                kind === 'invoice' &&
-                taxRows.length > 0 &&
-                taxRows.every((row) => String(row.vatDeductible) !== 'false')
-                  ? t('shortForms.purchaseView.deductibleVat')
-                  : t('doc.vat'),
+                vatLost && !cancelled ? (
+                  <>
+                    {t('doc.vat')}
+                    <VatLost
+                      short={
+                        vatLost.vat - vatLost.lost < 0.5
+                          ? t('shortForms.purchaseView.vatLost')
+                          : t('shortForms.purchaseView.vatPartLost', {
+                              lost: lostFigure(vatLost.lost),
+                            })
+                      }
+                      full={
+                        vatLost.vat - vatLost.lost < 0.5
+                          ? t('shortForms.purchaseView.vatLostFull')
+                          : t('shortForms.purchaseView.vatPartLostFull', {
+                              kept: companyMoney(vatLost.vat - vatLost.lost),
+                              lost: companyMoney(vatLost.lost),
+                            })
+                      }
+                    />
+                  </>
+                ) : kind === 'invoice' &&
+                  taxRows.length > 0 &&
+                  taxRows.every(
+                    (row) => String(row.vatDeductible) !== 'false',
+                  ) ? (
+                  t('shortForms.purchaseView.deductibleVat')
+                ) : (
+                  t('doc.vat')
+                ),
               value: number(numberOf(record.grandTotal) - net),
+              phone: Boolean(vatLost && !cancelled),
             },
             kind === 'order' &&
               advance > 0 && {

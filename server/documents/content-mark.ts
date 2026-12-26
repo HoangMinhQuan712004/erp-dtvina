@@ -10,6 +10,8 @@ import type { DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
 import { z } from 'zod';
 
+import { DocumentError } from './values.js';
+
 /** The `mark` of a save's body; left out, nothing is compared. */
 export const SentMarkInput = z.union([
   z.object({ seen: z.string().max(64), own: z.string().min(8).max(64) }).strict(),
@@ -114,4 +116,22 @@ export async function lastSaveOf(
         ).toISOString()
       : '',
   };
+}
+
+/** Refuses a save or a step of a record that is no longer the one the person read; in the transaction that writes. */
+export async function assertSeen(
+  tx: DatabaseConnection,
+  type: string,
+  id: string,
+  userId: string,
+  sent: SentMark,
+): Promise<void> {
+  if (await takeMark(tx, type, id, userId, sent)) return;
+  throw new DocumentError(
+    'RECORD_MODIFIED',
+    'The record was saved by somebody else meanwhile; reload it.',
+    undefined,
+    undefined,
+    await lastSaveOf(tx, type, id),
+  );
 }

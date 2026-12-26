@@ -1,13 +1,10 @@
 import { useApiClient } from '@nocobase/app-client';
 
 import { useFeatureOff } from '#lib/features';
+import { sourceTax } from '#lib/source-tax';
 
 import type { CatalogDraft } from '../../catalogs/form-model.js';
-import {
-  textOf,
-  withSources,
-  type SourceDocument,
-} from './source-lines.js';
+import { textOf, withSources, type SourceDocument } from './source-lines.js';
 
 export interface ApplySources {
   readonly draft: () => CatalogDraft;
@@ -36,15 +33,22 @@ export function useApplySources({ draft, commit, change }: ApplySources) {
       },
       picked,
     );
+    const tax = sourceTax(
+      next,
+      picked.flatMap((one) => one.lines),
+    );
     commit(
       shortEntry && next.lines.items?.some((row) => row.values.salesOrder)
         ? {
-            ...next,
-            values: { ...next.values, allocateAdvancesAutomatically: 'true' },
+            ...tax.draft,
+            values: {
+              ...tax.draft.values,
+              allocateAdvancesAutomatically: 'true',
+            },
           }
-        : next,
+        : tax.draft,
     );
-    const template = textOf(picked[0]?.taxesAndCharges);
+    const template = tax.template;
     if (template && template !== draft().values.taxesAndCharges)
       change({
         ...draft(),

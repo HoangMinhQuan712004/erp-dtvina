@@ -323,7 +323,14 @@ function personLine(
 
 export type PaneBodyProps = Pick<
   InboxDrawerProps,
-  'row' | 'approved' | 'onApprove' | 'canGoNext' | 'onRead' | 'onDelete'
+  | 'row'
+  | 'approved'
+  | 'onApprove'
+  | 'canGoNext'
+  | 'onNext'
+  | 'onClose'
+  | 'onRead'
+  | 'onDelete'
 > & {
   /** The two-column pane's way to a record; the drawer leaves it out and links carry the origin instead. */
   readonly onGo?: ((row: InboxRow, to: string) => void) | undefined;
@@ -337,6 +344,8 @@ export function PaneBody({
   approved,
   onApprove,
   canGoNext,
+  onNext,
+  onClose,
   onRead,
   onDelete,
   onGo,
@@ -375,6 +384,8 @@ export function PaneBody({
         approved={approved}
         hasNext={canGoNext}
         onApprove={onApprove}
+        onNext={onNext}
+        onClose={onClose}
         onDecided={refreshApprovals}
         head={(subtitle) => (
           <PaneHead
@@ -637,9 +648,7 @@ function ResultBody({
               ) : null}
               {creator ? (
                 <PaneFact label={t('inboxPage.pane.createdBy')}>
-                  {createdAt
-                    ? `${creator}, ${momentDay(createdAt)}`
-                    : creator}
+                  {createdAt ? `${creator}, ${momentDay(createdAt)}` : creator}
                 </PaneFact>
               ) : null}
             </PaneFacts>

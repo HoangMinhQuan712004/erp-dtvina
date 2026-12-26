@@ -401,10 +401,15 @@ const StepInput = z
     expectVersion: z.number().int().min(0).optional(),
     /** Sent again for the retry of the same click, it changes nothing the second time. */
     requestId: z.string().min(1).max(200).optional(),
+    /** The page's mark of what it shows (`documents/content-mark.ts`): 409 `RECORD_MODIFIED` once the record was saved again. */
+    mark: SentMarkInput.optional(),
   })
   .strict();
 const CancelInput = z
-  .object({ reason: z.string().trim().max(500).optional() })
+  .object({
+    reason: z.string().trim().max(500).optional(),
+    mark: SentMarkInput.optional(),
+  })
   .strict();
 const ActiveInput = z.object({ active: z.boolean() }).strict();
 const OwnerInput = z.object({ ownerId: z.string().min(1).max(64) }).strict();
@@ -944,7 +949,7 @@ export const documentRoutes: AppApiRouteContribution<Application> =
       apiValidator('json', CancelInput),
       async (context) => {
         const { type, id } = context.req.valid('param');
-        const { reason } = context.req.valid('json');
+        const { reason, mark } = context.req.valid('json');
         const { caller, receipt } = keyed(context);
         // More than 100 lines on a type that queues: the cancel goes to the submission queue (`journal_entry.py:228-234`).
         const queue = app.container.has(submissionQueueServiceToken)
@@ -959,10 +964,17 @@ export const documentRoutes: AppApiRouteContribution<Application> =
                 'cancel',
                 { reason: reason ?? '' },
                 () =>
-                  documents().cancel(caller, type, id, reason ?? '', receipt),
+                  documents().cancel(
+                    caller,
+                    type,
+                    id,
+                    reason ?? '',
+                    receipt,
+                    mark,
+                  ),
               )
             : documents()
-                .cancel(caller, type, id, reason ?? '', receipt)
+                .cancel(caller, type, id, reason ?? '', receipt, mark)
                 .then((done) => ({ done })),
         );
         markReplayed(context, receipt);

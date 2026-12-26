@@ -347,17 +347,6 @@ export function PaperViewMain({
       width: 'minmax(12rem,1fr)',
       keepFloor: true,
     },
-    ...(rows.some((row) => textOf((row as Row).batchNo))
-      ? [
-          {
-            key: 'lot',
-            header: text('lot'),
-            role: 'text' as const,
-            width: 'minmax(6rem,9rem)',
-            card: 'pair' as const,
-          },
-        ]
-      : []),
     ...(manySources
       ? [
           {
@@ -383,6 +372,17 @@ export function PaperViewMain({
       width: '4.5rem',
       card: 'pair',
     },
+    ...(rows.some((row) => textOf((row as Row).batchNo))
+      ? [
+          {
+            key: 'lot',
+            header: text('lot'),
+            role: 'text' as const,
+            width: 'minmax(7.75rem,9rem)',
+            card: 'pair' as const,
+          },
+        ]
+      : []),
     ...(noStock || returned || (entry && !(planned > 0))
       ? []
       : [
@@ -442,12 +442,19 @@ export function PaperViewMain({
       );
     if (entry) {
       const standard = planned > 0 ? (held.required * made) / planned : 0;
-      const more =
-        same.reduce(
-          (sum, other) =>
-            sum + numberOf(other.qty) * (numberOf(other.conversionFactor) || 1),
-          0,
-        ) - standard;
+      const used = same.reduce(
+        (sum, other) =>
+          sum + numberOf(other.qty) * (numberOf(other.conversionFactor) || 1),
+        0,
+      );
+      // 5 used of 4,8 cartons is the standard: a unit counted whole cannot be used in part.
+      const stockUom =
+        textOf(items.byId.get(textOf(row.itemId))?.uom) || textOf(row.uomId);
+      const rounded =
+        String(uoms.byId.get(stockUom)?.wholeNumber) === 'true' &&
+        used > standard &&
+        used <= Math.ceil(standard - 1e-6);
+      const more = rounded ? 0 : used - standard;
       return lead(
         <ViewDone
           done={
@@ -574,7 +581,7 @@ export function PaperViewMain({
                   <span>{warehouses.name(textOf(row.sourceWarehouseId))}</span>
                 );
               case 'lot':
-                return <span>{textOf(row.batchNo)}</span>;
+                return <span className='whitespace-nowrap'>{textOf(row.batchNo)}</span>;
               case 'qty':
                 return (
                   <span className='font-semibold tabular-nums'>

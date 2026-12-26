@@ -39,3 +39,11 @@ export function momentText(value: string | Date, seconds = false): string {
 export function midSentence(text: string): string {
   return text.charAt(0).toLocaleLowerCase() + text.slice(1);
 }
+
+/**
+ * A day and month without the year, formatted by the browser: Vietnamese writes it "26-12" on its own, the app writes
+ * "26/12" like every other day.
+ */
+export function slashed(formatted: string): string {
+  return formatted.replace(/(?<![\d/-])(\d{2})-(\d{2})(?![\d-])/u, '$1/$2');
+}

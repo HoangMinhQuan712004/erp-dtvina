@@ -101,8 +101,16 @@ export function ApprovalPeek({
         const target = listed[at + by];
         if (target) open(target.taskId);
       }}
-      approved={deferred.waiting.has(taskId)}
+      approved={deferred.waiting.has(taskId) || deferred.sent.has(taskId)}
       canGoNext={listed.some(approvable)}
+      onNext={() => {
+        const order = tasks.findIndex((one) => one.taskId === taskId);
+        const next =
+          tasks.slice(order + 1).find(approvable) ??
+          tasks.filter(approvable).at(-1);
+        if (next) open(next.taskId);
+      }}
+      onClose={() => void navigate(closeTo, { replace: true })}
       onApprove={(comment, andNext, after) => {
         if (!task) return;
         const order = tasks.findIndex((one) => one.taskId === taskId);

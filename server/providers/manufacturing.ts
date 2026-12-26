@@ -38,6 +38,13 @@ import {
   WORK_ORDER,
   WORKSTATION,
 } from '../manufacturing/types.js';
+import {
+  deliverOrderWork,
+  ORDER_WORK_KIND,
+  orderWorkKind,
+  orderWorkScenario,
+  type OrderWorkNotice,
+} from '../sales/work-notify.js';
 import { APP_NAMESPACE, appText } from './audit.js';
 
 /** "Máy ngừng": the kind in System settings › Thông báo, its template, and the hand-over from the outbox. */
@@ -56,11 +63,15 @@ function registerMachineNotices(app: Application): (() => void)[] {
     return (key, variables) => fixed(key, variables ?? {});
   };
   const settings = optional(notificationSettingsToken);
-  if (settings) releases.push(settings.register(machineStoppedScenario()));
+  if (settings) {
+    releases.push(settings.register(machineStoppedScenario()));
+    releases.push(settings.register(orderWorkScenario()));
+  }
   const templates = optional(notificationTemplateRegistryToken);
   if (templates)
     releases.push(
       templates.register(machineStoppedKind(locale, translator)),
+      templates.register(orderWorkKind(locale, translator)),
     );
   const outbox = optional(noticeOutboxToken);
   if (outbox)
@@ -81,6 +92,19 @@ function registerMachineNotices(app: Application): (() => void)[] {
               ).inbox,
           },
           notices as unknown as readonly MachineStoppedNotice[],
+        ),
+      ),
+    );
+  if (outbox)
+    releases.push(
+      outbox.register('salesOrderWork', (notices) =>
+        deliverOrderWork(
+          {
+            notifications: () => optional(notificationServiceToken),
+            allowed: async (userId) =>
+              (await gateOf(settings, ORDER_WORK_KIND, ['inbox'], userId)).inbox,
+          },
+          notices as unknown as readonly OrderWorkNotice[],
         ),
       ),
     );

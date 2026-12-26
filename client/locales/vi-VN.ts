@@ -150,6 +150,7 @@ const viVN: AppResource = {
     title: 'Dữ liệu này đã được {{name}} sửa lúc {{time}}',
     somebody: 'người khác',
     text: 'Phần bạn đang gõ chưa được lưu. Xem bản mới sẽ bỏ phần đó; muốn chép ra trước thì bấm Thôi.',
+    textUntyped: 'Xem bản mới rồi bấm lại.',
     stay: 'Thôi',
     load: 'Xem bản mới',
   },

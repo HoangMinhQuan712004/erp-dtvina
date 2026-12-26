@@ -53,6 +53,7 @@ import {
   invoiceSources,
   orderSources,
 } from '../purchasing/invoice-views.js';
+import { lostVatOf } from '../purchasing/returns.js';
 import { paySources } from '../purchasing/pay.js';
 import { callerOf, translate } from './documents.js';
 
@@ -453,6 +454,10 @@ export const purchasingInvoiceRoutes: AppApiRouteContribution<Application> =
           const cashLoss =
             goods && prices ? await paidNowLoss(database(), id) : null;
           if (goods && cashLoss) Object.assign(goods, { cashLoss });
+          // The deductible tax its cash payments made a cost, as returns and reports count it.
+          const vatLost =
+            goods && prices ? await lostVatOf(database(), id) : null;
+          if (goods && vatLost?.lost) Object.assign(goods, { vatLost });
           if (!goods || !orders.size) return goods;
           // The ordered price is the order's: it needs the price group there too.
           const may = await visible(caller, 'purchaseOrder', [...orders]).catch(
