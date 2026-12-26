@@ -1,6 +1,6 @@
 /**
  * Buying what a work order is short of (storage/ui-workflow/qt-bo-o/de-bai-noi-phan-he.md, part A). Short = what the order
- * still has to take − what is usable at the warehouse of the line − what was already asked for this order and not ordered yet
+ * still has to take − what is usable at the warehouse of the line − what was already asked for this order (or for no order) and not ordered yet
  * (what is ordered is in "usable" as incoming, so it is not taken off twice). The one request made is a draft to buy, and
  * each of its lines names the order.
  */
@@ -20,7 +20,11 @@ import { shortOf } from './work-order-needs.js';
 
 /** A stored value as words; the database hands back strings and numbers. */
 const words = (value: unknown): string =>
-  typeof value === 'string' ? value : typeof value === 'number' ? value.toString() : '';
+  typeof value === 'string'
+    ? value
+    : typeof value === 'number'
+      ? value.toString()
+      : '';
 
 type Row = Record<string, unknown>;
 
@@ -93,19 +97,55 @@ export async function toBuyOf(
   }
   if (!need.size) return [];
   const knex = await tx.client<Knex>();
-  const askedRows: Row[] = await knex('material_request_items as i')
+  const places = new Set(
+    [...need.values()].map((row) => `${row.itemId}|${row.warehouseId ?? ''}`),
+  );
+  const anywhere = new Set(
+    [...need.values()]
+      .filter((row) => !row.warehouseId)
+      .map((row) => row.itemId),
+  );
+  // Asked for this order, and what was asked for no order at all (a request made by hand or for the minimum stock), as
+  // "Còn thiếu" counts it. A request naming another order is that order's.
+  // ponytail: a request for no order is taken off every order short of the item; share it out by start date if that bites.
+  const found: Row[] = await knex('material_request_items as i')
     .join('material_requests as r', 'r.id', 'i.document_id')
-    .where('i.work_order', orderId)
+    .where((query) => {
+      void query.where('i.work_order', orderId).orWhere((free) => {
+        void free
+          .whereNull('i.work_order')
+          .whereIn(
+            'i.item_code',
+            [...need.values()].map((row) => row.itemId),
+          )
+          .whereNot('r.purpose', 'issue')
+          // A draft has asked nobody.
+          .whereNotIn('r.status', ['draft', 'returned']);
+      });
+    })
     .whereNotIn('r.status', ['cancelled', 'closed', 'rejected'])
     .select(
       'i.item_code as item',
+      'i.work_order as order',
+      'i.warehouse as warehouse',
       'i.stock_qty as qty',
       'i.ordered_qty as ordered',
       'i.received_qty as received',
     );
+  const askedRows = found.filter((row) => {
+    const warehouse = text(row.warehouse);
+    const item = String(row.item);
+    return (
+      text(row.order) !== null ||
+      !warehouse ||
+      anywhere.has(item) ||
+      places.has(`${item}|${warehouse}`)
+    );
+  });
   const asked = new Map<string, number>();
   for (const row of askedRows) {
-    const open = number(row.qty) - Math.max(number(row.ordered), number(row.received));
+    const open =
+      number(row.qty) - Math.max(number(row.ordered), number(row.received));
     if (open > 0)
       asked.set(String(row.item), (asked.get(String(row.item)) ?? 0) + open);
   }

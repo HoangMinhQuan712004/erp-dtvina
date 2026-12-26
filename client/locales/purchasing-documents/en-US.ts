@@ -173,6 +173,10 @@ export const errors = {
     'The order already has {{list}}. Cancel these first.',
   PURCHASING_PO_ON_HOLD: 'Order {{number}} is on hold.',
   PURCHASING_PO_CLOSED: 'Order {{number}} is closed.',
+  PURCHASING_PO_CLOSED_UNRECEIVED:
+    'Order {{number}} is closed, so goods not received are not billed. Open the order again first.',
+  PURCHASING_PO_PAUSED_UNRECEIVED:
+    'Order {{number}} is on hold, so goods not received are not billed. Resume the order first.',
   PURCHASING_PO_NOT_APPROVED:
     'Order {{number}} is not approved or was cancelled.',
   PURCHASING_PO_BELOW_RECEIVED: '{{item}}: cannot go below what was received.',
@@ -185,6 +189,8 @@ export const errors = {
     '{{item}}: the item and unit of a line cannot change.',
   PURCHASING_PO_BELOW_ADVANCE:
     'The order total cannot go below what was paid in advance.',
+  PURCHASING_PR_SERVICE:
+    'Line {{row}} is a service: nothing to receive, remove this line.',
   PURCHASING_PR_EMPTY: 'Every line needs a received or a rejected quantity.',
   PURCHASING_PR_SUPPLIER_MISMATCH: 'Order {{number}} is of another supplier.',
   PURCHASING_PR_REJECT_REASON: 'Say why the goods are rejected.',

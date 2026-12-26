@@ -26,6 +26,7 @@ export const NOTICE_KINDS = [
   'consulted',
   'reminder',
   'returned',
+  'stepApproved',
   'approved',
   'delegation',
 ] as const;
@@ -33,7 +34,7 @@ export type NoticeKind = (typeof NOTICE_KINDS)[number];
 
 /**
  * The table of approval.md: the channels each notice is built for. Everything goes to the Inbox, browser push and
- * email, except "được duyệt" (Inbox only). System settings › Thông báo turns them off per kind or per channel.
+ * email, except the news for the submitter that a step or the whole document was approved (no email). System settings › Thông báo turns them off per kind or per channel.
  */
 export const APPROVAL_CHANNELS: Readonly<
   Record<NoticeKind, readonly ChannelKey[]>
@@ -43,7 +44,8 @@ export const APPROVAL_CHANNELS: Readonly<
   consulted: ['inbox', 'push', 'email'],
   reminder: ['inbox', 'push', 'email'],
   returned: ['inbox', 'push', 'email'],
-  approved: ['inbox'],
+  stepApproved: ['inbox', 'push'],
+  approved: ['inbox', 'push'],
   delegation: ['inbox', 'push', 'email'],
 };
 
@@ -75,6 +77,8 @@ export interface NoticeVariables {
   readonly submitter: string;
   /** Who added, transferred, consulted or returned. */
   readonly actor?: string;
+  /** Who the document waits for now, after a step passed. */
+  readonly next?: string;
   /** The person a delegated task, or a delegation, comes from. */
   readonly from?: string;
   readonly start?: string;
@@ -108,11 +112,18 @@ export function renderNotice(
     number: variables.number,
     submitter: variables.submitter,
     actor: variables.actor ?? '',
+    next: variables.next ?? '',
     from: variables.from ?? '',
     start: variables.start ?? '',
     end: variables.end ?? '',
   };
-  const body = t(`approval.notices.${kind}.body`, vars);
+  // Approved by time alone has nobody to name.
+  const body = t(
+    kind === 'approved' && !variables.actor
+      ? 'approval.notices.approved.byTime'
+      : `approval.notices.${kind}.body`,
+    vars,
+  );
   return {
     title: t(`approval.notices.${kind}.title`, vars),
     body:
@@ -383,6 +394,7 @@ const SAMPLE: NoticeVariables = {
   number: 'PDN-2026-00042',
   submitter: 'Nguyễn Văn A',
   actor: 'Trần Thị B',
+  next: 'Phạm Văn D',
   from: 'Lê Văn C',
   start: '01/12/2026 08:00',
   end: '05/12/2026 17:00',
@@ -392,6 +404,7 @@ const PLACEHOLDERS: NoticeVariables = {
   number: '{{number}}',
   submitter: '{{submitter}}',
   actor: '{{actor}}',
+  next: '{{next}}',
   from: '{{from}}',
   start: '{{start}}',
   end: '{{end}}',
@@ -429,9 +442,14 @@ const SCENARIO_NAMES: Record<NoticeKind, [string, string, string]> = {
     'A level rejects the document back to the submitter',
     'The person who submitted it',
   ],
+  stepApproved: [
+    'A step approved the document',
+    'A step passes and the document still waits for another one',
+    'The person who submitted it',
+  ],
   approved: [
     'Document approved',
-    'The last level approves the document (Inbox only)',
+    'The last level approves the document (Inbox and push)',
     'The person who submitted it',
   ],
   delegation: [
@@ -500,6 +518,13 @@ export function templateDefinitions(
           ),
         },
         {
+          name: 'next',
+          description: text(
+            'approval.templates.variables.next',
+            'Who it waits for now',
+          ),
+        },
+        {
           name: 'from',
           description: text(
             'approval.templates.variables.from',
@@ -527,7 +552,8 @@ const KIND_VARIABLES: Record<NoticeKind, readonly (keyof NoticeVariables)[]> = {
   consulted: ['type', 'number', 'submitter', 'actor'],
   reminder: ['type', 'number', 'submitter'],
   returned: ['type', 'number', 'submitter', 'actor'],
-  approved: ['type', 'number', 'submitter'],
+  stepApproved: ['type', 'number', 'submitter', 'actor', 'next'],
+  approved: ['type', 'number', 'submitter', 'actor'],
   delegation: ['from', 'start', 'end'],
 };
 
@@ -536,6 +562,7 @@ const VARIABLE_NAMES: Record<keyof NoticeVariables, string> = {
   number: 'Document number',
   submitter: 'Who sent it for approval',
   actor: 'Who added, transferred, consulted or returned',
+  next: 'Who it waits for now',
   from: 'Who delegated',
   start: 'Delegation start',
   end: 'Delegation end',

@@ -2,6 +2,10 @@ import { useApiClient, type ApiClient } from '@nocobase/app-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { TableSettings } from '#components/data-table/column-settings';
+import {
+  forgetSavedSettings,
+  loadSavedSettings,
+} from '#lib/saved-table-settings';
 
 /**
  * Settings read in this page session, by table id, so opening a table again reads nothing (build-plan.md, phase 4:
@@ -14,6 +18,7 @@ const known = new Map<string, TableSettings | null>();
 export function clearTableSettingsCache(): void {
   cache.clear();
   known.clear();
+  forgetSavedSettings();
 }
 
 /**
@@ -30,14 +35,16 @@ function readTableSettings(
   api: ApiClient,
   tableId: string,
 ): Promise<TableSettings | null> {
-  return (
-    api
-      .request<{ data: TableSettings | null }>({
-        path: `me/tableSettings/${encodeURIComponent(tableId)}`,
-      })
-      .then((response) => response.data ?? null)
-      // A table whose settings cannot be read shows the code's columns rather than nothing.
-      .catch(() => null)
+  return loadSavedSettings(api).then((saved) =>
+    saved
+      ? ((saved.get(tableId) as TableSettings | undefined) ?? null)
+      : api
+          .request<{ data: TableSettings | null }>({
+            path: `me/tableSettings/${encodeURIComponent(tableId)}`,
+          })
+          .then((response) => response.data ?? null)
+          // A table whose settings cannot be read shows the code's columns rather than nothing.
+          .catch(() => null),
   );
 }
 

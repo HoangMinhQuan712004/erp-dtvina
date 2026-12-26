@@ -67,6 +67,14 @@ const catalogue = vi.hoisted(() => [
     create: 'orderNew',
     record: 'order',
   },
+  // A second type the viewer may open, whose search does not answer in time.
+  {
+    type: 'invoice',
+    title: 'test.invoice',
+    list: 'invoices',
+    create: 'invoiceNew',
+    record: 'invoice',
+  },
 ]);
 vi.mock('#lib/document-links', async (importOriginal) => {
   const actual = await importOriginal<typeof import('#lib/document-links')>();
@@ -116,6 +124,9 @@ const routes: AppClientRegisteredRoute[] = [
       }),
       route('reports', '/sales/reports', {
         navigation: { title: 'test.orderReports' },
+      }),
+      route('invoices', '/sales/invoices', {
+        children: [route('invoice', '/sales/invoices/:id')],
       }),
     ],
   },
@@ -689,7 +700,9 @@ describe('search page', () => {
     );
     view.unmount();
 
-    // A reload: the same URL brings back the same search and tab.
+    // A reload: the same URL brings back the same search and tab. With several papers of exactly that number the list
+    // stays; one alone would be opened at once (#305).
+    result = { ...searchResult, exact: [] };
     await renderShell('/search?q=order&type=salesOrder');
     expect(
       await screen.findByRole('tab', { name: /Sales order/u }),

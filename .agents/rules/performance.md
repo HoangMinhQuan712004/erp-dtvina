@@ -6,10 +6,96 @@ in one place, each with where its detail, tool and guard test live. Read it befo
 report or endpoint, and add to it whenever an optimisation finds a new pattern (method, number before and after,
 commit, test).
 
-Budget (Now): a click, key, hover or open paints within 100 ms on the production build at CPU x1 (over 200 ms is a
+Budget (older figures; the binding table below wins where they differ): a click, key, hover or open paints within 100 ms on the production build at CPU x1 (over 200 ms is a
 defect; CPU x4 is the weak-machine case); an interactive read p95 under 300 ms on the server; a write p95 under 500 ms.
 Measure on the build, never judge speed on `pnpm dev` (2 to 3 times slower, about 700 modules per load against about
 50; owner 12-03: "đừng quan tâm đến bản dev").
+
+## Binding speed rules (owner, 2026-12-26: "phải bắt buộc tuân thủ")
+
+Owner, on records that opened slowly and filled in piece by piece: "càng nhanh càng tốt, chứ không chỉ là 0,8". These rules bind
+every screen, old and new, of both editions; they win over any older figure in this file. **A screen over a limit is not done**:
+it is not approved and does not ship, however good it looks. A limit is a ceiling, not a goal: keep cutting while there is a real gain.
+
+| From the click, packaged build, quiet machine                     | Ceiling |
+| ----------------------------------------------------------------- | ------- |
+| Something answers on screen (the drawer, the page, the open list) | 100 ms  |
+| A record is complete, first time in the session                   | 500 ms  |
+| A record is complete, seen before in the session                  | 200 ms  |
+| A list, an overview or a new form is complete                     | 300 ms  |
+| Home is complete                                                  | 500 ms  |
+| A report is complete                                              | 600 ms  |
+| The longest single block of the browser's main thread             | 200 ms  |
+| The server's answer to any read that a screen waits for (p95)     | 150 ms  |
+
+"Complete" means every fact of the first tab is there and nothing moves any more; only pictures may follow, in a space kept for them.
+
+1. **One round.** A screen asks for everything it needs at once. No request waits for the answer of another; what depends on
+   another answer is joined on the server (`server/record-page/open-reads.ts`), with the same permissions as the separate read.
+2. **It appears once, not in pieces.** Head, side cards, lines and totals are drawn together, without the layout jumping.
+3. **Nothing twice, nothing unneeded.** The same read is never sent twice for one opening. A closed tab, a form not opened, the
+   assistant and the comments ask for nothing until they are opened. Never read 200 records to name five.
+4. **What was seen is remembered** and shown at once, then read again quietly. Any write of one's own drops it: a figure from
+   before the person's own action is never shown. It is dropped when another person signs in.
+5. **Ready before the click.** The code of the next screen loads while the browser is idle; hovering or pressing a row starts its read,
+   one at a time.
+6. **No heavy sum in a request.** The server runs one calculation at a time, so a slow read makes everybody wait: index it, or
+   keep the result.
+7. **Long tables draw only the rows near the window.**
+8. **Speed is never bought** with wrong figures, a skipped permission check, a removed feature or a changed look.
+
+**Proof, every time.** Whoever builds or changes a screen measures it before and after on the packaged build and reports the
+milliseconds beside the pictures, never the number of requests instead. The reviewer opens the picture strip (one picture every
+100 ms from the click) and refuses a screen that is over a ceiling, fills in piece by piece, or became slower than its last figure.
+A screen that cannot meet a ceiling is named with its cause to the coordinator, who alone may let it pass, in writing, with a date.
+Screens that were over on 2026-12-26 are being brought under; until then they may not get slower.
+
+### Forbidden: what has already made this app slow (owner, 2026-12-26: "cấm tuyệt đối")
+
+Every line below was found slowing the real app. Writing one of them again is a defect, in new code and in code being changed.
+There is no "just this once": a real need goes to the coordinator first. **Whoever finds a new cause of slowness adds it here in the
+same change, with what to do instead and a guard that fails when it comes back.** The older bans in "Browser" and "Server" below hold too.
+
+| Never                                                                                                 | Because                                                                                            | Instead                                                                                                                     |
+| ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `:has()` inside `:not()`, or with no class or attribute of its own in front of it                     | `:not(:has(…))` before `button` restyled the whole page 1 to 5 times per opening, 45 to 95 ms each | a `data-*` mark set from code                                                                                               |
+| A read that starts only after another read has answered                                               | records opened in four waiting rounds                                                              | one round: joined on the server or sent together                                                                            |
+| Holding a drawer or page back for its saved width or columns                                          | the first round of every opening was only that                                                     | all saved settings are read once a session                                                                                  |
+| The same read sent twice for one opening                                                              | document types, settings and badges were read two or three times                                   | one shared read                                                                                                             |
+| Reading a whole catalog (`limit=200`) to name or picture a few lines                                  | sent on every record                                                                               | ask for those ids, or let the page read carry them                                                                          |
+| Loading a closed tab, a form not opened, or the assistant when a screen opens                         | a third of the requests of a record                                                                | load when opened, or while the browser is idle after the screen is complete                                                 |
+| Drawing a list, then a grey frame, then the content in separate waits after a click                   | the click looked dead for 0.4 to 0.7 s                                                             | the frame in the first 100 ms, remembered content at once                                                                   |
+| Measuring layout (`getBoundingClientRect`, `offsetWidth`) in an effect that runs on every draw        | a whole layout of the form each time, 60 to 80 ms                                                  | depend on stable keys, use a `ResizeObserver`                                                                               |
+| Drawing every row of a long report or table                                                           | the browser was blocked for 0.7 to 1.4 s                                                           | only the rows near the window                                                                                               |
+| Copying a definition or a big object on every call (`structuredClone`, JSON round trip)               | the largest server cost of a record page; 3.4 s on the roles page                                  | one frozen copy, shared                                                                                                     |
+| A sum over whole ledgers inside a request (Home, search)                                              | 1.4 to 1.9 s, and everybody else waits meanwhile                                                   | an index, a kept result, or a job                                                                                           |
+| Decoding pictures, camera frames or big files on the main thread                                      | the screen stutters while scanning                                                                 | a Web Worker                                                                                                                |
+| Opening the camera without asking for its resolution, or a reader open to every kind of code          | codes not read, read slowly or read wrong                                                          | a high resolution with a fallback, only the kinds of code in use                                                            |
+| A new element for every route on each change of address                                               | opening a drawer drew the whole list behind it again                                               | elements built once per route table (`app-router.tsx`)                                                                      |
+| A drawer that slides in from outside the screen                                                       | nothing of the record was seen for 150 to 200 ms                                                   | the last 3rem, 150 ms; a kept drawer does not slide again                                                                   |
+| Writing a style, then reading a size, in the same pass (and reading a size at mount)                  | the record was laid out again each time, 30 to 90 ms                                               | read all, then write, inside a `ResizeObserver`                                                                             |
+| Reading records one by one for a yes or no the page already carries (service, lot, serial)            | 4 to 8 requests after the form showed, 600 ms later                                                | the rows that came with the page (`PaperRowsContext`, `usePaperFlags`)                                                      |
+| A statement per document in a list of documents (`sales/invoiceSources`)                              | 550 ms; SQLite answers one request at a time, so every other read of the drawer waited behind it   | read lines and invoices of all documents at once: 85 ms, same answers                                                       |
+| Waiting 350 ms before the first question about a paper just opened                                    | the stock column came that much later                                                              | settle only after the person types                                                                                          |
+| Judging speed by the number of requests, on `pnpm dev`, or by a picture of the finished screen        | that is how all of this passed review                                                              | milliseconds from the click on the packaged build, with the picture strip                                                   |
+| Reading `document.fonts.ready` once the fonts are here                                                | the browser lays the page out on the spot: 85 ms of a record opened again                          | `afterFonts()` (`client/lib/after-fonts.ts`); a `ResizeObserver` sees later fonts                                           |
+| A ref callback written in the render that sets state                                                  | detached and attached at every commit, so the screen drew once more                                | `useCallback`                                                                                                               |
+| Working the same answer out again at every call (switches off, `toLocaleDateString` with a time zone) | 3.5 ms a request and 20 ms a reopened record; 12 ms of formatters                                  | keep it by its key; one `Intl.DateTimeFormat`                                                                               |
+| A look-up of the column or field by walking all fields, for every selected column (`@nocobase/db`)    | a page bundle 355 ms, 260 ms with a `WeakMap` per definition                                       | the memo in `patches/@nocobase__db`                                                                                         |
+| A statement per order, line or step where a count is all that is shown                                | home work: 681 statements; 445 and 120 ms less after                                               | `list(…, { countOnly: true })`, `whereIn` for all orders at once                                                            |
+| Leaving something every first caller must build (table names of the search)                           | the first search of a process took 2.1 s against 0.35 s                                            | warm it in `ready()`, one item at a time                                                                                    |
+| Posting a browser notice that is no error (`ResizeObserver loop …`)                                   | a write on almost every record opened                                                              | drop it in `client/lib/error-reporter.ts`                                                                                   |
+| A new object for a context that every record head reads (`DrawerHeadContext`) on each drawer render   | every configure of the drawer drew the whole form again, about 100 ms each on a draft invoice      | memoize the value; `#components/route-overlay`                                                                              |
+| Calling a tab's `content(page)` straight in the record page's render                                  | the page's own width and foot-bar state drew a form of 900 components again                        | `TabBody` in `record-page.tsx`; anything a tab can see of the page is listed in `SEEN_BY_TABS`                              |
+| Setting state to a new object for an answer equal to the one shown                                    | what came with the page was read once more and drew the form again                                 | return the old object (`useListData`, `usePartyRecord`, `useHeads`)                                                         |
+| Asking a plugin's `permissionSets/grantableOptions` as it is                                          | 7.5 s on SQLite: it describes every collection on each call                                        | answered by the kept catalogue (`server/permissions/grantable-options-forward.ts`); 40 ms after the first call of a process |
+
+### A drawer opened again is only shown
+
+The last 3 closed drawers of a list are kept, hidden in `<Activity>` (`client/routing/kept-drawers.tsx`), when the
+page says so with `useKeepDrawer` (record pages that are read, not `draft` or `returned`). Any write of this person
+drops them; each record has its own instance. Measured 2026-12-26, click to complete screen: sales order 590 to
+143 ms, confirmed sales invoice 501 to 132 ms, purchase receipt 644 to 126 ms. A form being typed in is not kept.
 
 ## Server and database
 
@@ -467,3 +553,34 @@ POSTGRES_PORT=<port> POSTGRES_USER=nocobase POSTGRES_PASSWORD=nocobase POSTGRES_
 - Names, units, groups and owners are read once per id set (`mapById`, `namesById`), never per row. On the demo data every tab answers in 25 to 70 ms.
 - Above 200 rows the table pages (`DataTable` pagination) instead of drawing everything; rows are not virtualised.
 - Cell picking marks `td` elements by hand, so dragging redraws no row (`selection.ts`).
+
+## Opening a record in one round (2026-12-26)
+
+A record used to open in four rounds, each waiting on the one before, and filled in piece by piece.
+
+- **The page read brings what the screen will ask.** `server/record-page/open-reads.ts` lists those reads per type; each runs through the app's own route with the caller's headers, so permissions are exactly those of the separate call, and a refused one is left out. The client (`client/lib/read-ahead.ts`) hands them to the request the screen then makes, and `useListData` shows them on the first render. A new read on a record screen is added to that list, with the same query string.
+- **A record seen before shows at once** and is read again quietly. Any write of one's own drops the whole memory; a form being typed in (draft, returned) is never shown from memory.
+- **All saved table and drawer settings are one read a session** (`me/savedTableSettings`).
+- **Comments and history are read when their tab is opened.**
+- **While a `GET` is answered, `collections.get()` hands out one frozen copy** (`server/providers/collection-read-cache.ts`): copying the definition on every call was the largest server cost of a page. Never change what it returns.
+- **Forced layout.** A measure in `useLayoutEffect` costs a whole layout of the form (60–80 ms here). Depend on values that stay the same between renders (keys, not arrays made anew) and let a `ResizeObserver` tell of later changes.
+
+## Reading a barcode with the camera (2026-12-26, `client/components/scan-*.ts`)
+
+1. **Ask the camera for its size** (`ideal` 1920×1080, `scan-device.ts`). With none, phones give 640×480 and a long code or a
+   code held away has about one point per bar.
+2. **Name the symbologies** (`SCAN_FORMATS`), one result, the looks take turns (small and quick first, then full size, thorough, averaged
+   down the columns; a look that read is used again); a code with no check digit needs two reads. Never "all formats, try everything, 255 results" per frame.
+3. **Decode in a worker** (`scan-decode.worker.ts`, inlined so it also works from a CDN; the wasm stays our own file). Android
+   keeps its own `BarcodeDetector`.
+4. **The reader and camera start together**, and on touch screens the reader is fetched while idle.
+5. Proof: `storage/ui-workflow/qt-bo-o/quet-ma/do/` (fake camera videos made by script, before and after, CPU ×4). A CPU throttle
+   from DevTools does not slow workers: slow them in the test build.
+
+## Tried and taken out: sending a record page line by line (2026-12-27)
+
+The page bundle was streamed (NDJSON: the record first, each read as ready, sub-requests sharing the caller's session).
+A/B on the packaged build, 5 runs, time to the last change without and with it: confirmed invoice 681 / 716 ms, sales
+order 727 / 674, work order 711 / 886, purchase order 652 / 665; the whole answer took the same time on the server.
+The screen is drawn after the reads either way, so it was removed. On SQLite such a stream also needs a timer turn
+after its first line, or nothing is flushed until the end. Try again only with a screen that draws before its reads.

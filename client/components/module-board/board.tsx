@@ -49,9 +49,12 @@ interface Row {
   readonly have?: number;
   /** What is already asked for or on its way against the row's quantity. */
   readonly supply?: readonly {
-    readonly kind: 'asked' | 'coming';
+    readonly kind: 'asked' | 'coming' | 'draft';
     readonly qty: number;
-    readonly papers: readonly { readonly number: string; readonly to?: string }[];
+    readonly papers: readonly {
+      readonly number: string;
+      readonly to?: string;
+    }[];
   }[];
   readonly group?: string;
   /** Who the row's work is assigned to, when it is not the reader. */
@@ -195,7 +198,14 @@ function SupplyLines({ row }: { readonly row: Row }): ReactElement | null {
     <span className='block text-[13px]' data-slot='board-supply'>
       {row.supply.map((part) => (
         <span key={part.kind} className='flex flex-wrap items-baseline gap-x-2'>
-          <span className='font-semibold text-(--status-info)'>
+          <span
+            className={cn(
+              'font-semibold',
+              part.kind === 'draft'
+                ? 'text-(--status-warning)'
+                : 'text-(--status-info)',
+            )}
+          >
             {t(`homeBoard.supply.${part.kind}`, {
               qty: formatAmount(String(part.qty), i18n.language),
               uom: row.uom ?? '',
@@ -216,7 +226,7 @@ function SupplyLines({ row }: { readonly row: Row }): ReactElement | null {
                 key={paper.number}
                 className='whitespace-nowrap text-muted-foreground'
               >
-                {paper.number}
+                {paper.number || t('homeBoard.supply.machine')}
               </span>
             ),
           )}
@@ -495,9 +505,7 @@ export function ModuleBoard({
             row={row}
             below={columns.includes('reason') ? cell(row, 'reason') : undefined}
             // With a "Chứng từ" column the number is already there: not again under the name.
-            numbered={
-              !columns.includes('party') && !columns.includes('record')
-            }
+            numbered={!columns.includes('party') && !columns.includes('record')}
             party={
               columns.includes('party')
                 ? {
@@ -748,6 +756,8 @@ export function ModuleBoard({
           ref={flow}
           className='mb-flow'
           style={map ? undefined : { gridTemplateColumns: drawn.template }}
+          data-few={!map && drawn.few ? '' : undefined}
+          data-one={!map && drawn.one ? '' : undefined}
         >
           {map ? (
             board ? (
@@ -766,7 +776,7 @@ export function ModuleBoard({
                   aria-pressed={open === step.key}
                   className={cn(
                     'mb-card',
-                    at.side ? 'mb-side-step' : 'mb-main-step',
+                    drawn.side(step.key) ? 'mb-side-step' : 'mb-main-step',
                     at.wide &&
                       drawn.column(step.key).includes('/') &&
                       'mb-wide',
@@ -774,7 +784,7 @@ export function ModuleBoard({
                   )}
                   style={{
                     gridColumn: drawn.column(step.key),
-                    gridRow: at.side ? 3 : 1,
+                    gridRow: drawn.side(step.key) ? 3 : 1,
                   }}
                   onClick={() => pick(step.key)}
                 >

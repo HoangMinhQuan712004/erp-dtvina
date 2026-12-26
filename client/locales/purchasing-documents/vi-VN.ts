@@ -169,6 +169,10 @@ export const errors = {
     'Đơn đã có {{list}}. Huỷ các chứng từ này trước.',
   PURCHASING_PO_ON_HOLD: 'Đơn {{number}} đang tạm giữ.',
   PURCHASING_PO_CLOSED: 'Đơn {{number}} đã đóng.',
+  PURCHASING_PO_CLOSED_UNRECEIVED:
+    'Đơn {{number}} đã đóng nên không lập hoá đơn cho hàng chưa nhận. Mở lại đơn trước.',
+  PURCHASING_PO_PAUSED_UNRECEIVED:
+    'Đơn {{number}} đang tạm dừng nên không lập hoá đơn cho hàng chưa nhận. Tiếp tục đơn trước.',
   PURCHASING_PO_NOT_APPROVED: 'Đơn {{number}} chưa duyệt hoặc đã huỷ.',
   PURCHASING_PO_BELOW_RECEIVED: '{{item}}: không được thấp hơn số đã nhận.',
   PURCHASING_PO_BELOW_INVOICED:
@@ -178,6 +182,8 @@ export const errors = {
   PURCHASING_PO_LINE_CHANGED:
     '{{item}}: không đổi được mặt hàng hoặc đơn vị của dòng.',
   PURCHASING_PO_BELOW_ADVANCE: 'Tổng đơn không được thấp hơn số đã trả trước.',
+  PURCHASING_PR_SERVICE:
+    'Dòng {{row}} là dịch vụ, không cần nhận, bỏ dòng này đi.',
   PURCHASING_PR_EMPTY: 'Mỗi dòng cần số nhận hoặc số không đạt.',
   PURCHASING_PR_SUPPLIER_MISMATCH: 'Đơn {{number}} của nhà cung cấp khác.',
   PURCHASING_PR_REJECT_REASON: 'Nhập lý do hàng không đạt.',

@@ -335,6 +335,8 @@ export const messages = {
     reason: 'Lý do',
   },
   supply: {
+    machine: '(máy tự lập)',
+    draft: 'Có nháp {{qty}} {{uom}}, chưa gửi',
     asked: 'Đã yêu cầu {{qty}} {{uom}}',
     coming: 'Đang về {{qty}} {{uom}}',
   },
@@ -351,6 +353,7 @@ export const messages = {
     request: 'Yêu cầu mua',
     start: 'Bắt đầu',
     carryOn: 'Làm tiếp',
+    openDraft: 'Mở nháp',
     openRequest: 'Mở yêu cầu',
     openPurchase: 'Mở đơn mua',
     returnLeft: 'Trả nguyên liệu',

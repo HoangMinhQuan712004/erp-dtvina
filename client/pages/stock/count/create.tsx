@@ -180,7 +180,8 @@ function CreateForm({
     summary: t('doc.leave.title', { count: edited }),
   });
 
-  const submit = (sendOn = false): Promise<void> => once.run(() => make(sendOn));
+  const submit = (sendOn = false): Promise<void> =>
+    once.run(() => make(sendOn));
 
   async function make(sendOn: boolean): Promise<void> {
     if (!description || !draft || busy) return;
@@ -225,7 +226,8 @@ function CreateForm({
         setFailure(
           isPendingSubmission(error)
             ? t(PENDING_SUBMISSION_MESSAGE)
-            : t(`docs.errors.${reason}`, { ...refusalData(error),
+            : t(`docs.errors.${reason}`, {
+                ...refusalData(error),
                 defaultValue: t('stockScreens.count.createFailed'),
               }),
         );
@@ -238,7 +240,9 @@ function CreateForm({
     announceDataChange({ scopes: [`documents/${COUNT_KEY}`] });
     savedRef.current = true;
     leave.allow();
-    if (!sendOn || !(await send(created.id)))
+    // A refused send is said on the draft: no "created" notice over it.
+    if (sendOn) await send(created.id);
+    else
       toaster.show({
         type: 'success',
         title: t('stockScreens.count.created', {

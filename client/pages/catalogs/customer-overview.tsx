@@ -45,6 +45,7 @@ interface OwingLine {
   };
   readonly creditLimit: number;
   readonly creditLeft: number | null;
+  readonly unbilled?: number;
 }
 
 const PAGE = 20;
@@ -359,13 +360,18 @@ export function CustomerViewLeft({
   const phone = text(record.phone);
   const email = text(record.email);
   const kind = text(record.customerType);
-  // A customer who owes nothing has no line: the limit is then asked of the credit status (refused without sales orders).
-  const status = useListData<{ data: { limit?: number | null } }>(
-    `sales/creditStatus?customer=${encodeURIComponent(customerId)}`,
-    { active: Boolean(data) && !line, scopes: ['documents/salesOrder'] },
-  );
+  // What may still be owed counts the goods ordered or delivered and not yet invoiced: the credit status says it
+  // (refused without sales orders, the line of the receivables list stands in).
+  const status = useListData<{
+    data: { limit?: number | null; outstanding?: number };
+  }>(`sales/creditStatus?customer=${encodeURIComponent(customerId)}`, {
+    active: Boolean(data),
+    scopes: ['documents/salesOrder'],
+  });
   const limit = line?.creditLimit ?? status.data?.data.limit ?? 0;
   const total = line?.own.total ?? 0;
+  const used = status.data?.data.outstanding ?? total + (line?.unbilled ?? 0);
+  const unbilled = Math.max(0, Math.round((used - total) * 100) / 100);
   const contactRows = (
     <>
       {phone ? (
@@ -420,6 +426,12 @@ export function CustomerViewLeft({
           value={number(total)}
           unit={!data.currency || data.currency === 'VND' ? 'đ' : data.currency}
         >
+          {unbilled > 0 ? (
+            <div data-short-link>
+              <span>{t('shortForms.frame.unbilled')}</span>
+              <b>{number(unbilled)}</b>
+            </div>
+          ) : null}
           {limit > 0 ? (
             <>
               <div
@@ -427,7 +439,7 @@ export function CustomerViewLeft({
                 role='progressbar'
                 aria-label={t('shortForms.view.creditLimit')}
                 aria-valuenow={Math.round(
-                  Math.min(100, Math.max(0, (total / limit) * 100)),
+                  Math.min(100, Math.max(0, (used / limit) * 100)),
                 )}
                 aria-valuemin={0}
                 aria-valuemax={100}
@@ -435,18 +447,18 @@ export function CustomerViewLeft({
                 <i
                   data-adds
                   style={{
-                    width: `${Math.min(100, Math.max(0, (total / limit) * 100))}%`,
+                    width: `${Math.min(100, Math.max(0, (used / limit) * 100))}%`,
                   }}
                 />
               </div>
-              <div data-short-link className='flex-wrap gap-x-1.5!'>
-                <span>{`${t('shortForms.view.creditLimit')} ${number(limit)}`}</span>
-                {/* Limit less what is owed, as the order and the invoice say it. */}
-                <b className='ml-auto'>
-                  {t('shortForms.view.limitLeft', {
-                    amount: number(Math.max(0, limit - total)),
-                  })}
-                </b>
+              <div data-short-link>
+                <span>{t('shortForms.view.creditLimit')}</span>
+                <b>{number(limit)}</b>
+              </div>
+              {/* The same figure as the order, the invoice and "Công nợ phải thu" say. */}
+              <div data-short-link>
+                <span>{t('shortForms.frame.creditLeft')}</span>
+                <b>{number(Math.max(0, limit - used))}</b>
               </div>
             </>
           ) : null}

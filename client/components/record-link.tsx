@@ -15,8 +15,12 @@ const holders = new WeakMap<Element, number>();
 export function RecordLink({
   className,
   onClick,
+  to,
   ...props
-}: ComponentProps<typeof Link>): ReactElement {
+}: Omit<ComponentProps<typeof Link>, 'to'> & {
+  /** Absent for who may not open the record: its number is then plain words (#305). */
+  readonly to?: ComponentProps<typeof Link>['to'] | undefined;
+}): ReactElement {
   const ref = useRef<HTMLAnchorElement>(null);
   useLayoutEffect(() => {
     const holder = ref.current?.closest(HOLDER);
@@ -29,9 +33,16 @@ export function RecordLink({
       if (left <= 0) holder.removeAttribute('data-has-record-link');
     };
   }, []);
+  if (to === undefined)
+    return (
+      <span className={cn('font-medium', className, 'text-foreground')}>
+        {props.children}
+      </span>
+    );
   return (
     <Link
       {...props}
+      to={to}
       ref={ref}
       onClick={(event) => {
         keepRecordPreview(event.currentTarget);

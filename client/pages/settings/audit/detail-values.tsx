@@ -171,7 +171,7 @@ function DocumentRef({
   const number = words.refs.records?.[id] ?? '';
   const title = words.refs.types?.[type];
   const text = number || (title ? words.tr(title, type) : type);
-  const to = number ? words.linkTo(type, id, number) : undefined;
+  const to = number ? words.linkTo(type, id) : undefined;
   return to ? (
     <RecordRefLink to={to} number={text} fallback={text} />
   ) : (

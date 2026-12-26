@@ -9,7 +9,7 @@ export const messages = {
   timeNow: 'Now',
   lineWarehouse: 'Own warehouse',
   needConfirm: 'Someone who may confirm the receipt has to choose this.',
-  followHead: 'Same as above',
+  followHead: 'As on paper',
   batch: 'Batch number',
   reason: 'Rejection reason',
   equipment: 'Equipment',

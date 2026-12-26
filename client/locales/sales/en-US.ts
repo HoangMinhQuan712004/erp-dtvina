@@ -55,6 +55,8 @@ export const sales = {
       'Customer {{customerName}} is over the credit limit ({{outstanding}}/{{limit}}). Someone with the Manage level in Sales has to confirm.',
     SALES_CREDIT_LIMIT_BLOCKED_manager:
       'Customer {{customerName}} is over the credit limit. Someone with the Manage level in Sales has to confirm.',
+    SALES_CREDIT_LIMIT_EXCEEDED_approval:
+      'The customer will owe {{outstanding}} against a limit of {{limit}}. Who may approve past it: {{names}}.',
     SALES_CREDIT_LIMIT_EXCEEDED:
       'Customer {{customerName}} is over the credit limit ({{outstanding}}/{{limit}}). A credit controller has to confirm.',
     SALES_CREDIT_LIMIT_BLOCKED:

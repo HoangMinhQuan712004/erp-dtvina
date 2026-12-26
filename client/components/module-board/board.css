@@ -216,9 +216,6 @@
   font-size: 15px;
   line-height: 20px;
   font-weight: 650;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .mb-side-step .mb-words {
   min-width: 0;
@@ -416,6 +413,28 @@
   }
 }
 
+/* Only some of the steps (#303): the cards stand together, so there is room to say each count on one line. */
+@container board (min-width: 948px) {
+  .mb-flow[data-few] .mb-count {
+    overflow: visible;
+    white-space: nowrap;
+  }
+}
+.mb-flow[data-few] .mb-side-step {
+  width: max-content;
+  min-width: 100%;
+}
+@container board (max-width: 699px) {
+  .mb-flow[data-few] .mb-count {
+    overflow: visible;
+    white-space: nowrap;
+  }
+  .mb-flow[data-few] .mb-card {
+    flex-basis: auto;
+    min-width: 128px;
+  }
+}
+
 .module-board[data-module='assets'] {
   --mb-deep: #4c1d95;
   --mb-main: #7c3aed;
@@ -527,6 +546,21 @@
 }
 .mb-wires[data-side='move'][data-count='1'],
 .mb-wires[data-side='count'][data-count='1'] {
+  justify-self: stretch;
+  width: auto;
+}
+/* Without the store's card the two under it move up into its place (#303). */
+.module-board[data-module='stock']
+  .mb-flow:not(:has(.mb-hub))
+  .mb-stock-step[data-step='transfer'] {
+  grid-area: 1 / 3;
+  justify-self: stretch;
+  width: auto;
+}
+.module-board[data-module='stock']
+  .mb-flow:not(:has(.mb-hub))
+  .mb-stock-step[data-step='count'] {
+  grid-area: 3 / 3;
   justify-self: stretch;
   width: auto;
 }
@@ -974,5 +1008,22 @@
   .module-board:not([data-module='stock'])
     .mb-flow:not(:has(.mb-side-step, .mb-join, .mb-drop)) {
     grid-template-rows: 168px;
+  }
+}
+
+/* One row (#303): no room is kept under it, and its cards are as tall as those of the full process. */
+.module-board:not([data-module='stock']) .mb-flow[data-one] {
+  grid-template-rows: 168px;
+}
+@container board (max-width: 947px) {
+  .module-board:not([data-module='stock']) .mb-flow[data-one] {
+    grid-template-rows: 154px;
+  }
+}
+@media screen and (min-width: 1024px) and (max-height: 860px) and (hover: hover) and (pointer: fine) {
+  @container board (min-width: 948px) {
+    .module-board:not([data-module='stock']) .mb-flow[data-one] {
+      grid-template-rows: 138px;
+    }
   }
 }

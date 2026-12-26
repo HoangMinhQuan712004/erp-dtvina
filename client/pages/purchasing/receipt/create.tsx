@@ -1,4 +1,6 @@
 import { useApiClient } from '@nocobase/app-client';
+import { DraftPapersNote } from '#components/draft-papers';
+import { useDraftPapers } from '#hooks/use-draft-papers';
 import { useTranslation } from '@nocobase/i18n/client';
 import { PackageCheck } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
@@ -45,11 +47,19 @@ export function ReceiptCreatePage(): ReactElement {
   const source = params.get('source') ?? '';
   const orderId =
     params.get(FROM_ORDER_PARAM) ??
-    (source.startsWith(`${ORDER_KEY}:`) ? source.slice(ORDER_KEY.length + 1) : '');
+    (source.startsWith(`${ORDER_KEY}:`)
+      ? source.slice(ORDER_KEY.length + 1)
+      : '');
   const described = useListData<{ data: DocumentTypeDescription }>(
     `documents/${RECEIPT_KEY}`,
   );
   const description = useVisibleDescription(RECEIPT_KEY, described.data?.data);
+  const drafts = useDraftPapers(
+    'purchaseOrder',
+    orderId,
+    'purchaseReceipt',
+    Boolean(orderId),
+  );
   const defaults = usePurchaseDefaults();
   const warehouses = useCatalogRows('warehouse');
   const [day] = useState(today);
@@ -81,7 +91,8 @@ export function ReceiptCreatePage(): ReactElement {
         if (live)
           setDraft({
             id: orderId,
-            refused: t(`docs.errors.${reason}`, { ...refusalData(error),
+            refused: t(`docs.errors.${reason}`, {
+              ...refusalData(error),
               defaultValue: t('purchasingScreens.receipt.fromOrderFailed'),
             }),
           });
@@ -92,6 +103,7 @@ export function ReceiptCreatePage(): ReactElement {
   }, [api, orderId, t]);
 
   const found = draft?.id === orderId ? draft : undefined;
+  const nothing = Boolean(found?.data && !found.data.lines.items?.length);
   const initial = orderId
     ? found?.data
       ? {
@@ -147,6 +159,15 @@ export function ReceiptCreatePage(): ReactElement {
       description={description}
       initial={initial}
       notice={found?.refused}
+      note={
+        drafts?.papers.length || nothing ? (
+          <DraftPapersNote
+            target='purchaseReceipt'
+            found={drafts}
+            nothing={nothing}
+          />
+        ) : undefined
+      }
       body={withSources}
     >
       {(form) => (

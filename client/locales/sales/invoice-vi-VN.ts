@@ -63,6 +63,10 @@ export const invoice = {
       'Hoá đơn đã xuất kho luôn thì không chọn phiếu giao hàng đã xuất kho ({{list}}).',
     SALES_DELIVERY_NOT_APPROVED:
       'Phiếu giao hàng {{number}} chưa xác nhận hoặc đã huỷ, chưa lập hoá đơn được.',
+    SALES_ORDER_CLOSED_UNDELIVERED:
+      'Đơn {{number}} đã đóng nên không lập hoá đơn cho hàng chưa giao. Mở lại đơn trước.',
+    SALES_ORDER_PAUSED_UNDELIVERED:
+      'Đơn {{number}} đang tạm dừng nên không lập hoá đơn cho hàng chưa giao. Tiếp tục đơn trước.',
     SALES_DELIVERY_CLOSED:
       'Phiếu giao hàng {{number}} đã đóng, không lập hoá đơn được.',
     SALES_DELIVERY_BILLED:
@@ -79,6 +83,10 @@ export const invoice = {
       makeFromOrder: 'Hoá đơn bán hàng',
       makeFromNote: 'Hoá đơn bán hàng',
       sources: {
+        stoppedClosed:
+          'Đơn {{number}} đã đóng nên không lập hoá đơn cho hàng chưa giao. Mở lại đơn trước.',
+        stoppedPaused:
+          'Đơn {{number}} đang tạm dừng nên không lập hoá đơn cho hàng chưa giao. Tiếp tục đơn trước.',
         take: 'Lấy dòng từ',
         eyebrow: 'Hoá đơn bán hàng',
         add: 'Thêm dòng',

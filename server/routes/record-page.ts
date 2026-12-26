@@ -34,6 +34,7 @@ import {
   MAX_ACTIVITY_PAGE,
   recordPageServiceToken,
 } from '../record-page/service.js';
+import { openReads, paperRows } from '../record-page/open-reads.js';
 import { groupVisibility } from './audit.js';
 import { CommentFileSchema } from './comment-files.js';
 import { callerOf, translate as translateDocuments } from './documents.js';
@@ -342,7 +343,29 @@ export const recordPageRoutes: AppApiRouteContribution<Application> =
         const bundle = await translate(() =>
           pages().bundle(callerOf(context), type, id),
         );
-        return context.json({ data: bundle });
+        // The screen's own reads, when the browser asks for them with the record (`open-reads.ts`).
+        if (!context.req.header('x-with-reads'))
+          return context.json({ data: bundle });
+        const items = paperRows(app.fetch, context.req.raw, bundle);
+        const [reads, paper] = await Promise.all([
+          openReads(app.fetch, context.req.raw, type, id, bundle, items),
+          items,
+        ]);
+        // The number on the Nhật ký tab, whose rows are read when the tab is opened.
+        const activity = await translate(() =>
+          pages().activity(
+            callerOf(context),
+            type,
+            id,
+            groupVisibility(callerOf(context).authz),
+            { limit: 1 },
+          ),
+        );
+        return context.json({
+          data: { ...bundle, activityCount: activity.counts?.all ?? 0 },
+          reads,
+          paper,
+        });
       },
     );
 

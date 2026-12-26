@@ -89,7 +89,6 @@ export interface ChartTemplateSummary {
   readonly accounts: number;
 }
 
-
 /** The lists the settings forms and the report filters pick from (`GET /api/accounting/options/:kind`). */
 export type AccountingOptionKind =
   | 'account'
@@ -261,6 +260,7 @@ export class AccountingService {
     const closed = await closedNow(this.connection);
     if (closed?.has('fullEntry'))
       return salesManagers(
+        this.connection,
         this.deps.authz(),
         snapshot,
         this.deps.registry.list().filter((type) => !closed.types.has(type.key)),

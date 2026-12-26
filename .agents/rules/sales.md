@@ -12,6 +12,7 @@ Bố cục màn nhập và màn xem ở tệp này (cột phải và thứ tự 
 - Đơn lập từ báo giá đi qua `process.from.lines.takenFrom`: số lượng nối `qty` với `qty` (cùng ĐVT và hệ số với dòng báo giá), `orderedQty` tính theo đơn vị của dòng. Không chặn đặt quá số báo giá (ERPNext cũng không).
 - Kiểm hạn mức nợ khi xác nhận, tiếp tục và (với `preparePosting`) khi tiếp tục đơn tạm dừng: người kiểm soát hạn mức (`creditController` trong Thiết lập Kế toán) qua được, nút "Vẫn xác nhận". `server/documents/service.ts` gọi `preparePosting` cho cả `resume`.
 - Migration `202612240200_sales_quotations_orders` (bảng dòng, thuế, lịch thanh toán, lý do mất); `202612240120_sales_shell_figures` bù cột số liệu cho máy dev dựng bằng vỏ cũ.
+- Đơn đã đóng hoặc tạm dừng (#290, KHÁC ERPNext, nơi `check_for_on_hold_or_closed_status` chặn hoá đơn bán của mọi dòng theo đơn): vẫn lập hoá đơn cho hàng đã giao (dòng từ phiếu giao đã xác nhận), vì hàng đã rời kho và khách nợ tiền đó; dòng lấy thẳng từ đơn hoặc "Xuất kho luôn" bị chặn (`SALES_ORDER_CLOSED_UNDELIVERED`, `SALES_ORDER_PAUSED_UNDELIVERED`). Mua hàng cùng cách với phiếu nhận (`PURCHASING_PO_*_UNRECEIVED`). Đơn giữ nguyên trạng thái, chỉ phần trăm hoá đơn đổi.
 
 ## Màn hình
 

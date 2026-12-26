@@ -168,7 +168,8 @@ export function AccountActions({
               title: t('accounting.accountActions.merged'),
             });
             // account.js: the form of the account that remains opens.
-            await navigate(page.linkTo('account', into));
+            const target = page.linkTo('account', into);
+            if (target) await navigate(target);
             return undefined;
           } catch (error) {
             return failureOf(t, error);

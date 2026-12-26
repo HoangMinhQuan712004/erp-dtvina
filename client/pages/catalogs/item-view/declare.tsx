@@ -50,6 +50,7 @@ import { fieldId } from '../noun.js';
 import { maxShown, withMax } from '../reorder-values.js';
 
 import type { OverviewWarehouse } from './data.js';
+import { STOCK_STATE_TONE, stockState } from './stock-state.js';
 
 /** The fields and line tables this tab, the left column and the barcode tab draw; the rest go under "Khác". */
 const PLACED_FIELDS = [
@@ -230,16 +231,8 @@ export function ItemDeclare(props: ItemDeclareProps): ReactElement {
         data-slot='reorder-now'
         data-stale={stale || undefined}
       >
-        <b
-          className={
-            house.need > 0 ? 'text-destructive' : 'text-tone-green-foreground'
-          }
-        >
-          {house.need > 0
-            ? t('itemView.needMore', {
-                qty: numberText(house.need, i18n.language, 3),
-              })
-            : t('itemView.enough')}
+        <b className={STOCK_STATE_TONE[stockState(house)]}>
+          {t(`itemView.${stockState(house)}`)}
         </b>
         <span className='text-muted-foreground'>
           {t('itemView.holding', {

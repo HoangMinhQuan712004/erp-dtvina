@@ -45,6 +45,10 @@ function setViewport(width: number) {
 }
 
 const realRect = HTMLElement.prototype.getBoundingClientRect;
+const realOffsetWidth = Object.getOwnPropertyDescriptor(
+  HTMLElement.prototype,
+  'offsetWidth',
+)!;
 beforeEach(() => {
   stored = null;
   DEFAULT = 576;
@@ -65,9 +69,17 @@ beforeEach(() => {
       return DOMRect.fromRect({ x: 280, y: 48, width: 1160, height: 852 });
     return realRect.call(this);
   };
+  // A panel with nothing inline on it is read from `offsetWidth` (.agents/rules/performance.md).
+  Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
+    configurable: true,
+    get(this: HTMLElement) {
+      return Math.round(this.getBoundingClientRect().width);
+    },
+  });
 });
 afterEach(() => {
   HTMLElement.prototype.getBoundingClientRect = realRect;
+  Object.defineProperty(HTMLElement.prototype, 'offsetWidth', realOffsetWidth);
 });
 
 function ListPage(): ReactElement {
@@ -155,6 +167,14 @@ async function openDrawer(link = 'Open item', body = 'Item body') {
   const panel = document.querySelector<HTMLElement>(
     '[data-slot="route-overlay-content"]',
   )!;
+  // The default width is read after the drawer's first frame: wait for it where the drawer has an edge.
+  if (window.innerWidth >= 640)
+    await waitFor(() => {
+      const edge = screen.queryByRole('separator', {
+        name: enUS.drawer.resize,
+      });
+      if (edge) expect(edge.getAttribute('aria-valuenow')).not.toBe('0');
+    });
   return { user, panel };
 }
 

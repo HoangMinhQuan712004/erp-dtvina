@@ -10,6 +10,9 @@ import {
   installErrorReporter,
   type ErrorReporter,
 } from './lib/error-reporter.js';
+import { installReadAhead } from './lib/read-ahead.js';
+import dayPicture from './pages/home/factory/nha-may.webp';
+import nightPicture from './pages/home/factory/nha-may-dem.webp';
 import { installRefusalMetadata } from './lib/refusal-metadata.js';
 import { rightRefusal, rightRefusalWords } from './lib/right-refusal.js';
 import { clockMessage } from './lib/server-clock.js';
@@ -54,6 +57,20 @@ export function skipRepeatedLocaleWrite(api: { request: unknown }): void {
   };
 }
 
+/**
+ * Application change (performance.md): the home page's picture is asked for as the application starts, not when the
+ * page's code has loaded and drawn (about 900 ms into a reload). The address ends at the deployment's own segment
+ * on the home page; a theme not yet applied only costs the other picture.
+ */
+function preloadHomePicture(): void {
+  if (!/^\/[^/]*\/?$/u.test(window.location.pathname)) return;
+  const picture = new Image();
+  picture.fetchPriority = 'high';
+  picture.src = document.documentElement.classList.contains('dark')
+    ? nightPicture
+    : dayPicture;
+}
+
 export class DefaultClientServiceProvider extends ServiceProvider<ClientApplication> {
   public readonly name: string = 'erp2/client';
   private previousDocumentTitle: string | undefined;
@@ -93,6 +110,8 @@ export class DefaultClientServiceProvider extends ServiceProvider<ClientApplicat
     // Application change (docs/design/logging.md): browser errors reach the technical log with the page and version.
     const api = this.app.container.resolve(apiClientToken);
     skipRepeatedLocaleWrite(api);
+    installReadAhead(api);
+    preloadHomePicture();
     const appVersion = this.app.config.public.get('app.version', '');
     this.errorReporter = installErrorReporter({
       appVersion: appVersion || undefined,

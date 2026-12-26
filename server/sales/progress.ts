@@ -50,7 +50,15 @@ async function percentOf(
 ): Promise<ReadonlyMap<string, number>> {
   const rows = await tx.query
     .selectFrom('salesOrderItems')
-    .select(['documentId', 'itemCode', 'qty', 'amount', 'deliveredQty', 'invoicedQty', 'returnedQty'])
+    .select([
+      'documentId',
+      'itemCode',
+      'qty',
+      'amount',
+      'deliveredQty',
+      'invoicedQty',
+      'returnedQty',
+    ])
     .where('documentId', 'in', [...ids])
     .execute<Row>();
   const heads = await tx.query
@@ -59,7 +67,9 @@ async function percentOf(
     .where('id', 'in', [...ids])
     .execute<Row>();
   const skipping = new Set(
-    heads.filter((row) => flag(row.skipDeliveryNote)).map((row) => String(row.id)),
+    heads
+      .filter((row) => flag(row.skipDeliveryNote))
+      .map((row) => String(row.id)),
   );
   const services = new Set<string>();
   if (column === 'deliveredQty' && rows.length) {
@@ -68,7 +78,8 @@ async function percentOf(
       .select(['id', 'isStockItem'])
       .where('id', 'in', [...new Set(rows.map((row) => String(row.itemCode)))])
       .execute<Row>();
-    for (const item of items) if (!flag(item.isStockItem)) services.add(String(item.id));
+    for (const item of items)
+      if (!flag(item.isStockItem)) services.add(String(item.id));
   }
   return new Map(
     ids.map((id) => [
@@ -76,15 +87,32 @@ async function percentOf(
       weightedPercent(
         rows
           .filter((row) => String(row.documentId) === id)
+          // What is delivered is counted on the goods alone; an order with nothing but services is counted by its bills.
+          .filter(
+            (row, _at, own) =>
+              column !== 'deliveredQty' ||
+              stockOff ||
+              skipping.has(id) ||
+              !services.has(String(row.itemCode)) ||
+              own.every((one) => services.has(String(one.itemCode))),
+          )
           .map((row) => {
             const qty = numberOf(row.qty);
             const byInvoice =
               column === 'deliveredQty' &&
-              (stockOff || skipping.has(id) || services.has(String(row.itemCode)));
+              (stockOff ||
+                skipping.has(id) ||
+                services.has(String(row.itemCode)));
             // sales_order.py `get_qty_net_of_returns`: what is returned lowers what is left to invoice, never below what was delivered.
             const net =
               column === 'invoicedQty'
-                ? Math.min(qty, Math.max(qty - numberOf(row.returnedQty), numberOf(row.deliveredQty)))
+                ? Math.min(
+                    qty,
+                    Math.max(
+                      qty - numberOf(row.returnedQty),
+                      numberOf(row.deliveredQty),
+                    ),
+                  )
                 : qty;
             return {
               qty: net,

@@ -94,6 +94,7 @@ export const delivery = {
           cap: 'Giao {{left}} {{unit}}',
         },
         short: {
+          more: 'Và {{count}} mặt hàng nữa.',
           cell: 'thiếu {{qty}}',
           head: '{{name}} thiếu {{short}} {{unit}} ở {{from}}. {{other}} còn {{otherQty}} {{unit}}.',
           headNone: '{{name}} thiếu {{short}} {{unit}} ở {{from}}.',

@@ -23,6 +23,8 @@ export interface InvoiceStatusInput {
   readonly outstanding: number;
   /** `rounded_total`, or `grand_total` when the rounded total is off or zero. */
   readonly total: number;
+  /** What approved returns took off the debt: no longer owed, and nobody paid it. */
+  readonly returned?: number;
   readonly dueDate: string | null;
   readonly schedule: readonly ScheduleStatusRow[];
   /** An approved invoice of the other direction (a return) names this one. */
@@ -49,8 +51,9 @@ export function invoiceStatus(input: InvoiceStatusInput): InvoiceStatus {
   if (input.lifecycle === 'cancelled') return 'cancelled';
   if (input.lifecycle !== 'approved') return 'draft';
   if (isOverdue(input)) return 'overdue';
-  if (input.outstanding > 0 && input.outstanding < input.total)
-    return 'partlyPaid';
+  // "Partly paid" needs money (or an advance) against it; a debt lowered by returned goods alone is still unpaid.
+  const settled = input.total - input.outstanding - (input.returned ?? 0);
+  if (input.outstanding > 0 && settled > 0.005) return 'partlyPaid';
   if (input.outstanding > 0 && (!input.dueDate || input.dueDate >= input.today))
     return 'unpaid';
   if (!input.isReturn && input.hasApprovedReturn && input.outstanding <= 0)

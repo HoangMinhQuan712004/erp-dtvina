@@ -230,9 +230,11 @@ async function buildReceipt(
     const asset = item.isFixedAsset && !closed.has('assetStock');
     if (!item.isStockItem && !asset)
       throw new DocumentError(
-        'INVALID_VALUE',
+        'PURCHASING_PR_SERVICE',
         `${item.name} is a service and is not received.`,
         lineField(index, 'itemCode'),
+        undefined,
+        { item: item.name, row: index + 1 },
       );
     if (asset) {
       await applyReceiptAssetRow(

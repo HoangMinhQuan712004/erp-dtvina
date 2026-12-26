@@ -87,10 +87,13 @@ export interface StepRow {
   readonly have?: number;
   /** What is already asked for or on its way against the row's quantity, with the papers that say so. */
   readonly supply?: readonly {
-    readonly kind: 'asked' | 'coming';
+    readonly kind: 'asked' | 'coming' | 'draft';
     readonly qty: number;
     /** `to` is absent for a paper the reader may not open. */
-    readonly papers: readonly { readonly number: string; readonly to?: string }[];
+    readonly papers: readonly {
+      readonly number: string;
+      readonly to?: string;
+    }[];
   }[];
   /** The rows of a step that say which part of it they are in, under a line each. */
   readonly group?: string;
@@ -206,7 +209,10 @@ export async function canUse(
 ): Promise<boolean> {
   for (const type of types ?? []) {
     const target = deps.registry.get(type);
-    if (target && (await deps.documents.roleScope(caller, target, 'view')) === false)
+    if (
+      target &&
+      (await deps.documents.roleScope(caller, target, 'view')) === false
+    )
       return false;
   }
   return true;
@@ -221,24 +227,27 @@ async function readStep(
   if (!(await viewable(deps, caller, def.type))) return null;
   if (!(await canUse(deps, caller, def.uses))) return null;
   try {
-    const all = await deps.documents.list(caller, def.type, {
-      filter: [...def.filter],
-      limit: 1,
-      count: true,
-    });
-    if (!def.due) return { def, count: all.total ?? 0, late: 0, oldest: null };
-    const late = await deps.documents.list(caller, def.type, {
-      filter: lateFilter(def, today),
-      sort: [def.due],
-      limit: 1,
-      count: true,
-    });
-    return {
-      def,
-      count: all.total ?? 0,
-      late: late.total ?? 0,
-      oldest: day((late.items[0] as Row | undefined)?.[def.due]),
-    };
+    const counted = async (filter: Condition[]) =>
+      (
+        await deps.documents.list(
+          caller,
+          def.type,
+          { filter },
+          { countOnly: true },
+        )
+      ).total ?? 0;
+    const count = await counted([...def.filter]);
+    // The late ones are among the counted ones, and only a late step has an oldest day to read.
+    const late = def.due && count ? await counted(lateFilter(def, today)) : 0;
+    if (!late) return { def, count, late, oldest: null };
+    const [first] = (
+      await deps.documents.list(caller, def.type, {
+        filter: lateFilter(def, today),
+        sort: [def.due!],
+        limit: 1,
+      })
+    ).items as Row[];
+    return { def, count, late, oldest: day(first?.[def.due!]) };
   } catch (error) {
     // A step the person may not see is not drawn and not added up.
     if (

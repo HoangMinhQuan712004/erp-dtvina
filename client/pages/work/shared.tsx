@@ -136,14 +136,17 @@ export function SourceLink({
   readonly label?: string | undefined;
 }): ReactElement {
   const links = useWorkLinks();
-  return (
+  const to = links.record(type, id);
+  return to ? (
     <Link
-      to={links.record(type, id, number)}
+      to={to}
       onClick={(event) => event.stopPropagation()}
       className='font-semibold text-primary underline-offset-4 hover:underline'
     >
       {number ?? label}
     </Link>
+  ) : (
+    <span className='font-semibold'>{number ?? label}</span>
   );
 }
 
@@ -218,9 +221,7 @@ export function MakeButton({
   const links = useWorkLinks();
   // A draft already started, else the job card still to be worked, else the new document.
   const open = item.summary?.drafts[0] ?? item.summary?.card;
-  const to = open
-    ? links.record(open.type, open.id, open.number)
-    : links.create(item);
+  const to = open ? links.record(open.type, open.id) : links.create(item);
   // Never an empty cell: a person who holds the work but may not make the document is told so.
   if (!to)
     return (

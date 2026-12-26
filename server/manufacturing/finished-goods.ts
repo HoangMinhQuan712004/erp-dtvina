@@ -8,6 +8,7 @@ import { AccountingError } from '../accounting/errors.js';
 import { stepsOf, upstreamLoss } from './job-card.js';
 import { directPredecessors, graphLoss, isGraph } from './operation-graph.js';
 import { dateText, flag } from '../accounting/records.js';
+import { upWhole, wholeUnitsOf } from '../catalogs/uom.js';
 import { COUNTED_STATUSES } from '../process/declaration.js';
 import { readStockContext } from '../stock/context.js';
 import { estimatedRate } from '../stock/entry.js';
@@ -177,10 +178,9 @@ export async function defaultEntryRows(
   const written = settings.materialConsumption
     ? await onConsumptionPapers(tx, orderId)
     : new Set<string>();
-  const toMake =
-    qty -
-    numberOf(order.head.producedQty) -
-    numberOf(order.head.processLossQty);
+  const done =
+    numberOf(order.head.producedQty) + numberOf(order.head.processLossQty);
+  const toMake = qty - done;
   const coveredFg = roundTo(
     transferredFor(order).transferred -
       numberOf(order.head.producedQty) -
@@ -189,7 +189,9 @@ export async function defaultEntryRows(
   );
   // A unit that takes whole numbers is filled rounded up, as ERPNext fills the entry (`must_be_whole_number`): 2,52
   // tins of a can would refuse to be confirmed.
-  const units = [...new Set(order.items.map((item) => String(item.stockUomId)))];
+  const units = [
+    ...new Set(order.items.map((item) => String(item.stockUomId))),
+  ];
   const whole = new Set(
     (units.length
       ? await tx.query
@@ -244,7 +246,22 @@ export async function defaultEntryRows(
     }
     if (take <= 0) continue;
     if (whole.has(String(item.stockUomId))) {
-      take = Math.ceil(roundTo(take, 3));
+      // By the bill, whole units are rounded on all that was made, not paper by paper: two halves of one carton take one.
+      take =
+        settings.backflushRawMaterialsBasedOn === 'transferred'
+          ? upWhole(take, true)
+          : Math.max(
+              0,
+              roundTo(
+                upWhole(
+                  qty > 0
+                    ? (numberOf(item.requiredStockQty) * (done + fgQty)) / qty
+                    : 0,
+                  true,
+                ) - numberOf(item.consumedQty),
+                9,
+              ),
+            );
       // Rounding up never fills more than the workshop still holds of what was issued.
       const held = roundTo(
         numberOf(item.transferredQty) -
@@ -253,6 +270,8 @@ export async function defaultEntryRows(
         9,
       );
       if (!order.head.skipTransfer && held > 0) take = Math.min(take, held);
+      // All the whole units of the need are used already.
+      if (take <= 0) continue;
     }
     rows.push({
       itemId: item.itemId,
@@ -317,6 +336,95 @@ async function operatingShare(
 }
 
 /**
+ * What the bill called for when this entry was written, by item, in stock units: the figure a saved entry is held against,
+ * worked out as `defaultEntryRows` fills a new one (#313). A unit counted whole is rounded up on all the order had made,
+ * less what was used before: two halves of one carton call for one, then for nothing.
+ */
+export async function entryStandard(
+  tx: DatabaseConnection,
+  entryId: string,
+): Promise<Record<string, number>> {
+  const entry = await tx.query
+    .selectFrom(ENTRY_COLLECTION)
+    .selectAll()
+    .where('id', '=', entryId)
+    .executeTakeFirst<Row>();
+  if (!entry) return {};
+  const productId = text(entry.workOrderProductId);
+  const order = entryOrder(
+    await readOrder(tx, String(entry.workOrderId)),
+    productId,
+  );
+  const qty = numberOf(order.head.qty);
+  if (qty <= 0) return {};
+  let counted = tx.query
+    .selectFrom(ENTRY_COLLECTION)
+    .select(['id', 'fgCompletedQty', 'postingDate', 'createdAt'])
+    .where('workOrderId', '=', String(order.head.id))
+    .where('status', 'in', [...COUNTED_STATUSES]);
+  if (order.productId)
+    counted = counted.where('workOrderProductId', '=', order.productId);
+  // This entry and those after it: the order's counts hold them, the figure of this one must not.
+  const at = (row: Row): string =>
+    `${dateText(row.postingDate) ?? ''}|${new Date(row.createdAt as string).toISOString()}`;
+  const since = (await counted.execute<Row>()).filter(
+    (row) => at(row) >= at(entry),
+  );
+  const lines = since.length
+    ? await tx.query
+        .selectFrom(ENTRY_ITEMS_COLLECTION)
+        .select(['itemId', 'qty', 'conversionFactor'])
+        .where(
+          'documentId',
+          'in',
+          since.map((row) => String(row.id)),
+        )
+        .execute<Row>()
+    : [];
+  const done =
+    numberOf(order.head.producedQty) +
+    numberOf(order.head.processLossQty) -
+    since.reduce((sum, row) => sum + numberOf(row.fgCompletedQty), 0);
+  const made = numberOf(entry.fgCompletedQty);
+  const units = [
+    ...new Set(order.items.map((item) => String(item.stockUomId))),
+  ];
+  const whole = await wholeUnitsOf(tx, units);
+  const need = new Map<
+    string,
+    { required: number; consumed: number; counted: boolean }
+  >();
+  for (const item of order.items) {
+    if (item.includeItemInManufacturing === false) continue;
+    const id = String(item.itemId);
+    const held = need.get(id) ?? {
+      required: 0,
+      consumed: 0,
+      counted: whole.has(String(item.stockUomId)),
+    };
+    held.required += numberOf(item.requiredStockQty);
+    held.consumed += numberOf(item.consumedQty);
+    need.set(id, held);
+  }
+  return Object.fromEntries(
+    [...need].map(([id, held]) => {
+      if (!held.counted) return [id, roundTo((held.required * made) / qty, 9)];
+      const before =
+        held.consumed -
+        lines
+          .filter((line) => String(line.itemId) === id)
+          .reduce(
+            (sum, line) =>
+              sum + numberOf(line.qty) * (numberOf(line.conversionFactor) || 1),
+            0,
+          );
+      const due = upWhole((held.required * (done + made)) / qty, true);
+      return [id, Math.max(0, roundTo(due - before, 9))];
+    }),
+  );
+}
+
+/**
  * The value of consumption papers of the order the earlier entries did not take yet: it is part of the cost of what is made now.
  * For one finished good of several: of each material used, the part that is its own.
  */
@@ -365,8 +473,7 @@ async function consumptionToTake(
         .filter((row) => row.workOrderItemId === item.id)
         .reduce((sum, row) => sum + numberOf(row.requiredStockQty), 0);
       if (all > 0)
-        made +=
-          (numberOf(line.amount) * numberOf(item.requiredStockQty)) / all;
+        made += (numberOf(line.amount) * numberOf(item.requiredStockQty)) / all;
     }
   }
   return roundTo(Math.max(0, made - used), 9);
@@ -665,7 +772,10 @@ export async function afterEntryStep(
       })
       .where('id', '=', productId!)
       .execute();
-  await refreshSalesOrderLines(tx, await salesLinesOf(tx, String(order.head.id)));
+  await refreshSalesOrderLines(
+    tx,
+    await salesLinesOf(tx, String(order.head.id)),
+  );
   if (step.cancelling) return;
   const knex = await tx.client<Knex>();
   const places = (await readStockContext(tx)).precision.money;
@@ -736,8 +846,7 @@ export async function fillEntry(
   // A loss the person did not give is the loss of the operations not yet booked (`reset_process_loss_to_pending_qty`).
   if (head.processLossQty === undefined || head.processLossQty === null) {
     const pending = pendingLossQty(order);
-    head.processLossQty =
-      pending < numberOf(head.fgCompletedQty) ? pending : 0;
+    head.processLossQty = pending < numberOf(head.fgCompletedQty) ? pending : 0;
   } else head.processLossQty = numberOf(head.processLossQty);
   head.fgQty = roundTo(
     numberOf(head.fgCompletedQty) - numberOf(head.processLossQty),

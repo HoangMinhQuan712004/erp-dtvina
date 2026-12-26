@@ -21,7 +21,12 @@ function once(label: string): string {
   const cut = label.indexOf(': ');
   if (cut < 0) return label;
   const rest = label.slice(cut + 2);
-  return rest.toLocaleLowerCase().includes(label.slice(0, cut).toLocaleLowerCase())
+  // A sentence that begins with the invisible separator (U+2063, set in the locale) names what is wrong itself:
+  // "Chưa nhập đơn giá cho Thép P20." needs no "Dòng 1, Đơn giá:" before it (#288).
+  if (rest.startsWith('\u2063')) return rest;
+  return rest
+    .toLocaleLowerCase()
+    .includes(label.slice(0, cut).toLocaleLowerCase())
     ? rest
     : label;
 }
@@ -84,6 +89,30 @@ export function DocErrorStrip({
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/** The same strip for a refusal of "Gửi" or "Xác nhận" that names no cell: the draft is saved, and why it stays one. */
+export function RefusedStrip({
+  kind,
+  message,
+}: {
+  readonly kind: 'submit' | 'confirm' | 'approve';
+  readonly message: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <div
+      role='alert'
+      data-slot='doc-error-strip'
+      className='min-w-0 rounded-xl border border-destructive bg-destructive/6 px-4 py-3 text-sm'
+    >
+      <p className='flex items-center gap-2 font-semibold text-destructive'>
+        <CircleAlert aria-hidden className='size-4 shrink-0' />
+        {t(`doc.errors.refused.${kind}`)}
+      </p>
+      <p className='mt-2 break-words text-destructive'>{message}</p>
     </div>
   );
 }

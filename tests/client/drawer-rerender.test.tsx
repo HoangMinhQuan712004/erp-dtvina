@@ -202,13 +202,14 @@ describe('a drawer over a list page', () => {
     );
   });
 
-  it('slides the drawer in over 200ms without blurring the page behind', async () => {
+  it('slides the drawer the last 3rem in over 150ms, without blurring the page behind', async () => {
     const user = await renderList(ItemsPage);
     await screen.findByRole('heading', { name: 'Items' }, LOAD);
     await user.click(screen.getByRole('link', { name: 'Open item' }));
     const drawer = await screen.findByRole('dialog', {}, LOAD);
     expect(drawer).toHaveAttribute('data-presentation', 'drawer');
-    expect(drawer.className).toContain('duration-200');
+    expect(drawer.className).toContain('duration-150');
+    expect(drawer.className).toContain('data-open:slide-in-from-right-12');
     expect(drawer.className).toContain('ease-out');
     expect(drawer.className).toContain('motion-reduce:data-open:animate-none');
     // No transition on width or position, so a dragged edge follows the pointer.

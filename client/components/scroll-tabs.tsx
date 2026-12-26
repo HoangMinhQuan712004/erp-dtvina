@@ -1,4 +1,5 @@
 import { cssZoom } from '#lib/css-zoom';
+import { afterFonts } from '#lib/after-fonts';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import {
@@ -126,7 +127,7 @@ export function ScrollTabs({
     observer.observe(node);
     if (node.firstElementChild) observer.observe(node.firstElementChild);
     window.addEventListener('resize', follow);
-    void document.fonts?.ready.then(measure);
+    afterFonts(measure);
     return () => {
       observer.disconnect();
       window.removeEventListener('resize', follow);
@@ -145,7 +146,7 @@ export function ScrollTabs({
       bring();
       settlingRef.current = false;
     }, 150);
-    void document.fonts?.ready.then(bring);
+    afterFonts(bring);
     return () => {
       cancelAnimationFrame(frame);
       window.clearTimeout(later);

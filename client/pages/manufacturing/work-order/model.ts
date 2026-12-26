@@ -15,9 +15,29 @@ export const WORKING_STATUSES = ['approved', 'active'] as const;
 
 /** Today as `yyyy-mm-dd` in the business time zone (the dates of an order are days, not moments). */
 export function todayKey(): string {
-  return new Date().toLocaleDateString('sv-SE', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-  });
+  return businessDay.format(new Date());
+}
+
+// Built once: `toLocaleDateString` builds a new formatter at every call, and these run for every row of a list and at
+// every draw of a record (.agents/rules/performance.md).
+const businessDay = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+});
+
+const readerDays = new Map<string, Intl.DateTimeFormat>();
+
+function readerDay(language: string): Intl.DateTimeFormat {
+  let format = readerDays.get(language);
+  if (!format) {
+    format = new Intl.DateTimeFormat(language, {
+      timeZone: 'UTC',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
+    readerDays.set(language, format);
+  }
+  return format;
 }
 
 /** The day "Bắt đầu" shows: that of the first run once there is one, else the planned day. */
@@ -25,7 +45,7 @@ export function startDay(record: Readonly<Record<string, unknown>>): string {
   const at = new Date(textOf(record.startedAt) || Number.NaN);
   return Number.isNaN(at.getTime())
     ? textOf(record.plannedStartDate)
-    : at.toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
+    : businessDay.format(at);
 }
 
 /** An open order whose expected end day is before today ("Trễ hạn"). */
@@ -64,14 +84,9 @@ export function hasStarted(source: object): boolean {
 export function dayText(value: unknown, language: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})/u.exec(textOf(value));
   if (!match) return '';
-  return new Date(
+  return readerDay(language).format(
     Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])),
-  ).toLocaleDateString(language, {
-    timeZone: 'UTC',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  });
+  );
 }
 
 /** Every operation is finished (a later one may have fewer pieces to work, after losses): the goods wait to be received. */

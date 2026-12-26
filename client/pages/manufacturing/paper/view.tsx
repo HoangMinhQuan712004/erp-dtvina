@@ -153,7 +153,7 @@ export function PaperViewLeft({
           {made}
         </div>
       ) : (
-        <MadeHead itemId={itemId}>{made}</MadeHead>
+        <MadeHead itemId={itemId || textOf(goods[0]?.itemId)}>{made}</MadeHead>
       )}
       {transfer ? (
         <section data-short-party>
@@ -308,6 +308,13 @@ export function PaperViewMain({
   const spoiled = numberOf(record.processLossQty);
   const good = Math.max(made - spoiled, 0);
   const planned = numberOf(order?.qty);
+  const due = useListData<{ data: Readonly<Record<string, number>> }>(
+    `manufacturing/papers/manufactureEntry/${encodeURIComponent(textOf(record.id))}/standard`,
+    {
+      active: entry && !noStock,
+      scopes: [`documents/${ENTRY_KEY}`],
+    },
+  ).data?.data;
   const unit = uoms.name(textOf(record.uomId) || textOf(order?.uomId));
 
   // Whole đồng, as they are shown, so that the parts add up to the value exactly: the lines of this paper, the material
@@ -441,20 +448,15 @@ export function PaperViewMain({
         node
       );
     if (entry) {
-      const standard = planned > 0 ? (held.required * made) / planned : 0;
       const used = same.reduce(
         (sum, other) =>
           sum + numberOf(other.qty) * (numberOf(other.conversionFactor) || 1),
         0,
       );
-      // 5 used of 4,8 cartons is the standard: a unit counted whole cannot be used in part.
-      const stockUom =
-        textOf(items.byId.get(textOf(row.itemId))?.uom) || textOf(row.uomId);
-      const rounded =
-        String(uoms.byId.get(stockUom)?.wholeNumber) === 'true' &&
-        used > standard &&
-        used <= Math.ceil(standard - 1e-6);
-      const more = rounded ? 0 : used - standard;
+      // As the new entry was filled (#313): the server rounds on the whole order, not paper by paper.
+      const standard = due?.[textOf(row.itemId)];
+      if (standard === undefined) return foot ? own() : null;
+      const more = Math.round((used - standard) * 1e6) / 1e6;
       return lead(
         <ViewDone
           done={
@@ -581,7 +583,11 @@ export function PaperViewMain({
                   <span>{warehouses.name(textOf(row.sourceWarehouseId))}</span>
                 );
               case 'lot':
-                return <span className='whitespace-nowrap'>{textOf(row.batchNo)}</span>;
+                return (
+                  <span className='whitespace-nowrap'>
+                    {textOf(row.batchNo)}
+                  </span>
+                );
               case 'qty':
                 return (
                   <span className='font-semibold tabular-nums'>

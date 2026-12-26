@@ -30,6 +30,7 @@ import {
   type ReactNode,
   useContext,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { cn } from 'cn';
 
 import { ColumnSettingsDialog } from '#components/data-table/column-settings-dialog';
@@ -303,6 +304,7 @@ function useWideEnough(
   force?: boolean,
 ): boolean {
   const [wide, setWide] = useState(true);
+  const shown = useRef(true);
   useLayoutEffect(() => {
     const node = ref.current;
     if (!node || force !== undefined) return;
@@ -313,14 +315,18 @@ function useWideEnough(
     // Rule 34/38: from 64rem of record width the screen has two columns and its line table is always a table (the cards are for the
     // narrow layout), even when the property column leaves the left column under `px` (the 1166px window: about 670px).
     const record = node.closest<HTMLElement>('[data-slot="record-page"]');
-    const measure = (): void =>
-      setWide(
+    const measure = (): void => {
+      const next =
         pane.clientWidth >= px ||
-          pane.clientWidth === 0 ||
-          (record !== null && record.clientWidth >= TWO_COLUMN_PX),
-      );
-    measure();
-    if (typeof ResizeObserver === 'undefined') return;
+        pane.clientWidth === 0 ||
+        (record !== null && record.clientWidth >= TWO_COLUMN_PX);
+      if (next === shown.current) return;
+      shown.current = next;
+      // Flushed, so a narrow table is never painted first; only when it changes, so nothing else is flushed early.
+      flushSync(() => setWide(next));
+    };
+    // No reading here: the observer's first report comes after the layout and before the paint.
+    if (typeof ResizeObserver === 'undefined') return measure();
     const observer = new ResizeObserver(measure);
     observer.observe(pane);
     if (record) observer.observe(record);
@@ -692,7 +698,9 @@ export function DocLines<Row extends DocLineRow>({
       if (head && root.scrollLeft !== head.scrollLeft)
         root.scrollLeft = head.scrollLeft;
     };
-    read();
+    // One frame later: reading `scrollLeft` while the form is being mounted makes the browser lay the page out once more
+    // (performance.md, "Opening a record in one round"), and both boxes start at 0.
+    onScroll();
     root.addEventListener('scroll', onScroll, { passive: true });
     head?.addEventListener('scroll', onHeadScroll, { passive: true });
     return () => {
@@ -702,6 +710,10 @@ export function DocLines<Row extends DocLineRow>({
     };
   }, [cards]);
   const [pinLeft, setPinLeft] = useState<Readonly<Record<string, number>>>({});
+  // The measure lays the whole form out on the spot, so it runs when the columns or their set widths change and not on every
+  // render (`columns` is a new array each time); afterwards the observer tells when a cell's width changed.
+  const columnKeys = columns.map((column) => column.key).join('\u0000');
+  const widthKey = JSON.stringify([dragWidths, arranged.widths]);
   useLayoutEffect(() => {
     const root = rootRef.current;
     if (!hasPinned || !root) {
@@ -713,23 +725,23 @@ export function DocLines<Row extends DocLineRow>({
       const pinned = new Set(pinnedKey.split('\u0000'));
       let at = heads[0]?.offsetWidth ?? 0;
       const next: Record<string, number> = {};
-      columns.forEach((column, index) => {
-        if (!pinned.has(column.key)) return;
-        next[column.key] = at;
+      columnKeys.split('\u0000').forEach((key, index) => {
+        if (!pinned.has(key)) return;
+        next[key] = at;
         at += heads[index + 1]?.offsetWidth ?? 0;
       });
       setPinLeft((held) =>
         JSON.stringify(held) === JSON.stringify(next) ? held : next,
       );
     };
-    measure();
-    // A page without ResizeObserver (the tests' DOM) keeps the first measure.
-    if (typeof ResizeObserver !== 'function') return;
+    // Read in the observer's report, after the layout; a page without ResizeObserver (the tests' DOM) reads at once.
+    if (typeof ResizeObserver !== 'function') return measure();
     const watcher = new ResizeObserver(measure);
     watcher.observe(root);
+    for (const cell of root.querySelectorAll('[data-doc-sizer]'))
+      watcher.observe(cell);
     return () => watcher.disconnect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps, @eslint-react/exhaustive-deps -- the columns are read by their keys (pinnedKey) and their widths by the observer
-  }, [pinnedKey, columns, dragWidths, arranged.widths]);
+  }, [hasPinned, pinnedKey, columnKeys, widthKey]);
   const widthOf = (column: DocLineColumn): string | undefined => {
     const px = dragWidths[column.key] ?? arranged.widths[column.key];
     return px === undefined ? undefined : `${px}px`;
@@ -907,7 +919,6 @@ export function DocLines<Row extends DocLineRow>({
       const width = `${grid.getBoundingClientRect().width / cssZoom(grid)}px`;
       if (headGrid.style.width !== width) headGrid.style.width = width;
     };
-    copy();
     const watcher = new ResizeObserver(copy);
     watcher.observe(grid);
     for (const cell of grid.querySelectorAll('[data-doc-sizer]'))

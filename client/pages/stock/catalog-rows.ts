@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { createContext, useContext, useMemo, useState } from 'react';
 
 import { useListData } from '#hooks/use-list-data';
 import { useTypeClosed } from '#lib/features';
@@ -8,6 +8,41 @@ interface Named {
   readonly name?: unknown;
   readonly code?: unknown;
   readonly [field: string]: unknown;
+}
+
+/**
+ * The catalog rows that came with the record on screen: exactly the items on the paper (`server/record-page/open-reads.ts`,
+ * `paperRows`). A screen that only names and pictures its lines needs no other; asking for one that is not there reads the
+ * catalog as before.
+ */
+export const PaperRowsContext = createContext<
+  Readonly<Record<string, readonly Named[]>> | undefined
+>(undefined);
+
+/**
+ * One yes/no of the items that came with the record (kept by lot, by serial number) put into a hook's memory, so
+ * those items are not read one by one.
+ */
+export function usePaperFlags(field: string, into: Map<string, boolean>): void {
+  for (const row of useContext(PaperRowsContext)?.item ?? [])
+    if (typeof row[field] === 'boolean') into.set(row.id, row[field]);
+}
+
+/** A map that says when somebody asks for a row it does not hold. */
+class PaperMap extends Map<string, Named> {
+  private readonly missed: () => void;
+
+  constructor(rows: readonly Named[], missed: () => void) {
+    super(rows.map((row) => [row.id, row] as const));
+    this.missed = missed;
+  }
+
+  override get(id: string): Named | undefined {
+    const found = super.get(id);
+    // After the draw, not inside it.
+    if (!found && id) queueMicrotask(this.missed);
+    return found;
+  }
 }
 
 /**
@@ -26,16 +61,22 @@ export function useCatalogRows(
   readonly loading: boolean;
 } {
   const closed = useTypeClosed(type);
+  const paper = useContext(PaperRowsContext)?.[type];
+  const [whole, setWhole] = useState(false);
   const read = useListData<{ data: { items: readonly Named[] } }>(
     `documents/${encodeURIComponent(type)}/records?limit=200`,
-    { remember: true, active: wanted && !closed },
+    { remember: true, active: wanted && !closed && (!paper || whole) },
   );
-  const rows = useMemo(() => read.data?.data.items ?? [], [read.data]);
+  const items = read.data?.data.items;
+  const rows = useMemo(() => items ?? paper ?? [], [items, paper]);
   const byId = useMemo(
-    () => new Map(rows.map((row) => [row.id, row] as const)),
-    [rows],
+    () =>
+      paper && !items
+        ? new PaperMap(paper, () => setWhole(true))
+        : new Map(rows.map((row) => [row.id, row] as const)),
+    [rows, items, paper],
   );
-  const loading = wanted && !closed && !read.data && !read.error;
+  const loading = wanted && !closed && !paper && !read.data && !read.error;
   return useMemo(
     () => ({
       rows,

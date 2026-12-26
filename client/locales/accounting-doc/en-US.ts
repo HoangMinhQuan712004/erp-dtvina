@@ -114,6 +114,7 @@ export const messages = {
     refused: {
       submit: 'Draft saved, not sent',
       confirm: 'Draft saved, not confirmed',
+      approve: 'Not approved',
     },
   },
   fold: {

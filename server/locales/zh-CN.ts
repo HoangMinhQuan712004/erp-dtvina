@@ -33,6 +33,20 @@ const zhCN: AppServerResource = {
       defaultTitle: '默认流程',
     },
     notices: {
+      done: {
+        approved: '您已批准',
+        returned: '已退回提交人',
+        consulted: '您已给出意见',
+        other: '{{name}} 已批准',
+        withdrawn: '提交人已撤回',
+        cancelled: '单据已作废',
+        auto: '到期自动批准',
+        gone: '已无需您审批',
+      },
+      either: '{{first}} 或 {{second}}',
+      both: '{{first}} 和 {{second}}',
+      orMore: '{{names}} 或另外 {{count}} 人',
+      andMore: '{{names}} 等，另有 {{count}} 人',
       onBehalfOf: '（由 {{from}} 委托）',
       assigned: {
         title: '待审批：{{type}} {{number}}',
@@ -54,9 +68,14 @@ const zhCN: AppServerResource = {
         title: '已退回：{{type}} {{number}}',
         body: '{{type}} {{number}} 已退回给您，请打开查看原因。',
       },
+      stepApproved: {
+        title: '已通过一步：{{type}} {{number}}',
+        body: '{{actor}} 已审批，正在等待 {{next}}',
+      },
       approved: {
         title: '已审批通过：{{type}} {{number}}',
-        body: '{{type}} {{number}} 已审批通过。',
+        body: '{{actor}} 已审批，所有步骤已完成',
+        byTime: '所有步骤已完成',
       },
       delegation: {
         title: '您收到审批委托',
@@ -296,8 +315,14 @@ const zhCN: AppServerResource = {
   meNotices,
   salesDocs: {
     customerReply: {
-      reply: { title: '{{customer}} 回复了报价单 {{number}}', body: '打开查看回复。' },
-      bounce: { title: '报价单 {{number}} 的邮件未送达', body: '{{customer}} 未收到邮件。打开查看原因。' },
+      reply: {
+        title: '{{customer}} 回复了报价单 {{number}}',
+        body: '打开查看回复。',
+      },
+      bounce: {
+        title: '报价单 {{number}} 的邮件未送达',
+        body: '{{customer}} 未收到邮件。打开查看原因。',
+      },
     },
     customerReplyTemplates: {
       category: '销售',

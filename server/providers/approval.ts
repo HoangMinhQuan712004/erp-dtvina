@@ -1,3 +1,7 @@
+import { accountingServiceToken } from '../accounting/service.js';
+import { readSettings } from '../accounting/settings.js';
+import { controllers } from '../sales/credit-detail.js';
+import { creditKey, orderOverLimit } from '../sales/credit-override.js';
 import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication/server';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import {
@@ -139,6 +143,27 @@ export default class ApprovalProvider extends ServiceProvider<Application> {
           container
             .resolve(documentServiceToken)
             .runBeforeFlowApproval(tx, type, id, submitterId),
+        credit: {
+          holders: async () => {
+            const connection = container
+              .resolve(databaseManagerToken)
+              .connection();
+            const ids = await container
+              .resolve(accountingServiceToken)
+              .holdersOf(
+                creditKey((await readSettings(connection)).creditController),
+              );
+            return {
+              ids: new Set(ids),
+              people: await controllers(connection, ids),
+            };
+          },
+          over: (orderId) =>
+            orderOverLimit(
+              container.resolve(databaseManagerToken).connection(),
+              orderId,
+            ),
+        },
         notifier,
         outbox: container.resolve(noticeOutboxToken),
       });

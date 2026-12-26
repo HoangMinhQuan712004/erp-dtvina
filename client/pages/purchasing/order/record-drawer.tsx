@@ -1,4 +1,5 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
+import { draftPath, useDraftPapers } from '#hooks/use-draft-papers';
 import { useMoneySide } from '../../../hooks/use-money-side.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
@@ -361,6 +362,18 @@ function OrderRecord({ id }: { readonly id: string }): ReactElement {
   const submission = useSubmission();
   const canReceive = useDocumentCan(RECEIPT_KEY, 'create').can;
   const canBill = useDocumentCan('purchaseInvoice', 'create').can;
+  const billDrafts = useDraftPapers(
+    'purchaseOrder',
+    id,
+    'purchaseInvoice',
+    canBill,
+  );
+  const receiptDrafts = useDraftPapers(
+    'purchaseOrder',
+    id,
+    'purchaseReceipt',
+    canReceive,
+  );
   const canPayRight = useDocumentCan(PAYMENT_ENTRY, 'create').can;
   const canPay = useMoneySide('pay') && canPayRight;
   const canSubmit = useDocumentCan(ORDER_KEY, 'submit').can;
@@ -418,9 +431,17 @@ function OrderRecord({ id }: { readonly id: string }): ReactElement {
     )
       steps.push({
         key: 'bill',
-        label: t('purchasingScreens.invoice.make'),
+        ...(billDrafts?.covered && draftPath('purchaseInvoice', billDrafts)
+          ? {
+              label: t('draftPapers.open.purchaseInvoice'),
+              onSelect: () =>
+                void navigate(draftPath('purchaseInvoice', billDrafts)),
+            }
+          : {
+              label: t('purchasingScreens.invoice.make'),
+              onSelect: open('/purchasing/purchase-invoices/new'),
+            }),
         icon: ReceiptText,
-        onSelect: open('/purchasing/purchase-invoices/new'),
       });
     if (
       canReceive &&
@@ -430,9 +451,18 @@ function OrderRecord({ id }: { readonly id: string }): ReactElement {
     )
       steps.push({
         key: 'receive',
-        label: t('purchasingScreens.order.receive'),
+        ...(receiptDrafts?.covered &&
+        draftPath('purchaseReceipt', receiptDrafts)
+          ? {
+              label: t('draftPapers.open.purchaseReceipt'),
+              onSelect: () =>
+                void navigate(draftPath('purchaseReceipt', receiptDrafts)),
+            }
+          : {
+              label: t('purchasingScreens.order.receive'),
+              onSelect: open(`${RECEIPT_PATH}/new`),
+            }),
         icon: PackageCheck,
-        onSelect: open(`${RECEIPT_PATH}/new`),
       });
     return steps;
   };
@@ -586,9 +616,10 @@ function OrderRecord({ id }: { readonly id: string }): ReactElement {
         tabs={[
           {
             value: 'info',
-            label: viewing || shortEntry
-              ? t('shortForms.purchaseView.goods')
-              : t('purchasingScreens.lines'),
+            label:
+              viewing || shortEntry
+                ? t('shortForms.purchaseView.goods')
+                : t('purchasingScreens.lines'),
             count:
               typedLines(viewing ? undefined : edits?.draft.lines.items) ??
               (bundle ? storedLines.length : undefined),

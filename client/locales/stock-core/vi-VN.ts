@@ -38,8 +38,7 @@ export const errors = {
     'Phương pháp tính giá này không được dùng cho mặt hàng theo chế độ kế toán hiện hành.',
   ACCOUNTING_STOCK_METHOD_UNSUPPORTED:
     'Phương pháp tính giá này chưa được hỗ trợ.',
-  ACCOUNTING_STOCK_METHOD_LOCKED:
-    'Đã có số liệu kho nên không đổi được',
+  ACCOUNTING_STOCK_METHOD_LOCKED: 'Đã có số liệu kho nên không đổi được',
   ACCOUNTING_STOCK_METHOD_PER_COMPANY:
     'Cách tính giá chọn một lần cho cả công ty lúc thiết lập; mặt hàng không có cách riêng.',
   ACCOUNTING_STOCK_PERIOD_VALUATION_OFF:
@@ -97,6 +96,8 @@ export const errors = {
     'Không dòng nào khác số sổ nên không có gì để ghi sổ.',
   ACCOUNTING_STOCK_BATCH_REQUIRED:
     'Mặt hàng quản lý theo lô: dòng phải chọn lô.',
+  ACCOUNTING_STOCK_BATCH_REQUIRED_named:
+    'Dòng {{row}}: {{itemName}} quản lý theo lô, phải chọn lô.',
   ACCOUNTING_STOCK_BATCH_UNKNOWN:
     'Lô này chưa có cho mặt hàng. Lô chỉ được tạo khi nhập.',
   ACCOUNTING_STOCK_BATCH_SHORTAGE:

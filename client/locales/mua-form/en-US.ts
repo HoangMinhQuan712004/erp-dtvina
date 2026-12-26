@@ -6,5 +6,5 @@ export const messages = {
   taxExists: 'Already there: {{name}}',
   headWarehouse: 'Receiving warehouse for all',
   ownWarehouse: 'Own warehouse',
-  followWarehouse: 'Follows the common one',
+  followWarehouse: 'As on paper',
 };

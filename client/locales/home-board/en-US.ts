@@ -338,6 +338,8 @@ export const messages = {
     reason: 'Reason',
   },
   supply: {
+    machine: '(made automatically)',
+    draft: 'Draft of {{qty}} {{uom}}, not sent',
     asked: '{{qty}} {{uom}} requested',
     coming: '{{qty}} {{uom}} on the way',
   },
@@ -354,6 +356,7 @@ export const messages = {
     request: 'Request purchase',
     start: 'Start',
     carryOn: 'Carry on',
+    openDraft: 'Open draft',
     openRequest: 'Open request',
     openPurchase: 'Open purchase order',
     returnLeft: 'Return material',

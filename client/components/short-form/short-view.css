@@ -807,3 +807,21 @@
   flex: none;
   min-height: 0;
 }
+
+/* "Sổ kho" on a phone: "Xuất 74,4 kg" at the left, the warehouse at the right, cut when long. */
+[data-view-card] [data-view-rest] > [data-doc-col='warehouse']:has(.ledger-warehouse) {
+  flex: 1 1 0;
+  order: 9;
+  justify-content: flex-end;
+  min-width: 0;
+}
+[data-view-card] [data-doc-col='warehouse'] > [data-doc-cell]:has(.ledger-warehouse) .ledger-warehouse {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* The unit hugs its figure: "Xuất 74,4 kg". */
+[data-view-card]:has(.ledger-warehouse) [data-view-rest] > [data-doc-col='uom'] {
+  margin-left: -8px;
+}

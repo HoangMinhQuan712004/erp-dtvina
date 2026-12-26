@@ -5,10 +5,7 @@
  */
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import {
-  ChevronDown,
-  Factory,
-} from 'lucide-react';
+import { ChevronDown, Factory } from 'lucide-react';
 import {
   useEffect,
   useRef,
@@ -152,7 +149,8 @@ export function ShortAssetDialog({
         isPendingSubmission(error)
           ? t(PENDING_SUBMISSION_MESSAGE)
           : (Object.values(found)[0] ??
-              t(`docs.errors.${reason}`, { ...refusalData(error),
+              t(`docs.errors.${reason}`, {
+                ...refusalData(error),
                 defaultValue: t(ASSET_SCREEN.text.createFailed),
               })),
       );
@@ -166,7 +164,8 @@ export function ShortAssetDialog({
     announceDataChange({ scopes: [`documents/${ASSET_KEY}`] });
     const sent = way !== 'draft' && (await send(created.id));
     setBusy(false);
-    if (!sent)
+    // A refused send is said on the draft: no "created" notice over it.
+    if (way === 'draft')
       toaster.show({
         type: 'success',
         title: t(ASSET_SCREEN.text.created, { number: created.number ?? '' }),

@@ -1,0 +1,64 @@
+{
+  "block": 200,
+  "screens": [
+    { "name": "Trang chủ", "path": "/", "kind": "home", "limit": 500 },
+    {
+      "name": "Danh sách đơn bán",
+      "path": "/sales/orders",
+      "kind": "list",
+      "limit": 300
+    },
+    {
+      "name": "Đơn bán mới",
+      "path": "/sales/orders/new",
+      "kind": "form",
+      "limit": 300
+    },
+    {
+      "name": "Danh sách hoá đơn bán",
+      "path": "/sales/sales-invoices",
+      "kind": "list",
+      "limit": 300
+    },
+    {
+      "name": "Phiếu đơn bán",
+      "path": "/sales/orders",
+      "kind": "record",
+      "limit": 500,
+      "again": 200
+    },
+    {
+      "name": "Phiếu hoá đơn bán",
+      "path": "/sales/sales-invoices",
+      "kind": "record",
+      "limit": 500,
+      "again": 200
+    },
+    {
+      "name": "Lệnh sản xuất",
+      "path": "/manufacturing/work-orders",
+      "kind": "record",
+      "limit": 500,
+      "again": 200
+    },
+    {
+      "name": "Nhà cung cấp",
+      "path": "/purchasing/suppliers",
+      "kind": "list",
+      "limit": 300
+    },
+    { "name": "Hộp thư", "path": "/inbox", "kind": "list", "limit": 300 },
+    {
+      "name": "Sổ kho",
+      "path": "/stock/reports/ledger",
+      "kind": "report",
+      "limit": 600
+    },
+    {
+      "name": "Báo cáo đơn bán",
+      "path": "/sales/reports/orders",
+      "kind": "report",
+      "limit": 600
+    }
+  ]
+}

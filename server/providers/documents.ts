@@ -194,7 +194,18 @@ export default class DocumentsProvider extends ServiceProvider<Application> {
     });
   }
 
+  private stopped = false;
+
+  override ready(): Promise<void> {
+    if (process.env.NODE_ENV === 'production')
+      void this.app.container
+        .resolve(globalSearchToken)
+        .warm(() => this.stopped);
+    return Promise.resolve();
+  }
+
   override async shutdown(): Promise<void> {
+    this.stopped = true;
     for (const release of this.releases.splice(0)) release();
   }
 }

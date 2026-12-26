@@ -70,7 +70,9 @@ export function useFontEpoch(): number {
       ? 1
       : 0,
   );
+  // Nothing left to wait for once it is settled, and reading `ready` then lays the page out (lib/after-fonts.ts).
   useEffect(() => {
+    if (settled) return;
     let live = true;
     void document.fonts?.ready?.then(() => {
       if (live) setSettled(1);
@@ -78,6 +80,6 @@ export function useFontEpoch(): number {
     return () => {
       live = false;
     };
-  }, []);
+  }, [settled]);
   return global * 2 + settled;
 }

@@ -295,7 +295,7 @@ describe('the short sales order', () => {
     );
     await screen.findAllByText('Own warehouse');
     // The line's warehouse is the head's: the box stays empty, saying it follows.
-    expect(text()).toContain('Same as order');
+    expect(text()).toContain(enUS.shortForms.order.followWarehouse);
   });
 
   it('shows the price of the list as soon as the line has its item, with the price left to the server', async () => {
@@ -349,7 +349,10 @@ describe('the short sales order', () => {
 
   it('shows no money to a person without the price columns', async () => {
     await show(
-      <Order lines={[{ itemCode: 'i', qty: '2', warehouse: 'w2' }]} withPrices={false} />,
+      <Order
+        lines={[{ itemCode: 'i', qty: '2', warehouse: 'w2' }]}
+        withPrices={false}
+      />,
     );
     await screen.findAllByText('Own warehouse');
     expect(document.querySelector('[data-slot=quotation-totals]')).toBeNull();

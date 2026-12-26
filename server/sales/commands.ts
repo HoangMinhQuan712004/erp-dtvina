@@ -19,7 +19,15 @@ import {
 import { QUOTATION, SALES_ORDER } from './documents.js';
 import { quotationsOfOrder, writeOrdered } from './ordered.js';
 import { documentsBelow } from './rules.js';
-import { lineField, refuse, today, type Row, type SalesDeps, refuseSuperseded } from './shared.js';
+import {
+  lineField,
+  refuse,
+  today,
+  type Row,
+  type SalesDeps,
+  refuseSuperseded,
+} from './shared.js';
+import { assertStillPriced } from '../documents/source-reach.js';
 
 /** "Sửa đơn" of an approved order and "Đánh dấu mất" of a quotation (docs/design/ban-hang-fields/dot-1-bao-gia-va-don.md, mục 2.4 và 1.3). */
 
@@ -204,6 +212,20 @@ export async function updateOrderItems(
     stored.taxes.map(withoutKeys),
     rights,
   );
+  assertStillPriced(
+    // A typed 0 is judged as typed: the build would quietly put the list price in its place (#287).
+    built.items.map((row, index) => {
+      const line = input[index];
+      return line?.rate !== undefined && !numberOf(line.rate)
+        ? { itemName: row.itemName, isFreeItem: row.isFreeItem, rate: 0 }
+        : row;
+    }),
+    (index) => {
+      const line = input[index];
+      return line?.id ? byId.get(line.id) : undefined;
+    },
+    (access.levels.get('price') ?? 'edit') !== 'hidden',
+  );
   input.forEach((line, index) => {
     const kept = line.id ? byId.get(line.id) : undefined;
     if (
@@ -341,7 +363,9 @@ export async function markLost(
       undefined,
       { number },
     );
-  const reasons = [...new Set(input.reasons.map((reason) => reason.trim()))].filter(Boolean);
+  const reasons = [
+    ...new Set(input.reasons.map((reason) => reason.trim())),
+  ].filter(Boolean);
   if (!reasons.length)
     refuse(
       'SALES_QUOTATION_LOST_NEEDS_REASON',

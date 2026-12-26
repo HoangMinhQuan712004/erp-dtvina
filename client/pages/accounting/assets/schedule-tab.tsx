@@ -268,7 +268,7 @@ function ScheduleSection({
   const journal = (row: ScheduleRowView): ReactElement | null => {
     const text = textOf('journalEntry', row.journalEntry);
     return row.journalEntry && text ? (
-      <RecordLink to={linkTo('journalEntry', row.journalEntry, text)}>
+      <RecordLink to={linkTo('journalEntry', row.journalEntry)}>
         {text}
       </RecordLink>
     ) : null;

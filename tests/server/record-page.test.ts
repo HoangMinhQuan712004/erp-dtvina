@@ -792,12 +792,13 @@ test('the new-owner picker offers people who would see the record, and naming an
 }) => {
   const w = await world(app, testApp, database);
   await chain(w, connection);
-  const options = `/documents/A/records/${docs.a}/ownerOptions`;
-  expect((await testApp.request(`${options}?search=x`)).status).toBe(401);
-  expect((await api(w.as.binh, `${options}?search=x`)).status).toBe(404);
+  const options = '/documents/A/ownerCandidates';
+  expect((await testApp.request(options)).status).toBe(401);
+  // Bình has no role: no `changeOwner` on the type.
+  expect((await api(w.as.binh, options)).status).toBe(403);
   const found = await api<{ id: string; name: string }[]>(
     w.as.lan,
-    `${options}?search=${encodeURIComponent('Người')}`,
+    `${options}?search=${encodeURIComponent('nguoi')}&limit=50`,
   );
   expect(found.status).toBe(200);
   const ids = (found.body.data ?? []).map((person) => person.id);
@@ -805,21 +806,13 @@ test('the new-owner picker offers people who would see the record, and naming an
   expect(ids).toEqual(expect.arrayContaining([w.ids.hung, w.ids.mai]));
   expect(ids).not.toContain(w.ids.binh);
   expect(ids).not.toContain(w.ids.tam);
-  expect((found.body as { meta?: unknown }).meta).toEqual({
-    hiddenMatches: true,
-  });
-  // Before anything is typed the current owner and the viewer lead the list, ahead of the directory's first names.
-  const first = await api<{ id: string; name: string }[]>(w.as.hung, options);
-  expect(first.status).toBe(200);
-  expect(
-    (first.body.data ?? []).slice(0, 2).map((person) => person.id),
-  ).toEqual([w.ids.lan, w.ids.hung]);
-  expect(new Set((first.body.data ?? []).map((person) => person.id)).size).toBe(
-    (first.body.data ?? []).length,
+  expect(new Set(ids).size).toBe(ids.length);
+  // Searched by name, the person who could not open it is still not offered.
+  const tam = await api<{ id: string }[]>(
+    w.as.lan,
+    `${options}?search=${encodeURIComponent('Người tam')}`,
   );
-  expect((first.body.data ?? []).map((person) => person.id)).not.toContain(
-    w.ids.binh,
-  );
+  expect(tam.body.data).toEqual([]);
   // Straight to the route: refused the same way, and nothing changed.
   for (const hidden of [w.ids.binh, w.ids.tam]) {
     const refused = await api(
@@ -1119,7 +1112,8 @@ test('activity: the Nhật ký filters by kind, actor and time keep their cursor
   expect((await activity(w.as.lan, '?from=yesterday')).status).toBe(400);
 
   // Paging under a filter: the cursor belongs to it.
-  const first = (await activity(w.as.lan, `?actorId=${w.ids.lan}&limit=1`)).body.data!;
+  const first = (await activity(w.as.lan, `?actorId=${w.ids.lan}&limit=1`)).body
+    .data!;
   expect(first.nextCursor).toEqual(expect.any(String));
   const cursor = encodeURIComponent(first.nextCursor!);
   const second = await activity(

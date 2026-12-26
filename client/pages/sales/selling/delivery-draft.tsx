@@ -1,6 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { Camera, PackageX, ScanLine } from 'lucide-react';
-import { useState, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import { cn } from 'cn';
 
 import {
@@ -13,7 +13,7 @@ import {
 import { useSendRefused } from '#components/approval/send-refused';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
-import { scanBeep } from '#components/scan-beep';
+import { armScanSound, scanBeep } from '#components/scan-beep';
 import { ShortNotices } from '#components/short-form';
 import { ScanCamera } from '#components/scan-camera';
 
@@ -129,6 +129,7 @@ export function SerialDialog({
   const [typed, setTyped] = useState('');
   const [last, setLast] = useState('');
   const [camera, setCamera] = useState(false);
+  useEffect(() => armScanSound(), []);
   const current = rows.find((one) => one.key === row.key) ?? row;
   const held = serialsOf(current.values.serialNo);
   const need = serialsNeeded(current);
@@ -255,7 +256,7 @@ export function SerialDialog({
 export function ShortagePanel({
   over,
   onCap,
-  row,
+  rows,
   figure,
   onLater,
   onSplit,
@@ -275,7 +276,8 @@ export function ShortagePanel({
   readonly onCap: (key: string, left: number) => void;
   /** The box for notices of a short form: the three ways out as buttons under the sentence. */
   readonly framed?: boolean;
-  readonly row: ShortRow | undefined;
+  /** Every line short of goods, in line order; the ways out act on the first. */
+  readonly rows: readonly ShortRow[];
   readonly figure: (value: number) => string;
   readonly onLater: (row: ShortRow) => void;
   readonly onSplit: (row: ShortRow) => void;
@@ -283,6 +285,7 @@ export function ShortagePanel({
 }): ReactElement | null {
   const { t } = useTranslation();
   const refused = useSendRefused();
+  const row = rows[0];
   if (over) {
     const said = (key: string): string =>
       t(`sales.screens.delivery.draft.over.${key}`, {
@@ -338,6 +341,24 @@ export function ShortagePanel({
     );
   }
   if (!row) return null;
+  // More short lines are named too (#314): three, then how many are left.
+  const others = [
+    ...rows.slice(1, 3).map((one) =>
+      t('sales.screens.delivery.draft.short.headNone', {
+        name: one.name,
+        from: one.warehouseName,
+        unit: one.unit,
+        short: figure(one.short),
+      }),
+    ),
+    ...(rows.length > 3
+      ? [
+          t('sales.screens.delivery.draft.short.more', {
+            count: rows.length - 3,
+          }),
+        ]
+      : []),
+  ];
   const covers = row.other && row.other.qty >= row.short;
   // "Giao cả N từ kho khác" only when that warehouse holds the whole line, not only what is missing.
   const coversAll = row.other && row.other.qty >= row.qty;
@@ -372,25 +393,25 @@ export function ShortagePanel({
         {title}
       </Button>
     ) : (
-    <button
-      key={key}
-      type='button'
-      className={cn(
-        'flex min-h-11 min-w-0 flex-col items-start gap-0.5 rounded-lg border bg-card px-3 py-2 text-left text-13',
-        'hover:border-primary hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary',
-      )}
-      onClick={run}
-    >
-      <span className='flex items-start gap-2 font-semibold'>
-        <span
-          aria-hidden
-          className='mt-0.5 size-4 shrink-0 rounded-full border-2 border-muted-foreground/60'
-        />
-        {title}
-      </span>
-      <span className='pl-6 text-muted-foreground'>{detail}</span>
-    </button>
-  );
+      <button
+        key={key}
+        type='button'
+        className={cn(
+          'flex min-h-11 min-w-0 flex-col items-start gap-0.5 rounded-lg border bg-card px-3 py-2 text-left text-13',
+          'hover:border-primary hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary',
+        )}
+        onClick={run}
+      >
+        <span className='flex items-start gap-2 font-semibold'>
+          <span
+            aria-hidden
+            className='mt-0.5 size-4 shrink-0 rounded-full border-2 border-muted-foreground/60'
+          />
+          {title}
+        </span>
+        <span className='pl-6 text-muted-foreground'>{detail}</span>
+      </button>
+    );
   const options = (
     <>
       {/* With nothing on hand there is nothing to deliver now and the rest later. */}
@@ -409,6 +430,11 @@ export function ShortagePanel({
         : null}
     </>
   );
+  const sentence = [
+    row.other ? words('head', {}) : words('headNone'),
+    ...others,
+  ].join(' ');
+  const offered = row.onHand > 0 || Boolean(coversAll);
   if (framed)
     return (
       <ShortNotices
@@ -417,8 +443,8 @@ export function ShortagePanel({
             key: 'shortage',
             slot: 'shortage-panel',
             tone: 'danger',
-            title: row.other ? words('head', {}) : words('headNone'),
-            actions: options,
+            title: sentence,
+            actions: offered ? options : undefined,
           },
         ]}
       />
@@ -430,9 +456,11 @@ export function ShortagePanel({
     >
       <p className='flex items-start gap-2 font-semibold text-tone-rose-foreground'>
         <PackageX aria-hidden className='mt-0.5 size-4 shrink-0' />
-        {row.other ? words('head', {}) : words('headNone')}
+        {sentence}
       </p>
-      <div className='grid gap-2 @min-[40rem]:grid-cols-3'>{options}</div>
+      {offered ? (
+        <div className='grid gap-2 @min-[40rem]:grid-cols-3'>{options}</div>
+      ) : null}
     </div>
   );
 }

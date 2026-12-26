@@ -186,7 +186,11 @@ export function workOrderType(): DocumentType {
           bomId: f('bomId', { type: 'string', maxLength: 64 }),
           qty: num('qty', { required: true, min: 0 }),
           uomId: cat('uomId', 'uom', { filterable: false, derived: true }),
-          producedQty: num('producedQty', { min: 0, noCopy: true, derived: true }),
+          producedQty: num('producedQty', {
+            min: 0,
+            noCopy: true,
+            derived: true,
+          }),
           processLossQty: num('processLossQty', {
             min: 0,
             noCopy: true,
@@ -341,6 +345,7 @@ export function workOrderType(): DocumentType {
         ],
       },
       draftsBelowDoNotCount: true,
+      draftsBelowStopCancel: true,
       closeWithoutBelow: true,
     },
   });

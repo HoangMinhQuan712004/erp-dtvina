@@ -45,6 +45,7 @@ import { shortTaxName, lineRateText } from '#components/short-form/tax-names';
 import { useTrailingBlank } from '#components/short-form/use-trailing-blank';
 import { Checkbox } from '#components/ui/checkbox';
 import { Input } from '#components/ui/input';
+import { useServiceItems } from '#hooks/use-services-only';
 import { useListData } from '#hooks/use-list-data';
 
 import { amountOf } from '../../accounting/invoices/calc.js';
@@ -57,7 +58,11 @@ import {
 } from '../../accounting/invoices/totals.js';
 import { DocControl } from '../../accounting/payments/doc-control.js';
 import { ChoiceField } from '../../catalogs/inputs.js';
-import type { CatalogDraft, LineDraft } from '../../catalogs/form-model.js';
+import {
+  formatAmount,
+  type CatalogDraft,
+  type LineDraft,
+} from '../../catalogs/form-model.js';
 import { fieldId } from '../../catalogs/noun.js';
 import { useBatchTracked } from '../../stock/use-batch-tracked.js';
 import { useSerialTracked } from '../../stock/use-serial-tracked.js';
@@ -242,7 +247,14 @@ export function InvoiceShort(props: InvoiceShortProps): ReactElement {
   const codes = items.map((row) => row.values.itemCode ?? '');
   const batchItems = useBatchTracked(codes);
   const serialItems = useSerialTracked(codes);
-  const stocked = values.updateStock === 'true';
+  const isService = useServiceItems(codes);
+  // Services move no goods: the warehouse switch would do nothing for them, so it is not there. A machine counts.
+  const hasGoods = items.some(
+    (row) =>
+      row.values.itemCode &&
+      (row.values.isFixedAsset === 'true' || !isService(row.values.itemCode)),
+  );
+  const stocked = hasGoods && values.updateStock === 'true';
   // A machine takes a place instead of a warehouse (de-bai-noi-phan-he.md B): same column.
   const assetStockOff = useFeatureOff('assetStock');
   const hasMachine =
@@ -283,10 +295,10 @@ export function InvoiceShort(props: InvoiceShortProps): ReactElement {
     items.length,
     () => props.addItem(),
   );
+  // Only a discount somebody gave is shown (#302): a price typed below the list price also leaves a difference in
+  // `discountAmount`, with no percentage, and that is not a discount.
   const discounted = items.some(
-    (row) =>
-      amountOf(row.values.discountPercentage) ||
-      amountOf(row.values.discountAmount),
+    (row) => amountOf(row.values.discountPercentage) > 0,
   );
   const converting = items.some(
     (row) =>
@@ -393,9 +405,14 @@ export function InvoiceShort(props: InvoiceShortProps): ReactElement {
       : []),
     ...(discounted && has('discountAmount')
       ? [
-          column('discountAmount', title('discountAmount'), SHORT_WIDTH.rate, {
-            role: 'rate',
-          }),
+          column(
+            'discountAmount',
+            t('invoiceShort.discountPerUnit'),
+            SHORT_WIDTH.rate,
+            {
+              role: 'amount',
+            },
+          ),
         ]
       : []),
     ...(has('itemTaxTemplate')
@@ -558,7 +575,12 @@ export function InvoiceShort(props: InvoiceShortProps): ReactElement {
       case 'percent':
         return kit.cell('items', row, 'discountPercentage', index);
       case 'discountAmount':
-        return kit.cell('items', row, 'discountAmount', index);
+        // Read from the percentage beside it, never typed here.
+        return amountOf(row.values.discountPercentage) > 0 ? (
+          <span className='block text-right tabular-nums'>
+            {formatAmount(row.values.discountAmount ?? '', i18n.language)}
+          </span>
+        ) : null;
       case 'conversionFactor':
         return row.values.uom && row.values.uom !== row.values.stockUom ? (
           <span className='block w-full min-w-0'>
@@ -892,7 +914,7 @@ export function InvoiceShort(props: InvoiceShortProps): ReactElement {
           : null}
         <ShortMore />
       </ShortFacts>
-      {!props.sourced && usable('updateStock') ? (
+      {!props.sourced && hasGoods && usable('updateStock') ? (
         <div data-doc-field='updateStock' className='contents'>
           <ShortSwitch
             label={fieldTitle('updateStock')}

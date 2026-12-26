@@ -396,7 +396,18 @@ async function levelStep(
       const itemId = String(line.itemCode);
       const factor = numberOf(line.conversionFactor) || 1;
       const have = roundTo(onHand(line), 3);
-      const coming = roundTo(numberOf(line.projectedQty) - have, 3);
+      // Bought or on the move only: what the projected figure also holds of requests is not coming (#312).
+      const coming = roundTo(
+        parts
+          .filter(
+            (part) =>
+              ['purchase', 'billed', 'transit', 'making'].includes(part.kind) &&
+              part.item === String(line.itemCode) &&
+              part.warehouse === String(line.warehouse),
+          )
+          .reduce((sum, part) => sum + part.qty, 0),
+        3,
+      );
       return {
         step: 'stockLevel',
         id: `low:${itemId}`,

@@ -6,5 +6,5 @@ export const messages = {
   taxExists: 'Đã có: {{name}}',
   headWarehouse: 'Kho nhận chung',
   ownWarehouse: 'Kho riêng',
-  followWarehouse: 'Theo kho chung',
+  followWarehouse: 'Theo phiếu',
 };

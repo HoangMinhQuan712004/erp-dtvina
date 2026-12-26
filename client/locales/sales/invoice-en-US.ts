@@ -66,6 +66,10 @@ export const invoice = {
       'An invoice that takes the stock out cannot name delivery notes that did ({{list}}).',
     SALES_DELIVERY_NOT_APPROVED:
       'Delivery note {{number}} is not approved or was cancelled, so it cannot be billed yet.',
+    SALES_ORDER_CLOSED_UNDELIVERED:
+      'Order {{number}} is closed, so goods not delivered are not billed. Open the order again first.',
+    SALES_ORDER_PAUSED_UNDELIVERED:
+      'Order {{number}} is on hold, so goods not delivered are not billed. Resume the order first.',
     SALES_DELIVERY_CLOSED:
       'Delivery note {{number}} is closed and cannot be billed.',
     SALES_DELIVERY_BILLED:
@@ -82,6 +86,10 @@ export const invoice = {
       makeFromOrder: 'Sales invoice',
       makeFromNote: 'Sales invoice',
       sources: {
+        stoppedClosed:
+          'Order {{number}} is closed, so goods not delivered are not billed. Open the order again first.',
+        stoppedPaused:
+          'Order {{number}} is on hold, so goods not delivered are not billed. Resume the order first.',
         take: 'Take lines from',
         eyebrow: 'Sales invoice',
         add: 'Add lines',

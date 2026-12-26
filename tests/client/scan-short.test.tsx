@@ -55,7 +55,10 @@ vi.mock('#hooks/use-list-data', () => ({
   useListData: () => ({ data: undefined }),
 }));
 vi.mock('#lib/features', () => ({ useFeatureOff: () => false }));
-vi.mock('#components/scan-beep', () => ({ scanBeep: () => undefined }));
+vi.mock('#components/scan-beep', () => ({
+  scanBeep: () => undefined,
+  armScanSound: () => undefined,
+}));
 vi.mock('../../client/routing/document-view-access.js', () => ({
   useDocumentCan: () => ({ can: rights.attach }),
 }));
@@ -63,10 +66,10 @@ vi.mock('../../client/pages/stock/catalog-rows.js', () => ({
   useCatalogRows: () => ({ name: (id?: string) => id ?? '' }),
 }));
 
-function Voucher(): ReactElement {
+function Voucher({ short = true }: { short?: boolean }): ReactElement {
   const [rows, setRows] = useState<readonly LineDraft[]>([]);
   return (
-    <ShortScanContext.Provider value>
+    <ShortScanContext.Provider value={short}>
       <ScanInput
         rows={rows}
         onRows={setRows}
@@ -107,6 +110,26 @@ describe('the scan box of a short form', () => {
     read('B');
     await waitFor(() => expect(screen.getByLabelText('qty B')).toBeTruthy());
     expect(screen.getByLabelText('qty A')).toBeTruthy();
+  });
+
+  it('neither joins nor loses two quick scans in the box of a full voucher', async () => {
+    render(<Voucher short={false} />);
+    read('A');
+    expect((box() as HTMLInputElement).disabled).toBe(false);
+    read('B');
+    await waitFor(() => expect(screen.getByLabelText('qty B')).toBeTruthy());
+    expect(screen.getByLabelText('qty A')).toBeTruthy();
+    expect((box() as HTMLInputElement).value).toBe('');
+  });
+
+  it('leaves a refused code selected, so the next scan replaces it', async () => {
+    render(<Voucher />);
+    read('X1');
+    await screen.findByRole('alert');
+    const input = box() as HTMLInputElement;
+    await waitFor(() => expect(input.selectionEnd).toBe(2));
+    expect(input.value).toBe('X1');
+    expect(input.selectionStart).toBe(0);
   });
 
   it('goes to the quantity on Tab and back on Enter', async () => {

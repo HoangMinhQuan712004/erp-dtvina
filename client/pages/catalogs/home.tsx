@@ -2,7 +2,7 @@ import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { BookOpenText } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
-import { Link, useMatch, useOutlet } from 'react-router';
+import { Link, Navigate, useMatch, useOutlet } from 'react-router';
 import { cn } from 'cn';
 
 import type { DocumentRecord } from '#components/document-list';
@@ -39,7 +39,7 @@ import {
   PAYMENT_TYPE,
 } from '../accounting/payments/kinds.js';
 import { useRouteAccess } from '../../routing/route-context.js';
-import { useSubsystemMenu } from '../subsystem-home/menu.js';
+import { useHomeAway, useSubsystemMenu } from '../subsystem-home/menu.js';
 import { Overview } from '../subsystem-home/overview.js';
 import { useCatalogLinks } from './links.js';
 import { CARD, ModuleAttention } from './module-home.js';
@@ -281,10 +281,7 @@ function Home({ module }: { readonly module: CatalogModule }): ReactElement {
                         </span>
                         <span className='truncate text-xs text-muted-foreground'>
                           {person ? `${person}, ` : null}
-                          <time
-                            dateTime={at}
-                            title={momentText(at)}
-                          >
+                          <time dateTime={at} title={momentText(at)}>
                             {relativeTime(at, i18n.language)}
                           </time>
                         </span>
@@ -328,7 +325,9 @@ export function CatalogModulePage({
   const { t } = useTranslation();
   const { loading } = useRouteAccess();
   const menu = useSubsystemMenu();
+  const away = useHomeAway(module);
   if (!atHome) return <>{child}</>;
+  if (away) return <Navigate to={away} replace />;
   // Someone whose roles open nothing of the module is told so, never shown an overview that cannot fill.
   if (
     (module === 'stock' ||

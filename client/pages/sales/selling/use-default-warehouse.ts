@@ -2,7 +2,7 @@
  * The head warehouse of a new order or delivery note, filled so the person does not have to. Lines that all name a
  * warehouse (taken from an order) give it when they agree, and leave it empty when they differ. Otherwise it is the
  * default warehouse of the items, else the company's delivery warehouse, else the only warehouse goods can leave
- * from; items with different default warehouses leave it to the person. A choice of the person is never replaced, and
+ * from; with items of different default warehouses it is the company's. A choice of the person is never replaced, and
  * nothing is filled before the first item, so a blank form closes without asking.
  */
 import { useEffect, useRef } from 'react';
@@ -42,7 +42,9 @@ export function useDefaultWarehouse({
     (row) => row.isGroup !== true && row.active !== false,
   );
   // Only a warehouse the box can name is put in it: a removed or a group warehouse would show as "…".
-  const ids = open.map((row) => row.id).filter((id): id is string => typeof id === 'string');
+  const ids = open
+    .map((row) => row.id)
+    .filter((id): id is string => typeof id === 'string');
   const openKey = ids.join(' ');
   const only = ids.length === 1 ? (ids[0] ?? '') : '';
   const fallback = company && ids.includes(company) ? company : only;
@@ -72,8 +74,9 @@ export function useDefaultWarehouse({
                 typeof id === 'string' && openKey.split(' ').includes(id),
             ),
         );
+        // Items of different places: the company's warehouse at the head, the others on their own lines (#293).
         const next =
-          defaults.size > 1 ? '' : ([...defaults][0] ?? fallback ?? '');
+          defaults.size > 1 ? fallback : ([...defaults][0] ?? fallback);
         if (next) fill(next);
       });
     return () => {

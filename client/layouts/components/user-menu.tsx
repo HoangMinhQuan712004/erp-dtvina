@@ -7,6 +7,7 @@ import {
   useToaster,
   type ApiClient,
 } from '@nocobase/app-client';
+import { paperList, settlePendingDecisions } from '#lib/pending-decisions';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import {
@@ -237,6 +238,19 @@ export function UserMenu(): ReactElement {
                 void (async () => {
                   setIsLoggingOut(true);
                   try {
+                    // What the person was told is approved goes to the server first, while still signed in (#295).
+                    const left = await settlePendingDecisions();
+                    if (left.length) {
+                      toaster.show({
+                        type: 'error',
+                        title: t('inboxPage.decide.notSignedOut'),
+                        description: paperList(left, (count) =>
+                          t('inboxPage.decide.andMore', { count }),
+                        ),
+                        duration: 0,
+                      });
+                      return;
+                    }
                     // Application change (Web Push): remove this browser's push subscription first, so a shared
                     // computer stops receiving the previous person's notifications. The plugin asks sign-out to stop
                     // when this fails.

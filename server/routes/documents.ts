@@ -1,3 +1,4 @@
+import { databaseManagerToken } from '@nocobase/db';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import {
   authorizationToken,
@@ -23,6 +24,12 @@ import { SALES_ERRORS } from '../sales/errors.js';
 import { SALES_INVOICE_ERRORS } from '../sales/invoice-errors.js';
 import { SALES_RECEIPT_ERRORS } from '../sales/receipt-errors.js';
 import { ChainError } from '../documents/chain.js';
+import {
+  draftPapers,
+  heldByDrafts,
+  lessHeld,
+  returnedOff,
+} from '../documents/draft-papers.js';
 import { collectStepNotices } from '../documents/step-notices.js';
 import {
   markReplayed,
@@ -68,6 +75,7 @@ const STATUS: Record<
   SALES_CREDIT_LIMIT_EXCEEDED: 'ABORTED',
   SALES_CREDIT_LIMIT_BLOCKED: 'ABORTED',
   DOCUMENT_PRICE_MISSING: 'FAILED_PRECONDITION',
+  DOCUMENT_PRICE_ZERO: 'FAILED_PRECONDITION',
   PURCHASING_PAYMENT_KIND: 'INVALID_ARGUMENT',
   PURCHASING_ITEM_TAX_ONE_RATE: 'INVALID_ARGUMENT',
   FIELD_NOT_FILTERABLE: 'INVALID_ARGUMENT',
@@ -317,6 +325,8 @@ const ListQuery = z
   .object({
     /** A JSON array of conditions, joined with AND. */
     filter: z.string().max(8000).optional(),
+    /** Only these records, comma-separated, at most 100: the ones a screen already holds the ids of. */
+    ids: z.string().max(7000).optional(),
     /** Comma-separated fields, `-` for descending. */
     sort: z.string().max(500).optional(),
     q: z.string().max(200).optional(),
@@ -431,7 +441,10 @@ const OwnerMoveInput = z
   .strict();
 const OwnerRestoreInput = z
   .object({
-    moves: z.array(OwnerMoveInput).min(1).max(MAX_BULK_OWNER + MAX_LINKED_DOCUMENTS),
+    moves: z
+      .array(OwnerMoveInput)
+      .min(1)
+      .max(MAX_BULK_OWNER + MAX_LINKED_DOCUMENTS),
     /** `data.notice` of the transfer: its notice is taken back with it. */
     notice: z.string().startsWith('owner:').max(200).optional(),
   })
@@ -521,6 +534,8 @@ export const documentRoutes: AppApiRouteContribution<Application> =
     const auth = app.container.resolve(authenticationToken);
     const authz = app.container.resolve(authorizationToken);
     const documents = () => app.container.resolve(documentServiceToken);
+    const database = () =>
+      app.container.resolve(databaseManagerToken).connection();
     /** The caller's operation key for a write that must run once (`.agents/rules/documents.md`, "Submission keys"). */
     const keyed = (context: Context) => {
       const caller = callerOf(context);
@@ -736,7 +751,7 @@ export const documentRoutes: AppApiRouteContribution<Application> =
         tags: ['Documents'],
         summary: 'List the records of a document type the caller may view',
         description:
-          "Records within the view scope of the caller's roles, or reached through approval, assignment or coordination. Fields of hidden information groups are absent and cannot be filtered or sorted on. `filter` is a JSON array of conditions joined with AND: `{ field, op, value }`, `op` one of eq, ne, contains, gt, gte, lt, lte, empty, notEmpty, in, notIn (a list of at most 100). Only fields the type declares filterable (and the common status, number, createdAt, ownerId, unitId; code and active on catalogs) are accepted, otherwise 400 `FIELD_NOT_FILTERABLE`. `<line>.<field>` matches records with at least one such line. `@me` on a person field is the caller; `{ field: 'mine', op: 'eq', value: '@me' }` on a document type keeps the documents the caller made, owns, ran (`lastWorkerId`) or was assigned (Assign To); `descendants: true` on a unit field includes the units below, and on a field naming a tree catalog (item group, customer group, territory) with `eq`, `ne`, `in` or `notIn` it takes the whole branch, each given record and everything below it (the `descendants of (inclusive)` filter of ERPNext; a branch of more than 2 000 records is 400 `INVALID_VALUE`). `q` searches the number and reference (code on catalogs) and the fields the type declares searchable, without accents or case; every word must appear. Without `sort`, a search lists the exact number first, then records with a searched field starting with `q`, then the rest. `refs` names the people, units and catalog records the page's id fields hold (a catalog record by code and name, also without view on that catalog). `hasMore` says whether a record follows the page. `total` (up to 1 000, `totalCapped` past it) is counted only when `count=true`, or on the first page when `count` is left out; a list keeps it while it turns pages. Cancelled documents are left out unless `includeCancelled=true` (a catalog has none); the view scope is the same either way.",
+          "Records within the view scope of the caller's roles, or reached through approval, assignment or coordination. Fields of hidden information groups are absent and cannot be filtered or sorted on. `filter` is a JSON array of conditions joined with AND: `{ field, op, value }`, `op` one of eq, ne, contains, gt, gte, lt, lte, empty, notEmpty, in, notIn (a list of at most 100). Only fields the type declares filterable (and the common status, number, createdAt, ownerId, unitId; code and active on catalogs) are accepted, otherwise 400 `FIELD_NOT_FILTERABLE`. `<line>.<field>` matches records with at least one such line. `@me` on a person field is the caller; `{ field: 'mine', op: 'eq', value: '@me' }` on a document type keeps the documents the caller made, owns, ran (`lastWorkerId`) or was assigned (Assign To); `descendants: true` on a unit field includes the units below, and on a field naming a tree catalog (item group, customer group, territory) with `eq`, `ne`, `in` or `notIn` it takes the whole branch, each given record and everything below it (the `descendants of (inclusive)` filter of ERPNext; a branch of more than 2 000 records is 400 `INVALID_VALUE`). `q` searches the number and reference (code on catalogs) and the fields the type declares searchable, without accents or case; every word must appear. Without `sort`, a search lists the exact number first, then records with a searched field starting with `q`, then the rest. `refs` names the people, units and catalog records the page's id fields hold (a catalog record by code and name, also without view on that catalog). `ids` (comma-separated, at most 100) keeps only those records, for a screen that already holds their ids. `hasMore` says whether a record follows the page. `total` (up to 1 000, `totalCapped` past it) is counted only when `count=true`, or on the first page when `count` is left out; a list keeps it while it turns pages. Cancelled documents are left out unless `includeCancelled=true` (a catalog has none); the view scope is the same either way.",
         operationId: 'listDocuments',
         responses: {
           '200': dataResponse(
@@ -758,20 +773,34 @@ export const documentRoutes: AppApiRouteContribution<Application> =
         const { type } = context.req.valid('param');
         const query = context.req.valid('query');
         const page = await translate(() =>
-          documents().list(callerOf(context), type, {
-            filter: parseFilter(query.filter),
-            sort: query.sort
-              ?.split(',')
-              .map((item) => item.trim())
-              .filter(Boolean),
-            q: query.q,
-            limit: query.limit,
-            offset: query.offset,
-            count: query.count
-              ? query.count === 'true'
-              : (query.offset ?? 0) === 0,
-            includeCancelled: query.includeCancelled === 'true',
-          }, { names: true }),
+          documents().list(
+            callerOf(context),
+            type,
+            {
+              filter: parseFilter(query.filter),
+              ...(query.ids === undefined
+                ? {}
+                : {
+                    ids: query.ids
+                      .split(',')
+                      .map((item) => item.trim())
+                      .filter(Boolean)
+                      .slice(0, 100),
+                  }),
+              sort: query.sort
+                ?.split(',')
+                .map((item) => item.trim())
+                .filter(Boolean),
+              q: query.q,
+              limit: query.limit,
+              offset: query.offset,
+              count: query.count
+                ? query.count === 'true'
+                : (query.offset ?? 0) === 0,
+              includeCancelled: query.includeCancelled === 'true',
+            },
+            { names: true },
+          ),
         );
         // Opt-in: the rows' comment counts in one grouped read, never one per row.
         const commentCounts =
@@ -1161,7 +1190,11 @@ export const documentRoutes: AppApiRouteContribution<Application> =
               restored: z.number(),
               unchanged: z.number(),
               rejected: z.array(
-                z.object({ type: z.string(), id: z.string(), reason: z.string() }),
+                z.object({
+                  type: z.string(),
+                  id: z.string(),
+                  reason: z.string(),
+                }),
               ),
             }),
           ),
@@ -1187,8 +1220,14 @@ export const documentRoutes: AppApiRouteContribution<Application> =
               'ACTION_DENIED',
               `You may not change the owner in ${type}.`,
             );
-          return documents().restoreOwners(caller, moves, receipt, (userId, kind) =>
-            app.container.resolve(recordCommentServiceToken).mayOwnType(userId, kind),
+          return documents().restoreOwners(
+            caller,
+            moves,
+            receipt,
+            (userId, kind) =>
+              app.container
+                .resolve(recordCommentServiceToken)
+                .mayOwnType(userId, kind),
           );
         });
         // The whole hand-over was taken back: its notice no longer says what happened.
@@ -1210,7 +1249,8 @@ export const documentRoutes: AppApiRouteContribution<Application> =
       '/documents/:type/ownerImpact',
       describeRoute({
         tags: ['Documents'],
-        summary: 'The open documents that would follow these records to a new owner',
+        summary:
+          'The open documents that would follow these records to a new owner',
         description: `For the box "Chuyển cả N báo giá đang mở". \`data.perRecord\` gives, per record id, the number of open documents of each linked type (\`quotation\`, \`salesOrder\` for a customer) that the record's present owner still holds and the caller may change; \`data.totals\` the sum per type. A type the caller may not change is not counted. Reads only; POST because of the ${MAX_BULK_OWNER} ids. Needs \`changeOwner\` on the type (403 otherwise).`,
         operationId: 'documentOwnerImpact',
         responses: {
@@ -1239,9 +1279,10 @@ export const documentRoutes: AppApiRouteContribution<Application> =
       '/documents/:type/ownerCandidates',
       describeRoute({
         tags: ['Documents'],
-        summary: 'The people who may receive records of a type, with their department and how many they hold',
+        summary:
+          'The people who may receive records of a type, with their department and how many they hold',
         description:
-          "Every enabled person with a role that opens the type, in pages: the departments whose people hold the most records first, by name inside a department, people with no department last. `data` is the page (`id`, `name`, `unitId` and `unitTitle` (the department), `teamTitle` (the team under it, or null), `jobTitle`, `position`: `head` or `deputy`, `count`: records of the type the person holds within what the caller may open, active catalog records and documents that are not cancelled), `meta.nextCursor` the cursor of the next page or null. `search` ignores accents and looks through all of them. Counted in one grouped read. Needs `changeOwner` on the type (403 otherwise).",
+          'Every enabled person with a role that opens the type, in pages: the departments whose people hold the most records first, by name inside a department, people with no department last. `data` is the page (`id`, `name`, `unitId` and `unitTitle` (the department), `teamTitle` (the team under it, or null), `jobTitle`, `position`: `head` or `deputy`, `count`: records of the type the person holds within what the caller may open, active catalog records and documents that are not cancelled), `meta.nextCursor` the cursor of the next page or null. `search` ignores accents and looks through all of them. Counted in one grouped read. Needs `changeOwner` on the type (403 otherwise).',
         operationId: 'listOwnerCandidates',
         responses: {
           '200': dataResponse(
@@ -1335,7 +1376,11 @@ export const documentRoutes: AppApiRouteContribution<Application> =
           '200': dataResponse(
             z.object({
               items: z.array(
-                z.object({ id: z.string(), code: z.string(), name: z.string() }),
+                z.object({
+                  id: z.string(),
+                  code: z.string(),
+                  name: z.string(),
+                }),
               ),
               total: z.number(),
               max: z.number(),
@@ -1369,6 +1414,46 @@ export const documentRoutes: AppApiRouteContribution<Application> =
     );
 
     router.post(
+      '/documents/:type/workHolder',
+      describeRoute({
+        tags: ['Documents'],
+        summary: 'Who holds the work of a document about to be made',
+        description:
+          "Nothing is saved. Given what a new document would be sent with, when the work of its sources is someone else's (or not yet handed out) and the caller may not create it: who has it, and for a dispatcher the item to hand out again. Null otherwise, also for a caller who may not create the type.",
+        operationId: 'getDocumentWorkHolder',
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown()).nullable()),
+          ...errors,
+        },
+      }),
+      apiValidator('param', TypeParams),
+      apiValidator(
+        'json',
+        z.object({
+          values: z.record(z.string(), z.unknown()).optional(),
+          lines: z.record(z.string(), z.unknown()).optional(),
+          sources: z
+            .array(
+              z.object({
+                type: z.string().min(1).max(48),
+                id: z.string().min(1).max(64),
+              }),
+            )
+            .max(50)
+            .optional(),
+        }),
+      ),
+      async (context) => {
+        const { type } = context.req.valid('param');
+        const input = context.req.valid('json');
+        const found = await translate(() =>
+          documents().workHolder(callerOf(context), type, input),
+        );
+        return context.json({ data: found });
+      },
+    );
+
+    router.post(
       '/documents/:type/draft',
       describeRoute({
         tags: ['Documents'],
@@ -1389,7 +1474,100 @@ export const documentRoutes: AppApiRouteContribution<Application> =
         const draft = await translate(() =>
           documents().draftFrom(callerOf(context), type, sources, workItemId),
         );
-        return context.json({ data: draft });
+        // Delivering and receiving are counted when confirmed: what drafts already hold is taken off here (#278).
+        const lines: Record<string, unknown> = { ...draft.lines };
+        const source = sources[0]?.type ?? '';
+        const held = await heldByDrafts(
+          database(),
+          source,
+          type,
+          (draft.lines.items ?? []).flatMap((row) => row.source?.lineId ?? []),
+        );
+        if (
+          held.size &&
+          ['salesOrder>deliveryNote', 'purchaseOrder>purchaseReceipt'].includes(
+            `${source}>${type}`,
+          )
+        )
+          lines.items = (draft.lines.items ?? []).flatMap((row) => {
+            const qty = lessHeld(
+              Number(row.values.qty),
+              row.values.conversionFactor,
+              held.get(row.source?.lineId ?? ''),
+            );
+            return qty > 0
+              ? [{ ...row, values: { ...row.values, qty: String(qty) } }]
+              : [];
+          });
+        return context.json({ data: { ...draft, lines } });
+      },
+    );
+
+    router.get(
+      '/documents/:type/records/:id/returnedOff',
+      describeRoute({
+        tags: ['Documents'],
+        summary: 'What returns took off the debt of an invoice',
+        description:
+          'The total of the confirmed returns that reduce this invoice (purchaseInvoice or salesInvoice; 0 for another type). 404 outside the view scope of the record.',
+        operationId: 'getDocumentReturnedOff',
+        responses: {
+          '200': dataResponse(z.object({ amount: z.number() })),
+          ...errors,
+        },
+      }),
+      apiValidator('param', RecordParams),
+      async (context) => {
+        const { type, id } = context.req.valid('param');
+        const amount = await translate(async () => {
+          await documents().get(callerOf(context), type, id);
+          return returnedOff(database(), type, id);
+        });
+        return context.json({ data: { amount } });
+      },
+    );
+
+    router.get(
+      '/documents/:type/records/:id/draftPapers',
+      describeRoute({
+        tags: ['Documents'],
+        summary: 'The papers still being made that already hold its goods',
+        description:
+          'Of the drafts of `target` made from this record: the number and id of each the caller may view, else only who made it, and `covered`: nothing is left to put on a new paper. 404 outside the view scope of the record.',
+        operationId: 'getDocumentDraftPapers',
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
+      }),
+      apiValidator('param', RecordParams),
+      apiValidator('query', z.object({ target: typeKey }).strict()),
+      async (context) => {
+        const { type, id } = context.req.valid('param');
+        const { target } = context.req.valid('query');
+        const caller = callerOf(context);
+        const found = await translate(async () => {
+          const record = await documents().get(caller, type, id);
+          const all = await draftPapers(database(), type, id, target);
+          const mine = await documents()
+            .getMany(
+              caller,
+              target,
+              all.papers.map((paper) => paper.id),
+            )
+            .catch(() => []);
+          const readable = new Set(mine.map((record) => String(record.id)));
+          return {
+            covered: all.covered,
+            source: (record as { number?: string | null }).number ?? '',
+            papers: all.papers.map((paper) =>
+              readable.has(paper.id)
+                ? { id: paper.id, number: paper.number }
+                : { maker: paper.maker },
+            ),
+          };
+        });
+        return context.json({ data: found });
       },
     );
 

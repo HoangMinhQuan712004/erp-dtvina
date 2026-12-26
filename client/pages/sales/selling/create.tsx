@@ -1,4 +1,6 @@
 import { useApiClient } from '@nocobase/app-client';
+import { DraftPapersNote } from '#components/draft-papers';
+import { useDraftPapers } from '#hooks/use-draft-papers';
 import { useAuthorizationClient } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ClipboardList, FileText, Truck } from 'lucide-react';
@@ -447,6 +449,13 @@ export function DeliveryCreatePage(): ReactElement {
   const order = sourceType === ORDER_KEY && sourceId ? sourceId : null;
   const customer = params.get('customer');
   const taken = useOrderDraft(mayCreate ? description : undefined, order);
+  const drafts = useDraftPapers(
+    'salesOrder',
+    order ?? '',
+    'deliveryNote',
+    Boolean(order),
+  );
+  const nothing = Boolean(taken.draft && !taken.draft.lines.items?.length);
   if (mayCreate === false) return <Navigate to={DELIVERY_PATH} replace />;
   return (
     <PurchaseCreateDrawer
@@ -459,6 +468,15 @@ export function DeliveryCreatePage(): ReactElement {
       body={(made) => withOrder(made)}
       notice={
         taken.failed ? t('sales.screens.delivery.orderFailed') : undefined
+      }
+      note={
+        drafts?.papers.length || nothing ? (
+          <DraftPapersNote
+            target='deliveryNote'
+            found={drafts}
+            nothing={nothing}
+          />
+        ) : undefined
       }
       initial={
         order && !taken.draft

@@ -1,26 +1,32 @@
 /** K57a: barcodes and item variants (docs/design/kho-ui-k57.md, mục 2 và 6). */
 
 export const errors = {
-  ACCOUNTING_STOCK_BARCODE_CHECK: '校验位错误：该 {{type}} 码必须以 {{expected}} 结尾。',
+  ACCOUNTING_STOCK_BARCODE_CHECK:
+    '校验位错误：该 {{type}} 码必须以 {{expected}} 结尾。',
   ACCOUNTING_STOCK_BARCODE_SHAPE: '该码不符合 {{type}} 的格式。',
   ACCOUNTING_STOCK_BARCODE_DUPLICATE: '条码 {{barcode}} 已在该物料的另一行。',
   ACCOUNTING_STOCK_BARCODE_TAKEN: '该码已用于物料 {{item}}。',
   ACCOUNTING_STOCK_BARCODE_UOM: '条码的单位必须是物料单位或其换算表中的单位。',
   ACCOUNTING_STOCK_ITEM_TEMPLATE: '有变体的模板不存放库存，请选择其变体。',
-  ACCOUNTING_STOCK_VARIANT_ATTRIBUTES_REQUIRED: '变体必须为模板的每个属性取值。',
-  ACCOUNTING_STOCK_VARIANT_TEMPLATE: '该物料不是有变体的模板，或变体本身不能再有变体。',
+  ACCOUNTING_STOCK_VARIANT_ATTRIBUTES_REQUIRED:
+    '变体必须为模板的每个属性取值。',
+  ACCOUNTING_STOCK_VARIANT_TEMPLATE:
+    '该物料不是有变体的模板，或变体本身不能再有变体。',
   ACCOUNTING_STOCK_VARIANT_NOT_IN_TEMPLATE: '该属性不在变体的模板中。',
   ACCOUNTING_STOCK_VARIANT_VALUE: '{{value}} 不是属性 {{attribute}} 的值。',
   ACCOUNTING_STOCK_VARIANT_RANGE: '{{value}} 超出属性 {{attribute}} 的范围。',
   ACCOUNTING_STOCK_VARIANT_STEP: '{{value}} 不符合属性 {{attribute}} 的步长。',
   ACCOUNTING_STOCK_VARIANT_SAME: '变体 {{item}} 已有相同的取值。',
   ACCOUNTING_STOCK_VARIANT_UOM: '变体使用模板的单位。',
-  ACCOUNTING_STOCK_VARIANT_LOCKED: '模板已有变体或变体已有库存单据时，不能修改属性。',
+  ACCOUNTING_STOCK_VARIANT_LOCKED:
+    '模板已有变体或变体已有库存单据时，不能修改属性。',
   ACCOUNTING_STOCK_VARIANT_TOO_MANY: '一个模板最多 500 个变体。',
-  ACCOUNTING_STOCK_ATTRIBUTE_RANGE: '数值属性需要范围：起点、更大的终点和大于 0 的步长。',
+  ACCOUNTING_STOCK_ATTRIBUTE_RANGE:
+    '数值属性需要范围：起点、更大的终点和大于 0 的步长。',
   ACCOUNTING_STOCK_ATTRIBUTE_VALUE_TWICE: '该值或缩写已在属性中。',
   ACCOUNTING_STOCK_ATTRIBUTE_USED: '值 {{value}} 已被物料使用，不能删除。',
-  ACCOUNTING_STOCK_ATTRIBUTE_NUMERIC_LOCKED: '已被物料使用的属性不能在列表和数值之间切换。',
+  ACCOUNTING_STOCK_ATTRIBUTE_NUMERIC_LOCKED:
+    '已被物料使用的属性不能在列表和数值之间切换。',
 };
 
 export const types = {
@@ -95,7 +101,11 @@ export const formGroups = {
 
 export const k57 = {
   attribute: {
-    facts: { values: '值', usedIn: '用于', usedInValue: '{{templates}} 个模板，{{variants}} 个变体' },
+    facts: {
+      values: '值',
+      usedIn: '用于',
+      usedInValue: '{{templates}} 个模板，{{variants}} 个变体',
+    },
     numeric: '数值属性',
     usedBy: '使用的变体',
     addHint: '缩写会进入变体编码，不可重复。已有变体使用的值不能删除。',
@@ -111,7 +121,11 @@ export const k57 = {
     },
   },
   receipt: {
-    covered: { title: '收货', label: '已收齐的行', value: '{{all}} 行中的 {{done}} 行' },
+    covered: {
+      title: '收货',
+      label: '已收齐的行',
+      value: '{{all}} 行中的 {{done}} 行',
+    },
     scanShort: '距订单还差 {{count}}。',
     scanEnough: '与订单一致。',
   },
@@ -134,6 +148,7 @@ export const k57 = {
     hint: '把条码放入取景框，会自动识别。',
     unsupported: '此浏览器无法用相机读取条码。请输入编码或使用扫码枪。',
     denied: '无法打开相机。请允许此页面使用相机后重试。',
+    torch: '手电筒',
   },
   variants: {
     parentLabel: '变体所属模板',
@@ -143,7 +158,8 @@ export const k57 = {
       variantsValue: '{{all}} 个组合中的 {{made}} 个',
       stock: '变体库存',
     },
-    templateNote: '模板物料没有库存，也不能在单据上选择。请按变体收货、发货、盘点。',
+    templateNote:
+      '模板物料没有库存，也不能在单据上选择。请按变体收货、发货、盘点。',
     reportLink: '变体明细报表',
     makeThis: '创建',
     issued30: '30 天出库：{{qty}}',
@@ -152,7 +168,8 @@ export const k57 = {
     codesNote: '编码取自编号页，仅为预览，不占用号码。',
     headCreate: '创建变体',
     headStock: '查看库存账',
-    reorderTitle: '{{code}} 还剩 {{stock}} {{unit}}，近 30 天出库 {{out}} {{unit}}：',
+    reorderTitle:
+      '{{code}} 还剩 {{stock}} {{unit}}，近 30 天出库 {{out}} {{unit}}：',
     reorderText: '大约 {{days}} 天后用完，是该模板出库最快的变体。',
     reorderButton: '创建采购申请',
     side: {
@@ -182,12 +199,14 @@ export const k57 = {
     numericHint: '数字，步长 {{step}}',
     previewNew: '将创建 {{count}} 个新变体',
     previewSkipped: '{{count}} 个已有组合被跳过。',
-    copyNote: '新变体复制模板的物料组、单位、计价方法和科目，不复制条码、估值单价和期初库存。',
+    copyNote:
+      '新变体复制模板的物料组、单位、计价方法和科目，不复制条码、估值单价和期初库存。',
     overLimit: '{{formula}} = {{count}} 个组合，一次超过 {{max}} 个变体。',
     overLimitHint: '去掉一些值后分多次创建，例如每次只取最后一个属性的一个值。',
     parentOf: '{{name}}的变体',
     parentOfPlain: '打开模板物料',
-    inBackground: '正在后台创建 {{count}} 个变体，已完成 {{made}} 个。列表会自动更新。',
+    inBackground:
+      '正在后台创建 {{count}} 个变体，已完成 {{made}} 个。列表会自动更新。',
     tab: '变体',
     title: '按属性的变体',
     count: '{{count}} 个变体',
@@ -218,8 +237,10 @@ export const k57 = {
     report: {
       avgRate: '平均采购价',
       export: '导出 Excel',
-      footnote: '近30天出库为最近30天的出库数量。可售天数 = 库存除以出库速度。平均采购价 = 库存价值除以库存数量；模板行汇总其变体。',
-      footnoteNoPrice: '近30天出库为最近30天的出库数量。可售天数 = 库存除以出库速度；模板行汇总其变体。',
+      footnote:
+        '近30天出库为最近30天的出库数量。可售天数 = 库存除以出库速度。平均采购价 = 库存价值除以库存数量；模板行汇总其变体。',
+      footnoteNoPrice:
+        '近30天出库为最近30天的出库数量。可售天数 = 库存除以出库速度；模板行汇总其变体。',
       template: '模板物料',
       allTemplates: '所有模板',
       group: '物料组',

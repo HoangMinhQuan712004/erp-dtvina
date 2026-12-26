@@ -7,6 +7,8 @@ export const UNDO_MS = 5000;
 export interface DeferredApproval {
   readonly taskId: string;
   readonly title: string;
+  /** The paper's number, for the sentences that name several. */
+  readonly number?: string;
   readonly comment: string;
   /** What this approval sends on, said in the undo toast (dv-r6). */
   /** A promise when the road was not loaded yet at the click: the toast is said again once it arrives. */

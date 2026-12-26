@@ -102,6 +102,8 @@ export const errors = {
     'Nothing in the count differs from the book, so there is nothing to post.',
   ACCOUNTING_STOCK_BATCH_REQUIRED:
     'The item is kept by batch: the row must name a batch.',
+  ACCOUNTING_STOCK_BATCH_REQUIRED_named:
+    'Row {{row}}: {{itemName}} is kept by batch, choose a batch.',
   ACCOUNTING_STOCK_BATCH_UNKNOWN:
     'This batch does not exist for the item. A batch is made only by a receipt.',
   ACCOUNTING_STOCK_BATCH_SHORTAGE:

@@ -7,7 +7,7 @@ import { upWhole, wholeUnitsOf } from '../catalogs/uom.js';
 import { figuresOf, partsFor, usableParts } from '../stock/usable.js';
 import type { DocumentCaller, DocumentService } from '../documents/service.js';
 import { MATERIAL_REQUEST } from '../purchasing/request-types.js';
-import { defaultBomOf, explodeBom } from './bom-explode.js';
+import { explodeBom } from './bom-explode.js';
 import { deliveryDateOf, shortOf } from './work-order-needs.js';
 import { PRODUCT_ORDERS } from './work-order-products.js';
 import { WORK_ORDER } from './work-order-types.js';
@@ -67,10 +67,27 @@ export async function workItemsOf(
   orderId: string,
   forRawMaterial: boolean,
 ): Promise<WorkItem[]> {
+  return (
+    (await workItemsByOrder(tx, [orderId], forRawMaterial)).get(orderId) ?? []
+  );
+}
+
+/**
+ * {@link workItemsOf} for many orders in two statements, whatever their number: the home page asked for every open order
+ * one by one, three statements a line (.agents/rules/performance.md).
+ */
+export async function workItemsByOrder(
+  tx: DatabaseConnection,
+  orderIds: readonly string[],
+  forRawMaterial: boolean,
+): Promise<Map<string, WorkItem[]>> {
+  const out = new Map<string, WorkItem[]>();
+  if (!orderIds.length) return out;
   const lines = await tx.query
     .selectFrom('salesOrderItems')
     .select([
       'id',
+      'documentId',
       'itemCode',
       'itemName',
       'warehouse',
@@ -79,30 +96,45 @@ export async function workItemsOf(
       'workOrderQty',
       'sort',
     ])
-    .where('documentId', '=', orderId)
+    .where('documentId', 'in', [...orderIds])
     .orderBy('sort')
     .execute<Row>();
-  const out: WorkItem[] = [];
+  const itemIds = [
+    ...new Set(lines.flatMap((line) => text(line.itemCode) ?? [])),
+  ];
+  // The default BOM of each item, as `defaultBomOf` reads it for one.
+  const boms = new Map(
+    itemIds.length
+      ? (
+          await tx.query
+            .selectFrom('boms')
+            .select(['id', 'itemId', 'number'])
+            .where('itemId', 'in', itemIds)
+            .where('status', '=', 'approved')
+            .where('isActive', '=', true)
+            .where('isDefault', '=', true)
+            .execute<Row>()
+        ).map((row) => [String(row.itemId), row])
+      : [],
+  );
   for (const line of lines) {
     const itemId = text(line.itemCode);
     if (!itemId) continue;
-    const bomId = await defaultBomOf(tx, itemId);
-    if (!bomId) continue;
+    const bom = boms.get(itemId);
+    if (!bom) continue;
     const ordered = numberOf(line.stockQty);
     const asked = numberOf(line.workOrderQty);
     const pending = forRawMaterial ? ordered : roundTo(ordered - asked, 9);
     if (!(pending > 0)) continue;
-    const bom = await tx.query
-      .selectFrom('boms')
-      .select(['number'])
-      .where('id', '=', bomId)
-      .executeTakeFirst<Row>();
-    out.push({
+    const orderId = String(line.documentId);
+    const items = out.get(orderId) ?? [];
+    out.set(orderId, items);
+    items.push({
       lineId: String(line.id),
       itemId,
       itemName: text(line.itemName) ?? itemId,
-      bomId,
-      bomNumber: text(bom?.number),
+      bomId: String(bom.id),
+      bomNumber: text(bom.number),
       warehouseId: text(line.warehouse),
       uomId: text(line.stockUom),
       orderedQty: ordered,
@@ -111,6 +143,41 @@ export async function workItemsOf(
     });
   }
   return out;
+}
+
+/**
+ * Where what is made goes (#293): the item's own default warehouse, a place goods can be put; without one the caller
+ * takes the order line's.
+ */
+export async function receivingWarehouses(
+  tx: DatabaseConnection,
+  itemIds: readonly string[],
+): Promise<ReadonlyMap<string, string>> {
+  if (!itemIds.length) return new Map();
+  const items = await tx.query
+    .selectFrom('items')
+    .select(['id', 'defaultWarehouse'])
+    .where('id', 'in', [...new Set(itemIds)])
+    .execute<Row>();
+  const places = items.flatMap((item) => text(item.defaultWarehouse) ?? []);
+  if (!places.length) return new Map();
+  const usable = new Set(
+    (
+      await tx.query
+        .selectFrom('warehouses')
+        .select(['id', 'isGroup', 'active'])
+        .where('id', 'in', places)
+        .execute<Row>()
+    )
+      .filter((row) => !flag(row.isGroup) && flag(row.active))
+      .map((row) => String(row.id)),
+  );
+  return new Map(
+    items.flatMap((item) => {
+      const place = text(item.defaultWarehouse);
+      return place && usable.has(place) ? [[String(item.id), place]] : [];
+    }),
+  );
 }
 
 export interface MadeDocument {
@@ -124,7 +191,8 @@ export interface SalesWorkDeps {
 
 /**
  * `make_work_orders`: one draft work order a chosen line, made from the default BOM, for the quantity chosen (the line's pending quantity
- * when none is given). The finished goods warehouse is the line's own (`fg_warehouse=i["warehouse"]`) unless it is a group.
+ * when none is given). The finished goods warehouse is the item's default, else the line's own unless it is a group
+ * (ERPNext takes the line's, `fg_warehouse=i["warehouse"]`; #293).
  * Run inside the caller's transaction (`documents.join`).
  */
 export async function makeWorkOrders(
@@ -164,6 +232,7 @@ export async function makeWorkOrders(
           .where('id', '=', item.warehouseId)
           .executeTakeFirst<Row>()
       : undefined;
+    const own = (await receivingWarehouses(tx, [item.itemId])).get(item.itemId);
     const created = await documents.join(tx, () =>
       documents.create(caller, WORK_ORDER, {
         values: {
@@ -172,9 +241,11 @@ export async function makeWorkOrders(
           qty,
           salesOrderId: orderId,
           salesOrderLineId: item.lineId,
-          ...(warehouse && !flag(warehouse.isGroup)
-            ? { fgWarehouseId: item.warehouseId }
-            : {}),
+          ...(own
+            ? { fgWarehouseId: own }
+            : warehouse && !flag(warehouse.isGroup)
+              ? { fgWarehouseId: item.warehouseId }
+              : {}),
         },
       }),
     );
@@ -202,11 +273,7 @@ async function wantedDays(
   lineIds: readonly string[],
   day: string,
 ): Promise<{ days: Map<string, string>; workOrders: Set<string> }> {
-  const columns = [
-    'w.id',
-    'w.plannedStartDate',
-    'w.expectedEndDate',
-  ] as const;
+  const columns = ['w.id', 'w.plannedStartDate', 'w.expectedEndDate'] as const;
   // An order of one item names its line on its head; one of several, in its links.
   const rows = lineIds.length
     ? [
@@ -231,9 +298,7 @@ async function wantedDays(
       .filter((row) => String(row.salesOrderLineId) === lineId)
       .flatMap(
         (row) =>
-          dateText(row.plannedStartDate) ??
-          dateText(row.expectedEndDate) ??
-          [],
+          dateText(row.plannedStartDate) ?? dateText(row.expectedEndDate) ?? [],
       )
       .sort();
     const wanted =

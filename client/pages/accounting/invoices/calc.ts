@@ -101,7 +101,8 @@ export function inputOf(
     marginRateOrAmount: amountOf(row.values.marginRateOrAmount),
     discountPercentage: amountOf(row.values.discountPercentage),
     discountAmount: amountOf(row.values.discountAmount),
-    rate: amountOf(row.values.rate),
+    // An empty box gives no price; a typed 0 does (#315).
+    rate: row.values.rate ? amountOf(row.values.rate) : undefined,
     itemTaxTemplate: row.values.itemTaxTemplate || null,
   }));
   const unseen = unseenTaxAccount(draft, context);
@@ -487,10 +488,20 @@ export function followItemTax(
     true,
   ).slice(own.length);
   const next = added.map((row) => {
-    const before = held.find(
-      (one) => one.values.accountHead === row.values.accountHead,
-    );
-    if (before) return before;
+    // With Kế toán off a stored row is read without its account: it is still the row of the lines' own tax (#285).
+    const before =
+      held.find((one) => one.values.accountHead === row.values.accountHead) ??
+      held.find((one) => !one.values.accountHead);
+    if (before)
+      return before.values.accountHead
+        ? before
+        : {
+            ...before,
+            values: {
+              ...before.values,
+              accountHead: row.values.accountHead ?? '',
+            },
+          };
     const made: Record<string, string> = {
       ...row.values,
       description: 'Thuế GTGT',

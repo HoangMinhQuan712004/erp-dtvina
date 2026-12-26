@@ -1,3 +1,4 @@
+import { needsHeadWarehouse, useServiceItems } from '#hooks/use-services-only';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   useEffect,
@@ -92,10 +93,11 @@ import { FRAME_FILL_FLUSH } from '#components/document-form/frame-fill';
 import { useRecordSlots } from '#components/record-frame/slots-context';
 import { useAvailability } from './availability.js';
 import { CreditOverBox, CreditUsage } from './credit-box.js';
-import type { CreditStatus } from './credit-status.js';
+import { unbilledOf, type CreditStatus } from './credit-status.js';
 import { TakeQuotationLines } from './take-quotation.js';
 import { useSalesDefaults } from './defaults.js';
 import { useDefaultWarehouse } from './use-default-warehouse.js';
+import { useOwnWarehouses } from './use-own-warehouses.js';
 import { useSellingDraft } from './use-draft.js';
 import { boxPrice, withDiscount, withPrice } from './quotation-price.js';
 import { useQuotationTaxes } from './quotation-short.js';
@@ -289,11 +291,9 @@ export function SellingFields({
   } = useSellingDraft(draft, onChange, companyCurrency);
   const values = draft.values;
   const items = useMemo(() => draft.lines.items ?? [], [draft.lines]);
-  // A delivery note whose every line names its own warehouse needs none at the head.
-  const linesPlaced =
-    kind === 'delivery' &&
-    items.some((row) => row.values.itemCode) &&
-    items.every((row) => !row.values.itemCode || row.values.warehouse);
+  // No head warehouse is asked when every line is a service or names its own (#288).
+  const isService = useServiceItems(items.map((row) => row.values.itemCode));
+  const needsWarehouse = needsHeadWarehouse(items, isService);
   const accountingOff = useFeatureOff('accounting');
   // A delivery note draft reads what each row's warehouse holds, what the order line still owes and the serial and lot facts.
   const delivering = kind === 'delivery' && live && !noStock;
@@ -411,8 +411,12 @@ export function SellingFields({
     kind === 'delivery' && framed ? orderId || textOf(record?.id) : '',
   );
   const party = own ?? recipient;
+  const goodsItems = useMemo(
+    () => items.filter((row) => !isService(row.values.itemCode)),
+    [items, isService],
+  );
   const lineStock = useLineStock(
-    items,
+    goodsItems,
     values.setWarehouse ?? '',
     textOf(record?.id) || undefined,
     shortOrder && showAvailable,
@@ -489,8 +493,7 @@ export function SellingFields({
       appliedTaxName(name, figures?.itemWiseTaxDetails ?? [], {
         rate: (value) => t('shortForms.frame.taxWhole', { rate: value }),
         byLine: t('shortForms.frame.taxByLine'),
-      }) ??
-      (rate === name ? name : t('shortForms.frame.taxWhole', { rate }))
+      }) ?? (rate === name ? name : t('shortForms.frame.taxWhole', { rate }))
     );
   };
 
@@ -631,6 +634,8 @@ export function SellingFields({
     return Math.floor((stock / factor) * 1e6) / 1e6;
   };
   const availableCell = (row: LineDraft): ReactNode => {
+    // A service has no stock: the cell is left blank.
+    if (isService(row.values.itemCode)) return null;
     if (shortOrder) {
       const stock = lineStock.get(row.key);
       return stock ? (
@@ -658,6 +663,7 @@ export function SellingFields({
   };
   /** What the row's warehouse holds in the unit of the line, a plain number (the shortage is a word chip under the name, rule 22b). */
   const onHandCell = (row: LineDraft): ReactNode => {
+    if (isService(row.values.itemCode)) return null;
     if (shortNote) {
       const stock = rowStock.get(row.key);
       return stock ? (
@@ -1523,7 +1529,10 @@ export function SellingFields({
     }
     return {
       field: path,
-      label: path === 'discountAmount' ? message : `${byName.has(path) ? label(path) : path}: ${message}`,
+      label:
+        path === 'discountAmount'
+          ? message
+          : `${byName.has(path) ? label(path) : path}: ${message}`,
     };
   });
 
@@ -1756,7 +1765,11 @@ export function SellingFields({
             {orderId
               ? null
               : cell('customer', { required: true, onPick: pickCustomer })}
-            {noStock ? null : cell('setWarehouse', { required: !linesPlaced })}
+            {noStock
+              ? null
+              : cell('setWarehouse', {
+                  required: needsWarehouse,
+                })}
             {dateCell('postingDate', true)}
             {timeCell()}
             {orderId ? null : cell('poNo')}
@@ -1800,9 +1813,29 @@ export function SellingFields({
         ? onFill({ setWarehouse: next })
         : setValues({ setWarehouse: next }),
   });
+  useOwnWarehouses({
+    active: kind === 'order' && live && !noStock,
+    saved: Boolean(record),
+    rows: items.map((row) => ({
+      key: row.key,
+      item: isService(row.values.itemCode) ? '' : (row.values.itemCode ?? ''),
+      warehouse: row.values.warehouse ?? '',
+    })),
+    head: values.setWarehouse ?? '',
+    warehouses: warehouses.rows,
+    readItem: (id) => readRecord('item', id),
+    place: (key, warehouse) =>
+      patchRow(key, (held) => ({ ...held, warehouse })),
+  });
   // The caret starts in the first box still empty: the customer, then the delivery day.
   const firstEmpty = useRef(
-    !newOrder ? null : !values.customer ? 'customer' : !values.deliveryDate ? 'deliveryDate' : null,
+    !newOrder
+      ? null
+      : !values.customer
+        ? 'customer'
+        : !values.deliveryDate
+          ? 'deliveryDate'
+          : null,
   );
   useEffect(() => {
     const field = firstEmpty.current;
@@ -1842,7 +1875,9 @@ export function SellingFields({
             ? dateCell('deliveryDate', true)
             : null}
         {kind !== 'quotation' && !noStock
-          ? cell('setWarehouse', { required: !linesPlaced })
+          ? cell('setWarehouse', {
+              required: needsWarehouse,
+            })
           : null}
         {kind !== 'quotation' ? cell('poNo') : null}
         {foreign ? cell('currency') : null}
@@ -1866,7 +1901,11 @@ export function SellingFields({
   });
   const discountLabel = discount?.percent
     ? `${t(values.applyDiscountOn === 'netTotal' ? 'shortForms.frame.docDiscount' : 'shortForms.frame.docDiscountAfterTax')} ${figure(String(discount.percent))}%`
-    : t(values.applyDiscountOn === 'netTotal' ? 'shortForms.frame.docDiscount' : 'shortForms.frame.docDiscountAfterTax');
+    : t(
+        values.applyDiscountOn === 'netTotal'
+          ? 'shortForms.frame.docDiscount'
+          : 'shortForms.frame.docDiscountAfterTax',
+      );
   const taxRows = (draft.lines.taxes ?? []).map((row, index) => ({
     key: row.key,
     name: row.values.description || t('sales.screens.tax'),
@@ -2281,6 +2320,9 @@ export function SellingFields({
     }
     return undefined;
   })();
+  const shortMark = String(
+    t('docs.errors.ACCOUNTING_STOCK_NEGATIVE', { detail: '§' }),
+  ).split('§')[0];
   const shortage = (
     <ShortagePanel
       over={over}
@@ -2293,7 +2335,12 @@ export function SellingFields({
           ),
         )
       }
-      row={shortRows[0]}
+      // Not said twice: a refusal at "Xác nhận" that already lists what is short stands alone (#314).
+      rows={
+        refused && errors.some((one) => String(one.label).includes(shortMark))
+          ? []
+          : shortRows
+      }
       figure={figure}
       // Deliver what is here now; the rest stays on the order for a later note.
       onLater={(row) =>
@@ -2544,6 +2591,8 @@ export function SellingFields({
     };
     const delivery = kind === 'delivery';
     const lineRows = items.map((row) => ({ ...row, id: row.key }));
+    // A new note its source gave nothing: nothing to save until goods are on it (#309).
+    const noGoods = delivery && !items.some((row) => row.values.itemCode);
     const lacking = delivery
       ? shortRows.length
       : [...lineStock.values()].filter((stock) => stock.short > 0).length;
@@ -2580,9 +2629,11 @@ export function SellingFields({
         ) : null}
         <ShortForm
           className={`short-sale-${kind}`}
-          strip={errors.length && !(refused && over) ? (
+          strip={
+            errors.length && !(refused && over) ? (
               <DocErrorStrip errors={errors} />
-            ) : undefined}
+            ) : undefined
+          }
           left={
             <>
               {delivery && orderId ? (
@@ -2635,6 +2686,7 @@ export function SellingFields({
                       label={t('shortForms.order.owesWithThis')}
                       used={owed + adds}
                       adds={adds}
+                      unbilled={unbilledOf(credit)}
                       limit={limit}
                       money={figure}
                     />
@@ -2664,7 +2716,7 @@ export function SellingFields({
                       ? null
                       : fact('setWarehouse', {
                           label: t('sales.deliveryShort.warehouse'),
-                          required: !linesPlaced,
+                          required: needsWarehouse,
                         })}
                     {fact('vehicleNo', {
                       placeholder: t('sales.deliveryShort.vehicleHint'),
@@ -2697,7 +2749,7 @@ export function SellingFields({
                       ? null
                       : fact('setWarehouse', {
                           label: t('shortForms.order.warehouse'),
-                          required: true,
+                          required: needsWarehouse,
                         })}
                     {fact('poNo', {
                       label: t('salesShort.poNo'),
@@ -2748,12 +2800,17 @@ export function SellingFields({
                 discardOnPhone
                 send={
                   bar.send
-                    ? { ...bar.send, onSelect: guarded(bar.send.onSelect) }
+                    ? {
+                        ...bar.send,
+                        disabled: bar.send.disabled || noGoods,
+                        onSelect: guarded(bar.send.onSelect),
+                      }
                     : undefined
                 }
                 sendInline
                 busy={bar.busy}
                 primary={{
+                  disabled: noGoods,
                   label: t('sales.screens.saveDraft'),
                   shortcut: 'Ctrl S',
                   onSelect: guarded(bar.onSave),
@@ -2842,13 +2899,20 @@ export function SellingFields({
               cardSub={(row) => {
                 if (shortOrder) {
                   const stock = lineStock.get(row.key);
-                  return stock
-                    ? stockWords(t, language, {
-                        onHand: stock.available,
-                        qty: numberOf(row.values.qty),
-                        short: stock.short,
-                      })
-                    : null;
+                  if (!stock) return null;
+                  const words = stockWords(t, language, {
+                    onHand: stock.available,
+                    qty: numberOf(row.values.qty),
+                    short: stock.short,
+                  });
+                  // A phone card has no warehouse column: the line's own place is said with its stock (#293).
+                  const own = row.values.warehouse;
+                  return own && own !== (values.setWarehouse ?? '')
+                    ? {
+                        ...words,
+                        text: `${warehouses.name(own)}, ${words.text}`,
+                      }
+                    : words;
                 }
                 const view = context.get(row.key);
                 if (!delivery || !view?.hasBatchNo) return null;

@@ -120,7 +120,8 @@ function CreateForm({
         const reason = (error as { reason?: string } | null)?.reason;
         toaster.show({
           type: 'error',
-          title: t(`docs.errors.${reason}`, { ...refusalData(error),
+          title: t(`docs.errors.${reason}`, {
+            ...refusalData(error),
             defaultValue: t(config.text.createFailed),
           }),
         });
@@ -239,7 +240,8 @@ function CreateForm({
         setFailure(
           isPendingSubmission(error)
             ? t(PENDING_SUBMISSION_MESSAGE)
-            : t(`docs.errors.${reason}`, { ...refusalData(error),
+            : t(`docs.errors.${reason}`, {
+                ...refusalData(error),
                 defaultValue: t(config.text.createFailed),
               }),
         );
@@ -257,9 +259,11 @@ function CreateForm({
     announceDataChange({ scopes: [`documents/${config.key}`] });
     savedRef.current = true;
     leave.allow();
-    const sent = sendNext.current && (await send(created.id));
+    // A refused send is said on the draft: no "created" notice over it.
+    const sending = sendNext.current;
+    if (sending) await send(created.id);
     sendNext.current = false;
-    if (!sent)
+    if (!sending)
       toaster.show({
         type: 'success',
         title: t(config.text.created, {
@@ -305,10 +309,7 @@ function CreateForm({
         data-slot='doc-screen-create'
       >
         {leave.dialog}
-        <CreateHead
-          title={title}
-          config={config}
-        />
+        <CreateHead title={title} config={config} />
         {/* Outside the fieldset: a sibling above the document frame inside a `<fieldset>` flex column left the frame no height (the form
             vanished under a refused save); here the fieldset stays the only flexible child. */}
         {failure ? (

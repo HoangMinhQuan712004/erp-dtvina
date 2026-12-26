@@ -82,6 +82,8 @@ export interface SourceLineRoom {
   readonly limit: number;
   /** The source line's values, for copying. */
   readonly values: Readonly<Record<string, unknown>>;
+  /** A service line, on a paper that takes goods only: nothing of it is copied. */
+  readonly service?: boolean;
 }
 
 type Category = 'cancelled' | 'counted' | 'open';
@@ -383,6 +385,20 @@ export class ProcessEngine {
         .orderBy('sort')
         .orderBy('id')
         .execute<Record<string, unknown>>();
+      // Fixed assets are received too (they make cards), so only true services are marked.
+      const services = new Set<string>();
+      if (lines.goodsOnly && rows.length) {
+        const items = await connection.query
+          .selectFrom('items')
+          .select(['id', 'isStockItem', 'isFixedAsset'])
+          .where('id', 'in', [
+            ...new Set(rows.map((row) => String(row.itemCode))),
+          ])
+          .execute<Record<string, unknown>>();
+        for (const item of items)
+          if (!Number(item.isStockItem) && !Number(item.isFixedAsset))
+            services.add(String(item.id));
+      }
       for (const row of rows) {
         const sourceKey = docKey(typeKey, String(row.documentId));
         const quantity = Number(row[lines.quantity.from] ?? 0);
@@ -401,6 +417,7 @@ export class ProcessEngine {
               ? Number.POSITIVE_INFINITY
               : round(Math.max(quantity * (1 + percent / 100) - taken, 0)),
           values: row,
+          ...(services.has(String(row.itemCode)) ? { service: true } : {}),
         });
       }
     }
@@ -577,12 +594,13 @@ export class ProcessEngine {
       steps.push('reopen');
       status = 'active';
     }
-    if (status === 'approved' && effective > 0) {
+    // An order of services billed by invoices has nothing below it in the chain and is still finished (#277).
+    if (status === 'approved' && (effective > 0 || done)) {
       steps.push('start');
       status = 'active';
     }
-    if (status === 'active' && effective === 0) steps.push('revert');
-    else if (status === 'active' && done) steps.push('complete');
+    if (status === 'active' && done) steps.push('complete');
+    else if (status === 'active' && effective === 0) steps.push('revert');
     const input: JsonObject = cause
       ? {
           cause: { type: cause.type, id: cause.id, number: cause.number },

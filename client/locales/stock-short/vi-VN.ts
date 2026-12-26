@@ -280,7 +280,7 @@ export const messages = {
   ownWarehouse: 'Kho riêng',
   ownSource: 'Kho xuất riêng',
   ownTarget: 'Kho nhập riêng',
-  followHead: 'Theo kho chung',
+  followHead: 'Theo phiếu',
   cardLeft: 'Tồn {{have}}, còn {{qty}} sau phiếu',
   cardShort: 'Tồn {{have}}, thiếu {{qty}}',
   costValue: 'Giá vốn',

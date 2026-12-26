@@ -5,10 +5,7 @@ import { FootRow } from '#components/document-form/short-foot';
 import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
 
-import {
-  appliedTaxName,
-  shortTaxName,
-} from '#components/short-form/tax-names';
+import { appliedTaxName, shortTaxName } from '#components/short-form/tax-names';
 import { QuickTax } from '#components/short-form/quick-tax';
 import { plain } from '../../accounting/invoices/calc.js';
 import type { FieldKit } from '../../accounting/invoices/doc-fields.js';
@@ -88,19 +85,30 @@ export function ShortTax({
   const percent = new Intl.NumberFormat(i18n.language, {
     maximumFractionDigits: 4,
   });
-  const deductible = one && one.values.vatDeductible !== 'false';
-  // Lines that bear no tax ("Không chịu thuế", 0%) leave nothing to deduct (#274).
-  const nothingToDeduct =
-    !typed &&
-    machine === 0 &&
-    items.some(
-      (row) => Number(row.values.qty) * Number(row.values.rate) !== 0,
-    );
+  const signed = (row: LineDraft): number =>
+    shownTax(row.values) * (row.values.addDeductTax === 'deduct' ? -1 : 1);
+  // Any tax there is may be deducted or not, however it was chosen; no tax, no box (#274, #285).
+  const taxed = one
+    ? typed
+      ? Number(one.values.taxAmount) !== 0
+      : machine !== 0
+    : rows.reduce((sum, row) => sum + signed(row), 0) !== 0;
+  const deductible = rows.every((row) => row.values.vatDeductible !== 'false');
+  const setDeductible = (on: boolean): void => {
+    const held = draft();
+    onChange({
+      ...held,
+      lines: {
+        ...held.lines,
+        taxes: (held.lines.taxes ?? []).map((row) => ({
+          ...row,
+          values: { ...row.values, vatDeductible: on ? 'true' : 'false' },
+        })),
+      },
+    });
+  };
   const picked = now.values.taxesAndCharges ?? '';
   const chosen = String(refs?.[field?.catalog ?? '']?.[picked]?.name ?? '');
-  const signed = (row: LineDraft): number =>
-    shownTax(row.values) *
-    (row.values.addDeductTax === 'deduct' ? -1 : 1);
   const picker = field ? (
     <DocControl
       docType={docType}
@@ -140,23 +148,13 @@ export function ShortTax({
       className='pointer-coarse:h-11'
     />
   ) : null;
-  const deductibleBox = one && !nothingToDeduct ? (
-    <label className='flex min-h-6 items-center gap-2 pointer-coarse:min-h-11'>
-      <Checkbox
-        checked={deductible}
-        onCheckedChange={(on) =>
-          setTax({
-            ...one,
-            values: {
-              ...one.values,
-              vatDeductible: on ? 'true' : 'false',
-            },
-          })
-        }
-      />
-      {t('invoiceShort.deductible')}
-    </label>
-  ) : null;
+  const deductibleBox =
+    !noDeductible && taxed ? (
+      <label className='flex min-h-6 items-center gap-2 pointer-coarse:min-h-11'>
+        <Checkbox checked={deductible} onCheckedChange={setDeductible} />
+        {t('invoiceShort.deductible')}
+      </label>
+    ) : null;
   const takeMachine = one ? (
     <span
       data-slot='tax-machine'
@@ -232,14 +230,14 @@ export function ShortTax({
           </div>
         ) : null}
         {one ? <div className='w-32'>{amountBox}</div> : null}
-        {one && !noDeductible ? deductibleBox : null}
+        {deductibleBox}
         {typed ? (
           takeMachine
-        ) : one ? null : noDeductible ? (
-          // Two rates on one sale: their sum, each one on hover; spelled out it ran over the total beside it.
+        ) : one ? null : (
+          // The box has its own title: only the figure here (#285). Two rates on one sale: their sum, each one on hover.
           <span
             data-slot='tax-sum'
-            className='tabular-nums'
+            className='font-semibold tabular-nums'
             title={rows
               .map(
                 (row) =>
@@ -248,15 +246,6 @@ export function ShortTax({
               .join(', ')}
           >
             {money(rows.reduce((sum, row) => sum + signed(row), 0))}
-          </span>
-        ) : (
-          <span className='text-13 font-normal tabular-nums'>
-            {rows
-              .map(
-                (row) =>
-                  `${row.values.description || row.values.accountHead || t('doc.vat')}: ${money(signed(row))}`,
-              )
-              .join(', ')}
           </span>
         )}
       </div>
@@ -278,7 +267,7 @@ export function ShortTax({
       </div>
       {one ? (
         <div className='flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1'>
-          {noDeductible ? null : deductibleBox}
+          {deductibleBox}
           {typed ? (
             takeMachine
           ) : bases.length ? (
@@ -307,6 +296,7 @@ export function ShortTax({
           </FootRow>
         ))
       )}
+      {one ? null : deductibleBox}
     </div>
   );
 }

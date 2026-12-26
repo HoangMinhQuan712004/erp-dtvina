@@ -138,11 +138,71 @@ type UnreadRow = NoticeRef & {
   readonly category: string | null;
 };
 
+/** What a finished approval task's message says now, by task id (`ApprovalService.finishedNotices`). */
+export type Finished = (
+  userId: string,
+  taskIds: readonly string[],
+) => Promise<Map<string, { title: string; body: string }>>;
+
+const taskIdOf = (notice: NoticeRef): string | undefined => {
+  const about = aboutOf(notice);
+  return about?.of === 'approvalTask' ? about.id : undefined;
+};
+
+/** The notices with a finished approval's words in place of "Cần duyệt"; the others untouched. */
+export async function withOutcomes<T extends NoticeRef>(
+  finished: Finished | undefined,
+  userId: string,
+  notices: readonly T[],
+): Promise<T[]> {
+  const ids = notices.flatMap((notice) => taskIdOf(notice) ?? []);
+  if (!finished || !ids.length) return [...notices];
+  const done = await finished(userId, ids);
+  return notices.map((notice) => {
+    const words = done.get(taskIdOf(notice) ?? '');
+    return words ? { ...notice, ...words } : notice;
+  });
+}
+
+/**
+ * Marks read the unread messages of approvals that no longer wait for this person, so the bell, the unread tab and
+ * the list agree. Done when they are read: the decision may be another person's, on another process. Idempotent.
+ */
+export async function readFinished(
+  connection: DatabaseConnection,
+  finished: Finished | undefined,
+  userId: string,
+): Promise<void> {
+  if (!finished) return;
+  const rows = await connection.query
+    .selectFrom('notificationInAppItems')
+    .select(['id', 'kind', 'target'])
+    .where('userId', '=', userId)
+    .where('readAt', 'is', null)
+    .execute<NoticeRef & { id: string }>();
+  const ids = rows.flatMap((row) => taskIdOf(row) ?? []);
+  if (!ids.length) return;
+  const done = await finished(userId, ids);
+  const read = rows
+    .filter((row) => done.has(taskIdOf(row) ?? ''))
+    .map((row) => row.id);
+  const now = new Date().toISOString();
+  for (let at = 0; at < read.length; at += CHUNK)
+    await connection.query
+      .updateTable('notificationInAppItems')
+      .set({ readAt: now, updatedAt: now })
+      .where('userId', '=', userId)
+      .where('readAt', 'is', null)
+      .where('id', 'in', read.slice(at, at + CHUNK))
+      .execute();
+}
+
 /** Wraps the store's reads; returns the way back. */
 export function guardInbox(
   store: InAppStore,
   closed: () => Promise<Closed>,
   connection: () => DatabaseConnection,
+  finished?: Finished,
 ): () => void {
   const original = {
     list: store.list.bind(store),
@@ -163,8 +223,11 @@ export function guardInbox(
   Object.assign(store, {
     // The page is filled from as many reads as it takes, so a run of closed notices does not end the list early.
     async list(input) {
+      await readFinished(connection(), finished, input.userId);
       const off = await closed();
-      if (!off.keys.length) return original.list(input);
+      const worded = (rows: readonly InAppItem[]) =>
+        withOutcomes(finished, input.userId, rows);
+      if (!off.keys.length) return worded(await original.list(input));
       const limit = input.limit ?? 25;
       const size = Math.max(limit, 100);
       const found: InAppItem[] = [];
@@ -178,16 +241,18 @@ export function guardInbox(
         found.push(...(await openNotices(connection(), off, rows)));
         const last = rows.at(-1);
         if (found.length >= limit || rows.length < size || !last)
-          return found.slice(0, limit);
+          return worded(found.slice(0, limit));
         before = { createdAt: last.createdAt, id: last.id };
       }
     },
     async countUnread(userId) {
+      await readFinished(connection(), finished, userId);
       const off = await closed();
       if (!off.keys.length) return original.countUnread(userId);
       return (await openUnread(off, userId)).length;
     },
     async countUnreadByCategory(userId) {
+      await readFinished(connection(), finished, userId);
       const off = await closed();
       if (!off.keys.length) return original.countUnreadByCategory(userId);
       const counts = new Map<string | null, number>();

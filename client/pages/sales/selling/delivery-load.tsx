@@ -21,7 +21,7 @@ import {
 } from 'react';
 import { cn } from 'cn';
 
-import { scanBeep } from '#components/scan-beep';
+import { armScanSound, scanBeep } from '#components/scan-beep';
 import { ScanCamera } from '#components/scan-camera';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
@@ -678,10 +678,12 @@ function SerialScan({
   const [last, setLast] = useState('');
   const [problem, setProblem] = useState('');
   const latest = useRef(serials);
+  useEffect(() => armScanSound(), []);
   useEffect(() => {
     latest.current = serials;
   }, [serials]);
   const left = Math.max(line.needed - serials.length, 0);
+  const saving = useRef(Promise.resolve());
   const add = useCallback(
     async (code: string): Promise<void> => {
       const raw = code.trim();
@@ -729,13 +731,20 @@ function SerialScan({
       latest.current = next;
       setSerials(next);
       setLast(serial);
-      setTyped('');
-      try {
-        await api.request({
+      // One save at a time, in the order read: a slower earlier one must not overwrite the longer list.
+      const saved = saving.current.then(() =>
+        api.request({
           path: 'sales/deliverySerials',
           method: 'POST',
           json: { id, lineId: line.id, serials: next },
-        });
+        }),
+      );
+      saving.current = saved.then(
+        () => undefined,
+        () => undefined,
+      );
+      try {
+        await saved;
       } catch {
         scanBeep('error');
         setProblem(t('sales.screens.delivery.load.failed'));
@@ -828,6 +837,8 @@ function SerialScan({
           onKeyDown={(event) => {
             if (event.key === 'Enter') {
               event.preventDefault();
+              // Emptied at once: a hand scanner's next code must not be typed onto this one.
+              setTyped('');
               void add(typed);
             }
           }}

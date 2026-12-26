@@ -428,7 +428,7 @@ describe('the short receipt form', () => {
       />,
     );
     await screen.findAllByText('On delivery note');
-    expect(screen.getAllByText('Same as above')).toHaveLength(1);
+    expect(screen.getAllByText('As on paper')).toHaveLength(1);
     expect(
       screen.getByText('Receiving warehouse (all lines)'),
     ).toBeInTheDocument();

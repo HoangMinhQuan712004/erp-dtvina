@@ -17,6 +17,7 @@ import {
 import { Link } from 'react-router';
 
 import { operationKey } from '#lib/server-clock';
+import { useDecideRefusals } from '#components/approval/decide-refused';
 import { formatMoney } from '#components/approval/money';
 import { workRefusal } from '#components/assignment/model';
 import { downloadTaskFile, type ExcelTask } from '#components/excel/model';
@@ -164,6 +165,8 @@ function ListRow({
     emphasised ? 'font-semibold' : 'font-medium',
     handled && 'text-muted-foreground',
   );
+  // An approval the server refused says why on the row it came back to (#316).
+  const refused = useDecideRefusals().get(row.task?.taskId ?? '');
   const countChip =
     row.count > 1 ? (
       <MetaChip strong>
@@ -194,6 +197,9 @@ function ListRow({
           {due.text}
         </MetaChip>
       ) : null}
+      {refused ? (
+        <span className='w-full text-destructive wrap-anywhere'>{refused}</span>
+      ) : null}
       {row.work?.status === 'queued' ? (
         <StatusBadge tone='info' size='sm'>
           {t('inboxPage.row.queue')}
@@ -220,64 +226,65 @@ function ListRow({
     'grid min-w-0 flex-1 cursor-pointer gap-1 text-left outline-none',
     overlay,
   );
-  const main = row.href && row.kind !== 'reply' ? (
-    <Link
-      to={row.href}
-      data-slot='row-link'
-      aria-current={selected ? 'true' : undefined}
-      className={mainClass}
-      onClick={go(row.href)}
-    >
-      <span className='flex min-w-0 items-baseline gap-2'>
-        <span className={titleClass}>{titleText}</span>
-        {countChip}
-      </span>
-      {meta}
-    </Link>
-  ) : docLink ? (
-    <div className='grid min-w-0 flex-1 gap-1'>
-      <span className='flex min-w-0 items-baseline gap-2'>
-        <Link
-          to={docLink}
-          data-slot='document-link'
-          className={cn(
-            titleClass,
-            'relative z-10 rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring',
-          )}
-          onClick={go(docLink)}
+  const main =
+    row.href && row.kind !== 'reply' ? (
+      <Link
+        to={row.href}
+        data-slot='row-link'
+        aria-current={selected ? 'true' : undefined}
+        className={mainClass}
+        onClick={go(row.href)}
+      >
+        <span className='flex min-w-0 items-baseline gap-2'>
+          <span className={titleClass}>{titleText}</span>
+          {countChip}
+        </span>
+        {meta}
+      </Link>
+    ) : docLink ? (
+      <div className='grid min-w-0 flex-1 gap-1'>
+        <span className='flex min-w-0 items-baseline gap-2'>
+          <Link
+            to={docLink}
+            data-slot='document-link'
+            className={cn(
+              titleClass,
+              'relative z-10 rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring',
+            )}
+            onClick={go(docLink)}
+          >
+            {titleText}
+          </Link>
+          {countChip}
+        </span>
+        <button
+          type='button'
+          data-slot='row-select'
+          data-return-focus-target=''
+          aria-current={selected ? 'true' : undefined}
+          aria-label={row.title}
+          className={mainClass}
+          onClick={() => onOpen(row)}
         >
-          {titleText}
-        </Link>
-        {countChip}
-      </span>
+          {meta}
+        </button>
+      </div>
+    ) : (
       <button
         type='button'
         data-slot='row-select'
         data-return-focus-target=''
         aria-current={selected ? 'true' : undefined}
-        aria-label={row.title}
         className={mainClass}
         onClick={() => onOpen(row)}
       >
+        <span className='flex min-w-0 items-baseline gap-2'>
+          <span className={titleClass}>{titleText}</span>
+          {countChip}
+        </span>
         {meta}
       </button>
-    </div>
-  ) : (
-    <button
-      type='button'
-      data-slot='row-select'
-      data-return-focus-target=''
-      aria-current={selected ? 'true' : undefined}
-      className={mainClass}
-      onClick={() => onOpen(row)}
-    >
-      <span className='flex min-w-0 items-baseline gap-2'>
-        <span className={titleClass}>{titleText}</span>
-        {countChip}
-      </span>
-      {meta}
-    </button>
-  );
+    );
   const timeNode = (
     <time
       className='text-xs whitespace-nowrap text-muted-foreground tabular-nums max-md:self-start'

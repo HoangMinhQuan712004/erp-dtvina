@@ -1,3 +1,4 @@
+import CollectionReadCacheProvider from './collection-read-cache.js';
 import AccountingProvider from './accounting.js';
 import ApprovalProvider from './approval.js';
 import AssignmentProvider from './assignment.js';
@@ -48,6 +49,8 @@ import ConversationSharingProvider from './conversation-sharing.js';
 import type { ApplicationServiceProviderConstructor } from '@nocobase/app-server/application';
 
 const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
+  // First: every provider after it reads collection definitions.
+  CollectionReadCacheProvider,
   SubmissionProvider,
   AuditProvider,
   FeaturesProvider,

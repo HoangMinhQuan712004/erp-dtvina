@@ -380,6 +380,42 @@ export const WORK_STEPS: readonly WorkStepDeclaration[] = [
       );
     },
   },
+  // An order of services has nothing to receive: what follows it is its invoice (#277).
+  {
+    sourceType: 'purchaseOrder',
+    partKey: 'invoice',
+    targetType: 'purchaseInvoice',
+    title: 'workSteps.tasks.purchaseInvoice',
+    applies: (facts) => facts.any && !facts.stocked,
+    measure: async (tx, ids, context) => {
+      const rows = await rowsOf(tx, 'purchaseOrderItems', ids);
+      const services = await servicesOf(tx, rows);
+      // With stock on, an order that brings any goods gets its invoice from the receipt.
+      const goods = (await context.stockOff(tx))
+        ? new Set<string>()
+        : new Set(
+            rows
+              .filter((row) => !services.has(String(row.itemCode)))
+              .map((row) => String(row.documentId)),
+          );
+      return byDocument(
+        ids,
+        rows
+          .filter((row) => !goods.has(String(row.documentId)))
+          .map((row) =>
+            tagged(
+              row,
+              line(
+                row,
+                numberOf(row.qty),
+                numberOf(row.invoicedQty),
+                row.uomId ?? row.uom,
+              ),
+            ),
+          ),
+      );
+    },
+  },
   {
     sourceType: 'purchaseReceipt',
     partKey: 'invoice',
@@ -469,7 +505,11 @@ export const WORK_STEPS: readonly WorkStepDeclaration[] = [
               measureOf(
                 own.map((row) =>
                   line(
-                    { id: row.id, itemName: row.itemName, itemCode: row.itemId },
+                    {
+                      id: row.id,
+                      itemName: row.itemName,
+                      itemCode: row.itemId,
+                    },
                     numberOf(row.qty),
                     numberOf(row.producedQty) + numberOf(row.processLossQty),
                     row.uomId,

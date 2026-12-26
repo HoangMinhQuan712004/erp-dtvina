@@ -25,6 +25,7 @@ import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
 import { cn } from 'cn';
 
+import { useDecideRefusals } from '#components/approval/decide-refused';
 import { MetaChip, RowTile, type InboxRowViewProps } from './inbox-row.js';
 import { dueWords, plainClick, rowTime } from './row-format.js';
 import { excelTaskOf, type InboxRow } from './rows.js';
@@ -214,6 +215,7 @@ function PaneRow({
   const { t, i18n } = useTranslation();
   const language = i18n.language;
   const handled = row.statusKey !== null || row.decision === 'approved';
+  const refused = useDecideRefusals().get(row.task?.taskId ?? '');
   const [now] = useState(Date.now);
   const due = dueWords(row.dueAt, row.overdue, now, language, t);
   const docLink = row.doc ? docHref(row.doc.type, row.doc.id) : undefined;
@@ -276,6 +278,15 @@ function PaneRow({
           </StatusBadge>
         ) : null}
       </span>
+      {/* An approval the server refused says why on the row it came back to (#316). */}
+      {refused ? (
+        <span
+          className='line-clamp-2 text-[0.8125rem] leading-[1.125rem] text-destructive'
+          title={refused}
+        >
+          {refused}
+        </span>
+      ) : null}
     </>
   );
   // A row with a record is a real link to it (Ctrl/Cmd-click and the middle button open a new tab, counting the row as

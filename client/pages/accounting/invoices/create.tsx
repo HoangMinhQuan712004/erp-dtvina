@@ -12,7 +12,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { Send } from 'lucide-react';
+import { CircleAlert, Send } from 'lucide-react';
 
 import { refusalData } from '#lib/refusal-metadata';
 import { usePageLeave } from '../../../routing/route-leave-boundary.js';
@@ -22,11 +22,19 @@ import { useDrawerHeadControls } from '#components/drawer-head';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
 import { useShortLineWidth } from '#components/short-line-drawer';
 import { HeadTile } from '#components/head-tile';
+import {
+  useSourceWork,
+  sourceKeyOf,
+  sourcesIn,
+} from '#components/assignment/use-source-work';
+import { Alert, AlertTitle } from '#components/ui/alert';
+import { WorkHeldContext } from '#components/draft-papers';
 import { RouteDrawer } from '#components/route-drawer';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 import { AmendNote } from '#components/amend-note';
 import { AMEND_PARAM, useAmendDraft } from '#hooks/use-amend-draft';
+import { handRefused } from '#components/approval/send-refused';
 import { approverOf, sendWording } from '#components/approval/send-preview';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useFeatureOff } from '#lib/features';
@@ -248,6 +256,28 @@ function CreateForm({
     kind.key === 'purchase' && draft?.values.purchaseKind === 'buyingList',
   ).locked;
 
+  // The work of the order or note is someone else's (#309): said and locked as the form opens.
+  // Read once: the address drops its source after the rows are read.
+  const [[fromSource, named]] = useState(
+    () => [sourceKeyOf(params), sourcesIn(params, kind.key)] as const,
+  );
+  const held = useSourceWork(
+    kind.type,
+    fromSource,
+    fromSource && description && draft && !against
+      ? {
+          ...createBody(description, draft),
+          sources: named,
+        }
+      : undefined,
+  );
+  const shut = held.shut;
+  // Opened from a document that has nothing left (#309): nothing to save until the person picks who and what.
+  const bare =
+    Boolean(fromSource) &&
+    (!draft?.values[kind.key === 'sales' ? 'customer' : 'supplier'] ||
+      !draft.lines.items?.some((row) => row.values.itemCode));
+
   const edited = draft && initial ? editedCells(initial, draft) : 0;
   const dirty = typed !== undefined && edited > 0;
   const step = useSubmission();
@@ -287,11 +317,12 @@ function CreateForm({
     );
   }
 
-  const submit = (confirm = false): Promise<void> => once.run(() => make(confirm));
+  const submit = (confirm = false): Promise<void> =>
+    once.run(() => make(confirm));
 
   /** `confirm`: after saving, the draft is sent on; a refusal leaves the person on the saved draft. */
   async function make(confirm: boolean): Promise<void> {
-    if (!description || !draft || busy) return;
+    if (!description || !draft || busy || shut) return;
     setFailure(undefined);
     savedRef.current = false;
     // A Tab off the last cell leaves a new row holding only what a row starts with: it is not a line.
@@ -338,7 +369,8 @@ function CreateForm({
         setFailure(
           isPendingSubmission(error)
             ? t(PENDING_SUBMISSION_MESSAGE)
-            : t(`docs.errors.${reason}`, { ...refusalData(error),
+            : t(`docs.errors.${reason}`, {
+                ...refusalData(error),
                 defaultValue: t(`${kind.copy}.createFailed`),
               }),
         );
@@ -351,7 +383,9 @@ function CreateForm({
     announceDataChange({ scopes: [`documents/${kind.type}`] });
     savedRef.current = true;
     leave.allow();
-    if (!confirm || !(await send(created.id)))
+    // A refused send is said on the draft: no "created" notice over it.
+    if (confirm) await send(created.id);
+    else
       toaster.show({
         type: 'success',
         title: t(`${kind.copy}.created`, { number: created.number ?? '' }),
@@ -393,14 +427,21 @@ function CreateForm({
     } catch (error) {
       settleSubmission(step, error);
       const reason = (error as { reason?: string } | null)?.reason;
-      toaster.show({
-        type: 'error',
-        title: reason
-          ? t(`docs.errors.${reason}`, { ...refusalData(error),
-              defaultValue: t('approval.submit.failed'),
-            })
-          : t('approval.submit.failed'),
-      });
+      const message = reason
+        ? t(`docs.errors.${reason}`, {
+            ...refusalData(error),
+            defaultValue: t('approval.submit.failed'),
+          })
+        : t('approval.submit.failed');
+      handRefused(
+        id,
+        {
+          error,
+          message,
+          kind: description?.submitLabel === 'submit' ? 'submit' : 'confirm',
+        },
+        () => toaster.show({ type: 'error', title: message }),
+      );
       return false;
     }
   }
@@ -475,7 +516,7 @@ function CreateForm({
               <Button
                 type='button'
                 className='pointer-coarse:min-h-11'
-                disabled={busy || listLocked}
+                disabled={busy || listLocked || shut || bare}
                 onClick={() => void submit(true)}
               >
                 <Send aria-hidden />
@@ -484,71 +525,82 @@ function CreateForm({
             ) : null
           }
         />
+        {held.notice ? (
+          <div className='px-3 pt-3 sm:px-6'>
+            <Alert variant='destructive'>
+              <CircleAlert />
+              <AlertTitle>{held.notice}</AlertTitle>
+            </Alert>
+          </div>
+        ) : null}
         <AmendNote draft={amend.draft} />
         <div className='@container/overlay flex min-w-0 flex-1 flex-col'>
           {/* `contents`: a fieldset gives its children no height to fill. */}
           <fieldset
             ref={rootRef}
-            disabled={busy}
+            disabled={busy || shut}
             onKeyDown={onKeyDown}
             className='contents'
           >
             {description && draft && ready ? (
-              <InvoiceFormView
-                kind={kind}
-                description={description}
-                draft={draft}
-                onChange={edit}
-                problems={problems}
-                idPrefix={`${kind.key}-new`}
-                failure={failure}
-                strip={
-                  form !== 'regular' ? (
-                    <p
-                      data-slot='against-note'
-                      className='mb-4 rounded-lg border bg-muted/40 px-3 py-2 text-sm'
-                    >
-                      {t(`accountingInvoice.against.${form}`, {
-                        number:
-                          typeof original.data?.data.number === 'string'
-                            ? original.data.data.number
-                            : '',
-                      })}
-                    </p>
-                  ) : undefined
-                }
-                save={{
-                  primary: {
-                    label:
-                      kind.key === 'purchase'
-                        ? t('purchasingScreens.saveDraft')
-                        : t('sales.screens.invoice.bar.saveDraft'),
-                    onSelect: () => void submit(),
-                    shortcut: 'Ctrl S',
-                    // The head holds the one bold button.
-                    ...(formSettings.data
-                      ? { variant: 'outline' as const }
-                      : {}),
-                  },
-                  busy,
-                  // A new invoice has nothing saved to differ from: the short foot says no "Đã sửa".
-                  edited: shortEntry ? 0 : edited,
-                  send:
-                    sendsFromBar && formSettings.data
-                      ? {
-                          label: wording.label,
-                          disabled: busy || listLocked,
-                          onSelect: () => void submit(true),
-                        }
-                      : undefined,
-                  onDiscard: () => {
-                    setTyped(undefined);
-                    setBrought(undefined);
-                    setProblems({});
-                    setFailure(undefined);
-                  },
-                }}
-              />
+              <WorkHeldContext.Provider value={Boolean(held.notice)}>
+                <InvoiceFormView
+                  kind={kind}
+                  description={description}
+                  draft={draft}
+                  onChange={edit}
+                  problems={problems}
+                  idPrefix={`${kind.key}-new`}
+                  failure={failure}
+                  strip={
+                    form !== 'regular' ? (
+                      <p
+                        data-slot='against-note'
+                        className='mb-4 rounded-lg border bg-muted/40 px-3 py-2 text-sm'
+                      >
+                        {t(`accountingInvoice.against.${form}`, {
+                          number:
+                            typeof original.data?.data.number === 'string'
+                              ? original.data.data.number
+                              : '',
+                        })}
+                      </p>
+                    ) : undefined
+                  }
+                  save={{
+                    primary: {
+                      label:
+                        kind.key === 'purchase'
+                          ? t('purchasingScreens.saveDraft')
+                          : t('sales.screens.invoice.bar.saveDraft'),
+                      onSelect: () => void submit(),
+                      disabled: bare,
+                      shortcut: 'Ctrl S',
+                      // The head holds the one bold button.
+                      ...(formSettings.data
+                        ? { variant: 'outline' as const }
+                        : {}),
+                    },
+                    busy,
+                    // A new invoice has nothing saved to differ from: the short foot says no "Đã sửa".
+                    edited: shortEntry ? 0 : edited,
+                    send:
+                      sendsFromBar && formSettings.data
+                        ? {
+                            label: wording.label,
+                            disabled: busy || listLocked || shut || bare,
+                            onSelect: () => void submit(true),
+                          }
+                        : undefined,
+                    onDiscard: () => {
+                      setTyped(undefined);
+                      setBrought(undefined);
+                      setProblems({});
+                      setFailure(undefined);
+                    },
+                  }}
+                />
+              </WorkHeldContext.Provider>
             ) : (
               <div className='px-3 py-4 @min-[40rem]/overlay:px-6'>
                 <Skeleton className='h-24 w-full' />

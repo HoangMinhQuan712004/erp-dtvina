@@ -196,6 +196,7 @@ export interface InvoiceFormProps {
       readonly shortcut?: string;
       /** `outline` while the head holds the one bold button. */
       readonly variant?: 'outline';
+      readonly disabled?: boolean;
     };
     readonly busy?: boolean;
     readonly edited: number;
@@ -2659,24 +2660,24 @@ export function InvoiceForm({
 
   // What was paid to the supplier ahead: read by the saved invoice, or by its supplier and orders before that.
   const supplierAdvancePath =
-                values.isPaid === 'true'
-                  ? ''
-                  : recordId
-                    ? booksOff
-                      ? `purchasing/invoices/${encodeURIComponent(recordId)}/advances`
-                      : `accounting/invoices/${kind.type}/${encodeURIComponent(recordId)}/advances`
-                    : values.supplier
-                      ? `purchasing/supplierAdvances?${new URLSearchParams({
-                          supplier: values.supplier,
-                          orders: [
-                            ...new Set(
-                              (draft.lines.items ?? []).flatMap(
-                                (row) => row.values.purchaseOrder || [],
-                              ),
-                            ),
-                          ].join(','),
-                        }).toString()}`
-                      : '';
+    values.isPaid === 'true'
+      ? ''
+      : recordId
+        ? booksOff
+          ? `purchasing/invoices/${encodeURIComponent(recordId)}/advances`
+          : `accounting/invoices/${kind.type}/${encodeURIComponent(recordId)}/advances`
+        : values.supplier
+          ? `purchasing/supplierAdvances?${new URLSearchParams({
+              supplier: values.supplier,
+              orders: [
+                ...new Set(
+                  (draft.lines.items ?? []).flatMap(
+                    (row) => row.values.purchaseOrder || [],
+                  ),
+                ),
+              ].join(','),
+            }).toString()}`
+          : '';
 
   // A project of short forms draws the purchase invoice its own way (`purchasing/invoice/invoice-short.tsx`); a return, a
   // debit note and a buying list keep this screen.

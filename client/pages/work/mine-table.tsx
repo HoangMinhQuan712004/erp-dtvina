@@ -315,16 +315,14 @@ export function MineTable({
       ) : null;
     const { item } = row;
     if (open) return <MakeButton item={item} className='w-full' />;
-    return item.downstream ? (
+    const made =
+      item.downstream && links.record(item.downstream.type, item.downstream.id);
+    return made ? (
       <Button
         variant='outline'
         nativeButton={false}
         className='min-h-9 w-full pointer-coarse:min-h-11'
-        render={
-          <Link
-            to={links.record(item.downstream.type, item.downstream.id, null)}
-          />
-        }
+        render={<Link to={made} />}
         onClick={(event) => event.stopPropagation()}
       >
         {t('workPage.actions.open')}
@@ -356,7 +354,7 @@ export function MineTable({
             label: t('workPage.actions.openDetail'),
             onClick: () => onOpen(item.id),
           },
-          {
+          links.record(item.source.type, item.source.id) !== undefined && {
             key: 'source',
             label: t('workPage.actions.openSource', {
               type: t(item.source.typeTitle, {
@@ -364,13 +362,7 @@ export function MineTable({
               }).toLocaleLowerCase(i18n.language),
             }),
             onClick: () =>
-              void navigate(
-                links.record(
-                  item.source.type,
-                  item.source.id,
-                  item.source.number,
-                ),
-              ),
+              void navigate(links.record(item.source.type, item.source.id)!),
           },
           open && {
             key: 'return',
@@ -430,16 +422,14 @@ export function MineTable({
             'source',
             t('workPage.columns.source'),
             wide ? 180 : 140,
-            (row) =>
-              row.item?.source.number ?? row.todo?.record.number ?? '',
+            (row) => row.item?.source.number ?? row.todo?.record.number ?? '',
             sourceCell,
           ),
           column(
             'giver',
             t('workPage.columns.giver'),
             wide ? 190 : 130,
-            (row) =>
-              (row.item?.assignedBy ?? row.todo?.assignedBy)?.name ?? '',
+            (row) => (row.item?.assignedBy ?? row.todo?.assignedBy)?.name ?? '',
             giverCell,
           ),
         ]),
@@ -450,18 +440,14 @@ export function MineTable({
       dueOf,
       dueCell,
     ),
-    column(
-      'do',
-      t('workPage.columns.do'),
-      wide ? 175 : 150,
-      () => '',
-      doCell,
-    ),
+    column('do', t('workPage.columns.do'), wide ? 175 : 150, () => '', doCell),
     {
       id: 'actions',
       enableSorting: false,
       enableHiding: false,
-      header: () => <span className='sr-only'>{t('workPage.actions.more')}</span>,
+      header: () => (
+        <span className='sr-only'>{t('workPage.actions.more')}</span>
+      ),
       cell: ({ row }) => menu(row.original),
     },
   ];
@@ -559,7 +545,10 @@ export function MineTable({
               )}
               action={
                 filtered ? (
-                  <Button variant='outline' onClick={() => setFilter(NO_FILTER)}>
+                  <Button
+                    variant='outline'
+                    onClick={() => setFilter(NO_FILTER)}
+                  >
                     {t('workPage.actions.clearFilter')}
                   </Button>
                 ) : undefined

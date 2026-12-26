@@ -63,6 +63,7 @@ export const purchasingPay = {
   overdueDays: '逾期 {{count}} 天',
   overdueDays_one: '逾期 {{count}} 天',
   daysLeft: '还剩 {{count}} 天',
+  daysLeft_zero: '今天',
   daysLeft_one: '还剩 {{count}} 天',
   dueToday: '今天到期',
   needOn: '需货 {{date}}',

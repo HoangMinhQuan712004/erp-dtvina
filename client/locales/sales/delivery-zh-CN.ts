@@ -94,6 +94,7 @@ export const delivery = {
           cap: '发货 {{left}} {{unit}}',
         },
         short: {
+          more: '另有 {{count}} 种物料。',
           cell: '缺 {{qty}}',
           head: '{{name}} 在 {{from}} 缺 {{short}} {{unit}}。{{other}} 有 {{otherQty}} {{unit}}。',
           headNone: '{{name}} 在 {{from}} 缺 {{short}} {{unit}}。',

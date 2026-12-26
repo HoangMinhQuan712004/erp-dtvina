@@ -111,9 +111,10 @@ export async function deliveryContext(
     id: string;
     has_serial_no: unknown;
     has_batch_no: unknown;
+    is_stock_item: unknown;
   }[] = await knex('items')
     .whereIn('id', codes)
-    .select('id', 'has_serial_no', 'has_batch_no');
+    .select('id', 'has_serial_no', 'has_batch_no', 'is_stock_item');
   const flags = new Map(flagRows.map((row) => [String(row.id), row] as const));
   const lots = input.lines.filter((line) => line.batchNo);
   const expiry = new Map<string, string | null>();
@@ -143,6 +144,8 @@ export async function deliveryContext(
       const flag = flags.get(view.itemCode);
       return {
         ...view,
+        // A service on an older draft is kept in no warehouse: it is never said to be short (#277).
+        ...(on(flag?.is_stock_item) ? {} : { warehouse: null }),
         remaining: left?.remaining ?? null,
         remainingUom: left?.uom ?? null,
         deliverable: exempt ? null : (left?.deliverable ?? null),

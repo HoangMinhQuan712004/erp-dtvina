@@ -179,6 +179,16 @@ export interface ApprovalDependencies {
     id: string,
     submitterId: string,
   ) => Promise<void>;
+  /** The credit limit at a flow's end (bug #316): who may pass it, and whether an order is over it. */
+  readonly credit?: {
+    holders(): Promise<{
+      ids: ReadonlySet<string>;
+      people: readonly { id: string; name: string }[];
+    }>;
+    over(
+      orderId: string,
+    ): Promise<{ outstanding: number; limit: number } | undefined>;
+  };
   readonly notifier: ApprovalNotifier;
   /** Where a step's notices wait for their job (perf-background.md, B1); without it they are sent after the commit. */
   readonly outbox?: NoticeOutbox;
@@ -295,6 +305,10 @@ interface NoticeSpec {
   readonly number: string | null;
   readonly submitterId: string;
   readonly actorId?: string;
+  /** Who the document waits for after a step passed. */
+  readonly nextIds?: readonly string[];
+  /** Any one of them is enough: "A hoặc B", else "A và B". */
+  readonly nextAny?: boolean;
   readonly fromId?: string;
   readonly start?: Date;
   readonly end?: Date;
@@ -317,8 +331,15 @@ interface Work {
   /** The document, when the change already read it (Gửi duyệt). */
   document?: Record<string, unknown>;
   transition?: 'approve' | 'return' | 'reject';
+  /** Who approved last, for the submitter's notice of the end. */
+  approvedBy?: string;
   /** Who returned it, for the submitter's notice. */
   returnedBy?: string;
+  /** Who may approve past a credit limit, read before the transaction. */
+  credit?: {
+    ids: ReadonlySet<string>;
+    people: readonly { id: string; name: string }[];
+  };
 }
 
 const iso = (value: unknown): string =>
@@ -366,9 +387,7 @@ export interface PlanReport {
     readonly level: number | null;
     readonly node: string | null;
     readonly code:
-      | 'APPROVERS_NOT_FOUND'
-      | 'APPROVAL_REFUSED'
-      | 'NOBODY_APPROVES';
+      'APPROVERS_NOT_FOUND' | 'APPROVAL_REFUSED' | 'NOBODY_APPROVES';
     readonly message: string;
   }[];
 }
@@ -2507,9 +2526,7 @@ export class ApprovalService implements ApprovalGate {
         if (
           !members.length &&
           group.whenEmpty === 'error' &&
-          !(
-            isCompanyHead(snapshot, maker) && (await namesSelf(group, context))
-          )
+          !(isCompanyHead(snapshot, maker) && (await namesSelf(group, context)))
         )
           refuse(
             input.report,
@@ -2528,10 +2545,7 @@ export class ApprovalService implements ApprovalGate {
         });
       }
       if (groups.every((group) => group.status === 'skipped')) {
-        if (
-          definition.whenEmpty === 'error' &&
-          !isCompanyHead(snapshot, maker)
-        )
+        if (definition.whenEmpty === 'error' && !isCompanyHead(snapshot, maker))
           refuse(
             input.report,
             levels.length,
@@ -2918,12 +2932,7 @@ export class ApprovalService implements ApprovalGate {
     const run = await this.latestRun(tx, step.type, step.id);
     if (!run || run.status !== 'running') return;
     await this.lockRun(tx, run.id);
-    const work = this.work(
-      tx,
-      this.documentType(step.type),
-      run,
-      new Date(),
-    );
+    const work = this.work(tx, this.documentType(step.type), run, new Date());
     await this.closeOpen(tx, run.id, 'notNeeded');
     for (const level of run.state.levels)
       if (level.status === 'active') level.status = 'waiting';
@@ -3383,6 +3392,7 @@ export class ApprovalService implements ApprovalGate {
         type: work.type.key,
         number: work.run.number,
         submitterId: work.run.submitterId,
+        ...(work.approvedBy ? { actorId: work.approvedBy } : {}),
         path: runPath(work.run, 'approved'),
         runId: work.run.id,
       });
@@ -3572,11 +3582,57 @@ export class ApprovalService implements ApprovalGate {
           .engine()
           .fire(work.tx, work.type, document, work.transition, {
             actor: SYSTEM_ACTOR,
-            input: { approvalRun: work.run.id },
+            input: {
+              approvalRun: work.run.id,
+              ...(await this.creditInput(work)),
+            },
           });
     }
     const notices = work.notices.splice(0);
     await this.queue(work.tx, `approval:run:${work.run.id}`, notices);
+  }
+
+  /**
+   * One approval of this round by someone who may pass the credit limit passes it: they saw the warning when they
+   * approved. An approval by time alone does not count.
+   */
+  private async creditInput(
+    work: Work,
+  ): Promise<Record<string, boolean | string>> {
+    if (!work.credit || work.transition !== 'approve') return {};
+    const approved = await work.tx.query
+      .selectFrom(APPROVAL_TABLES.tasks)
+      .select(['assigneeId', 'auto', 'status'])
+      .where('runId', '=', work.run.id)
+      .where('status', 'in', ['approved', 'pending'])
+      .execute<{ assigneeId: string; auto: string | null; status: string }>();
+    if (
+      approved.some(
+        (row) =>
+          row.status === 'approved' &&
+          !row.auto &&
+          work.credit!.ids.has(String(row.assigneeId)),
+      )
+    )
+      return { $creditPassed: true };
+    // Who the refusal names: those still asked to approve this paper first, and never its sender, who cannot (#316).
+    const asked = new Set(
+      approved
+        .filter((row) => row.status === 'pending')
+        .map((row) => String(row.assigneeId)),
+    );
+    const others = work.credit.people.filter(
+      (person) => !isOwn(work.run, person.id),
+    );
+    const named = others.length ? others : work.credit.people;
+    return {
+      $creditNames: [
+        ...named.filter((person) => asked.has(person.id)),
+        ...named.filter((person) => !asked.has(person.id)),
+      ]
+        .map((person) => person.name)
+        .join(', '),
+    };
   }
 
   /**
@@ -3779,7 +3835,12 @@ export class ApprovalService implements ApprovalGate {
       receipt,
     );
     if (done) return;
+    const credit =
+      head.type === 'salesOrder'
+        ? await this.deps.credit?.holders()
+        : undefined;
     await this.withRun({ ...head, call }, async (work) => {
+      work.credit = credit;
       const { task } = await this.liveTask(work, taskId);
       if (task.kind === 'consult')
         throw new ApprovalError(
@@ -3909,7 +3970,55 @@ export class ApprovalService implements ApprovalGate {
       },
       status === 'rejected' ? comment : null,
     );
+    if (status === 'approved' && actor.userId) work.approvedBy = actor.userId;
     await this.progress(work, { level: task.level, returnTo });
+    if (status === 'approved' && actor.userId)
+      await this.tellStepApproved(work, level, actor.userId);
+  }
+
+  /**
+   * The submitter hears of every step that passes while the document still waits (the end has its own notice):
+   * once per step and pass, when the whole step is through, and never about their own approval.
+   */
+  private async tellStepApproved(
+    work: Work,
+    level: RunLevel,
+    actorId: string,
+  ): Promise<void> {
+    if (level.status !== 'passed' || work.run.status !== 'running') return;
+    if (actorId === work.run.submitterId) return;
+    const waiting = work.run.state.levels
+      .filter((item) => item.status === 'active')
+      .map((item) => item.index);
+    if (!waiting.length) return;
+    const tasks = await work.tx.query
+      .selectFrom(APPROVAL_TABLES.tasks)
+      .select(['assigneeId'])
+      .where('runId', '=', work.run.id)
+      .where('level', 'in', waiting)
+      .where('status', '=', 'pending')
+      .where('kind', '!=', 'consult')
+      .execute<{ assigneeId: string }>();
+    const nextIds = [...new Set(tasks.map((task) => String(task.assigneeId)))];
+    if (!nextIds.length) return;
+    const open = work.run.state.levels
+      .filter((item) => item.status === 'active')
+      .flatMap((item) => item.groups)
+      .filter((group) => group.status === 'open');
+    const nextAny = open.length === 1 && open[0].mode === 'one';
+    // No `runId`: that marks the notice of the round's end as sent.
+    work.notices.push({
+      key: `approval:run:${work.run.id}:step:${level.index}:${level.pass}`,
+      kind: 'stepApproved',
+      userId: work.run.submitterId,
+      type: work.type.key,
+      number: work.run.number,
+      submitterId: work.run.submitterId,
+      actorId,
+      nextIds,
+      nextAny,
+      path: runPath(work.run),
+    });
   }
 
   private async eligibleTargets(
@@ -5227,8 +5336,21 @@ export class ApprovalService implements ApprovalGate {
         runOfNotice.set(`approval:task:${task.id}`, run.id);
       }
     }
-    for (const run of ended)
+    for (const run of ended) {
+      const last =
+        run.status === 'approved'
+          ? await connection.query
+              .selectFrom(APPROVAL_TABLES.tasks)
+              .select(['assigneeId'])
+              .where('runId', '=', run.id)
+              .where('status', '=', 'approved')
+              .where('auto', 'is', null)
+              .orderBy('decidedAt', 'desc')
+              .limit(1)
+              .executeTakeFirst<{ assigneeId: string }>()
+          : undefined;
       resend.push({
+        ...(last ? { actorId: String(last.assigneeId) } : {}),
         key: `approval:run:${run.id}:${run.status}`,
         kind: run.status === 'approved' ? 'approved' : 'returned',
         userId: run.submitterId,
@@ -5238,6 +5360,7 @@ export class ApprovalService implements ApprovalGate {
         path: runPath(run, run.status === 'approved' ? 'approved' : 'returned'),
         runId: run.id,
       });
+    }
     // A run whose notices are still in the outbox is left to its job, so the two never send at once.
     const scopeOf = (spec: NoticeSpec) =>
       `approval:run:${spec.runId ?? runOfNotice.get(spec.key) ?? ''}`;
@@ -5387,6 +5510,7 @@ export class ApprovalService implements ApprovalGate {
         spec.submitterId,
         spec.actorId ?? '',
         spec.fromId ?? '',
+        ...(spec.nextIds ?? []),
       ]),
     );
     const titles = new Map<string, string>();
@@ -5403,6 +5527,21 @@ export class ApprovalService implements ApprovalGate {
           type ? await notifier.typeTitle(keyOf(spec), type.key) : spec.type,
         );
       }
+    const words = await notifier.plainTranslator();
+    /** At most two names, then how many more; "hoặc" when any one of them is enough. */
+    const nextNames = (list: readonly string[], any: boolean): string => {
+      const join = any ? 'either' : 'both';
+      if (list.length < 2) return list.join('');
+      if (list.length === 2)
+        return words(`approval.notices.${join}`, {
+          first: list[0],
+          second: list[1],
+        });
+      return words(`approval.notices.${any ? 'orMore' : 'andMore'}`, {
+        names: list.slice(0, 2).join(', '),
+        count: String(list.length - 2),
+      });
+    };
     const notices: Notice[] = specs.map((spec) => ({
       key: spec.key,
       kind: spec.kind,
@@ -5415,6 +5554,14 @@ export class ApprovalService implements ApprovalGate {
         submitter: names.get(spec.submitterId) ?? '',
         ...(spec.actorId ? { actor: names.get(spec.actorId) ?? '' } : {}),
         ...(spec.fromId ? { from: names.get(spec.fromId) ?? '' } : {}),
+        ...(spec.nextIds
+          ? {
+              next: nextNames(
+                spec.nextIds.map((id) => names.get(id) ?? ''),
+                spec.nextAny === true,
+              ),
+            }
+          : {}),
         ...(spec.start
           ? { start: formatTime(spec.start, notifier.locale) }
           : {}),
@@ -5805,6 +5952,94 @@ export class ApprovalService implements ApprovalGate {
     return found;
   }
 
+  /**
+   * What my inbox says about the tasks that no longer wait for me (approval.md, "Thông báo"): read from the task and
+   * its run when the list is read, so messages sent before read right too. A task still waiting is not in the answer.
+   */
+  async finishedNotices(
+    userId: string,
+    taskIds: readonly string[],
+  ): Promise<Map<string, { title: string; body: string }>> {
+    const result = new Map<string, { title: string; body: string }>();
+    const tasks: TaskRow[] = [];
+    const unique = [...new Set(taskIds)];
+    for (let at = 0; at < unique.length; at += SWEEP_BATCH) {
+      const rows = await this.database
+        .connection()
+        .query.selectFrom(APPROVAL_TABLES.tasks)
+        .selectAll()
+        .where('id', 'in', unique.slice(at, at + SWEEP_BATCH))
+        .where('assigneeId', '=', userId)
+        .where('status', '!=', 'pending')
+        .execute<Record<string, unknown>>();
+      tasks.push(...rows.map(taskOf));
+    }
+    if (!tasks.length) return result;
+    const runIds = [...new Set(tasks.map((task) => task.runId))];
+    const runs = await this.runsById(runIds);
+    // Who approved the level for me, the latest first.
+    const others: TaskRow[] = [];
+    for (let at = 0; at < runIds.length; at += SWEEP_BATCH) {
+      const rows = await this.database
+        .connection()
+        .query.selectFrom(APPROVAL_TABLES.tasks)
+        .selectAll()
+        .where('runId', 'in', runIds.slice(at, at + SWEEP_BATCH))
+        .where('status', '=', 'approved')
+        .where('kind', '!=', 'consulted')
+        .orderBy('decidedAt', 'desc')
+        .execute<Record<string, unknown>>();
+      others.push(...rows.map(taskOf));
+    }
+    const names = await this.names(others.map((task) => task.assigneeId));
+    const t = await this.deps.notifier.translator();
+    const types = new Map<string, string>();
+    for (const task of tasks) {
+      const run = runs.get(task.runId);
+      const type = this.deps.registry.get(task.type);
+      if (!run || type?.kind !== 'document') continue;
+      const titleKey = titleKeyFor(type.title, run.number);
+      let typeTitle = types.get(titleKey);
+      if (typeTitle === undefined) {
+        typeTitle = await this.deps.notifier.typeTitle(titleKey, type.key);
+        types.set(titleKey, typeTitle);
+      }
+      const other = others.find(
+        (row) =>
+          row.runId === task.runId &&
+          row.level === task.level &&
+          row.pass === task.pass &&
+          row.assigneeId !== userId,
+      );
+      const [word, name] =
+        task.status === 'approved' || task.status === 'rejected'
+          ? [
+              task.auto
+                ? 'auto'
+                : task.kind === 'consulted'
+                  ? 'consulted'
+                  : task.status === 'approved'
+                    ? 'approved'
+                    : 'returned',
+              '',
+            ]
+          : run.status === 'returned'
+            ? ['returned', '']
+            : run.status === 'withdrawn'
+              ? ['withdrawn', '']
+              : run.status === 'cancelled'
+                ? ['cancelled', '']
+                : other && names.get(other.assigneeId)
+                  ? ['other', names.get(other.assigneeId)!]
+                  : ['gone', ''];
+      result.set(task.id, {
+        title: `${typeTitle} ${run.number ?? ''}`.trim(),
+        body: t(`approval.notices.done.${word}`, { name }),
+      });
+    }
+    return result;
+  }
+
   /** One of my tasks with what I may do on it now; the document itself is read by the route, as me. */
   async task(userId: string, taskId: string): Promise<Record<string, unknown>> {
     const task = await this.ownTask(userId, taskId);
@@ -5823,7 +6058,15 @@ export class ApprovalService implements ApprovalGate {
     );
     const person = (id: string | null) =>
       id ? { id, name: names.get(id) ?? null } : null;
+    // Asked again before "Duyệt" of whoever may pass the limit.
+    const overCredit =
+      pending && task.type === 'salesOrder' && this.deps.credit
+        ? (await this.deps.credit.holders()).ids.has(userId)
+          ? await this.deps.credit.over(task.recordId)
+          : undefined
+        : undefined;
     return {
+      ...(overCredit ? { overCredit } : {}),
       taskId: task.id,
       runId: run.id,
       type: task.type,

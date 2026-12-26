@@ -17,18 +17,21 @@ import { ShortItem } from '#components/short-form';
 import { Button } from '#components/ui/button';
 import { Textarea } from '#components/ui/textarea';
 import { announceDataChange } from '#hooks/use-data-changes';
-import {
-  settleSubmission,
-} from '#hooks/use-submissions';
+import { settleSubmission } from '#hooks/use-submissions';
 
 import { NumberCell } from '../../accounting/invoices/number-cell.js';
+import { useRefusedPrice } from './use-refused-price.js';
 import { DocControl } from '../../accounting/payments/doc-control.js';
 import { formatAmount, textOf } from '../../catalogs/form-model.js';
 import { newLineKey, numberOf } from '../../purchasing/model.js';
 import { refusalText } from './refusal-text.js';
 import { ORDER_KEY } from './config.js';
 import { WorkDialog } from './work-dialog.js';
-import { useTellOwners, type OrderImpact, type WorkAnswer } from './work-impact.js';
+import {
+  useTellOwners,
+  type OrderImpact,
+  type WorkAnswer,
+} from './work-impact.js';
 
 export interface CloseLine {
   readonly key: string;
@@ -78,12 +81,20 @@ export function CloseOrderDialog({
   const done = (line: CloseLine): number =>
     numberOf(stockOff ? line.invoicedQty : line.deliveredQty);
   const waiting = lines
-    .map((line) => ({ ...line, left: Math.max(0, numberOf(line.qty) - done(line)) }))
+    .map((line) => ({
+      ...line,
+      left: Math.max(0, numberOf(line.qty) - done(line)),
+    }))
     .filter((line) => line.left > 0);
-  const gone = waiting.reduce((sum, line) => sum + line.left * numberOf(line.rate), 0);
+  const gone = waiting.reduce(
+    (sum, line) => sum + line.left * numberOf(line.rate),
+    0,
+  );
   const kept = lines.reduce(
     (sum, line) =>
-      sum + Math.max(0, done(line) - numberOf(line.invoicedQty)) * numberOf(line.rate),
+      sum +
+      Math.max(0, done(line) - numberOf(line.invoicedQty)) *
+        numberOf(line.rate),
     0,
   );
 
@@ -183,7 +194,9 @@ export function CloseOrderDialog({
                   <td className='py-1.5' colSpan={2}>
                     {t('sales.screens.order.close.sum')}
                   </td>
-                  <td className='py-1.5 pl-2 text-right tabular-nums'>{money(gone)}</td>
+                  <td className='py-1.5 pl-2 text-right tabular-nums'>
+                    {money(gone)}
+                  </td>
                 </tr>
               </tfoot>
             ) : null}
@@ -191,7 +204,9 @@ export function CloseOrderDialog({
         ) : null}
         {prices && kept > 0 ? (
           <p className='text-13'>
-            {t('sales.screens.order.close.stillBilled', { amount: money(kept) })}
+            {t('sales.screens.order.close.stillBilled', {
+              amount: money(kept),
+            })}
           </p>
         ) : null}
         <DocField
@@ -250,8 +265,10 @@ export function UpdateItemsDialog({
   const submission = useSubmission();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
+  const price = useRefusedPrice((key) => `update-rate-${key}`);
   const stored = (
-    (record.lines as Record<string, Record<string, unknown>[]> | undefined)?.items ?? []
+    (record.lines as Record<string, Record<string, unknown>[]> | undefined)
+      ?.items ?? []
   ).map((line) => ({
     key: textOf(line.id),
     id: textOf(line.id),
@@ -297,8 +314,10 @@ export function UpdateItemsDialog({
           ...(row.values.deliveryDate
             ? { deliveryDate: row.values.deliveryDate.slice(0, 10) }
             : {}),
-          // An untouched price is left to the order; a typed one is sent.
-          ...(prices && row.values.rate && row.values.rate !== was?.rate
+          // An untouched price is left to the order; a typed one is sent, and an emptied one as 0 (refused, #287).
+          ...(prices &&
+          (row.values.rate ?? '') !== (was?.rate ?? '') &&
+          (was || row.values.rate)
             ? { rate: numberOf(row.values.rate) }
             : {}),
         };
@@ -306,6 +325,7 @@ export function UpdateItemsDialog({
     };
     setBusy(true);
     setFailure(undefined);
+    price.clear();
     try {
       if (!answer) {
         const found = await api.request<{ data: OrderImpact }>({
@@ -340,6 +360,10 @@ export function UpdateItemsDialog({
     } catch (error) {
       settleSubmission(submission, error);
       setFailure(refusalText(error, t, t('sales.screens.order.update.failed')));
+      price.point(
+        error,
+        kept.map((row) => row.key),
+      );
       // Delivered or invoiced since the dialog opened: read the order again, so each line says the same figure as the refusal.
       if (
         String((error as { reason?: string }).reason).startsWith(
@@ -352,7 +376,9 @@ export function UpdateItemsDialog({
     }
     if (
       asked &&
-      answer?.lines.some((line) => line.action !== 'keep' && line.action !== 'later')
+      answer?.lines.some(
+        (line) => line.action !== 'keep' && line.action !== 'later',
+      )
     )
       await tellOwners(asked, number);
     announceDataChange({ scopes: [`documents/${ORDER_KEY}`] });
@@ -365,7 +391,9 @@ export function UpdateItemsDialog({
 
   const name = (row: EditLine): string =>
     String(
-      refs?.item?.[row.values.itemCode ?? '']?.name ?? row.values.itemName ?? '',
+      refs?.item?.[row.values.itemCode ?? '']?.name ??
+        row.values.itemName ??
+        '',
     );
 
   if (asked)
@@ -407,7 +435,10 @@ export function UpdateItemsDialog({
             {failure}
           </p>
         ) : null}
-        <div className='grid sm:overflow-hidden sm:rounded-xl sm:border' data-slot='update-lines'>
+        <div
+          className='grid sm:overflow-hidden sm:rounded-xl sm:border'
+          data-slot='update-lines'
+        >
           {/* A table on a wide screen, one card a line on a phone: the same boxes. */}
           <div
             aria-hidden
@@ -417,12 +448,20 @@ export function UpdateItemsDialog({
             )}
           >
             <span className='px-3 py-2'>{t('sales.screens.item')}</span>
-            <span className='border-l px-2 py-2 text-right'>{t('sales.screens.qty')}</span>
-            <span className='border-l px-2 py-2'>{t('catalogs.fields.uom')}</span>
+            <span className='border-l px-2 py-2 text-right'>
+              {t('sales.screens.qty')}
+            </span>
+            <span className='border-l px-2 py-2'>
+              {t('catalogs.fields.uom')}
+            </span>
             {prices ? (
-              <span className='border-l px-2 py-2 text-right'>{t('sales.screens.rate')}</span>
+              <span className='border-l px-2 py-2 text-right'>
+                {t('sales.screens.rate')}
+              </span>
             ) : null}
-            <span className='border-l px-2 py-2'>{t('sales.screens.order.deliveryDate')}</span>
+            <span className='border-l px-2 py-2'>
+              {t('sales.screens.order.deliveryDate')}
+            </span>
             <span className='border-l' />
           </div>
           <ul className='grid gap-3 sm:gap-0'>
@@ -461,7 +500,9 @@ export function UpdateItemsDialog({
                           id={`update-item-${index}`}
                           label={t(itemField.title)}
                           value={row.values.itemCode ?? ''}
-                          onChange={(next) => patch(row.key, { itemCode: next, uom: '' })}
+                          onChange={(next) =>
+                            patch(row.key, { itemCode: next, uom: '' })
+                          }
                           head={row.values}
                           refs={refs}
                           clearable={false}
@@ -504,7 +545,12 @@ export function UpdateItemsDialog({
                       </span>
                       <NumberCell
                         value={row.values.rate ?? ''}
-                        onChange={(next) => patch(row.key, { rate: next })}
+                        id={`update-rate-${row.key}`}
+                        invalid={price.refusedKey === row.key}
+                        onChange={(next) => {
+                          price.clear();
+                          patch(row.key, { rate: next });
+                        }}
                         unit='money'
                         label={`${t('sales.screens.rate')} ${index + 1}`}
                         className='w-full text-foreground pointer-coarse:h-11'
@@ -518,7 +564,9 @@ export function UpdateItemsDialog({
                     <DatePicker
                       label={`${t('sales.screens.order.deliveryDate')} ${index + 1}`}
                       value={(row.values.deliveryDate ?? '').slice(0, 10)}
-                      onChange={(next) => patch(row.key, { deliveryDate: next })}
+                      onChange={(next) =>
+                        patch(row.key, { deliveryDate: next })
+                      }
                       clearable={false}
                       className='w-full'
                     />
@@ -529,9 +577,13 @@ export function UpdateItemsDialog({
                     size='icon'
                     className='absolute top-2 right-2 sm:static sm:self-center sm:justify-self-center sm:border-l pointer-coarse:size-11'
                     disabled={delivered > 0 || invoiced > 0}
-                    aria-label={t('sales.screens.removeLine', { number: index + 1 })}
+                    aria-label={t('sales.screens.removeLine', {
+                      number: index + 1,
+                    })}
                     onClick={() =>
-                      setRows((held) => held.filter((item) => item.key !== row.key))
+                      setRows((held) =>
+                        held.filter((item) => item.key !== row.key),
+                      )
                     }
                   >
                     <Trash2 />
@@ -547,7 +599,10 @@ export function UpdateItemsDialog({
           size='sm'
           className='justify-self-start pointer-coarse:h-11'
           onClick={() =>
-            setRows((held) => [...held, { key: newLineKey(held.length), values: {} }])
+            setRows((held) => [
+              ...held,
+              { key: newLineKey(held.length), values: {} },
+            ])
           }
         >
           <Plus data-icon='inline-start' />

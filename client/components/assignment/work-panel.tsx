@@ -1,4 +1,6 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
+import { goodsText } from '../../pages/work/model.js';
+import { RecordLink } from '#components/record-link';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   AlertCircle,
@@ -12,13 +14,8 @@ import {
   Undo2,
   UserRoundCheck,
 } from 'lucide-react';
-import {
-  useId,
-  useState,
-  type ReactElement,
-  type ReactNode,
-} from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useId, useState, type ReactElement, type ReactNode } from 'react';
+import { useNavigate } from 'react-router';
 
 import { documentTypeTone } from '#components/command-palette-model';
 import { IconTile } from '#components/icon-tile';
@@ -114,6 +111,10 @@ export function WorkPanel({
       </div>
     );
   const { target, source } = workTitleParts(item, t);
+  // The message and the work say enough to do it without opening the source, which the person may not (#305).
+  const goods = goodsText(item, t, i18n.language);
+  const party = item.summary?.party;
+  const sourceDue = item.summary?.due;
   const overdue =
     (item.status === 'queued' || item.status === 'assigned') && item.overdue;
   const paused = item.sourceStatus === 'paused';
@@ -129,11 +130,23 @@ export function WorkPanel({
           />
           <div className='grid min-w-0 flex-1 gap-1'>
             <h2 className='text-lg leading-snug font-semibold break-words'>
-              {t('assignment.make', { target, source })}
+              {/* A paper's number is never broken over two lines. */}
+              {t('assignment.make', { target, source })
+                .split(source)
+                .flatMap((part, index) =>
+                  index
+                    ? [
+                        <span key='source' className='whitespace-nowrap'>
+                          {source}
+                        </span>,
+                        part,
+                      ]
+                    : [part],
+                )}
             </h2>
             <div className='flex flex-wrap items-center gap-2'>
               {/* A work item's state is a grey label: it is not the document's status. */}
-              <StatusBadge tone='neutral'>
+              <StatusBadge tone='neutral' dot={false}>
                 {t(`assignment.status.${item.status}`)}
               </StatusBadge>
               {paused ? (
@@ -144,27 +157,64 @@ export function WorkPanel({
             </div>
           </div>
         </div>
-        <dl className='grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[auto_1fr]'>
+        <dl className='grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm'>
           <dt className='text-muted-foreground'>
             {t('assignment.fields.source')}
           </dt>
           <dd className='min-w-0 break-words'>
-            <Link
-              className='text-primary underline-offset-4 hover:underline'
-              to={links.record(
-                item.source.type,
-                item.source.id,
-                item.source.number,
-              )}
+            <RecordLink
+              className='text-primary'
+              to={links.record(item.source.type, item.source.id)}
             >
               {typeWord(item.source.type, item.source.typeTitle, t)}{' '}
-              {item.source.number ?? ''}
-            </Link>
+              <span className='whitespace-nowrap'>
+                {item.source.number ?? ''}
+              </span>
+            </RecordLink>
           </dd>
+          {party ? (
+            <>
+              <dt className='text-muted-foreground'>
+                {t(
+                  item.source.type.startsWith('purchase')
+                    ? 'assignment.fields.supplier'
+                    : 'assignment.fields.customer',
+                )}
+              </dt>
+              <dd className='min-w-0 break-words'>{party}</dd>
+            </>
+          ) : null}
+          {goods.main ? (
+            <>
+              <dt className='text-muted-foreground'>
+                {t('assignment.fields.goods')}
+              </dt>
+              <dd className='min-w-0 break-words'>
+                {goods.main}
+                {goods.progress ? (
+                  <span className='block text-muted-foreground'>
+                    {goods.progress}
+                  </span>
+                ) : null}
+              </dd>
+            </>
+          ) : null}
+          {sourceDue ? (
+            <>
+              <dt className='text-muted-foreground'>
+                {t('assignment.fields.sourceDue')}
+              </dt>
+              <dd>
+                <time dateTime={sourceDue}>
+                  {sourceDue.split('-').reverse().join('/')}
+                </time>
+              </dd>
+            </>
+          ) : null}
           {item.unit ? (
             <>
               <dt className='text-muted-foreground'>
-                {t('assignment.fields.unit')}
+                {t('assignment.fields.role')}
               </dt>
               <dd className='min-w-0 break-words'>{item.unit.title}</dd>
             </>
@@ -181,10 +231,7 @@ export function WorkPanel({
             {t('assignment.fields.arrived')}
           </dt>
           <dd>
-            <time
-              dateTime={item.arrivedAt}
-              title={momentText(item.arrivedAt)}
-            >
+            <time dateTime={item.arrivedAt} title={momentText(item.arrivedAt)}>
               {relativeTime(item.arrivedAt, i18n.language)}
             </time>
           </dd>
@@ -243,11 +290,7 @@ export function WorkPanel({
       <WorkActionBar
         item={item}
         createTo={links.create(item)}
-        recordTo={links.record(
-          item.source.type,
-          item.source.id,
-          item.source.number,
-        )}
+        recordTo={links.record(item.source.type, item.source.id)}
         onChanged={() => {
           detail.reload();
           onChanged?.();
@@ -265,7 +308,7 @@ function WorkActionBar({
 }: {
   readonly item: WorkDetail;
   readonly createTo: string | undefined;
-  readonly recordTo: string;
+  readonly recordTo: string | undefined;
   readonly onChanged: () => void;
 }): ReactElement | null {
   const { t } = useTranslation();
@@ -338,13 +381,17 @@ function WorkActionBar({
     <div
       role='group'
       aria-label={t('assignment.actions.label')}
-      className='sticky bottom-0 z-10 flex flex-wrap items-center gap-2 border-t bg-background p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]'
+      // A phone: the main button takes its row, the others share the next by halves.
+      className='sticky bottom-0 z-10 flex flex-wrap items-center gap-2 border-t bg-background p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:grid max-sm:grid-cols-2 max-sm:[&>button:first-child]:col-span-2 max-sm:[&>button:last-of-type:nth-of-type(even)]:col-span-2'
     >
       {actions.create ? (
         <Button
           className={touch}
           disabled={busy}
-          onClick={() => void navigate(createTo ?? recordTo)}
+          onClick={() => {
+            const to = createTo ?? recordTo;
+            if (to) void navigate(to);
+          }}
         >
           <FilePlus2 aria-hidden />
           {t('assignment.actions.create', { target })}

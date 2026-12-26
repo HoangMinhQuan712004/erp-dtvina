@@ -179,7 +179,7 @@
 }
 [data-short-party-extra] {
   display: grid;
-  padding-right: 8px;
+  margin-right: 8px;
   gap: 8px;
   margin-top: 13px;
   padding-top: 12px;
@@ -210,7 +210,7 @@
   column-gap: 10px;
   align-items: center;
   min-height: 46px;
-  padding: 0 14px;
+  padding: 7px 14px;
 }
 [data-short-fact] + [data-short-fact],
 [data-short-more] {
@@ -329,6 +329,8 @@
 
 [data-short-amount] {
   display: grid;
+  /* The box is as wide as its column, not as the typed input would be at its big size (#292). */
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
 }
 [data-short-amount-box] {
@@ -1632,16 +1634,13 @@
   display: grid;
   gap: 6px;
 }
-/* "Hạn mức …" left, "còn …" right: one row, the words never broken (mb-moi-don-ban). */
-[data-short-credit] :is(b, span) {
+/* "Hạn mức" and "Còn được nợ": two rows of one shape, label left, figure right, never broken mid sentence. */
+[data-short-credit] [data-short-link] > b {
   white-space: nowrap;
-}
-[data-short-credit] [data-short-link] > span:last-child {
-  color: var(--muted-foreground);
-}
-[data-short-credit] [data-short-link] > span:last-child > b {
   color: var(--foreground);
-  font-weight: 600;
+}
+[data-short-unbilled] {
+  font-size: var(--text-13);
 }
 [data-short-meter] {
   display: flex;
@@ -2337,19 +2336,17 @@
   }
 }
 
-/* The customer's debt stands as far from the card's right edge as its words from the left. */
-[data-short-party] [data-short-credit] {
+/* The card's words end as far from its right edge as they start from the left: its right padding is small for the buttons
+   of a name, so a head with no button and the lines under it take the rest. */
+[data-short-party] > [data-short-party-head]:not(:has(button)) {
+  padding-right: 8px;
+}
+[data-short-party] > [data-short-credit] {
   margin-right: 8px;
+}
+[data-short-party] [data-short-credit] {
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
-}
-/* Long sums ("Hạn mức …" and "còn …") take two lines rather than run past the card (bug #156). */
-[data-short-party] [data-short-credit] [data-short-link] {
-  flex-wrap: wrap;
-  column-gap: 8px;
-}
-[data-short-party] [data-short-credit] [data-short-link] > :last-child {
-  margin-left: auto;
 }
 /* The card's right side is narrow for the buttons of a name; a choice inside it keeps the same margin both sides. */
 [data-short-party] > [data-short-choices] {
@@ -2400,8 +2397,8 @@
 [data-short-table] [data-short-card-unit] {
   white-space: nowrap;
 }
-/* A line with nothing missing keeps the column's usual right margin; only "thiếu …" runs to the edge. */
-[data-short-stock]:not([data-lacks]) {
+/* One right margin for every line, short ones too (#314). */
+[data-short-stock] {
   padding-right: 8px;
 }
 
@@ -2524,10 +2521,12 @@
   .mfg-wo [data-short-toolbar] [data-short-count] {
     margin-left: 0 !important;
   }
+  /* No `:has()` here: inside `:not()` it made every change of the page restyle every element (performance.md). The box
+     holding the scan is marked by scan-input.tsx. */
   :root[data-theme]
     [data-short-form]
     [data-short-actions]
-    > :not(:has(> [data-short-scan]))
+    > :not([data-scan-box]:not([data-short-scan]))
     button.group\/button,
   :root[data-theme]
     [data-short-form]
@@ -2816,14 +2815,6 @@
   flex: 1 1 0;
   min-width: 0;
 }
-:is(.short-buy-receipt, .short-buy-return)
-  [data-short-fact-value]
-  > div[data-with-time]
-  > [data-date-picker]
-  button[aria-haspopup]
-  > svg {
-  display: none;
-}
 /* A reason not yet asked for is a blank cell, not a grey one; the name keeps the mock's room. */
 [data-short-form].short-buy-receipt
   [data-short-table]
@@ -3061,6 +3052,30 @@
 [data-line-sheet-row][data-figure] input {
   text-align: right;
 }
+/* A picker of the sheet (#304): the × and the arrow stand mid-height at the right edge; a long name is cut before them. */
+[data-line-sheet-row] button[data-slot='catalog-picker'] {
+  padding-right: 24px !important;
+}
+[data-line-sheet-row]
+  :has(> [data-slot='picker-clear'])
+  > button[data-slot='catalog-picker'] {
+  padding-right: 68px !important;
+}
+[data-line-sheet-row] button[data-slot='catalog-picker'] span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-line-sheet-row] button[data-slot='catalog-picker'] > svg {
+  top: 50% !important;
+  right: 0;
+  transform: translateY(-50%);
+}
+[data-line-sheet-row] [data-slot='picker-clear'] {
+  top: 50%;
+  right: 22px;
+  transform: translateY(-50%);
+}
 [data-line-sheet-row] input::placeholder {
   color: var(--muted-foreground);
   font-weight: 400;
@@ -3082,6 +3097,11 @@
   justify-content: flex-end;
   font-size: inherit;
 }
+/* The box the server refused, framed in its row: the sheet hides the input's own frame. */
+[data-line-sheet-row]:has([aria-invalid='true']) {
+  box-shadow: inset 0 0 0 1.5px var(--destructive);
+}
+
 [data-line-sheet-error] {
   color: var(--destructive);
   font-size: var(--text-13);
@@ -3248,14 +3268,6 @@
   }
   [data-short-total-value] > :has([data-slot='catalog-picker']) {
     min-width: 12rem;
-  }
-  :is(.short-buy-receipt, .short-buy-return)
-    [data-short-fact-value]
-    > div[data-with-time]
-    > [data-date-picker]
-    button[aria-haspopup]
-    > svg {
-    display: inline;
   }
 }
 /* A table wider than its box says so: a bar that is always drawn, under the rows. */
@@ -4136,5 +4148,40 @@
     [data-slot='pay-deduct']
     :is([data-slot='pay-credits'], [data-slot='pay-advances']) {
     display: contents;
+  }
+}
+
+/* A box of the left column that can be chosen from always shows its arrow, a chosen value too (a bare box of a line table
+   keeps it for hover); a box that is locked shows none (#301). */
+[data-short-form] [data-short-left] [data-slot='catalog-picker'] > svg {
+  opacity: 1;
+}
+[data-short-form]
+  [data-short-left]
+  :is([data-slot='catalog-picker'], [data-slot='select-trigger']):disabled
+  > svg {
+  display: none;
+}
+
+/* A material card's "Mua hàng" takes the whole row, so its button ends under the arrow that opens the line (#310). */
+.mfg-wo [data-view-rest] > [data-view-field][data-doc-col='buy'] {
+  flex: 1 0 100%;
+  padding-right: 6px;
+}
+.mfg-wo [data-view-rest] > [data-view-field][data-doc-col='buy'] > [data-doc-cell] {
+  flex: 1;
+}
+
+/* A card's name on two lines pushes the line under it down and the card grows, never over it (#293 on a phone). */
+@container doc (max-width: 639px) {
+  [data-short-table]
+    [data-short-card-head]
+    [data-short-item]
+    [data-short-item-text]
+    [data-slot='catalog-picker'] {
+    height: auto !important;
+    min-height: 44px !important;
+    /* The same 11px the card's margin takes back, so the box keeps a finger's height and the second line has room. */
+    padding-block: 11px !important;
   }
 }

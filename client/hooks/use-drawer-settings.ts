@@ -5,6 +5,11 @@ import {
 } from '@nocobase/app-client';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 
+import {
+  forgetSavedSettings,
+  loadSavedSettings,
+} from '#lib/saved-table-settings';
+
 /**
  * How one person left one kind of drawer (docs/design/drawer.md, "Co giãn" item 6 and "Chứng từ và danh mục" item 7):
  * its width in CSS pixels, and whether a record's drawer was opened to the whole content area.
@@ -32,6 +37,7 @@ const known = new Map<string, DrawerSettings | null>();
 export function clearDrawerSettingsCache(): void {
   cache.clear();
   known.clear();
+  forgetSavedSettings();
 }
 
 /**
@@ -67,13 +73,18 @@ function readServer(
 ): Promise<DrawerSettings | null | undefined> {
   let read = cache.get(id);
   if (!read) {
-    read = api
-      .request<{ data: { drawer?: DrawerSettings } | null }>({
-        path: `me/tableSettings/${encodeURIComponent(id)}`,
-      })
-      .then((response) => response.data?.drawer ?? null)
-      // Unreadable: the copy in this browser, else the default width.
-      .catch(() => undefined);
+    read = loadSavedSettings(api).then((saved) =>
+      saved
+        ? ((saved.get(id) as { drawer?: DrawerSettings } | undefined)?.drawer ??
+          null)
+        : api
+            .request<{ data: { drawer?: DrawerSettings } | null }>({
+              path: `me/tableSettings/${encodeURIComponent(id)}`,
+            })
+            .then((response) => response.data?.drawer ?? null)
+            // Unreadable: the copy in this browser, else the default width.
+            .catch(() => undefined),
+    );
     cache.set(id, read);
   }
   return read;

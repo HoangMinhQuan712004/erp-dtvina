@@ -239,8 +239,7 @@ export const selling = {
       'Giá bán của {{item}} thấp hơn giá vốn hoặc giá mua gần nhất.',
     SALES_QUOTATION_EXPIRED:
       'Báo giá {{number}} đã hết hạn. Gia hạn báo giá, hoặc cho phép đặt đơn từ báo giá hết hạn trong thiết lập bán hàng.',
-    SALES_QUOTATION_LOST:
-      'Báo giá {{number}} đã báo mất, không đặt đơn được.',
+    SALES_QUOTATION_LOST: 'Báo giá {{number}} đã báo mất, không đặt đơn được.',
     SALES_QUOTATION_MISMATCH:
       'Đơn không khớp với báo giá {{number}}: khác khách hàng hoặc tiền tệ.',
     SALES_QUOTATION_LOST_NEEDS_REASON: 'Chọn ít nhất một lý do mất.',
@@ -357,6 +356,7 @@ export const selling = {
         'Vượt hạn mức nợ {{amount}}. Bạn có mức Quản lý ở Bán hàng, có thể vẫn xác nhận.',
       overController:
         'Vượt hạn mức nợ {{amount}}. Bạn là người kiểm soát hạn mức nợ, có thể vẫn xác nhận.',
+      passed: 'Vượt hạn mức',
       using: 'Đang dùng',
       left: 'Còn được nợ',
       rows: {
@@ -379,11 +379,9 @@ export const selling = {
       limit: 'Hạn mức',
       owed: 'Đang nợ',
       adds: 'Đơn này thêm',
-      controller_manager:
-        'Bạn có mức Quản lý ở Bán hàng: có thể vẫn xác nhận.',
+      controller_manager: 'Bạn có mức Quản lý ở Bán hàng: có thể vẫn xác nhận.',
       controller: 'Bạn là người kiểm soát hạn mức nợ: có thể vẫn xác nhận.',
-      askController_manager:
-        'Cần người có mức Quản lý ở Bán hàng xác nhận.',
+      askController_manager: 'Cần người có mức Quản lý ở Bán hàng xác nhận.',
       askController: 'Nhờ người kiểm soát hạn mức nợ xác nhận đơn này.',
     },
     quotation: {
@@ -533,10 +531,10 @@ export const selling = {
         noMailTitle: 'Phần mềm chưa có hộp thư để gửi đi',
         noMailText:
           'Chưa khai hộp thư của công ty nên chưa gửi được từ đây. Tải tệp PDF rồi gửi bằng email của bạn.',
-        noMailWhere:
-          'Khai ở Cài đặt hệ thống, mục Thông báo, tab Kênh gửi.',
+        noMailWhere: 'Khai ở Cài đặt hệ thống, mục Thông báo, tab Kênh gửi.',
         offTitle: 'Việc gửi thư đang tắt',
-        offText: 'Bật ở Cài đặt hệ thống, Thông báo. Trong lúc chờ, tải tệp PDF về để gửi khách.',
+        offText:
+          'Bật ở Cài đặt hệ thống, Thông báo. Trong lúc chờ, tải tệp PDF về để gửi khách.',
         replyYours: 'Khách trả lời sẽ về hộp thư của bạn',
         replyCompany: 'Thư trả lời về hộp thư công ty',
         cancel: 'Thôi',

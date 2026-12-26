@@ -119,7 +119,9 @@ async function writeOrders(
   const billed = await invoiceRowsOf(tx, 'salesOrder', orderIds, null, true);
   for (const line of lines) {
     const factor = numberOf(line.conversionFactor) || 1;
-    const own = billed.filter((row) => String(row.soDetail) === String(line.id));
+    const own = billed.filter(
+      (row) => String(row.soDetail) === String(line.id),
+    );
     const next = roundTo(sumIn(own, factor), 9);
     if (Math.abs(next - numberOf(line.invoicedQty)) < 1e-9) continue;
     await tx.query
@@ -155,7 +157,9 @@ export async function writeNotesInvoiced(
   >();
   for (const line of lines) {
     const factor = numberOf(line.conversionFactor) || 1;
-    const own = billed.filter((row) => String(row.dnDetail) === String(line.id));
+    const own = billed.filter(
+      (row) => String(row.dnDetail) === String(line.id),
+    );
     const invoiced = roundTo(sumIn(own, factor), 9);
     if (Math.abs(invoiced - numberOf(line.invoicedQty)) >= 1e-9)
       await tx.query
@@ -209,7 +213,9 @@ export async function writeDeliveredWithInvoices(
   );
   for (const line of lines) {
     const factor = numberOf(line.conversionFactor) || 1;
-    const own = stocked.filter((row) => String(row.soDetail) === String(line.id));
+    const own = stocked.filter(
+      (row) => String(row.soDetail) === String(line.id),
+    );
     if (!own.length) continue;
     const extra = own.reduce(
       (sum, row) => sum + stockQtyOf(row, row.deliveredQty ?? row.qty) / factor,
@@ -280,14 +286,29 @@ export async function billableLines(
   source: { readonly kind: 'salesOrder' | 'deliveryNote'; readonly id: string },
   except: string | null = null,
 ): Promise<BillableLine[]> {
-  const order = source.kind === 'salesOrder';
   const lines = await tx.query
-    .selectFrom(order ? 'salesOrderItems' : 'deliveryNoteItems')
+    .selectFrom(
+      source.kind === 'salesOrder' ? 'salesOrderItems' : 'deliveryNoteItems',
+    )
     .selectAll()
     .where('documentId', '=', source.id)
     .orderBy('sort')
     .orderBy('id')
     .execute<Row>();
+  return billableOf(tx, source.kind, lines, except);
+}
+
+/**
+ * `billableLines` of rows already read, from one document or from many: the invoices that name any of them are read
+ * once (the list of what is left to bill asks for every note and order of a customer at once).
+ */
+export async function billableOf(
+  tx: DatabaseConnection,
+  kind: 'salesOrder' | 'deliveryNote',
+  lines: readonly Row[],
+  except: string | null = null,
+): Promise<BillableLine[]> {
+  const order = kind === 'salesOrder';
   const column: LinkColumn = order ? 'soDetail' : 'dnDetail';
   const ids = lines.map((line) => String(line.id));
   const billed = await invoiceRowsOf(tx, column, ids, except, order);
@@ -298,7 +319,10 @@ export async function billableLines(
     const net = order
       ? Math.min(
           qty,
-          Math.max(qty - numberOf(line.returnedQty), numberOf(line.deliveredQty)),
+          Math.max(
+            qty - numberOf(line.returnedQty),
+            numberOf(line.deliveredQty),
+          ),
         )
       : Math.max(qty - numberOf(line.returnedQty), 0);
     const mine = (rows: readonly Row[]) =>
@@ -327,7 +351,13 @@ export async function billedOfNoteLines(
   tx: DatabaseConnection,
   noteIds: readonly string[],
 ): Promise<
-  { line: string; documentId: string; qty: number; invoiced: number; row: Row }[]
+  {
+    line: string;
+    documentId: string;
+    qty: number;
+    invoiced: number;
+    row: Row;
+  }[]
 > {
   if (!noteIds.length) return [];
   const lines = await tx.query
@@ -348,7 +378,10 @@ export async function billedOfNoteLines(
     return {
       line: String(line.id),
       documentId: String(line.documentId),
-      qty: roundTo(Math.max(numberOf(line.qty) - numberOf(line.returnedQty), 0), 9),
+      qty: roundTo(
+        Math.max(numberOf(line.qty) - numberOf(line.returnedQty), 0),
+        9,
+      ),
       invoiced: roundTo(
         sumIn(
           billed.filter((row) => String(row.dnDetail) === String(line.id)),

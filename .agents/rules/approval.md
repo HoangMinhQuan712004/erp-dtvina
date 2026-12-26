@@ -160,6 +160,7 @@ step, a level of several groups → Song song with a step per group); the old ro
 - The sweep (`ApprovalService.sweep`, every minute on the `erp2.approval` schedule) takes 500 rows per kind and pass:
   reminders, deadlines (none, escalate to the head of the approver's main unit, approve, reject), unsent notices and
   delegations reaching their start.
+- Tin cho người lập (#294, 2026-12-26): mỗi bước duyệt xong mà chứng từ còn chờ bước khác gửi `stepApproved` ("<người duyệt> đã duyệt…, đang chờ …"), khoá `approval:run:<id>:step:<level>:<pass>`, không gắn `runId` (cột `notifiedAt` là của tin kết thúc) nên sweep không gửi lại. `stepApproved` và `approved` vào Hộp thư và push, không email. Không gửi khi người duyệt là người lập hoặc duyệt tự động. Tiêu đề không được mở đầu bằng "Đã duyệt"/"Approved": Hộp thư đọc kết quả của tin không có `result` từ mấy chữ đầu.
 
 ## Audit
 

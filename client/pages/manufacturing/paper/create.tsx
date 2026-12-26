@@ -1,3 +1,5 @@
+import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
+import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   PackageCheck,
@@ -5,7 +7,7 @@ import {
   Undo2,
   type LucideIcon,
 } from 'lucide-react';
-import { useMemo, type ReactElement } from 'react';
+import { useMemo, useRef, type ReactElement } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 
 import type { DocumentTypeDescription } from '#components/document-list';
@@ -16,6 +18,9 @@ import { useVisibleDescription } from '#lib/visible-type';
 import { createBody, textOf } from '../../catalogs/form-model.js';
 import { PurchaseCreateDrawer } from '../../purchasing/create-drawer.js';
 import { todayKey, WORK_ORDER_KEY } from '../work-order/model.js';
+import type { CatalogDraft } from '../../catalogs/form-model.js';
+import { restoreLines } from './restore-lines.js';
+import { tickedOf, writeTicks } from './ticks.js';
 import { KindTabs, OrderPicker } from './pickers.js';
 import { PaperFields } from './fields.js';
 import {
@@ -53,6 +58,16 @@ const ICON: Record<PaperKind, LucideIcon> = {
   return: Undo2,
   entry: PackageCheck,
 };
+
+/** The lines a new paper writes: every named one, or of an issue the ticked ones. */
+function writtenRows<
+  T extends { readonly values: Readonly<Record<string, string>> },
+>(rows: readonly T[], tickless: boolean, sendOn: boolean): T[] {
+  const named = rows.filter((row) => Boolean(row.values.itemId));
+  // A material that is gone from the workshop stands at 0: nothing of it is written.
+  if (tickless) return named.filter((row) => Number(row.values.qty) > 0);
+  return sendOn ? rows.filter((row) => row.values.picked === '1') : named;
+}
 
 /**
  * The page that makes a paper of a work order: a drawer over the paper's list, opened with `?source=workOrder:<id>` (and `&kind=` for
@@ -119,6 +134,12 @@ function PaperCreate({
       ),
     [overview.data],
   );
+  const { session } = useAuthentication();
+  const api = useApiClient();
+  const userId = session?.user.id ?? '';
+  // The ticks of the draft being saved, kept under its id once it has one.
+  const ticksRef = useRef<readonly string[]>(undefined);
+  const allRef = useRef<CatalogDraft['lines']>(undefined);
   const consumptionOnly = type === 'manufactureConsumption';
   const found = defaults.data?.data;
   const refused = orderId === '' || defaults.error;
@@ -180,52 +201,84 @@ function PaperCreate({
             number: textOf(order.data?.data.number),
           })
         ) : work ? (
-          <>
-            {t(
-              work.holder
-                ? 'manufacturingScreens.paper.heldBy'
-                : 'manufacturingScreens.paper.notHandedOut',
-              { name: work.holder },
-            )}
+          <span className='flex flex-wrap items-center gap-x-2'>
+            <span>
+              {t(
+                work.holder
+                  ? 'manufacturingScreens.paper.heldBy'
+                  : 'manufacturingScreens.paper.notHandedOut',
+                { name: work.holder },
+              )}
+            </span>
             {work.reassign ? (
               <Link
-                className='ml-2 inline-flex font-semibold underline underline-offset-4 pointer-coarse:min-h-11 pointer-coarse:items-center'
+                className='inline-flex font-semibold underline underline-offset-4 pointer-coarse:min-h-11 pointer-coarse:items-center'
                 to={workItemPath(work.reassign)}
               >
                 {t('manufacturingScreens.paper.reassign')}
               </Link>
             ) : null}
-          </>
-        ) : allIssued
-          ? t('manufacturingScreens.paper.allIssued')
-          : consumptionOff
-            ? t('manufacturingScreens.paper.consumptionOff')
-            : orderId === '' && !short
-              ? t('manufacturingScreens.paper.noOrder')
-              : defaults.error
-                ? t('manufacturingScreens.paper.fromOrderFailed')
-                : undefined
+          </span>
+        ) : allIssued ? (
+          t('manufacturingScreens.paper.allIssued')
+        ) : consumptionOff ? (
+          t('manufacturingScreens.paper.consumptionOff')
+        ) : orderId === '' && !short ? (
+          t('manufacturingScreens.paper.noOrder')
+        ) : defaults.error ? (
+          t('manufacturingScreens.paper.fromOrderFailed')
+        ) : undefined
       }
       locked={notMine || paused}
-      body={(made, draft) => ({
-        // The short form of an issue writes only the lines ticked.
-        ...(short && type !== 'manufactureEntry'
-          ? createBody(description!, {
-              ...draft,
-              lines: {
-                ...draft.lines,
-                items: (draft.lines.items ?? []).filter((row) =>
-                  kind === 'return' || type === 'manufactureConsumption'
-                    ? Boolean(row.values.itemId)
-                    : row.values.picked === '1',
-                ),
-              },
-            })
-          : made),
-        ...(orderId
-          ? { sources: [{ type: WORK_ORDER_KEY, id: orderId }] }
-          : {}),
-      })}
+      onCreated={(id) => {
+        if (ticksRef.current) writeTicks(userId, id, ticksRef.current);
+      }}
+      onRefused={async (id) => {
+        const lines = allRef.current;
+        if (lines && description)
+          await restoreLines(api, description, type, id, lines).catch(
+            () => undefined,
+          );
+      }}
+      emptyLines={
+        short &&
+        (kind === 'transfer' || kind === 'additional') &&
+        type === 'manufactureTransfer'
+          ? t('manufacturingShort.paper.nothing')
+          : t('docs.errors.ACCOUNTING_MFG_PAPER_NO_ROWS')
+      }
+      body={(made, draft, sendOn) => {
+        const issue =
+          short && type === 'manufactureTransfer' && kind !== 'return';
+        const named = (draft.lines.items ?? []).filter((row) =>
+          Boolean(row.values.itemId),
+        );
+        ticksRef.current = issue ? tickedOf(named) : undefined;
+        // Set only when "Xác nhận" leaves lines out: they come back if the server refuses.
+        allRef.current =
+          issue && sendOn && ticksRef.current!.length < named.length
+            ? { ...draft.lines, items: named }
+            : undefined;
+        return {
+          // The short form of an issue confirms only the lines ticked; a draft keeps them all, its ticks remembered (#308).
+          ...(short && type !== 'manufactureEntry'
+            ? createBody(description!, {
+                ...draft,
+                lines: {
+                  ...draft.lines,
+                  items: writtenRows(
+                    draft.lines.items ?? [],
+                    kind === 'return' || type === 'manufactureConsumption',
+                    sendOn,
+                  ),
+                },
+              })
+            : made),
+          ...(orderId
+            ? { sources: [{ type: WORK_ORDER_KEY, id: orderId }] }
+            : {}),
+        };
+      }}
       confirm={{
         label: t('manufacturingScreens.paper.confirm'),
         disabled:

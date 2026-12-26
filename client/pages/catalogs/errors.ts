@@ -99,6 +99,7 @@ export function useFormProblems(
                         reason?.startsWith('TREE_') ||
                         reason?.startsWith('ACCOUNTING_') ||
                         reason?.startsWith('PURCHASING_') ||
+                        reason?.startsWith('DOCUMENT_PRICE_') ||
                         reason?.startsWith('ITEM_')
                       ? `docs.errors.${reason}`
                       : // An empty box is not a wrong value: it asks for one.

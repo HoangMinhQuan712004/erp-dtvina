@@ -1,4 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { DraftPapersNote, StoppedOrderNote } from '#components/draft-papers';
+import { useDraftPapers } from '#hooks/use-draft-papers';
 import { PackagePlus } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { useSearchParams } from 'react-router';
@@ -20,7 +22,10 @@ import { useCustomerSources } from './source-lines.js';
  * `?source=salesOrder:<id>` or `?source=deliveryNote:<id>` ("Tạo ▾" on an order or a note): the new invoice starts with what that document
  * still has to bill, and the customer is its own.
  */
-export function SalesSourcesFromAddress(apply: ApplySources): null {
+export function SalesSourcesFromAddress(
+  apply: ApplySources,
+): ReactElement | null {
+  const { t } = useTranslation();
   const [params] = useSearchParams();
   const from = params.get('source') ?? '';
   const sources = useCustomerSources(
@@ -36,7 +41,32 @@ export function SalesSourcesFromAddress(apply: ApplySources): null {
     const customer = picked[0]?.customer;
     if (picked.length && customer) void run(picked, customer);
   });
-  return null;
+  const [type = '', sourceId = ''] = from.split(':');
+  const drafts = useDraftPapers(
+    type,
+    sourceId,
+    'salesInvoice',
+    /^(salesOrder|deliveryNote):/u.test(from),
+  );
+  // Said as soon as the screen opens, when a closed or held order has nothing delivered left to bill (#290).
+  if (sources?.stopped && !sources.notes.length)
+    return (
+      <StoppedOrderNote
+        text={t(
+          `sales.screens.invoice.sources.${sources.stopped.status === 'paused' ? 'stoppedPaused' : 'stoppedClosed'}`,
+          { number: sources.stopped.number },
+        )}
+      />
+    );
+  return (
+    <DraftPapersNote
+      target='salesInvoice'
+      found={drafts}
+      nothing={Boolean(
+        sources && !sources.notes.length && !sources.orders.length,
+      )}
+    />
+  );
 }
 
 /** "Lấy dòng từ": the customer's delivery notes and orders still to be billed, several at once. */

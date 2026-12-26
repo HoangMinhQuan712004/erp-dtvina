@@ -1,4 +1,5 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
+import { RecordLink } from '#components/record-link';
 import { useTranslation } from '@nocobase/i18n/client';
 import { BookOpenText, Undo2 } from 'lucide-react';
 import {
@@ -92,12 +93,9 @@ function relatedFacts(
 ): DocMetaItem[] {
   if (!relation) return [];
   const link = (item: Link) => (
-    <Link
-      to={page.linkTo(JOURNAL_KEY, item.id, item.number)}
-      className='font-medium text-primary underline-offset-4 hover:underline'
-    >
+    <RecordLink to={page.linkTo(JOURNAL_KEY, item.id)} className='text-primary'>
       {item.number ?? item.id}
-    </Link>
+    </RecordLink>
   );
   return [
     ...(relation.reversalOf

@@ -2,9 +2,9 @@
  * "Đang giữ" of one person (mock `mo-ho-so`, `fullEntry` off): the work assigned to them now, each with the record it
  * came from and when it is due: what "Cho nghỉ" would ask somebody to take over.
  */
+import { RecordLink } from '#components/record-link';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
-import { Link } from 'react-router';
 import { cn } from 'cn';
 
 import { useWorkLinks } from '#components/assignment/use-work-links';
@@ -54,16 +54,12 @@ export function HeldTab({
                   {item.title ? text(item.title) : text(item.target.typeTitle)}
                 </p>
                 <p className='text-14'>
-                  <Link
-                    className='text-primary hover:underline'
-                    to={links.record(
-                      item.source.type,
-                      item.source.id,
-                      item.source.number,
-                    )}
+                  <RecordLink
+                    className='text-primary'
+                    to={links.record(item.source.type, item.source.id)}
                   >
                     {item.source.number ?? text(item.source.typeTitle)}
-                  </Link>
+                  </RecordLink>
                   {item.summary?.party ? (
                     <span className='ml-2 text-muted-foreground'>
                       {item.summary.party}

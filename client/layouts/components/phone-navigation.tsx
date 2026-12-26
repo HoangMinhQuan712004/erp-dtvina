@@ -1,7 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { ChevronDown, ChevronRight, Folder, Search, X } from 'lucide-react';
 import { useState, type ComponentType, type ReactElement } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { capCount } from '#extensions/nocobase-inbox/use-inbox-data';
 
 import { useCommandPalette } from '#components/command-palette';
@@ -73,6 +73,7 @@ export function PhoneNavigation({
   const unread = inbox?.unread ?? 0;
   const unreadText = capCount(unread);
   const close = () => setOpenMobile(false);
+  const navigate = useNavigate();
   const badges: NavigationBadges = inbox ? { [inbox.name]: inbox.unread } : {};
   return (
     <div
@@ -105,7 +106,15 @@ export function PhoneNavigation({
               key={module.key}
               module={module}
               shown={module === shown}
-              onShow={() => setOpen(module.key)}
+              onShow={() => {
+                setOpen(module.key);
+                // A subsystem with no overview for this viewer opens its first page at once.
+                if (module.item.route.componentLoader) return;
+                const target = railTarget(module.item);
+                if (!target) return;
+                close();
+                void navigate(target.path);
+              }}
             />
           ))}
         </ul>

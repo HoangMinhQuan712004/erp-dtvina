@@ -23,6 +23,7 @@ import type { JournalReferences } from './journal-references.js';
 import { numberOf, precisionOf, roundTo } from './posting-math.js';
 import type { PostingPlan } from './posting-types.js';
 import { dateText, flag, text } from './records.js';
+import { returnedOff } from '../documents/draft-papers.js';
 
 /**
  * What happens to an invoice after it is saved: its payment status and the outstanding amounts of its payment schedule (kept in
@@ -47,6 +48,7 @@ async function statusInput(
     isReturn: flag(record.isReturn),
     outstanding: numberOf(record.outstandingAmount),
     total: total(record),
+    returned: await returnedOff(tx, spec.type, String(record.id)),
     dueDate: dateText(record.dueDate),
     schedule: schedule.map((row) => ({
       dueDate: dateText(row.dueDate),

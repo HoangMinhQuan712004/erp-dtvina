@@ -73,7 +73,10 @@ export interface SubmittedItem {
   readonly round: number;
   readonly level: { readonly index: number; readonly title: string } | null;
   /** Every step waiting now (several under a Song song), for "Đang chờ A và B". Absent in older answers. */
-  readonly active?: readonly { readonly index: number; readonly title: string }[];
+  readonly active?: readonly {
+    readonly index: number;
+    readonly title: string;
+  }[];
   readonly flowTitle: string | null;
   readonly submittedAt: string;
   readonly endedAt: string | null;
@@ -103,6 +106,11 @@ export interface DocumentFieldInfo {
 
 /** `GET /approvals/tasks/:taskId`. */
 export interface TaskDetail {
+  /** A sales order over the customer's limit that this person may approve past: asked before "Duyệt". */
+  readonly overCredit?: {
+    readonly outstanding: number;
+    readonly limit: number;
+  };
   readonly taskId: string;
   readonly runId: string;
   readonly type: string;
@@ -196,7 +204,10 @@ export interface ProgressRound {
 /** One row of the progress block: a step, or the branches of a Song song side by side (docs/design/luong-duyet-dag.md, 7). */
 export type ProgressRow =
   | { readonly kind: 'single'; readonly level: ProgressLevel }
-  | { readonly kind: 'parallel'; readonly lanes: readonly (readonly ProgressLevel[])[] };
+  | {
+      readonly kind: 'parallel';
+      readonly lanes: readonly (readonly ProgressLevel[])[];
+    };
 
 /**
  * The levels of a round as rows. Levels that start from the same earlier levels are the branches of a Song song; each

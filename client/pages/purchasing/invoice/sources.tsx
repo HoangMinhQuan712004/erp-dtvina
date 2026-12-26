@@ -1,4 +1,6 @@
 import { useApiClient } from '@nocobase/app-client';
+import { DraftPapersNote, StoppedOrderNote } from '#components/draft-papers';
+import { useDraftPapers } from '#hooks/use-draft-papers';
 import { useTranslation } from '@nocobase/i18n/client';
 import { PackagePlus } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
@@ -66,7 +68,8 @@ function useApply({ draft, commit, change }: Apply) {
 }
 
 /** The new invoice starts with what the documents its address names still have to be invoiced. */
-export function SourcesFromAddress(apply: Apply): null {
+export function SourcesFromAddress(apply: Apply): ReactElement | null {
+  const { t } = useTranslation();
   const [params] = useSearchParams();
   const { receipts, order } = addressSources(params);
   const first = receipts[0] ?? order;
@@ -102,7 +105,40 @@ export function SourcesFromAddress(apply: Apply): null {
         ];
     if (picked.length) void run(picked, supplier);
   });
-  return null;
+  // Why the new invoice is empty, or what a draft already holds (#278).
+  const drafts = useDraftPapers(
+    receipts.length ? 'purchaseReceipt' : 'purchaseOrder',
+    first,
+    'purchaseInvoice',
+    Boolean(first),
+  );
+  const left =
+    sources &&
+    (receipts.length
+      ? sources.receipts.some(
+          (one) => receipts.includes(one.id) && one.lines.length,
+        )
+      : sources.receipts.some((one) =>
+          one.lines.some((line) => line.orderId === order),
+        ) ||
+        sources.orders.some((one) => one.id === order && one.lines.length));
+  const stopped = receipts.length ? '' : textOf(record.data?.data.status);
+  if ((stopped === 'closed' || stopped === 'paused') && sources && !left)
+    return (
+      <StoppedOrderNote
+        text={t(
+          `docs.errors.PURCHASING_PO_${stopped === 'paused' ? 'PAUSED' : 'CLOSED'}_UNRECEIVED`,
+          { number: textOf(record.data?.data.number) },
+        )}
+      />
+    );
+  return (
+    <DraftPapersNote
+      target='purchaseInvoice'
+      found={drafts}
+      nothing={Boolean(first && sources && !left)}
+    />
+  );
 }
 
 /** "Lấy từ phiếu nhận": the supplier's receipts and orders still to be invoiced, several at once. */

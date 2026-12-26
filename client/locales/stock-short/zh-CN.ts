@@ -271,7 +271,7 @@ export const messages = {
   ownWarehouse: '单独仓库',
   ownSource: '单独出库仓',
   ownTarget: '单独入库仓',
-  followHead: '同上',
+  followHead: '按单据',
   cardLeft: '库存 {{have}}，本单后剩 {{qty}}',
   cardShort: '库存 {{have}}，缺 {{qty}}',
   costValue: '成本',

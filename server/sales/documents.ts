@@ -58,8 +58,10 @@ const fieldsOf = (ns: string) => {
     str: (name: string, maxLength = 255, options: Options = {}) =>
       field(name, { type: 'string', maxLength, ...options }),
     txt: (name: string) => field(name, { type: 'text' }),
-    num: (name: string, options: Options & { readonly default?: number } = {}) =>
-      field(name, { type: 'decimal', digits: MONEY, ...options }),
+    num: (
+      name: string,
+      options: Options & { readonly default?: number } = {},
+    ) => field(name, { type: 'decimal', digits: MONEY, ...options }),
     pct: (name: string) =>
       field(name, {
         type: 'decimal',
@@ -70,8 +72,10 @@ const fieldsOf = (ns: string) => {
     date: (name: string, options: Options = {}) =>
       field(name, { type: 'date', ...options }),
     at: (name: string) => field(name, { type: 'datetime', noCopy: true }),
-    flag: (name: string, options: Options & { readonly default?: boolean } = {}) =>
-      field(name, { type: 'boolean', default: false, ...options }),
+    flag: (
+      name: string,
+      options: Options & { readonly default?: boolean } = {},
+    ) => field(name, { type: 'boolean', default: false, ...options }),
     cat: (name: string, catalog: string) =>
       field(name, { type: 'catalog', catalog, filterable: true }),
     choice: (name: string, values: readonly string[], fallback?: string) =>
@@ -132,9 +136,7 @@ const o = fieldsOf('salesOrder');
 const oi = fieldsOf('salesOrderItem');
 
 /** Nhóm thông tin "Giá": who does not hold it sees no price, total or tax, and cannot type one. */
-const priceGroup = (
-  extraFields: readonly string[],
-): DocumentFieldGroup => ({
+const priceGroup = (extraFields: readonly string[]): DocumentFieldGroup => ({
   key: 'price',
   title: 'sales.docs.groups.price',
   fields: [
@@ -227,13 +229,19 @@ const sharedLine = (f: ReturnType<typeof fieldsOf>) => ({
   warehouse: f.cat('warehouse', 'warehouse'),
   qty: f.num('qty'),
   uom: f.cat('uom', 'uom'),
-  conversionFactor: { ...f.num('conversionFactor'), derived: 'shortEntry' as const },
+  conversionFactor: {
+    ...f.num('conversionFactor'),
+    derived: 'shortEntry' as const,
+  },
   stockUom: f.str('stockUom', 64),
   stockQty: f.num('stockQty'),
   priceListRate: f.num('priceListRate'),
   basePriceListRate: f.num('basePriceListRate'),
   discountPercentage: f.pct('discountPercentage'),
-  discountAmount: { ...f.num('discountAmount'), derived: 'shortEntry' as const },
+  discountAmount: {
+    ...f.num('discountAmount'),
+    derived: 'shortEntry' as const,
+  },
   rate: f.num('rate'),
   amount: f.num('amount'),
   netRate: f.num('netRate'),
@@ -248,7 +256,9 @@ const sharedLine = (f: ReturnType<typeof fieldsOf>) => ({
   actualQty: f.num('actualQty'),
 });
 
-const tailLines = (ns: 'quotation' | 'salesOrder'): DocumentTypeDefinition['lines'] => [
+const tailLines = (
+  ns: 'quotation' | 'salesOrder',
+): DocumentTypeDefinition['lines'] => [
   {
     key: 'taxes',
     collection: `${ns}Taxes`,
@@ -366,7 +376,11 @@ const quotation = (): DocumentTypeDefinition => ({
     },
     // The newest letter with the customer (server/sales/quotation-mails.ts writes them; no person does).
     mailState: {
-      ...q.choice('mailState', ['none', 'sending', 'sent', 'replied', 'failed'], 'none'),
+      ...q.choice(
+        'mailState',
+        ['none', 'sending', 'sent', 'replied', 'failed'],
+        'none',
+      ),
       noCopy: true,
       derived: true,
       serverOnly: true,
@@ -450,7 +464,10 @@ const salesOrder = (stock: StockSwitch): DocumentTypeDefinition => ({
     poNo: o.str('poNo', 140, { searchable: true, noCopy: true }),
     poDate: o.date('poDate', { noCopy: true }),
     setWarehouse: o.cat('setWarehouse', 'warehouse'),
-    skipDeliveryNote: o.flag('skipDeliveryNote', { filterable: true, noCopy: true }),
+    skipDeliveryNote: o.flag('skipDeliveryNote', {
+      filterable: true,
+      noCopy: true,
+    }),
     advancePaid: o.num('advancePaid', { filterable: true, noCopy: true }),
     bypassCreditLimitCheck: o.flag('bypassCreditLimitCheck'),
   },
@@ -469,7 +486,10 @@ const salesOrder = (stock: StockSwitch): DocumentTypeDefinition => ({
         invoicedQty: { ...oi.num('invoicedQty'), noCopy: true },
         returnedQty: { ...oi.num('returnedQty'), noCopy: true },
         // Written by Sản xuất (server/manufacturing/work-order-steps.ts) from the work orders of the line; read only here.
-        workOrderQty: { ...oi.num('workOrderQty', { default: 0 }), noCopy: true },
+        workOrderQty: {
+          ...oi.num('workOrderQty', { default: 0 }),
+          noCopy: true,
+        },
         producedQty: { ...oi.num('producedQty', { default: 0 }), noCopy: true },
       },
     },
@@ -623,7 +643,10 @@ const deliveryNote = (): DocumentTypeDefinition => {
       setWarehouse: d.cat('setWarehouse', 'warehouse'),
       businessLocation: d.cat('businessLocation', 'businessLocation'),
       salesOrder: { ...d.str('salesOrder', 64), noCopy: true },
-      salesOrderNumber: { ...d.str('salesOrderNumber', 64, { searchable: true }), noCopy: true },
+      salesOrderNumber: {
+        ...d.str('salesOrderNumber', 64, { searchable: true }),
+        noCopy: true,
+      },
       poNo: d.str('poNo', 140, { searchable: true }),
       poDate: d.date('poDate'),
       currency: d.str('currency', 8, { filterable: true }),
@@ -658,8 +681,14 @@ const deliveryNote = (): DocumentTypeDefinition => {
       isReturn: d.flag('isReturn', { filterable: true, noCopy: true }),
       returnAgainst: { ...d.str('returnAgainst', 64), noCopy: true },
       // Why the goods came back (dot-4-tra-hang.md 2.1).
-      returnReason: { ...d.str('returnReason', 255, { searchable: true }), noCopy: true },
-      progressInvoiced: d.num('progressInvoiced', { filterable: true, noCopy: true }),
+      returnReason: {
+        ...d.str('returnReason', 255, { searchable: true }),
+        noCopy: true,
+      },
+      progressInvoiced: d.num('progressInvoiced', {
+        filterable: true,
+        noCopy: true,
+      }),
       progressReturned: d.num('progressReturned', { noCopy: true }),
       isConsignment: d.flag('isConsignment', { noCopy: true }),
       remarks: d.txt('remarks'),
@@ -698,13 +727,19 @@ const deliveryNote = (): DocumentTypeDefinition => {
           warehouse: di.cat('warehouse', 'warehouse'),
           qty: di.num('qty'),
           uom: di.cat('uom', 'uom'),
-          conversionFactor: { ...di.num('conversionFactor'), derived: 'shortEntry' as const },
+          conversionFactor: {
+            ...di.num('conversionFactor'),
+            derived: 'shortEntry' as const,
+          },
           stockUom: di.str('stockUom', 64),
           stockQty: di.num('stockQty'),
           priceListRate: di.num('priceListRate'),
           basePriceListRate: di.num('basePriceListRate'),
           discountPercentage: di.pct('discountPercentage'),
-          discountAmount: { ...di.num('discountAmount'), derived: 'shortEntry' as const },
+          discountAmount: {
+            ...di.num('discountAmount'),
+            derived: 'shortEntry' as const,
+          },
           rate: di.num('rate'),
           amount: di.num('amount'),
           netRate: di.num('netRate'),
@@ -721,9 +756,15 @@ const deliveryNote = (): DocumentTypeDefinition => {
           serialNo: di.txt('serialNo'),
           // "Hàng lên xe": ticked at the van, kept on the line (migration 202612260410).
           loaded: { ...di.flag('loaded'), noCopy: true },
-          againstSalesOrder: { ...di.str('againstSalesOrder', 64), noCopy: true },
+          againstSalesOrder: {
+            ...di.str('againstSalesOrder', 64),
+            noCopy: true,
+          },
           soDetail: { ...di.str('soDetail', 64), noCopy: true },
-          againstSalesInvoice: { ...di.str('againstSalesInvoice', 64), noCopy: true },
+          againstSalesInvoice: {
+            ...di.str('againstSalesInvoice', 64),
+            noCopy: true,
+          },
           siDetail: { ...di.str('siDetail', 64), noCopy: true },
           dnDetail: { ...di.str('dnDetail', 64), noCopy: true },
           incomingRate: { ...di.num('incomingRate'), noCopy: true },
@@ -808,12 +849,16 @@ const deliveryNote = (): DocumentTypeDefinition => {
             quantity: { from: 'qty', to: 'qty' },
             // The order's `deliveredQty` is written by the note itself when it is approved (delivery.ts `writeDelivered`).
             takenFrom: 'deliveredQty',
+            goodsOnly: true,
             into: { document: 'againstSalesOrder', line: 'soDetail' },
           },
         },
       },
       rules: {
-        submit: needsRows('SALES_NO_ITEMS', 'The delivery note has no item line.'),
+        submit: needsRows(
+          'SALES_NO_ITEMS',
+          'The delivery note has no item line.',
+        ),
       },
     },
   };
@@ -838,4 +883,3 @@ export const salesDocumentTypes = (
     ...(deliveryAccounting ? { accounting: deliveryAccounting } : {}),
   }),
 ];
-

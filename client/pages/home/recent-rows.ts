@@ -8,7 +8,6 @@ import {
 } from '#components/command-palette-model';
 import type { Tone } from '#components/tone';
 import type { RecentItems } from '#hooks/use-recent-items';
-import { searchPagePath } from '#lib/document-links';
 
 import { railTarget } from '../../layouts/module-navigation.js';
 import { useRouteAccess, useRouteTree } from '../../routing/route-context.js';
@@ -55,30 +54,34 @@ export function useRecentRows(
       ]),
     [routes, denied],
   );
-  const documents = recent.documents.map((document): RecentRow => {
+  const documents = recent.documents.flatMap((document): RecentRow[] => {
+    const path =
+      links.recordPath(document.type, document.id) ??
+      links.listPath(document.type, document.number ?? document.label ?? '');
+    if (path === undefined) return [];
     // A catalog record is known by its name, a document by its number.
     const catalog = document.type in CATALOG_CONFIGS;
     const name =
       (catalog
         ? (document.label ?? document.number)
         : (document.number ?? document.label)) ?? t(document.typeTitle);
-    return {
-      key: `${document.type}:${document.id}`,
-      to:
-        links.recordPath(document.type, document.id) ??
-        searchPagePath(document.number ?? document.label ?? '', document.type),
-      icon: PEOPLE.has(document.type)
-        ? UserRoundIcon
-        : document.type === 'paymentEntry'
-          ? BanknoteIcon
-          : FileTextIcon,
-      tone: documentTypeTone(document.type, document.tone),
-      name,
-      note:
-        !catalog && document.label && document.label !== name
-          ? document.label
-          : t(document.typeTitle),
-    };
+    return [
+      {
+        key: `${document.type}:${document.id}`,
+        to: path,
+        icon: PEOPLE.has(document.type)
+          ? UserRoundIcon
+          : document.type === 'paymentEntry'
+            ? BanknoteIcon
+            : FileTextIcon,
+        tone: documentTypeTone(document.type, document.tone),
+        name,
+        note:
+          !catalog && document.label && document.label !== name
+            ? document.label
+            : t(document.typeTitle),
+      },
+    ];
   });
   const byKey = new Map(pages.map((page) => [page.key, page]));
   const visited = recent.pages.flatMap((entry): RecentRow[] => {

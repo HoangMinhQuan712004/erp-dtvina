@@ -68,13 +68,7 @@ export function RunResult({
       header: t('accounting.deferred.run.invoice'),
       cell: (booking) =>
         booking.voucherNumber ? (
-          <RecordLink
-            to={linkTo(
-              booking.voucherType,
-              booking.voucherId,
-              booking.voucherNumber,
-            )}
-          >
+          <RecordLink to={linkTo(booking.voucherType, booking.voucherId)}>
             {booking.voucherNumber}
           </RecordLink>
         ) : null,
@@ -118,7 +112,7 @@ export function RunResult({
           ? (texts.get(`journalEntry:${booking.journalEntryId}`) ?? '')
           : '';
         return booking.journalEntryId && text ? (
-          <RecordLink to={linkTo('journalEntry', booking.journalEntryId, text)}>
+          <RecordLink to={linkTo('journalEntry', booking.journalEntryId)}>
             {text}
           </RecordLink>
         ) : null;

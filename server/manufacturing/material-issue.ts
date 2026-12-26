@@ -2,7 +2,7 @@
 
 import type { DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
-import { upWhole, wholeUnitsOf } from '../catalogs/uom.js';
+import { wholeUnitsOf } from '../catalogs/uom.js';
 
 import { readStockContext } from '../stock/context.js';
 import type { StockEntryDraft, StockVoucher } from '../stock/ledger.js';
@@ -14,6 +14,8 @@ import {
   ORDER_OPEN,
   allowedTransfer,
   fillUnit,
+  issueCap,
+  leftToIssue,
   numberOf,
   lockOrder,
   readOrder,
@@ -44,6 +46,16 @@ export const MANUFACTURE_TRANSFER = 'manufactureTransfer';
 
 const flag = (value: unknown): boolean =>
   value === true || value === 1 || value === 't';
+
+/** The units of the order's materials that count whole things only. */
+const wholeOf = (
+  tx: DatabaseConnection,
+  order: Order,
+): Promise<ReadonlySet<string>> =>
+  wholeUnitsOf(
+    tx,
+    order.items.map((item) => text(item.stockUomId)),
+  );
 
 /** The quantity of each work order row the paper moves, by order row id (`workOrderItemId`, else the first row of the item). */
 function takenBy(rows: readonly Row[], order: Order): Map<string, number> {
@@ -144,15 +156,26 @@ export async function assertTransferPostable(
   }
   if (flag(head.isAdditionalTransfer)) {
     // The quantity the order's rows hold, with this paper, against the order quantity and its allowance (work_order.py:712).
+    const whole = await wholeOf(tx, order);
+    const percent = settings.transferExtraMaterialsPercentage;
     const after: Order = {
       ...order,
-      items: order.items.map((item) => ({
-        ...item,
-        transferredQty: roundTo(
-          numberOf(item.transferredQty) + (taken.get(String(item.id)) ?? 0),
-          9,
-        ),
-      })),
+      items: order.items.map((item) => {
+        // In a whole unit the part of the last one that is over the need is not extra material (#307).
+        const need = numberOf(item.requiredStockQty);
+        const slack =
+          issueCap(need, percent, whole.has(String(item.stockUomId))) -
+          need * (1 + percent / 100);
+        return {
+          ...item,
+          transferredQty: roundTo(
+            numberOf(item.transferredQty) +
+              (taken.get(String(item.id)) ?? 0) -
+              slack,
+            9,
+          ),
+        };
+      }),
     };
     const { transferred, additional } = transferredFor(after);
     const allowed =
@@ -170,11 +193,13 @@ export async function assertTransferPostable(
   // `_validate_no_excess_transfer`: from the order's required quantity with the extra percentage, less what was already moved. Not
   // asked when the entry uses what was transferred (`backflush_raw_materials_based_on = Material Transferred for Manufacture`).
   if (settings.backflushRawMaterialsBasedOn === 'transferred') return;
+  const whole = await wholeOf(tx, order);
   for (const [id, qty] of taken) {
     const item = order.items.find((row) => row.id === id)!;
     const pending = allowedTransfer(
       item,
       settings.transferExtraMaterialsPercentage,
+      whole.has(String(item.stockUomId)),
     );
     if (qty > pending + 1e-9)
       throw materialError(
@@ -384,21 +409,19 @@ export async function pendingTransferRows(
         text(order.head.wipWarehouseId),
       );
   // 4,8 cartons still needed are filled in as 5: the unit takes whole numbers only.
-  const whole = await wholeUnitsOf(
-    tx,
-    order.items.map((item) => text(item.stockUomId)),
-  );
+  const whole = await wholeOf(tx, order);
   for (const item of order.items) {
     if (item.includeItemInManufacturing === false) continue;
-    const pending = roundTo(
-      numberOf(item.requiredStockQty) - numberOf(item.transferredQty),
-      9,
+    const pending = leftToIssue(
+      numberOf(item.requiredStockQty),
+      numberOf(item.transferredQty),
+      whole.has(String(item.stockUomId)),
     );
     if (pending <= 0) continue;
     out.push({
       itemId: item.itemId,
       itemName: item.itemName,
-      qty: upWhole(pending, whole.has(String(item.stockUomId))),
+      qty: pending,
       uomId: item.stockUomId,
       workOrderItemId: item.id,
       sourceWarehouseId:

@@ -43,6 +43,8 @@ export interface SourceDocument extends SourceHeadDiscount {
 export interface Sources {
   readonly notes: readonly SourceDocument[];
   readonly orders: readonly SourceDocument[];
+  /** The order the address names is closed or on hold: only what it delivered is offered. */
+  readonly stopped?: { readonly number: string; readonly status: string };
 }
 
 export const textOf = (value: unknown): string =>

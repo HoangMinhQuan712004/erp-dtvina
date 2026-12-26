@@ -1,4 +1,5 @@
 import { useApiClient } from '@nocobase/app-client';
+import { needsHeadWarehouse, useServiceItems } from '#hooks/use-services-only';
 import { useMediaQuery } from '#components/list-detail/layout';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
@@ -230,6 +231,9 @@ export function RequestFields({
   const purpose = values.purpose || 'purchase';
   const phone = useMediaQuery('(max-width: 639px)');
   const items = useMemo(() => draft.lines.items ?? [], [draft.lines]);
+  // The head warehouse is asked only while a line of goods names none of its own (#288).
+  const isService = useServiceItems(items.map((row) => row.values.itemCode));
+  const needsWarehouse = needsHeadWarehouse(items, isService);
   useTrailingBlank(
     short,
     items.length ? (items[items.length - 1].values.itemCode ?? '') : undefined,
@@ -823,7 +827,9 @@ export function RequestFields({
         {!noStock && purpose === 'transfer'
           ? cell('setFromWarehouse', true)
           : null}
-        {noStock ? null : cell('setWarehouse', purpose !== 'purchase')}
+        {noStock
+          ? null
+          : cell('setWarehouse', purpose !== 'purchase' && needsWarehouse)}
       </div>
     </div>
   ) : (
@@ -1103,7 +1109,7 @@ export function RequestFields({
                 ? null
                 : fact(
                     'setWarehouse',
-                    purpose !== 'purchase',
+                    purpose !== 'purchase' && needsWarehouse,
                     control('setWarehouse'),
                   )}
               {fact(

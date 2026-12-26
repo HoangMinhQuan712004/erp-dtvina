@@ -27,3 +27,102 @@ index 8b2f1b5daa8e3070b74bdae007b9eaa0fbf53e69..21870eeff45c7909f6debee9362fe46c
  }
  export function truncateIdentifier(identifier, maxLength = 63) {
      if (identifier.length <= maxLength) {
+diff --git a/dist/src/query/internal/knex/adapter.js b/dist/src/query/internal/knex/adapter.js
+index 0ce47d06a2b57e3693249a089a5611d17773f54b..c81552c74ddc5f93c9763e5599f7d3649a129e83 100644
+--- a/dist/src/query/internal/knex/adapter.js
++++ b/dist/src/query/internal/knex/adapter.js
+@@ -1933,6 +1933,26 @@ function collectionForTable(scope, tableName) {
+         ? scope.numericCollections?.get(parseAliasedIdentifier(matchingTable).identifier)
+         : undefined;
+ }
++// PATCH (erp2): looking a name up walked every field, for every column of every query. The first field of each name,
++// and the first that is not a relation, are kept per field list.
++const namedFields = new WeakMap();
++function fieldsByName(collection) {
++    const fields = collection?.fields;
++    if (!fields)
++        return undefined;
++    let found = namedFields.get(fields);
++    if (!found || found.size !== fields.length) {
++        found = { any: new Map(), scalar: new Map(), size: fields.length };
++        for (const field of fields) {
++            if (!found.any.has(field.name))
++                found.any.set(field.name, field);
++            if (!('target' in field) && !found.scalar.has(field.name))
++                found.scalar.set(field.name, field);
++        }
++        namedFields.set(fields, found);
++    }
++    return found;
++}
+ function scalarSource(reference, scope) {
+     const parts = reference.split('.');
+     const name = parts.pop();
+@@ -1942,7 +1962,7 @@ function scalarSource(reference, scope) {
+         if (qualifier && qualifier !== (parsed.alias ?? parsed.identifier))
+             continue;
+         const collection = scope.numericCollections?.get(parsed.identifier);
+-        const field = collection?.fields?.find((candidate) => candidate.name === name && !('target' in candidate));
++        const field = fieldsByName(collection)?.scalar.get(name);
+         if (field)
+             return field;
+         if (qualifier)
+@@ -2112,7 +2132,7 @@ async function prepareAggregateDecoder(selections, tables, lookup) {
+                 if (qualifier && qualifier !== (parsed.alias ?? parsed.identifier))
+                     continue;
+                 const collection = await lookup(parsed.identifier);
+-                const field = collection?.fields?.find((field) => field.name === name && !('target' in field));
++                const field = fieldsByName(collection)?.scalar.get(name);
+                 if (field) {
+                     source = field;
+                     break;
+@@ -2143,7 +2163,7 @@ async function decimalField(reference, tables, lookup) {
+         if (qualifier && qualifier !== (parsed.alias ?? parsed.identifier))
+             continue;
+         const collection = await lookup(parsed.identifier);
+-        const field = collection?.fields?.find((field) => field.name === name);
++        const field = fieldsByName(collection)?.any.get(name);
+         if (field)
+             return ['bigInt', 'decimal'].includes(field.type);
+     }
+@@ -2314,7 +2334,7 @@ function numericSource(reference, scope) {
+         if (qualifier && qualifier !== (parsed.alias ?? parsed.identifier))
+             continue;
+         const collection = scope.numericCollections?.get(parsed.identifier);
+-        const field = collection?.fields?.find((field) => field.name === name && !('target' in field));
++        const field = fieldsByName(collection)?.scalar.get(name);
+         if (field)
+             return field;
+         if (qualifier)
+diff --git a/dist/src/repository/internal/knex-execution-adapter.js b/dist/src/repository/internal/knex-execution-adapter.js
+index 01f558d4d7fc3e950d99e97c3d6c1007b9bee5e8..b66d9102a006bcf8cac65a754fe0512f3ddfdf06 100644
+--- a/dist/src/repository/internal/knex-execution-adapter.js
++++ b/dist/src/repository/internal/knex-execution-adapter.js
+@@ -2286,8 +2286,26 @@ export class KnexRepositoryExecutionAdapter {
+         };
+     }
+ }
++// PATCH (erp2): a select of every column searched every field for each of them, mapping the names again each time
++// (columns x fields, on a table of 100 fields 10 000 steps a query, 30 ms of a record page). The first field of each
++// column is kept per definition; a definition whose field count changed is mapped again.
++const columnFields = new WeakMap();
++function fieldOfColumn(collection, columnName) {
++    let found = columnFields.get(collection);
++    if (!found || found.size !== collection.fields?.length) {
++        const map = new Map();
++        for (const field of scalarFields(collection)) {
++            const name = column(collection, field.name);
++            if (!map.has(name))
++                map.set(name, field);
++        }
++        found = { map, size: collection.fields?.length };
++        columnFields.set(collection, found);
++    }
++    return found.map.get(columnName);
++}
+ function selectColumn(client, collection, selection, alias, resultBoundary = true) {
+-    const field = scalarFields(collection).find((item) => column(collection, item.name) === selection.column);
++    const field = fieldOfColumn(collection, selection.column);
+     const expression = temporalProjection(client, field, alias ? qualified(alias, selection.column) : selection.column);
+     return client.raw('? as ??', [
+         field &&

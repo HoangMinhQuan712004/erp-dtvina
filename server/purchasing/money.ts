@@ -126,7 +126,19 @@ export async function withItemTaxRows(
       taxes.push({
         // Only a purchase row says what it counts towards and which way.
         ...(kind === 'purchase'
-          ? { category: 'total', addDeductTax: 'add' }
+          ? {
+              category: 'total',
+              addDeductTax: 'add',
+              // "Được khấu trừ" is the person's choice; the row is made again, the choice stays (#285).
+              vatDeductible: !sent.some(
+                (old) =>
+                  flag(old.setByItemTaxTemplate) &&
+                  // With Kế toán off a stored row comes back without its account.
+                  (text(old.accountHead) ?? account) === account &&
+                  old.vatDeductible !== undefined &&
+                  !flag(old.vatDeductible),
+              ),
+            }
           : {}),
         chargeType: 'onNetTotal',
         accountHead: account,

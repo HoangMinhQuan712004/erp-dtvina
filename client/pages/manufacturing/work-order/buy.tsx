@@ -99,6 +99,13 @@ export function useBuyForOrder(): (
   return (orderId, items) => once.run(() => buy(orderId, items));
 }
 
+export interface DraftAsk {
+  readonly qty: number;
+  readonly id?: string;
+  readonly number?: string;
+  readonly maker?: string;
+}
+
 interface Part {
   readonly kind: string;
   readonly qty: number;
@@ -272,5 +279,77 @@ export function UsableNumber({
         {open ? <Breakdown query={query} need={need} figure={figure} /> : null}
       </PopoverContent>
     </Popover>
+  );
+}
+
+/**
+ * A material line's "Mua hàng" cell (#310), two rows at most: what is already asked (a draft in orange), then the
+ * papers as blue numbers (plain text when the person may not open one) beside the small "Mua" button.
+ */
+export function BuyCell({
+  sent,
+  draft,
+  uom,
+  figure,
+  ask,
+}: {
+  readonly sent?: DraftAsk;
+  readonly draft?: DraftAsk;
+  readonly uom: string;
+  /** The stock quantity as the screen writes numbers. */
+  readonly figure: (value: number) => string;
+  readonly ask?: ReactNode;
+}): ReactElement {
+  const { t } = useTranslation();
+  const paper = (ask: DraftAsk): ReactNode =>
+    ask.id ? (
+      <Link
+        className='text-primary underline-offset-4 hover:underline pointer-coarse:-my-3 pointer-coarse:py-3'
+        to={`${REQUEST_PATH}/${encodeURIComponent(ask.id)}`}
+      >
+        {ask.number}
+      </Link>
+    ) : (
+      <span>{ask.number}</span>
+    );
+  return (
+    <span
+      data-mfg-buy
+      className='grid justify-items-start gap-0.5 text-13 whitespace-nowrap'
+    >
+      {sent || draft ? (
+        <span className='flex gap-2 font-semibold'>
+          {sent ? (
+            <span className='text-(--status-info)'>
+              {t('manufacturingShort.buy.sent', {
+                qty: figure(sent.qty),
+                uom,
+              })}
+            </span>
+          ) : null}
+          {draft ? (
+            <span className='text-(--status-warning)'>
+              {t('manufacturingShort.buy.draft', {
+                qty: figure(draft.qty),
+                uom,
+              })}
+            </span>
+          ) : null}
+        </span>
+      ) : null}
+      {/* In a phone card the button stands at the card's right edge, under the line's arrow. */}
+      <span className='flex items-center gap-2 [[data-short-card]_&]:justify-self-stretch'>
+        {sent ? paper(sent) : null}
+        {draft?.id ? paper(draft) : null}
+        {draft && !draft.id ? (
+          <span className='text-muted-foreground'>
+            ({draft.maker || t('manufacturingShort.buy.machine')})
+          </span>
+        ) : null}
+        {ask ? (
+          <span className='[[data-short-card]_&]:ml-auto'>{ask}</span>
+        ) : null}
+      </span>
+    </span>
   );
 }

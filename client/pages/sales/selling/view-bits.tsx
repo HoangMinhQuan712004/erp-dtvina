@@ -6,13 +6,16 @@ import { ShortCredit, ShortLink } from '#components/short-form';
 
 import { formatAmount } from '../../catalogs/form-model.js';
 import { numberOf } from '../../purchasing/model.js';
-import type { CreditStatus } from './credit-status.js';
+import { unbilledOf, type CreditStatus } from './credit-status.js';
 
 /** "Khách đang nợ", with the meter and what is left when the customer has a limit. */
 export function CustomerDebt({
   credit,
+  adds = 0,
 }: {
   readonly credit: CreditStatus;
+  /** This paper's own share, while it waits for approval: the reader is about to add it (#316). */
+  readonly adds?: number;
 }): ReactElement {
   const { t, i18n } = useTranslation();
   // The card writes plain numbers, as the mock does: the limit and what is left share one line.
@@ -22,7 +25,11 @@ export function CustomerDebt({
     return (
       <ShortCredit
         label={t('shortForms.view.debt')}
-        used={credit.owed}
+        // What may still be owed counts the goods ordered or delivered and not yet invoiced, as every screen does.
+        used={numberOf(credit.outstanding) + adds}
+        adds={adds}
+        owed={credit.owed}
+        unbilled={unbilledOf(credit)}
         limit={credit.limit}
         money={money}
       />
@@ -30,7 +37,9 @@ export function CustomerDebt({
   const owed = numberOf(credit.owed);
   return (
     <ShortLink
-      label={t(owed < 0 ? 'shortForms.frame.creditOver' : 'shortForms.view.debt')}
+      label={t(
+        owed < 0 ? 'shortForms.frame.creditOver' : 'shortForms.view.debt',
+      )}
     >
       {money(Math.abs(owed))}
     </ShortLink>
@@ -60,7 +69,7 @@ export function PartySub({
         })}
         {limit > 0
           ? t('shortForms.view.mayOwe', {
-              amount: money(Math.max(0, limit - owed)),
+              amount: money(Math.max(0, limit - numberOf(credit.outstanding))),
             })
           : null}
       </span>

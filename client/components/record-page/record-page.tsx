@@ -35,6 +35,7 @@ import {
 } from 'lucide-react';
 import {
   Fragment,
+  memo,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -67,7 +68,13 @@ import {
   useSubmitStep,
   type SubmitGate,
 } from '#components/approval/submit-actions';
-import { setSendRefused } from '#components/approval/send-refused';
+import { DecideRefusedStrip } from '#components/approval/decide-refused-strip';
+import { RefusedStrip } from '#components/document-form/doc-errors';
+import {
+  claimRefused,
+  dropRefused,
+  setSendRefused,
+} from '#components/approval/send-refused';
 import { documentTypeTone } from '#components/command-palette-model';
 import { useDrawerHeadControls } from '#components/drawer-head';
 import { HeadTile } from '#components/head-tile';
@@ -100,6 +107,10 @@ import { Tabs, TabsContent } from '#components/ui/tabs';
 import { Textarea } from '#components/ui/textarea';
 import { announceDataChange, useDataChange } from '#hooks/use-data-changes';
 import { useOneRun } from '#hooks/use-one-run';
+import { useKeepDrawer } from '../../routing/kept-drawers.js';
+import { useAfterPaint } from '#hooks/use-after-paint';
+import { PaperRowsContext } from '../../pages/stock/catalog-rows.js';
+import { useMeasureAfterLayout } from '#hooks/use-measure-after-layout';
 import { markRecordGone, useListData } from '#hooks/use-list-data';
 import { showRecord, shownMark } from '#lib/content-mark';
 import {
@@ -173,6 +184,41 @@ const withRoad = (tabs: RecordTab[], road: RecordTab | null): RecordTab[] =>
   road ? [...tabs.slice(0, 1), road, ...tabs.slice(1)] : tabs;
 /** The value of the tabs every record page adds before the log (`detailTab=files`, `detailTab=comments`). */
 export const COMMENTS_TAB = 'comments';
+
+/** What a tab's drawing can see of the page: while these are the same, its last drawing still holds. */
+const SEEN_BY_TABS = [
+  'bundle',
+  'title',
+  'editable',
+  'errors',
+  'saving',
+  'refreshKey',
+  'blocks',
+  'reload',
+  'linkTo',
+  'fieldLabel',
+  'save',
+] as const;
+
+/**
+ * A tab's content, drawn again only when its function or what it sees of the page changes. The page holds state of its
+ * own (the width it measured, how many foot bars there are), and each change drew a whole form again: about 100 ms
+ * each on a draft invoice (.agents/rules/performance.md).
+ */
+const TabBody = memo(
+  function TabBody({
+    render,
+    page,
+  }: {
+    readonly render: (page: RecordPageContextValue) => ReactNode;
+    readonly page: RecordPageContextValue;
+  }): ReactNode {
+    return render(page);
+  },
+  (before, after) =>
+    before.render === after.render &&
+    SEEN_BY_TABS.every((key) => Object.is(before.page[key], after.page[key])),
+);
 
 /** The page width from which the side column stands beside the content (64rem, as every record frame: rule 34 of record-layout.md; it was 48rem, which left a 560px body beside the column in a 1024 drawer). */
 const WIDE_PX = 1024;
@@ -461,61 +507,61 @@ function usePageFrame(sideFromPx: number): {
   const [bar, setBar] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {
     if (!root) return;
-    let scroller: HTMLElement | null = root.parentElement;
-    while (
-      scroller &&
-      !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)
-    )
-      scroller = scroller.parentElement;
+    // Everything that reads the layout runs from the observer, after the browser has laid the record out: a reading at
+    // mount, or one after a custom property was written, lays the whole record out once more.
+    let scroller: HTMLElement | null | undefined;
+    const findScroller = () => {
+      let node: HTMLElement | null = root.parentElement;
+      while (node && !/(auto|scroll)/.test(getComputedStyle(node).overflowY))
+        node = node.parentElement;
+      return node;
+    };
+    // A custom property on the root restyles the whole record, so it is written only when its value changed.
+    const put = (name: string, pixels: number): void => {
+      const value = `${pixels}px`;
+      if (root.style.getPropertyValue(name) !== value)
+        root.style.setProperty(name, value);
+    };
     const lengths = () => {
+      if (scroller === undefined) {
+        scroller = findScroller();
+        if (scroller) observer?.observe(scroller);
+      }
+      // All of it is read before any of it is written.
+      const head = sticky?.offsetHeight ?? 0;
+      const under = strip?.offsetHeight ?? 0;
+      const view = scroller?.clientHeight;
+      const foot = bar?.offsetHeight ?? 0;
       // Two lengths: the head row alone (the strip sticks under it) and the head row with the strip (what the columns and the
       // line table's head stick under). The band between them scrolls away, so it is in neither.
-      if (sticky)
-        root.style.setProperty(
-          '--record-head-height',
-          `${sticky.offsetHeight}px`,
-        );
-      if (sticky)
-        root.style.setProperty(
-          '--record-sticky-height',
-          `${sticky.offsetHeight + (strip?.offsetHeight ?? 0)}px`,
-        );
-      if (scroller)
-        root.style.setProperty(
-          '--record-viewport-height',
-          `${scroller.clientHeight}px`,
-        );
-      root.style.setProperty(
-        '--record-bar-height',
-        `${bar?.offsetHeight ?? 0}px`,
-      );
+      if (sticky) {
+        put('--record-head-height', head);
+        put('--record-sticky-height', head + under);
+      }
+      if (view !== undefined) put('--record-viewport-height', view);
+      put('--record-bar-height', foot);
     };
-    lengths();
-    if (typeof ResizeObserver === 'undefined') return;
     // The observer reports every size once when it starts, before the first paint, so `wide` is right on screen.
-    const observer = new ResizeObserver(() => {
-      setWide(root.clientWidth >= sideFromPx);
-      setWideFrame(
-        root.clientWidth >=
-          64 *
-            (parseFloat(getComputedStyle(document.documentElement).fontSize) ||
-              16),
-      );
-      // 42rem, not 36: a tablet's drawer (about 40rem) with ‹ › beside "…" and × leaves the number and its status chip
-      // less than their 16rem, so the chip dropped under the number (rule 36, K2u-a review 2026-12-16).
-      setNarrowHead(
-        root.clientWidth <
-          42 *
-            (parseFloat(getComputedStyle(document.documentElement).fontSize) ||
-              16),
-      );
-      lengths();
-    });
+    const observer: ResizeObserver | undefined =
+      typeof ResizeObserver === 'undefined'
+        ? undefined
+        : new ResizeObserver(() => {
+            const width = root.clientWidth;
+            const rem =
+              parseFloat(getComputedStyle(document.documentElement).fontSize) ||
+              16;
+            setWide(width >= sideFromPx);
+            setWideFrame(width >= 64 * rem);
+            // 42rem, not 36: a tablet's drawer (about 40rem) with ‹ › beside "…" and × leaves the number and its status
+            // chip less than their 16rem, so the chip dropped under the number (rule 36, K2u-a review 2026-12-16).
+            setNarrowHead(width < 42 * rem);
+            lengths();
+          });
+    if (!observer) return lengths();
     observer.observe(root);
     if (bar) observer.observe(bar);
     if (sticky) observer.observe(sticky);
     if (strip) observer.observe(strip);
-    if (scroller) observer.observe(scroller);
     return () => observer.disconnect();
   }, [root, sticky, strip, bar, sideFromPx]);
   return {
@@ -708,35 +754,41 @@ function ErrorPage({
  * type's tabs (the open one in `detailTab` of the URL) and the Nhật ký tab after them, the 320px side column, and Bình
  * luận under every tab. Below 48rem of page width the side column folds into one block under the header. The same page views and edits:
  * a draft or a returned document is editable when the person may update it; anything else reads only. One request
- * (`GET …/page`) returns the record with the side column's light blocks; the first pages of comments and activity are
- * read beside it, in parallel, and handed down (perf-client.md Q1).
+ * (`GET …/page`) returns the record with the side column's light blocks; the first page of comments or of activity is
+ * read when its tab is open.
  */
 export function RecordPage(props: RecordPageProps): ReactElement {
   const { type, recordId, list, presentation = 'page' } = props;
-  const bundle = useListData<{ data: RecordPageBundle }>(
-    props.bundleFrom ?? bundlePath(type, recordId),
-    {
-      keepPreviousData: true,
-    },
-  );
-  // perf-client.md Q1: the first pages of comments and activity need only the type and the id, so they are asked for
-  // together with the bundle rather than once it has arrived; same endpoints, same permissions.
-  // A screen with a column of its own opens with one read: its feeds wait for their tabs, the counts come with the bundle.
+  const bundle = useListData<{
+    data: RecordPageBundle;
+    paper?: Readonly<Record<string, readonly { id: string }[]>>;
+  }>(props.bundleFrom ?? bundlePath(type, recordId), {
+    keepPreviousData: true,
+  });
+  // A record opens with one read (performance.md, "Opening a record in one round"): the comments and the activity wait
+  // for their tabs, their counts come with the bundle.
   const [params] = useSearchParams();
-  const lazy = props.leftColumn !== undefined;
   const openTab =
     params.get('detailTab') ?? (params.has('comment') ? COMMENTS_TAB : null);
   const comments = useFeedFirstPage<RecordComment>(
     `${recordPath(type, recordId)}/comments`,
     undefined,
-    props.comments !== false && (!lazy || openTab === COMMENTS_TAB),
+    props.comments !== false && openTab === COMMENTS_TAB,
   );
   const activity = useFeedFirstPage<RecordActivity>(
     `${recordPath(type, recordId)}/activity`,
     undefined,
-    !lazy || openTab === LOG_TAB,
+    openTab === LOG_TAB,
   );
   const data = bundle.data?.data;
+  const status = (data?.record as { status?: unknown } | undefined)?.status;
+  // A record that is read, not typed in, stays under its list when it closes (`kept-drawers.tsx`).
+  useKeepDrawer(
+    Boolean(data) && status !== 'draft' && status !== 'returned',
+    recordId,
+  );
+  // The head from the list is drawn first, the record in the frame after it.
+  const painted = useAfterPaint();
   const onScreen = data?.record;
   useEffect(() => {
     if (onScreen) showRecord(type, onScreen);
@@ -760,15 +812,17 @@ export function RecordPage(props: RecordPageProps): ReactElement {
   );
   if (bundle.error && !data)
     return <ErrorPage error={bundle.error} retry={bundle.reload} list={list} />;
-  if (!data) return <LoadingPage />;
+  if (!data || !painted) return <LoadingPage />;
   return (
-    <LoadedRecordPage
-      {...props}
-      data={data}
-      reloadBundle={bundle.reload}
-      feed={comments}
-      activity={activity}
-    />
+    <PaperRowsContext.Provider value={bundle.data?.paper}>
+      <LoadedRecordPage
+        {...props}
+        data={data}
+        reloadBundle={bundle.reload}
+        feed={comments}
+        activity={activity}
+      />
+    </PaperRowsContext.Provider>
   );
 }
 
@@ -926,6 +980,15 @@ function LoadedRecordPage({
     null,
   );
   const [barNode, setBarNode] = useState<HTMLElement | null>(null);
+  // A new function on every draw was detached and attached again at each commit, two state updates that drew this whole
+  // screen once more every time (.agents/rules/performance.md).
+  const attachBarNode = useCallback(
+    (node: HTMLDivElement | null) => {
+      setBarNode(node);
+      attachBar(node);
+    },
+    [attachBar],
+  );
   const slots = useMemo<RecordSlotNodes>(
     () => ({
       above: aboveNode,
@@ -1129,10 +1192,12 @@ function LoadedRecordPage({
     () => tabsWithErrors(tabs, errors),
     [tabs, errors],
   );
+  // The leave object is new on every draw, its functions are not; `save` must stay the same for `TabBody`.
+  const allowLeave = leave.allow;
   const showTab = useCallback(
     (value: string) => {
       // Switching tabs is not leaving: the guard lets this one navigation through.
-      leave.allow();
+      allowLeave();
       setSearchParams(
         (params) => {
           const next = new URLSearchParams(params);
@@ -1146,7 +1211,7 @@ function LoadedRecordPage({
         { replace: true, state: openedFrom },
       );
     },
-    [leave, openedFrom, setSearchParams, tabs],
+    [allowLeave, openedFrom, setSearchParams, tabs],
   );
 
   // Once the refused cells are being typed in again, or the record is left, the strip is an ordinary one.
@@ -1156,72 +1221,96 @@ function LoadedRecordPage({
     setErrors(next);
   }, []);
   useEffect(() => () => setSendRefused(undefined), [recordId]);
+  // A new paper refused at "Xác nhận" says it here as a saved draft does (#308): at its cells when the type can place it,
+  // else in a strip of its own. A tick later, so the page's own parts are there to take it.
+  const [handed, setHanded] = useState(() => claimRefused(recordId));
+  const [unplaced, setUnplaced] = useState(false);
+  useEffect(() => {
+    if (!handed || unplaced) return;
+    const timer = window.setTimeout(() => {
+      if (submitGate?.onError?.(handed.error, true)) {
+        setSendRefused(handed.kind);
+        dropRefused(recordId);
+        setHanded(undefined);
+      }
+    });
+    return () => window.clearTimeout(timer);
+  });
+  // Nothing placed it after the page settled.
+  useEffect(() => {
+    if (!handed) return;
+    const timer = window.setTimeout(() => setUnplaced(true), 1500);
+    return () => window.clearTimeout(timer);
+  }, [handed]);
   // `quiet`: the save that comes before "Gửi" or "Xác nhận" says nothing of its own — the step's answer is what is read.
-  const save = useCallback(async (quiet?: boolean): Promise<boolean> => {
-    if (!onSave || saving) return false;
-    setSaving(true);
-    setSendRefused(undefined);
-    try {
-      await onSave();
-      setErrors({});
-      if (quiet !== true)
-        toaster.show({ type: 'success', title: t('recordPage.saved') });
-      reload();
-      return true;
-    } catch (error) {
-      const fields = fieldErrorsOf(error);
-      setErrors(fields);
-      // A field failing in a tab not on screen: move to the first tab with an error (record-page.md, "Hàng tab").
-      const failed = tabsWithErrors(tabs, fields);
-      if (failed.length && !failed.includes(activeTab)) showTab(failed[0]);
-      const reason = (error as { reason?: string } | null)?.reason;
-      toaster.show({
-        type: 'error',
-        id: `document-locked:${recordId}`,
-        action: unlockActionOf(error, {
-          api,
-          type,
-          recordId,
-          label: t('accounting.submissionQueue.lock.unlock'),
-          onUnlocked: () => {
-            toaster.close(`document-locked:${recordId}`);
-            toaster.show({
-              type: 'success',
-              title: t('accounting.submissionQueue.lock.unlocked'),
-            });
-            reload();
-          },
-          onFailed: () =>
-            toaster.show({
-              type: 'error',
-              title: t('accounting.submissionQueue.lock.unlockFailed'),
-            }),
-        }),
-        title: Object.keys(fields).length
-          ? t('recordPage.saveInvalid')
-          : reason
-            ? t(`docs.errors.${reason}`, {
-                defaultValue: t('recordPage.saveFailed'),
-              })
-            : t('recordPage.saveFailed'),
-      });
-      return false;
-    } finally {
-      setSaving(false);
-    }
-  }, [
-    onSave,
-    saving,
-    toaster,
-    t,
-    reload,
-    tabs,
-    activeTab,
-    showTab,
-    api,
-    type,
-    recordId,
-  ]);
+  const save = useCallback(
+    async (quiet?: boolean): Promise<boolean> => {
+      if (!onSave || saving) return false;
+      setSaving(true);
+      setSendRefused(undefined);
+      try {
+        await onSave();
+        setErrors({});
+        if (quiet !== true)
+          toaster.show({ type: 'success', title: t('recordPage.saved') });
+        reload();
+        return true;
+      } catch (error) {
+        const fields = fieldErrorsOf(error);
+        setErrors(fields);
+        // A field failing in a tab not on screen: move to the first tab with an error (record-page.md, "Hàng tab").
+        const failed = tabsWithErrors(tabs, fields);
+        if (failed.length && !failed.includes(activeTab)) showTab(failed[0]);
+        const reason = (error as { reason?: string } | null)?.reason;
+        toaster.show({
+          type: 'error',
+          id: `document-locked:${recordId}`,
+          action: unlockActionOf(error, {
+            api,
+            type,
+            recordId,
+            label: t('accounting.submissionQueue.lock.unlock'),
+            onUnlocked: () => {
+              toaster.close(`document-locked:${recordId}`);
+              toaster.show({
+                type: 'success',
+                title: t('accounting.submissionQueue.lock.unlocked'),
+              });
+              reload();
+            },
+            onFailed: () =>
+              toaster.show({
+                type: 'error',
+                title: t('accounting.submissionQueue.lock.unlockFailed'),
+              }),
+          }),
+          title: Object.keys(fields).length
+            ? t('recordPage.saveInvalid')
+            : reason
+              ? t(`docs.errors.${reason}`, {
+                  defaultValue: t('recordPage.saveFailed'),
+                })
+              : t('recordPage.saveFailed'),
+        });
+        return false;
+      } finally {
+        setSaving(false);
+      }
+    },
+    [
+      onSave,
+      saving,
+      toaster,
+      t,
+      reload,
+      tabs,
+      activeTab,
+      showTab,
+      api,
+      type,
+      recordId,
+    ],
+  );
   // "Lưu rồi đi": true when the save went through, so the page can be left.
   useLayoutEffect(() => {
     saveForLeaveRef.current = async () => {
@@ -1264,6 +1353,9 @@ function LoadedRecordPage({
       (COMMON_FIELDS.has(field) ? t(`documents.columns.${field}`) : field),
     [givenFieldLabel, t],
   );
+  const saveNow = useCallback(async () => {
+    await save();
+  }, [save]);
   const context: RecordPageContextValue = {
     bundle: data,
     title,
@@ -1275,9 +1367,7 @@ function LoadedRecordPage({
     editable,
     errors,
     replaceErrors: replaceErrors,
-    save: async () => {
-      await save();
-    },
+    save: saveNow,
     saving,
     reload,
     refreshKey,
@@ -1399,8 +1489,7 @@ function LoadedRecordPage({
             ...named,
             defaultValue: t('recordPage.stepFailed'),
           }),
-          numbers:
-            typeof named.list === 'string' ? named.list.split(', ') : [],
+          numbers: typeof named.list === 'string' ? named.list.split(', ') : [],
         });
         return;
       }
@@ -1429,7 +1518,8 @@ function LoadedRecordPage({
         title: isPendingSubmission(error)
           ? t(PENDING_SUBMISSION_MESSAGE)
           : why
-            ? t(`docs.errors.${why}`, { ...refusalData(error),
+            ? t(`docs.errors.${why}`, {
+                ...refusalData(error),
                 defaultValue: t('recordPage.stepFailed'),
               })
             : t('recordPage.stepFailed'),
@@ -1463,7 +1553,8 @@ function LoadedRecordPage({
       toaster.show({
         type: 'error',
         title: why
-          ? t(`docs.errors.${why}`, { ...refusalData(error),
+          ? t(`docs.errors.${why}`, {
+              ...refusalData(error),
               defaultValue: t('recordPage.duplicateFailed'),
             })
           : t('recordPage.duplicateFailed'),
@@ -1514,7 +1605,8 @@ function LoadedRecordPage({
       toaster.show({
         type: 'error',
         title: why
-          ? t(`docs.errors.${why}`, { ...refusalData(error),
+          ? t(`docs.errors.${why}`, {
+              ...refusalData(error),
               defaultValue: t('recordPage.deleteFailed'),
             })
           : t('recordPage.deleteFailed'),
@@ -1938,8 +2030,7 @@ function LoadedRecordPage({
   const actionsRef = useRef<HTMLDivElement | null>(null);
   const [moreAlone, setMoreAlone] = useState(false);
   // After every draw on purpose: what the row holds is measured from the DOM, and the set is a no-op when unchanged.
-  // oxlint-disable-next-line react-hooks/exhaustive-deps
-  useLayoutEffect(() => {
+  useMeasureAfterLayout(actionsRef, () => {
     const row = actionsRef.current;
     if (!row) return;
     const shows = (node: Element): boolean =>
@@ -1997,8 +2088,7 @@ function LoadedRecordPage({
         setStacked(true);
       }
     };
-    measure();
-    if (typeof ResizeObserver === 'undefined') return;
+    if (typeof ResizeObserver === 'undefined') return measure();
     const watch = new ResizeObserver(measure);
     watch.observe(head);
     return () => watch.disconnect();
@@ -2541,6 +2631,30 @@ function LoadedRecordPage({
                                   '@min-[64rem]/record:flex @min-[64rem]/record:flex-col',
                               )}
                             >
+                              {handed &&
+                              unplaced &&
+                              (data.record as Record<string, unknown>)
+                                .status === 'draft' ? (
+                                <div
+                                  className={
+                                    documentFrame
+                                      ? 'px-4 pt-4 @xl/record:px-6'
+                                      : 'contents'
+                                  }
+                                >
+                                  <RefusedStrip
+                                    kind={handed.kind}
+                                    message={handed.message}
+                                  />
+                                </div>
+                              ) : null}
+                              {taskDetail && !(phone && !viewPhone) ? (
+                                <div className='px-4 pt-4 empty:hidden @xl/record:px-6'>
+                                  <DecideRefusedStrip
+                                    taskId={taskDetail.taskId}
+                                  />
+                                </div>
+                              ) : null}
                               {data.type.queuesInBackground ? (
                                 // `show_submission_queue_banner`: the strip of a submit or cancel that waits in the queue or failed.
                                 // A document's frame draws its own gutters, so the strip takes the frame's own (it was flush with the drawer's edges).
@@ -2631,7 +2745,10 @@ function LoadedRecordPage({
                                       onTotal={setCommentTotal}
                                     />
                                   ) : typeof tab.content === 'function' ? (
-                                    tab.content(context)
+                                    <TabBody
+                                      render={tab.content}
+                                      page={context}
+                                    />
                                   ) : (
                                     tab.content
                                   )}
@@ -2786,10 +2903,7 @@ function LoadedRecordPage({
                       ) : null}
                       {slotted ? (
                         <div
-                          ref={(node) => {
-                            setBarNode(node);
-                            attachBar(node);
-                          }}
+                          ref={attachBarNode}
                           data-slot='record-bar'
                           className='@container/doc sticky bottom-0 z-10 mt-auto empty:hidden'
                         />

@@ -1,10 +1,11 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Plus, ShoppingBasket } from 'lucide-react';
-import { useCallback, useState, type ReactElement } from 'react';
+import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
 import { cn } from 'cn';
 
+import { useListData } from '#hooks/use-list-data';
 import {
   DocumentListPage,
   type DocumentListContext,
@@ -64,11 +65,20 @@ function Needed({
 function Received({
   record,
   day,
+  none,
 }: {
   readonly record: DocumentRecord;
   readonly day: string;
+  /** Services only: nothing to receive. */
+  readonly none: boolean;
 }): ReactElement | null {
   const { t } = useTranslation();
+  if (none)
+    return (
+      <span className='text-muted-foreground'>
+        {t('shortForms.purchaseView.noReceive')}
+      </span>
+    );
   const value = numberOf(record.progressReceived);
   if (record.progressReceived === null || textOf(record.status) === 'draft')
     return null;
@@ -110,6 +120,10 @@ export function OrderListPage(): ReactElement {
   const create = useDocumentCan(ORDER_KEY, 'create').can;
   const [day] = useState(today);
   const base = usePurchaseDefaults().companyCurrency;
+  const found = useListData<{ data: string[] }>(
+    'purchasing/orders/serviceOnly',
+  );
+  const services = useMemo(() => new Set(found.data?.data ?? []), [found.data]);
   const recordHref = useCallback(
     (record: DocumentRecord) =>
       `${ORDER_PATH}/${encodeURIComponent(record.id)}`,
@@ -205,7 +219,13 @@ export function OrderListPage(): ReactElement {
           accessorFn: (record) => record.progressReceived,
           header: label('received'),
           meta: { label: label('received'), fitWidth: 110, minWidth: 90 },
-          cell: ({ row }) => <Received record={row.original} day={day} />,
+          cell: ({ row }) => (
+            <Received
+              record={row.original}
+              day={day}
+              none={services.has(String(row.original.id))}
+            />
+          ),
         },
         {
           id: 'progressInvoiced',
@@ -245,7 +265,7 @@ export function OrderListPage(): ReactElement {
           : []),
       ];
     },
-    [t, recordHref, supplierName, total, day],
+    [t, recordHref, supplierName, total, day, services],
   );
 
   const renderCard = useCallback(
@@ -295,7 +315,9 @@ export function OrderListPage(): ReactElement {
                   ? `, ${t('purchasingScreens.order.late', { count: late })}`
                   : ''}
               </span>
-              {received >= 100 ? (
+              {services.has(String(record.id)) ? (
+                <span>{t('shortForms.purchaseView.noReceive')}</span>
+              ) : received >= 100 ? (
                 <span>{t('purchasingScreens.order.list.receivedFull')}</span>
               ) : received > 0 ? (
                 <span>
@@ -308,7 +330,7 @@ export function OrderListPage(): ReactElement {
           </div>
         );
       },
-    [t, recordHref, supplierName, total, day],
+    [t, recordHref, supplierName, total, day, services],
   );
 
   const running = { field: 'status', op: 'in' as const, value: RUNNING };

@@ -122,6 +122,7 @@ export function ApprovalPeek({
           {
             taskId,
             title: spoken(task),
+            number: task.number ?? undefined,
             comment,
             ...(after ? { after } : {}),
           },

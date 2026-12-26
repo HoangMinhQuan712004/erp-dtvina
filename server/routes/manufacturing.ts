@@ -87,6 +87,8 @@ import {
   MANUFACTURE_TRANSFER,
 } from '../manufacturing/material-types.js';
 import { callerOf, translate } from './documents.js';
+import { entryStandard } from '../manufacturing/finished-goods.js';
+import { draftAsk, draftAskRows } from '../purchasing/request-drafts.js';
 
 const tags = ['Manufacturing'];
 const errors = {
@@ -431,6 +433,30 @@ export const manufacturingRoutes: AppApiRouteContribution<Application> =
     );
 
     router.get(
+      '/manufacturing/papers/manufactureEntry/:id/standard',
+      describeRoute({
+        tags,
+        summary: 'What the bill called for on a goods receipt of a work order',
+        description:
+          'By item, in stock units, rounded as a new entry is filled: a unit counted whole is rounded up on all the order had made, less what was used before. Needs view on the entry.',
+        operationId: 'manufacturingEntryStandard',
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.number())),
+          ...errors,
+        },
+      }),
+      apiValidator('param', Params),
+      async (context) => {
+        const { id } = context.req.valid('param');
+        const data = await translate(async () => {
+          await documents().get(callerOf(context), MANUFACTURE_ENTRY, id);
+          return entryStandard(database(), id);
+        });
+        return context.json({ data });
+      },
+    );
+
+    router.get(
       '/manufacturing/papers/:type/:id/ledger',
       describeRoute({
         tags,
@@ -538,7 +564,7 @@ export const manufacturingRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'What a work order still has to buy',
         description:
-          'Per material and warehouse: what is short of the order after what is usable and what was already asked for it. Needs view on the order and create on the material request.',
+          'Per material and warehouse: what is short of the order after what is usable and what was already asked for it, with the drafts and requests that already hold each material. Needs view on the order; the quantity to ask for is 0 for who may not create a material request.',
         operationId: 'getWorkOrderToBuy',
         responses: {
           '200': dataResponse(z.array(z.record(z.string(), z.unknown()))),
@@ -550,8 +576,66 @@ export const manufacturingRoutes: AppApiRouteContribution<Application> =
         const { id: orderId } = context.req.valid('param');
         const caller = callerOf(context);
         const data = await translate(async () => {
-          await buying(caller, orderId);
-          return toBuyOf(database(), orderId);
+          // Who only sees the order is told what is already asked for, and offered nothing to ask (#270).
+          const may = await buying(caller, orderId).then(
+            () => true,
+            async (error: unknown) => {
+              const closed = await app.container
+                .resolve(featuresServiceToken)
+                .closed();
+              if (closed.has('materialRequests')) throw error;
+              await documents().get(caller, WORK_ORDER, orderId);
+              return false;
+            },
+          );
+          const rows = await toBuyOf(database(), orderId);
+          const order = await database()
+            .query.selectFrom('workOrderItems')
+            .select(['itemId'])
+            .where('documentId', '=', orderId)
+            .execute<{ itemId: string }>();
+          // What a draft already holds is said beside the material, so that it is opened and not written again (#270).
+          const items = [...new Set(order.map((line) => String(line.itemId)))];
+          const drafts = await draftAskRows(database(), items);
+          const sent = await draftAskRows(database(), items, true);
+          const readable = new Set(
+            drafts.length || sent.length
+              ? (
+                  await documents()
+                    .getMany(caller, 'materialRequest', [
+                      ...new Set([...drafts, ...sent].map((row) => row.id)),
+                    ])
+                    .catch(() => [])
+                ).map((record) => String(record.id))
+              : [],
+          );
+          const of = (itemId: string) =>
+            draftAsk(
+              drafts.filter((row) => row.item === itemId),
+              readable,
+            );
+          const asked = (itemId: string) =>
+            draftAsk(
+              sent.filter((row) => row.item === itemId),
+              readable,
+            );
+          return [
+            ...rows.map((row) => ({
+              ...row,
+              qty: may ? row.qty : 0,
+              draft: of(row.itemId),
+              sent: asked(row.itemId),
+            })),
+            ...[...new Set([...drafts, ...sent].map((row) => row.item))]
+              .filter((item) => !rows.some((row) => row.itemId === item))
+              .map((item) => ({
+                itemId: item,
+                qty: 0,
+                draft: of(item),
+                // Nothing is short of it: an old request is no news for this order.
+                sent: undefined,
+              })),
+          ];
         });
         return context.json({ data });
       },

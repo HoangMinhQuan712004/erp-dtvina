@@ -105,9 +105,11 @@ describe('DataTable columns', () => {
           // Saved before `note` existed, with a column the code has since dropped.
           return {
             data: {
-              order: ['amount', 'gone', 'id'],
-              hidden: ['gone'],
-              widths: { amount: 180 },
+              'test.items': {
+                order: ['amount', 'gone', 'id'],
+                hidden: ['gone'],
+                widths: { amount: 180 },
+              },
             },
           };
         }),
@@ -121,16 +123,15 @@ describe('DataTable columns', () => {
     const firstRow = screen.getAllByRole('row')[1]!;
     expect(within(firstRow).getByText('0')).toHaveClass('text-right');
     expect(within(firstRow).getByText('0')).toHaveAttribute('data-first');
-    expect(
-      calls.filter((call) => call.path === 'me/tableSettings/test.items'),
-    ).toHaveLength(1);
+    // Every saved setting comes in one read; no table asks for its own.
+    expect(calls.map((call) => call.path)).toEqual(['me/savedTableSettings']);
   });
 
   it('reads the settings of a table once per page load', async () => {
     const calls: ApiCall[] = [];
     const fetch = answerApi((call) => {
       calls.push(call);
-      return { data: null };
+      return { data: {} };
     });
     const first = await renderWithApp(
       <DataTable tableId='test.once' columns={columns} data={rows} />,

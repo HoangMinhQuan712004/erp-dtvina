@@ -1,4 +1,5 @@
 import { RequestWorkOrders, WorkOrderTag } from './work-order-tag.js';
+import { needsHeadWarehouse, useServiceItems } from '#hooks/use-services-only';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useEffect, useMemo, type ReactElement, type ReactNode } from 'react';
 
@@ -283,12 +284,17 @@ export function OrderFields({
   // The "Giá" information group: without it the server leaves the price columns out of the description.
   const prices = Boolean(lineField('rate'));
 
-  const factOf = useLineFacts(
+  // A service has no stock to show and needs no warehouse (#288).
+  const isService = useServiceItems(items.map((row) => row.values.itemCode));
+  const needsWarehouse = needsHeadWarehouse(items, isService);
+  const storedFactOf = useLineFacts(
     items,
     values.setWarehouse ?? '',
     live && !noStock,
     shortEntry,
   );
+  const factOf = (row: LineDraft) =>
+    isService(row.values.itemCode) ? undefined : storedFactOf(row);
   const lineTaxTemplates = items.map((row) => row.values.itemTaxTemplate ?? '');
   const recordTaxes = useItemTaxRows(
     live && !shortEntry ? lineTaxTemplates : [],
@@ -1115,7 +1121,8 @@ export function OrderFields({
     return {
       field: path,
       label:
-        path === 'discountAmount'
+        // "Chọn kho nhận." names its box itself.
+        path === 'discountAmount' || path === 'setWarehouse'
           ? message
           : `${byName.has(path) ? label(path) : path}: ${message}`,
     };
@@ -1287,7 +1294,7 @@ export function OrderFields({
         {noStock
           ? null
           : cell('setWarehouse', {
-              required: true,
+              required: needsWarehouse,
               ...(shortEntry ? { onPick: pickWarehouse } : {}),
             })}
         {manyCurrencies || foreign
@@ -1750,10 +1757,10 @@ export function OrderFields({
                 : fact(
                     'setWarehouse',
                     control('setWarehouse', {
-                      required: true,
+                      required: needsWarehouse,
                       onPick: pickWarehouse,
                     }),
-                    { required: true },
+                    { required: needsWarehouse },
                   )}
               {manyCurrencies || foreign
                 ? fact(

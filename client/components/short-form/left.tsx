@@ -112,6 +112,8 @@ export function ShortCredit({
   used,
   limit,
   adds = 0,
+  unbilled = 0,
+  owed,
   money,
 }: {
   readonly label: ReactNode;
@@ -120,6 +122,10 @@ export function ShortCredit({
   readonly limit: number;
   /** The part of `used` this document adds: drawn in the primary colour. */
   readonly adds?: number;
+  /** The part of `used` that is ordered or delivered and not yet invoiced: said in a small line. */
+  readonly unbilled?: number;
+  /** The figure written, when it is the confirmed debt alone and not `used`. */
+  readonly owed?: number;
   readonly money: (value: number) => string;
 }): ReactElement {
   const { t } = useTranslation();
@@ -129,9 +135,32 @@ export function ShortCredit({
     <div data-short-credit data-slot='credit-usage'>
       <div data-short-link>
         {/* Below zero the customer has paid ahead: said so, with no minus. */}
-        <span>{used < 0 ? t('shortForms.frame.creditOver') : label}</span>
-        <b>{money(Math.abs(used))}</b>
+        <span>
+          {(owed ?? used) < 0 ? t('shortForms.frame.creditOver') : label}
+        </span>
+        <b>{money(Math.abs(owed ?? used))}</b>
       </div>
+      {unbilled > 0 ? (
+        <div data-short-link data-short-unbilled>
+          {owed === undefined ? (
+            <span>
+              {t('shortForms.frame.unbilledIn', { amount: money(unbilled) })}
+            </span>
+          ) : (
+            <>
+              <span>{t('shortForms.frame.unbilled')}</span>
+              <b>{money(unbilled)}</b>
+            </>
+          )}
+        </div>
+      ) : null}
+      {/* A card that writes the confirmed debt alone also says what this paper adds, so the figures add up (#316). */}
+      {owed !== undefined && adds > 0 ? (
+        <div data-short-link>
+          <span>{t('shortForms.frame.thisOrder')}</span>
+          <b>{money(adds)}</b>
+        </div>
+      ) : null}
       <div
         data-short-meter
         role='progressbar'
@@ -147,12 +176,22 @@ export function ShortCredit({
         />
       </div>
       <div data-short-link>
-        <span>{`${t('sales.screens.credit.limit')} ${money(limit)}`}</span>
-        <span>
-          {t('shortForms.frame.creditLeft')}{' '}
-          <b>{money(Math.max(limit - used, 0))}</b>
-        </span>
+        <span>{t('sales.screens.credit.limit')}</span>
+        <b>{money(limit)}</b>
       </div>
+      {used > limit ? (
+        <div data-short-link className='font-semibold text-destructive'>
+          <span className='text-destructive!'>
+            {t('sales.screens.credit.passed')}
+          </span>
+          <b className='text-destructive!'>{money(used - limit)}</b>
+        </div>
+      ) : (
+        <div data-short-link>
+          <span>{t('shortForms.frame.creditLeft')}</span>
+          <b>{money(limit - used)}</b>
+        </div>
+      )}
     </div>
   );
 }

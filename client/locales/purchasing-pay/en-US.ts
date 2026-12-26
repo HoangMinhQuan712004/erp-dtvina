@@ -63,6 +63,7 @@ export const purchasingPay = {
   overdueDays: '{{count}} days overdue',
   overdueDays_one: '{{count}} day overdue',
   daysLeft: '{{count}} days left',
+  daysLeft_zero: 'today',
   daysLeft_one: '{{count}} day left',
   dueToday: 'due today',
   needOn: 'Needed {{date}}',

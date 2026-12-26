@@ -39,7 +39,7 @@ import { numberOf } from '../../purchasing/model.js';
 import { useCatalogRows } from '../../stock/catalog-rows.js';
 import { OperationEditor } from '../flow/editor.js';
 import { MadeHead, Made } from '../short/parts.js';
-import { useMayBuy, UsableNumber } from './buy.js';
+import { BuyCell, useMayBuy, UsableNumber, type DraftAsk } from './buy.js';
 import type { WorkOrderFieldsProps } from './fields.js';
 import { BOM_KEY, BOM_PATH } from '../bom/model.js';
 import { WORK_ORDER_KEY, WORK_ORDER_PATH } from './model.js';
@@ -106,6 +106,7 @@ export function WorkOrderShortForm({
     t(`manufacturingScreens.workOrder.${key}`, options);
   const noStock = useFeatureOff('stock');
   const mayBuy = useMayBuy() && onBuy !== undefined;
+  const requestsOff = useFeatureOff('materialRequests');
   const phone = useIsMobile();
   const uoms = useCatalogRows('uom');
   const items = useCatalogRows('item');
@@ -155,23 +156,39 @@ export function WorkOrderShortForm({
   const materials = values.itemId ? (preview?.materials ?? []) : [];
   // What is left to buy for a saved order: what was already asked for it is the server's to know.
   const toBuy = useListData<{
-    data: readonly { itemId: string; qty: number; asked: number }[];
+    data: readonly {
+      itemId: string;
+      qty: number;
+      asked: number;
+      draft?: DraftAsk;
+      sent?: DraftAsk;
+    }[];
   }>(`manufacturing/workOrders/${encodeURIComponent(orderId ?? '')}/toBuy`, {
-    active: mayBuy && Boolean(orderId),
+    active: !requestsOff && Boolean(orderId),
     scopes: ['documents/materialRequest'],
   }).data?.data;
+  const draftOf = (itemId: string) =>
+    (orderId ? toBuy : undefined)?.find((row) => row.itemId === itemId)?.draft;
+  const sentOf = (itemId: string) =>
+    (orderId ? toBuy : undefined)?.find((row) => row.itemId === itemId)?.sent;
   const buyOf = (itemId: string, short: number): number =>
-    orderId && toBuy
-      ? toBuy
-          .filter((row) => row.itemId === itemId)
-          .reduce((sum, row) => sum + row.qty, 0)
-      : short;
+    // A draft the person may open is added to there, not written again.
+    draftOf(itemId)?.id
+      ? 0
+      : orderId && toBuy
+        ? toBuy
+            .filter((row) => row.itemId === itemId)
+            .reduce((sum, row) => sum + row.qty, 0)
+        : short;
   const buyable = new Set(
     materials
       .filter((row) => buyOf(row.itemId, row.short) > 0)
       .map((row) => row.itemId),
   );
   const shorts = materials.filter((row) => row.short > 0).length;
+  const drafted = materials.some(
+    (row) => draftOf(row.itemId) || sentOf(row.itemId),
+  );
   const most = canMake(materials, qty);
   const unit = uoms.name(values.uomId || preview?.uomId || '');
 
@@ -282,8 +299,15 @@ export function WorkOrderShortForm({
             width: SHORT_WIDTH.own,
           },
         ]),
-    ...(mayBuy && buyable.size > 0
-      ? [{ key: 'buy', header: '', role: 'text' as const, width: '8.5rem' }]
+    ...((mayBuy && buyable.size > 0) || drafted
+      ? [
+          {
+            key: 'buy',
+            header: t('manufacturingShort.buy.column'),
+            role: 'text' as const,
+            width: drafted ? '16.75rem' : '9rem',
+          },
+        ]
       : []),
   ];
   const cell = (row: Material, column: DocLineColumn): ReactNode => {
@@ -413,19 +437,32 @@ export function WorkOrderShortForm({
           </span>
         ) : null;
       case 'buy': {
-        const qty = buyOf(row.itemId, row.short);
-        return qty > 0 ? (
-          <Button
-            type='button'
-            variant='outline'
-            size='sm'
-            className='border-destructive/40 text-destructive pointer-coarse:h-11'
-            disabled={bar?.busy}
-            onClick={() => onBuy?.([row.itemId])}
-          >
-            <ShoppingCart data-icon='inline-start' />
-            {t('manufacturingShort.buy.one', { qty: figure(qty) })}
-          </Button>
+        const qty = mayBuy ? buyOf(row.itemId, row.short) : 0;
+        const draft = draftOf(row.itemId);
+        const sent = sentOf(row.itemId);
+        const uom = uoms.name(row.stockUomId ?? row.uomId);
+        const ask =
+          qty > 0 ? (
+            <Button
+              type='button'
+              variant='outline'
+              size='sm'
+              className='h-6 border-destructive/40 px-2 text-xs text-destructive pointer-coarse:h-11'
+              disabled={bar?.busy}
+              onClick={() => onBuy?.([row.itemId])}
+            >
+              <ShoppingCart data-icon='inline-start' />
+              {t('manufacturingShort.buy.one', { qty: figure(qty) })}
+            </Button>
+          ) : null;
+        return draft || sent || ask ? (
+          <BuyCell
+            sent={sent}
+            draft={draft}
+            uom={uom}
+            figure={figure}
+            ask={ask}
+          />
         ) : null;
       }
       default:

@@ -45,7 +45,11 @@ export function ShortLedger({
     ...(rows.some((row) => row.batchNo)
       ? [column('batch', head('batchNo'), 'text', SHORT_WIDTH.own)]
       : []),
-    column('warehouse', head('warehouse'), 'text', SHORT_WIDTH.own),
+    // A phone's card says the warehouse at the right of its figures, without a label.
+    {
+      ...column('warehouse', head('warehouse'), 'text', SHORT_WIDTH.own),
+      cardBare: true,
+    },
     column('in', head('in'), 'quantity', SHORT_WIDTH.qty),
     column('out', head('out'), 'quantity', SHORT_WIDTH.qty),
     column('uom', head('uom'), 'text', SHORT_WIDTH.uom),
@@ -88,7 +92,14 @@ export function ShortLedger({
           </span>
         ) : null;
       case 'warehouse':
-        return <span className={dim}>{row.warehouseName}</span>;
+        return (
+          <span
+            className={cn('ledger-warehouse', dim)}
+            title={row.warehouseName}
+          >
+            {row.warehouseName}
+          </span>
+        );
       case 'in':
         return figure(
           row.actualQty > 0 ? amount(row.actualQty) : '',
@@ -116,7 +127,11 @@ export function ShortLedger({
       columns={columns}
       cell={cell}
       nameOf={(line) => byKey.get(line.key)?.itemName ?? ''}
-      shortCardColumns={priced ? ['in', 'out', 'cost'] : ['in', 'out']}
+      shortCardColumns={
+        priced
+          ? ['warehouse', 'in', 'out', 'uom', 'cost']
+          : ['warehouse', 'in', 'out', 'uom']
+      }
     />
   );
 }

@@ -138,8 +138,10 @@ const enUS = {
     customerReplyTemplates: {
       category: 'Sales',
       name: 'A customer answered',
-      trigger: 'A customer answers a quotation sent by email, or the letter comes back',
-      recipients: "The person who sent the letter; the quotation's owner when that account is off",
+      trigger:
+        'A customer answers a quotation sent by email, or the letter comes back',
+      recipients:
+        "The person who sent the letter; the quotation's owner when that account is off",
       variables: { number: 'Quotation number', customer: 'Customer name' },
     },
   },
@@ -1231,6 +1233,21 @@ const enUS = {
   priceBoard: priceBoard.messages,
   groupForm: groupForm.messages,
   salesShort: salesShort.messages,
+  draftPapers: {
+    nothing: 'Nothing is left on the source paper to start this one with.',
+    having: 'On a draft',
+    theirs: 'Draft by {{name}}',
+    covered: 'All goods of {{source}} are on draft',
+    part: 'Already taken off: what is on draft',
+    openNew: 'Open draft',
+    by: 'by {{name}}',
+    open: {
+      salesInvoice: 'Open draft invoice',
+      deliveryNote: 'Open draft delivery',
+      purchaseInvoice: 'Open draft invoice',
+      purchaseReceipt: 'Open draft receipt',
+    },
+  },
   receiptShort: receiptShort.messages,
   muaForm: muaForm.messages,
   invoiceShort: invoiceShort.messages,
@@ -1429,7 +1446,10 @@ const enUS = {
     showAll: 'Show all {{count}}',
     min: 'Minimum {{qty}}',
     max: 'Maximum {{qty}}',
-    short: 'Below the minimum, {{qty}} {{unit}} more needed',
+    out: 'Out of stock',
+    low: 'Running low',
+    asked: '{{qty}} {{unit}} requested',
+    draft: 'draft of {{qty}}, not sent',
     enough: 'Enough stock',
     incoming: '{{qty}} {{unit}} on the way',
     expiring_one: '{{count}} expiring soon',
@@ -1438,7 +1458,6 @@ const enUS = {
     endOfLife: 'Not used from',
     sumGroup: 'Add up group',
     owner: 'Owner',
-    needMore: '{{qty}} more needed',
     holding: '{{qty}} on hand',
     general: 'General',
     code: 'Code',
@@ -3188,7 +3207,10 @@ const enUS = {
       RULE_REJECTED: 'The rules of this document type do not allow this now.',
       TRANSITION_NOT_FOUND: 'This document type has no such step.',
       DOCUMENT_PRICE_MISSING:
-        '{{item}} has no price yet. Someone who sees prices must enter it before this can be confirmed.',
+        'Some goods have no unit price yet. Ask someone who may see prices to enter it.',
+      DOCUMENT_PRICE_ZERO: '\u2063No unit price yet for {{items}}.',
+      DOCUMENT_PRICE_ZERO_more:
+        '\u2063No unit price yet for {{items}} and {{more}} more.',
       LINE_NOT_ALLOWED:
         'A line names a source line this document is not created from.',
       QUANTITY_EXCEEDED:
@@ -5719,6 +5741,10 @@ const enUS = {
       transfer: 'Transferred',
     },
     decide: {
+      overCreditTitle: 'Over the credit limit',
+      overCredit:
+        'The customer will owe {{outstanding}} against a limit of {{limit}}. Approve anyway?',
+      overCreditConfirm: 'Approve anyway',
       label: 'Your decision',
       comment: 'Comment',
       commentPlaceholder: 'Add a comment (optional)',
@@ -5955,6 +5981,7 @@ const enUS = {
         number: 'Document number',
         submitter: 'Who sent it for approval',
         actor: 'Who added, transferred, consulted or returned',
+        next: 'Who it waits for now',
         from: 'Who delegated',
         start: 'Delegation start',
         end: 'Delegation end',
@@ -5987,9 +6014,14 @@ const enUS = {
         trigger: 'A level rejects the document back to the submitter',
         recipients: 'The person who submitted it',
       },
+      stepApproved: {
+        name: 'A step approved the document',
+        trigger: 'A step passes and the document still waits for another one',
+        recipients: 'The person who submitted it',
+      },
       approved: {
         name: 'Document approved',
-        trigger: 'The last level approves the document (Inbox only)',
+        trigger: 'The last level approves the document (Inbox and push)',
         recipients: 'The person who submitted it',
       },
       delegation: {
@@ -6025,6 +6057,11 @@ const enUS = {
       assignee: 'Assigned to',
       arrived: 'Arrived',
       dispatchDue: 'Dispatch by',
+      customer: 'Customer',
+      supplier: 'Supplier',
+      goods: 'Goods',
+      role: 'Receiving role',
+      sourceDue: 'Due',
       workDue: 'Due',
       lines: 'Lines',
       returnReason: 'Given back because',
@@ -6502,6 +6539,7 @@ const enUS = {
       openList: 'Open its list',
       openInList: 'Open in list',
       noResults: "Nothing found for '{{q}}'.",
+      noNumber: 'There is no document you can open with the number {{q}}.',
       noResultsHint: 'Check the spelling, or search with fewer words.',
       columns: {
         number: 'Number',
@@ -7072,6 +7110,11 @@ const enUS = {
   returnOrigin: { previous: 'Previous page' },
   ownerTransfer,
   recordPage: {
+    closed: {
+      title: 'You cannot open this document',
+      hint: 'What you need to do is in the message or the task you were given.',
+      back: 'Back to Inbox',
+    },
     saveDraft: 'Save draft',
     drawerTitle: 'Record',
     tabs: 'Record sections',

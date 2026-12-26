@@ -15,6 +15,7 @@ import {
 import { useId, useState, type ReactElement, type ReactNode } from 'react';
 
 import {
+  ConfirmDialog,
   DangerLead,
   FormDialog,
   OverlayFooter,
@@ -43,6 +44,8 @@ import { UserPicker } from '../../pages/settings/organization/user-picker.js';
 import type { OrgPerson } from '../../pages/settings/organization/model.js';
 import { ChoiceSelect } from './choice-select.js';
 import { announceDecision } from './decided.js';
+import { DecideRefusedStrip } from './decide-refused-strip.js';
+import { decideRefusalText, setDecideRefused } from './decide-refused.js';
 import { refusalOf, taskPath, type TaskDetail } from './model.js';
 
 type PeopleAction = 'consult' | 'addAfter' | 'addWith' | 'transfer';
@@ -90,7 +93,7 @@ export function ApprovalDecisionBar({
   readonly direct?: boolean;
   readonly className?: string;
 }): ReactElement | null {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
   const queryClient = useQueryClient();
@@ -103,6 +106,7 @@ export function ApprovalDecisionBar({
   const [answered, setAnswered] = useState(false);
   const busy = submission.submitting || answered;
   const [rejecting, setRejecting] = useState(false);
+  const [overAsking, setOverAsking] = useState(false);
   const [people, setPeople] = useState<PeopleAction | null>(null);
   const [confirming, setConfirming] = useState<CommentAction | null>(null);
   const foot = variant === 'foot';
@@ -138,6 +142,7 @@ export function ApprovalDecisionBar({
       );
       // Another entry point holds the lock.
       if (!sent) return false;
+      setDecideRefused(task.taskId);
       if (action === 'approve' || action === 'reject' || action === 'answer')
         setAnswered(true);
       toaster.show({ type: 'success', title: t(done) });
@@ -148,12 +153,19 @@ export function ApprovalDecisionBar({
     } catch (error) {
       settleSubmission(submission, error);
       const refusal = refusalOf(error);
-      toaster.show({
-        type: 'error',
-        title: isPendingSubmission(error)
-          ? t(PENDING_SUBMISSION_MESSAGE)
-          : t(refusal.key ?? 'approval.decide.failed'),
-      });
+      // A rule's refusal of "Duyệt" stays on the paper (#316); the rest is a passing word.
+      if (action === 'approve' && refusal.reason && !isPendingSubmission(error))
+        setDecideRefused(
+          task.taskId,
+          decideRefusalText(error, t, i18n.language),
+        );
+      else
+        toaster.show({
+          type: 'error',
+          title: isPendingSubmission(error)
+            ? t(PENDING_SUBMISSION_MESSAGE)
+            : t(refusal.key ?? 'approval.decide.failed'),
+        });
       // Someone decided first, or the task moved on: show what it is now.
       if (refusal.reason === 'TASK_NOT_PENDING') {
         announceDecision(queryClient, task.type);
@@ -166,6 +178,14 @@ export function ApprovalDecisionBar({
   const trimmed = comment.trim();
   /** Block: send at once with the comment typed in the bar. Compact: ask for the comment first. */
   function decide(action: CommentAction): void {
+    // Over the credit limit: asked in the words of "Xác nhận" before it is sent.
+    if (action === 'approve' && task.overCredit) {
+      setOverAsking(true);
+      return;
+    }
+    proceed(action);
+  }
+  function proceed(action: CommentAction): void {
     if (action === 'approve' && deferApprove) {
       deferApprove(trimmed, false);
       setComment('');
@@ -190,6 +210,27 @@ export function ApprovalDecisionBar({
       role='group'
       aria-label={t('approval.decide.label')}
     >
+      {compact ? null : <DecideRefusedStrip taskId={task.taskId} />}
+      {overAsking && task.overCredit ? (
+        <ConfirmDialog
+          tone='neutral'
+          onClose={() => setOverAsking(false)}
+          title={t('approval.decide.overCreditTitle')}
+          description={t('approval.decide.overCredit', {
+            outstanding: new Intl.NumberFormat(i18n.language).format(
+              task.overCredit.outstanding,
+            ),
+            limit: new Intl.NumberFormat(i18n.language).format(
+              task.overCredit.limit,
+            ),
+          })}
+          confirmLabel={t('approval.decide.overCreditConfirm')}
+          onConfirm={() => {
+            setOverAsking(false);
+            proceed('approve');
+          }}
+        />
+      ) : null}
       {decides && !compact ? (
         <>
           <Label htmlFor={commentId} className='sr-only'>

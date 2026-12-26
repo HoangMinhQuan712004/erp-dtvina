@@ -253,6 +253,8 @@ export async function checkCreditLimit(
     readonly isCreditController: boolean;
     readonly exclude?: OutstandingExclusion;
     readonly precision?: number;
+    /** The check of a flow's last step: who may be asked to approve past it, by name. */
+    readonly approvalNames?: string;
   },
 ): Promise<void> {
   const limit = await creditLimitOf(tx, customerId);
@@ -287,7 +289,11 @@ export async function checkCreditLimit(
         outstanding,
         limit,
         // Picks the words `…_manager`: with the short forms the level "Quản lý" of Bán hàng confirms, not a role.
-        ...((await isShortEntry(tx)) ? { context: 'manager' } : {}),
+        ...(options.approvalNames !== undefined
+          ? { context: 'approval', names: options.approvalNames }
+          : (await isShortEntry(tx))
+            ? { context: 'manager' }
+            : {}),
       },
     );
   }

@@ -67,8 +67,8 @@ export interface RecordPageContextValue {
   readonly reload: () => void;
   /** Changes after every reload, for blocks that read on their own (Tiến trình duyệt). */
   readonly refreshKey: number;
-  /** The page of another record, or the search page when its type has no record page yet. */
-  readonly linkTo: (type: string, id: string, number?: string | null) => string;
+  /** The page of another record; none for who may not open it. */
+  readonly linkTo: (type: string, id: string) => string | undefined;
   /** A field's name as a person reads it. */
   readonly fieldLabel: (field: string) => string;
 }
