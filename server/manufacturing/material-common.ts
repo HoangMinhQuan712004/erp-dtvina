@@ -1,4 +1,5 @@
 import type { DatabaseConnection } from '@nocobase/db';
+import { upWhole } from '../catalogs/uom.js';
 import { docKey } from '../documents/registry.js';
 import { lockEntries } from '../process/progress.js';
 
@@ -142,10 +143,31 @@ export async function fillUnit(
   );
 }
 
-/** What a work order row still has to take: `required x (1 + extra%) - transferred`, in the stock unit (`get_allowed_transfer_qty`). */
-export const allowedTransfer = (item: Row, extraPercentage: number): number =>
+/**
+ * The most that may be issued for a need: with the extra percentage, and up to the next whole one in a unit that counts
+ * whole things. Rounded on the total of the order, never paper by paper (#307).
+ */
+export const issueCap = (
+  required: number,
+  extraPercentage: number,
+  whole: boolean,
+): number => upWhole(roundTo(required * (1 + extraPercentage / 100), 9), whole);
+
+/** What a material still waits for, after what was issued: 5,04 tins with 5 out is 1 more, not 0,04. */
+export const leftToIssue = (
+  required: number,
+  issued: number,
+  whole: boolean,
+): number => Math.max(roundTo(upWhole(required, whole) - issued, 9), 0);
+
+/** What a work order row may still take: its cap less what was issued, in the stock unit (`get_allowed_transfer_qty`). */
+export const allowedTransfer = (
+  item: Row,
+  extraPercentage: number,
+  whole: boolean,
+): number =>
   roundTo(
-    numberOf(item.requiredStockQty) * (1 + extraPercentage / 100) -
+    issueCap(numberOf(item.requiredStockQty), extraPercentage, whole) -
       numberOf(item.transferredQty),
     9,
   );

@@ -6,5 +6,5 @@ export const messages = {
   taxExists: '已存在：{{name}}',
   headWarehouse: '统一收货仓库',
   ownWarehouse: '单独仓库',
-  followWarehouse: '随统一仓库',
+  followWarehouse: '按单据',
 };

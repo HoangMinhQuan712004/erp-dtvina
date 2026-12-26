@@ -25,6 +25,7 @@ export const messages = {
     backDelivery: 'Back to the delivery note',
   },
   purchaseView: {
+    noReceive: 'Nothing to receive',
     vatLost: 'not deductible',
     vatPartLost: '{{lost}} not deductible',
     vatLostFull: 'Not deductible as paid in cash',
@@ -104,7 +105,8 @@ export const messages = {
     amount: 'Amount',
   },
   orderWork: {
-    inReview: 'Waiting for approval. Lowering it sends it back to its author to send again; stopping cancels it.',
+    inReview:
+      'Waiting for approval. Lowering it sends it back to its author to send again; stopping cancels it.',
     inReviewEnd: 'Waiting for approval',
     fewerTitle: 'Customer lowers {{item}} from {{from}} to {{to}}',
     moreTitle: 'Customer raises {{item}} from {{from}} to {{to}}',
@@ -246,6 +248,7 @@ export const messages = {
     button: 'Invitations',
     title: '{{count}} invitations not accepted',
     left: '{{count}} days left',
+    left_zero: 'today',
     today: 'Expires today',
     expiredToday: 'Expired today',
     expiredYesterday: 'Expired yesterday',
@@ -258,7 +261,7 @@ export const messages = {
   profile: {
     tabs: {
       access: 'Can do',
-    held: 'Holding',
+      held: 'Holding',
       sessions: 'Sign-in',
       log: 'History',
       account: 'Account',
@@ -638,8 +641,8 @@ export const messages = {
         assets: 'Assets',
       },
     },
-      noRoom: '{{count}} people have no department',
-      neverIn: 'Never',
+    noRoom: '{{count}} people have no department',
+    neverIn: 'Never',
     unit: 'Unit',
     unitOf: 'Unit of {{name}}',
     pickUnit: 'Choose a unit',
@@ -654,6 +657,7 @@ export const messages = {
     failed: 'Could not save.',
   },
   view: {
+    noDelivery: 'Nothing to deliver',
     historyFailed: 'Could not be read.',
     noSoldGoods: 'Nothing has been sold to this customer yet.',
     soldQty: 'Sold',
@@ -739,10 +743,14 @@ export const messages = {
     netPrepaid: 'returns and money paid ahead of {{amount}} taken off',
     overCollected: 'Collected too much',
     overPaid: 'Paid too much',
-    uncredited: '{{amount}} of the customer’s returns is not taken off yet: tick what to take off.',
-    uncreditedSupplier: '{{amount}} of returns to the supplier is not taken off yet: tick what to take off.',
-    aheadUnused: '{{amount}} the customer paid ahead is not set against invoices yet.',
-    aheadUnusedSupplier: '{{amount}} paid ahead is not set against invoices yet.',
+    uncredited:
+      '{{amount}} of the customer’s returns is not taken off yet: tick what to take off.',
+    uncreditedSupplier:
+      '{{amount}} of returns to the supplier is not taken off yet: tick what to take off.',
+    aheadUnused:
+      '{{amount}} the customer paid ahead is not set against invoices yet.',
+    aheadUnusedSupplier:
+      '{{amount}} paid ahead is not set against invoices yet.',
     netAhead: '{{amount}} paid ahead taken off',
     customerOwes: 'Customer owes',
     noInvoiceYet:
@@ -807,6 +815,7 @@ export const messages = {
     makeInvoice: 'New invoice',
     debt: 'Customer owes',
     daysLeft: '{{count}} days left',
+    daysLeft_zero: 'today',
     address: 'Delivery address',
     addressFollows: "The customer's address",
     remarks: 'Remarks',
@@ -859,6 +868,8 @@ export const messages = {
     noRemarks: 'None',
     wholeLines: '{{done}} of {{total}} items',
     partLines: '{{done}} of {{total}} items',
+    returnedOff: 'Taken off by returns',
+    returnedOffAmount: '{{amount}} off by returns',
     waitingApproval: '{{amount}} waiting for approval',
     notChosen: 'Not chosen',
     advanceHeld: '{{amount}} available',
@@ -923,7 +934,10 @@ export const messages = {
     noTax: 'No tax chosen',
     inclTax: ', tax included',
     creditOver: 'Paid ahead by',
-    creditLeft: 'left',
+    creditLeft: 'May still owe',
+    unbilled: 'Not yet invoiced',
+    thisOrder: 'This order',
+    unbilledIn: 'includes {{amount}} not yet invoiced',
     taxLine: 'Tax code {{taxId}}',
     priceUp: 'up {{amount}}',
     priceDown: 'down {{amount}}',
@@ -988,7 +1002,7 @@ export const messages = {
     stock: 'Stock',
     commonWarehouse: 'Receiving warehouse for all',
     ownWarehouse: 'Own warehouse',
-    followCommon: 'Same as above',
+    followCommon: 'As on paper',
   },
   enterHint: 'Enter goes to a new line',
   quotation: {
@@ -1006,7 +1020,7 @@ export const messages = {
     ownDay: 'Own delivery day',
     followDay: 'Same as order',
     ownWarehouse: 'Own warehouse',
-    followWarehouse: 'Same as order',
+    followWarehouse: 'As on paper',
     dayRequired: 'Choose the delivery day',
     addressHint: 'Left empty, goods go to the customer’s address',
     remarksHint: 'Notes for delivery and accounting',

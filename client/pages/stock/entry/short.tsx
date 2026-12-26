@@ -1,4 +1,5 @@
 import { useApiClient } from '@nocobase/app-client';
+import { useSendRefused } from '#components/approval/send-refused';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Plus, Trash2, Truck, Warehouse, TriangleAlert } from 'lucide-react';
 import {
@@ -131,6 +132,10 @@ export function ShortEntryFields({
   bar,
 }: EntryFieldsProps): ReactElement {
   const { t, i18n } = useTranslation();
+  const refused = useSendRefused();
+  const shortMark = String(
+    t('docs.errors.ACCOUNTING_STOCK_NEGATIVE', { detail: '§' }),
+  ).split('§')[0];
   const language = i18n.language;
   const api = useApiClient();
   const values = draft.values;
@@ -465,8 +470,8 @@ export function ShortEntryFields({
                           ? 'stockShort.short.allMove'
                           : 'stockShort.short.all',
                         {
-                        qty: amount(need),
-                        warehouse: warehouses.name(whole.warehouse),
+                          qty: amount(need),
+                          warehouse: warehouses.name(whole.warehouse),
                         },
                       )}
                     </NoticeButton>
@@ -1356,7 +1361,16 @@ export function ShortEntryFields({
           />
         ) : null}
       </ShortToolbar>
-      <ShortNotices items={[...shortages, ...overRoad]} />
+      {/* Not said twice: a refusal that already lists what is short stands alone (#314). */}
+      <ShortNotices
+        items={[
+          ...(refused &&
+          errors.some((one) => String(one.label).includes(shortMark))
+            ? []
+            : shortages),
+          ...overRoad,
+        ]}
+      />
       <div data-slot='stock-entry-lines' className='contents'>
         <ShortTable>
           <DocLines<LineDraft & { readonly id: string }>

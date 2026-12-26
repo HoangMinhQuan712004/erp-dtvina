@@ -12,7 +12,7 @@ import { cn } from 'cn';
 
 import { useMediaQuery } from '#components/list-detail/layout';
 import { AttachCode } from '#components/scan-attach';
-import { scanBeep } from '#components/scan-beep';
+import { armScanSound, scanBeep } from '#components/scan-beep';
 import { ScanCamera } from '#components/scan-camera';
 import { useShortScan } from '#components/short-form/scan-context';
 import { ScanScreen } from '#components/scan-screen';
@@ -146,6 +146,8 @@ export function ScanInput({
   const [message, setMessage] = useState<Message>();
   const [choices, setChoices] = useState<readonly ScanMatch[]>([]);
   const [flash, setFlash] = useState(0);
+  useEffect(() => armScanSound(), []);
+
   useEffect(() => onType?.(code), [code, onType]);
 
   // A short form's box (de-bai-quet-ma): codes wait their turn instead of being lost, a name can be typed, the line reached
@@ -206,6 +208,8 @@ export function ScanInput({
       box.removeAttribute('data-scan-box');
     };
   }, [off, short]);
+  // A tablet's box holds the short words only: the long ones were cut.
+  const narrow = useMediaQuery('(min-width: 640px) and (max-width: 899px)');
   if (off) return null;
 
   const refocus = (): void => {
@@ -268,8 +272,7 @@ export function ScanInput({
     });
     setFlash((value) => value + 1);
     scanBeep('ok');
-    // A short form's box was emptied when the code was taken: what is in it now is the next one.
-    if (!short) setCode('');
+    // The box was emptied when the code was taken: what is in it now is the next one.
     if (!screen) refocus();
   };
   takeRef.current = take;
@@ -279,6 +282,17 @@ export function ScanInput({
         path: `stock/scan?code=${encodeURIComponent(text)}`,
       })
     ).data.matches;
+  /**
+   * A code that was refused stays in the red box, unless the next one is already being typed. It is left selected, so the next
+   * code of a hand scanner replaces it instead of being added to its end.
+   */
+  const keep = (text: string): void => {
+    setCode((held) => held || text);
+    window.setTimeout(() => {
+      const box = inputRef.current;
+      if (box?.value === text) box.select();
+    }, 0);
+  };
   const one = async (text: string): Promise<void> => {
     setChoices([]);
     setMissing('');
@@ -291,8 +305,7 @@ export function ScanInput({
           text: t('k57.scan.notFound', { code: text }),
         });
         setMissing(text);
-        // The text stays in the red box, unless the next code is already being typed into it.
-        setCode((held) => held || text);
+        keep(text);
       } else if (matches.length === 1) takeRef.current(matches[0]);
       else {
         setChoices(matches);
@@ -304,17 +317,15 @@ export function ScanInput({
     } catch {
       scanBeep('error');
       setMessage({ kind: 'error', text: t('k57.scan.failed') });
-      setCode((held) => held || text);
+      keep(text);
     }
   };
   const scan = async (typed?: string): Promise<void> => {
     const text = (typed ?? code).trim();
     if (!text) return;
-    if (!short && busy) return;
-    if (short) {
-      setCode('');
-      setTypedName('');
-    }
+    // Every box empties as the code is taken and lets codes wait their turn: two quick scans are neither joined nor lost.
+    setCode('');
+    setTypedName('');
     queue.current.push(text);
     if (running.current) return;
     running.current = true;
@@ -367,8 +378,6 @@ export function ScanInput({
     return true;
   };
   const failed = message?.kind === 'error';
-  // A tablet's box holds the short words only: the long ones were cut.
-  const narrow = useMediaQuery('(min-width: 640px) and (max-width: 899px)');
   const hint =
     ownHint ??
     t(
@@ -395,7 +404,7 @@ export function ScanInput({
           <Input
             ref={inputRef}
             value={code}
-            disabled={disabled || (busy && !short)}
+            disabled={disabled}
             inputMode='text'
             autoComplete='off'
             aria-label={t('k57.scan.label')}
@@ -462,10 +471,7 @@ export function ScanInput({
         ) : (
           <ScanCamera
             disabled={disabled || busy}
-            onCode={(read) => {
-              setCode(read);
-              void scan(read);
-            }}
+            onCode={(read) => void scan(read)}
           />
         )}
         {warehouse?.name && !hideWarehouse ? (

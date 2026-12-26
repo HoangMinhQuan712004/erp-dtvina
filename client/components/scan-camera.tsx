@@ -1,7 +1,15 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { Camera, ScanBarcode } from 'lucide-react';
+import { Camera, Flashlight, FlashlightOff, ScanBarcode } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 
+import { confirmReads, repeatGate } from '#components/scan-accept';
+import {
+  openCamera,
+  refocus,
+  setTorch,
+  torchOf,
+} from '#components/scan-device';
+import { loadReader } from '#components/scan-reader';
 import { Button } from '#components/ui/button';
 import {
   Dialog,
@@ -10,17 +18,6 @@ import {
   DialogTitle,
 } from '#components/ui/dialog';
 import { Input } from '#components/ui/input';
-
-/**
- * The reader: the browser's own BarcodeDetector where it reads Code 128 (Chrome on Android), otherwise the zxing reader shipped with
- * the app (Safari on iPhone has no BarcodeDetector; owner, 2026-12-20: "trên android vs iphone có quét được đâu"). The zxing wasm is
- * served from this app's own build, never a CDN, so it works behind the customer's firewall too.
- */
-interface Detector {
-  detect: (
-    source: HTMLCanvasElement,
-  ) => Promise<readonly { readonly rawValue: string }[]>;
-}
 
 /**
  * The aim frame, as parts of the shown picture: a band across the middle. Only this part of the picture is read, so a phone reads
@@ -62,11 +59,7 @@ function onNextFrame(video: HTMLVideoElement, next: () => void): () => void {
 }
 
 /** The aim frame drawn over the picture, with the outside dimmed. */
-function AimFrame({
-  tone,
-}: {
-  readonly tone?: 'ok' | 'error';
-}): ReactElement {
+function AimFrame({ tone }: { readonly tone?: 'ok' | 'error' }): ReactElement {
   return (
     <div
       aria-hidden
@@ -87,66 +80,17 @@ function AimFrame({
     />
   );
 }
-type DetectorClass = (new (options?: { formats?: string[] }) => Detector) & {
-  getSupportedFormats?: () => Promise<readonly string[]>;
-};
-
-let loading: Promise<DetectorClass | undefined> | undefined;
-
-async function nativeReader(): Promise<DetectorClass | undefined> {
-  const Native = (globalThis as { BarcodeDetector?: DetectorClass })
-    .BarcodeDetector;
-  if (!Native) return undefined;
-  try {
-    const formats = (await Native.getSupportedFormats?.()) ?? [];
-    return formats.includes('code_128') ? Native : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/** Loads the reader once per page; resolves undefined only when neither reader can start. */
-function loadReader(): Promise<DetectorClass | undefined> {
-  loading ??= (async () => {
-    const native = await nativeReader();
-    if (native) return native;
-    try {
-      const [{ BarcodeDetector, prepareZXingModule }, { default: wasmUrl }] =
-        await Promise.all([
-          import('barcode-detector/ponyfill'),
-          import('zxing-wasm/reader/zxing_reader.wasm?url'),
-        ]);
-      await prepareZXingModule({
-        overrides: {
-          locateFile: (path: string, prefix: string) =>
-            path.endsWith('.wasm') ? wasmUrl : prefix + path,
-        },
-        fireImmediately: true,
-      });
-      return BarcodeDetector as unknown as DetectorClass;
-    } catch {
-      loading = undefined;
-      return undefined;
-    }
-  })();
-  return loading;
-}
-
-/** The reader for this page, or `undefined` while it loads and `null` when no reader can start here. */
-function useReader(wanted: boolean): DetectorClass | null | undefined {
-  const [reader, setReader] = useState<DetectorClass | null>();
+/** A touch screen with a scan box on it: the reader is fetched when the browser is idle, so the camera reads as soon as it opens. */
+function useEarlyReader(): void {
   useEffect(() => {
-    if (!wanted || reader !== undefined) return;
-    let gone = false;
-    void loadReader().then((found) => {
-      // A class is a function: hand it over through an updater, or React would call it as one.
-      if (!gone) setReader(() => found ?? null);
-    });
-    return () => {
-      gone = true;
-    };
-  }, [wanted, reader]);
-  return reader;
+    if (!window.matchMedia?.('(pointer: coarse)').matches) return;
+    if (!window.requestIdleCallback) {
+      const timer = window.setTimeout(() => void loadReader(), 1500);
+      return () => window.clearTimeout(timer);
+    }
+    const handle = window.requestIdleCallback(() => void loadReader());
+    return () => window.cancelIdleCallback(handle);
+  }, []);
 }
 
 /**
@@ -180,102 +124,147 @@ export function ScanCamera({
 }): ReactElement {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const [problem, setProblem] = useState<string>();
+  // Why there is no picture to read: the camera refused, or no reader can start here.
+  const [problem, setProblem] = useState<'denied' | 'unsupported'>();
+  // The phone's lamp: whether it has one, and whether it is lit.
+  const [lamp, setLamp] = useState<boolean>();
   const videoRef = useRef<HTMLVideoElement>(null);
+  const trackRef = useRef<MediaStreamTrack>(undefined);
   // The camera must not restart each time the box draws again with a new callback.
   const giveRef = useRef(onCode);
-  const lastRef = useRef({ code: '', at: 0 });
   useEffect(() => {
     giveRef.current = onCode;
   }, [onCode]);
-
-  const Reader = useReader(open || inline);
+  useEarlyReader();
 
   useEffect(() => {
     if (!open && !inline) return;
-    if (!Reader) return;
     let stopped = false;
     let stream: MediaStream | undefined;
     let cancel = (): void => undefined;
-    const reader = new Reader();
+    const sure = confirmReads();
+    const fresh = repeatGate();
     const canvas = document.createElement('canvas');
-    // One try at a time: the next starts at the first frame after the last try ends, so a slow phone reads less often instead of
-    // piling tries up, and a fast one tries every frame (owner, 2026-12-20: no 250 ms pause between tries).
-    const look = (): void => {
-      const element = videoRef.current;
-      if (stopped || !element) return;
-      const again = (): void => {
-        if (!stopped) cancel = onNextFrame(element, look);
-      };
-      if (!cropAim(element, canvas)) {
-        again();
+    // The reader and the camera start together: neither waits for the other.
+    const reading = loadReader();
+    const run = async (): Promise<void> => {
+      let opened: MediaStream;
+      try {
+        opened = await openCamera();
+      } catch {
+        if (!stopped) setProblem('denied');
         return;
       }
-      reader
-        .detect(canvas)
-        .then((found) => {
-          const value = found[0]?.rawValue;
-          if (value && !stopped) {
+      const element = videoRef.current;
+      if (stopped || !element) {
+        opened.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      stream = opened;
+      const track = opened.getVideoTracks()[0];
+      trackRef.current = track;
+      element.srcObject = opened;
+      // What the phone really gave, for whoever checks a phone that reads badly.
+      const size = track.getSettings();
+      element.dataset.camera = `${size.width}x${size.height}`;
+      await element.play();
+      setLamp(torchOf(track) ? false : undefined);
+      const reader = await reading;
+      if (!reader) {
+        opened.getTracks().forEach((each) => each.stop());
+        if (!stopped) setProblem('unsupported');
+        return;
+      }
+      // One try at a time: the next starts at the first frame after the last try ends, so a slow phone reads less often instead
+      // of piling tries up, and a fast one tries every frame (owner, 2026-12-20: no 250 ms pause between tries).
+      const look = (): void => {
+        if (stopped) return;
+        const again = (): void => {
+          if (!stopped) cancel = onNextFrame(element, look);
+        };
+        if (!cropAim(element, canvas)) {
+          again();
+          return;
+        }
+        reader
+          .read(canvas)
+          .then((hit) => {
+            if (stopped) return;
+            const now = Date.now();
+            const code = hit && sure(hit, now);
+            if (code === undefined) {
+              again();
+              return;
+            }
             if (continuous) {
-              // The same code is given again only after it has been out of sight for 2.5 seconds: a box held under the camera
-              // gives its code once (and one beep), not every 2.5 seconds.
-              const now = Date.now();
-              const seen = lastRef.current;
-              lastRef.current = { code: value, at: now };
-              if (value !== seen.code || now - seen.at > 2500)
-                giveRef.current(value);
+              if (fresh(code, now)) giveRef.current(code);
               again();
               return;
             }
             stopped = true;
+            stream?.getTracks().forEach((each) => each.stop());
             setOpen(false);
-            giveRef.current(value);
-            return;
-          }
-          again();
-        })
-        .catch(again);
+            giveRef.current(code);
+          })
+          .catch(again);
+      };
+      look();
     };
-    navigator.mediaDevices
-      .getUserMedia({ video: { facingMode: 'environment' } })
-      .then(async (opened) => {
-        if (stopped) {
-          opened.getTracks().forEach((track) => track.stop());
-          return;
-        }
-        stream = opened;
-        const element = videoRef.current;
-        if (!element) return;
-        element.srcObject = opened;
-        await element.play();
-        look();
-      })
-      .catch(() => {
-        if (!stopped) setProblem(t('k57.camera.denied'));
-      });
+    void run().catch(() => {
+      if (!stopped) setProblem('denied');
+    });
     return () => {
       stopped = true;
       cancel();
+      trackRef.current = undefined;
+      setLamp(undefined);
       stream?.getTracks().forEach((track) => track.stop());
     };
-  }, [open, inline, continuous, t, Reader]);
+  }, [open, inline, continuous]);
+
+  const failure = problem && t(`k57.camera.${problem}`);
+  const view = (background: string): ReactElement => (
+    <>
+      <video
+        ref={videoRef}
+        muted
+        playsInline
+        className={`block aspect-[4/3] w-full object-cover ${background}`}
+        onClick={() => {
+          if (trackRef.current) refocus(trackRef.current);
+        }}
+      />
+      <AimFrame tone={inline ? aim : undefined} />
+      {lamp === undefined ? null : (
+        <Button
+          type='button'
+          variant='secondary'
+          size='icon'
+          data-slot='scan-torch'
+          className='absolute top-2 right-2 size-11'
+          aria-label={t('k57.camera.torch')}
+          aria-pressed={lamp}
+          onClick={() => {
+            const track = trackRef.current;
+            if (track) void setTorch(track, !lamp).then(setLamp);
+          }}
+        >
+          {lamp ? <FlashlightOff aria-hidden /> : <Flashlight aria-hidden />}
+        </Button>
+      )}
+    </>
+  );
 
   if (inline)
     return (
       <div data-slot='scan-camera-inline' className='grid w-full gap-2'>
-        {problem || Reader === null ? (
+        {failure ? (
           <p role='alert' className='text-center text-sm text-white'>
-            {problem ?? t('k57.camera.unsupported')}
+            {failure}
           </p>
         ) : (
           <div className='relative overflow-hidden rounded-xl'>
-            <video
-              ref={videoRef}
-              muted
-              playsInline
-              className='block aspect-[4/3] w-full bg-black object-cover'
-            />
-            <AimFrame tone={aim} />
+            {view('bg-black')}
           </div>
         )}
       </div>
@@ -307,19 +296,13 @@ export function ScanCamera({
         <DialogContent className='max-w-md'>
           <DialogTitle>{t('k57.camera.title')}</DialogTitle>
           <DialogDescription>{t('k57.camera.hint')}</DialogDescription>
-          {problem || Reader === null ? (
+          {failure ? (
             <p role='alert' className='text-sm text-destructive'>
-              {problem ?? t('k57.camera.unsupported')}
+              {failure}
             </p>
           ) : (
             <div className='relative overflow-hidden rounded-lg'>
-              <video
-                ref={videoRef}
-                muted
-                playsInline
-                className='block aspect-[4/3] w-full bg-muted object-cover'
-              />
-              <AimFrame />
+              {view('bg-muted')}
             </div>
           )}
           {typing ? (

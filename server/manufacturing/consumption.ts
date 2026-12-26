@@ -3,6 +3,7 @@
 import type { DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
 
+import { upWhole, wholeUnitsOf } from '../catalogs/uom.js';
 import { readStockContext } from '../stock/context.js';
 import type { StockEntryDraft, StockVoucher } from '../stock/ledger.js';
 import { parseSerials } from '../stock/serials.js';
@@ -40,9 +41,10 @@ const targetOf = (row: Row, order: Order): Row | undefined =>
   order.items.find((item) => item.itemId === text(row.itemId));
 
 /** What a row of the order may still be consumed: what the workshop holds (transferred, or the requirement when nothing is transferred). */
-const consumable = (item: Row, order: Order): number => {
+const consumable = (item: Row, order: Order, whole: boolean): number => {
+  // Straight from the store nothing was issued: the need stands for it, whole where the unit counts whole things.
   const held = order.head.skipTransfer
-    ? numberOf(item.requiredStockQty)
+    ? upWhole(numberOf(item.requiredStockQty), whole)
     : numberOf(item.transferredQty) - numberOf(item.returnedQty);
   return roundTo(held - numberOf(item.consumedQty), 9);
 };
@@ -96,9 +98,15 @@ export async function assertConsumptionPostable(
     const id = String(target.id);
     taken.set(id, roundTo((taken.get(id) ?? 0) + stockQtyOf(row), 9));
   });
+  const whole = order.head.skipTransfer
+    ? await wholeUnitsOf(
+        tx,
+        order.items.map((item) => text(item.stockUomId)),
+      )
+    : new Set<string>();
   for (const [id, qty] of taken) {
     const item = order.items.find((row) => row.id === id)!;
-    const room = consumable(item, order);
+    const room = consumable(item, order, whole.has(String(item.stockUomId)));
     if (qty > room + 1e-9)
       throw materialError(
         'ACCOUNTING_MFG_PAPER_TRANSFER_EXCESS',

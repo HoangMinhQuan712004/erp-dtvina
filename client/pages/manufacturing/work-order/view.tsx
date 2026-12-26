@@ -26,6 +26,7 @@ import { dayText } from '#lib/day-text';
 import { useFeatureOff } from '#lib/features';
 import { useIsMobile } from '#hooks/use-mobile';
 
+import { upToWhole } from '../whole.js';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { formatAmount, textOf } from '../../catalogs/form-model.js';
 import { numberOf } from '../../purchasing/model.js';
@@ -58,7 +59,7 @@ import type { WorkOrderOverview } from './overview.js';
 import { usePaperLines } from './paper-line.js';
 import type { DocumentTypeDescription } from '#components/document-list';
 import { useDurationWords } from '../flow/words.js';
-import { useBuyForOrder, useMayBuy } from './buy.js';
+import { BuyCell, useBuyForOrder, useMayBuy, type DraftAsk } from './buy.js';
 
 type Row = Readonly<Record<string, unknown>>;
 type Line = Row & { readonly id: string };
@@ -362,21 +363,37 @@ function ItemViewMain({
   const phone = useIsMobile();
   const works = useDocumentCan(JOB_CARD_KEY, 'update').can;
   // A confirmed order short of material: what is left to buy, with what was already asked taken off.
-  const buys = useMayBuy() && ['approved', 'active'].includes(status);
+  const mayBuy = useMayBuy();
+  const off = useFeatureOff('materialRequests');
+  // Whoever sees the order reads what is already asked for; only who may ask is offered to (#270).
+  const buys = !off && ['approved', 'active'].includes(status);
   const buy = useBuyForOrder();
   const toBuy = useListData<{
-    data: readonly { itemId: string; qty: number }[];
+    data: readonly {
+      itemId: string;
+      qty: number;
+      draft?: DraftAsk;
+      sent?: DraftAsk;
+    }[];
   }>(`manufacturing/workOrders/${encodeURIComponent(id)}/toBuy`, {
     active: buys,
     scopes: ['documents/materialRequest', `documents/${WORK_ORDER_KEY}`],
   }).data?.data;
+  const draftOf = (itemId: unknown): DraftAsk | undefined =>
+    (toBuy ?? []).find((row) => row.itemId === itemId)?.draft;
+  const sentOf = (itemId: unknown): DraftAsk | undefined =>
+    (toBuy ?? []).find((row) => row.itemId === itemId)?.sent;
   const buyOf = (itemId: unknown): number =>
-    (toBuy ?? [])
-      .filter((row) => row.itemId === itemId)
-      .reduce((sum, row) => sum + row.qty, 0);
+    // A draft the person may open is added to there, not written again.
+    !mayBuy || draftOf(itemId)?.id
+      ? 0
+      : (toBuy ?? [])
+          .filter((row) => row.itemId === itemId)
+          .reduce((sum, row) => sum + row.qty, 0);
   const operations = linesOf(page, 'operations');
   const materials = linesOf(page, 'items');
-  const materialCount = new Set(materials.map((row) => textOf(row.itemId))).size;
+  const materialCount = new Set(materials.map((row) => textOf(row.itemId)))
+    .size;
   const filter = JSON.stringify([
     { field: 'workOrderId', op: 'eq', value: id },
   ]);
@@ -560,6 +577,9 @@ function ItemViewMain({
   const has = (name: string): boolean =>
     materials.some((row) => numberOf(row[name]) > 0);
   const buyable = materials.filter((row) => buyOf(row.itemId) > 0).length;
+  const drafted = materials.some(
+    (row) => draftOf(row.itemId) || sentOf(row.itemId),
+  );
   const columns: DocLineColumn[] = [
     {
       key: 'item',
@@ -615,8 +635,15 @@ function ItemViewMain({
             width: SHORT_WIDTH.own,
           },
         ]),
-    ...(buys && buyable
-      ? [{ key: 'buy', header: '', role: 'text' as const, width: '9rem' }]
+    ...(buys && (buyable || drafted)
+      ? [
+          {
+            key: 'buy',
+            header: t('manufacturingShort.buy.column'),
+            role: 'text' as const,
+            width: drafted ? '16.75rem' : '9rem',
+          },
+        ]
       : []),
   ];
   const cell = (row: Line, column: DocLineColumn): ReactElement | string => {
@@ -634,7 +661,10 @@ function ItemViewMain({
       case 'uom':
         return uoms.name(textOf(row.uomId));
       case 'issued': {
-        const need = numberOf(row.requiredQty);
+        const need = upToWhole(
+          numberOf(row.requiredQty),
+          uoms.byId.get(textOf(row.uomId)),
+        );
         const got = numberOf(row.transferredQty);
         return (
           <ViewDone
@@ -654,17 +684,30 @@ function ItemViewMain({
         return numberOf(row.returnedQty) > 0 ? figure(row.returnedQty) : '';
       case 'buy': {
         const qty = buyOf(row.itemId);
-        return qty > 0 ? (
-          <Button
-            type='button'
-            variant='outline'
-            size='sm'
-            className='border-destructive/40 text-destructive pointer-coarse:h-11'
-            onClick={() => void buy(id, [textOf(row.itemId)])}
-          >
-            <ShoppingCart data-icon='inline-start' />
-            {t('manufacturingShort.buy.one', { qty: figure(qty) })}
-          </Button>
+        const draft = draftOf(row.itemId);
+        const sent = sentOf(row.itemId);
+        const uom = uoms.name(textOf(row.stockUomId ?? row.uomId));
+        const ask =
+          qty > 0 ? (
+            <Button
+              type='button'
+              variant='outline'
+              size='sm'
+              className='h-6 border-destructive/40 px-2 text-xs text-destructive pointer-coarse:h-11'
+              onClick={() => void buy(id, [textOf(row.itemId)])}
+            >
+              <ShoppingCart data-icon='inline-start' />
+              {t('manufacturingShort.buy.one', { qty: figure(qty) })}
+            </Button>
+          ) : null;
+        return draft || sent || ask ? (
+          <BuyCell
+            sent={sent}
+            draft={draft}
+            uom={uom}
+            figure={figure}
+            ask={ask}
+          />
         ) : (
           ''
         );

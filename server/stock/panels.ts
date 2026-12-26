@@ -307,10 +307,9 @@ export async function onHandOf(
     .select('item_code')
     .sum({ qty: 'actual_qty' });
   return Object.fromEntries(
-    (rows as unknown as readonly { item_code: string; qty: unknown }[]).map((row) => [
-      String(row.item_code),
-      numberOf(row.qty),
-    ]),
+    (rows as unknown as readonly { item_code: string; qty: unknown }[]).map(
+      (row) => [String(row.item_code), numberOf(row.qty)],
+    ),
   );
 }
 
@@ -735,9 +734,8 @@ export async function warehouseSupply(
   const promised = new Map<string, number>();
   for (const part of await usableParts(connection, items)) {
     if (!part.warehouse) continue;
-    const map = ['purchase', 'billed', 'transit', 'requested'].includes(
-      part.kind,
-    )
+    // "Đang về" is what was bought or is moving; a request is not (#312).
+    const map = ['purchase', 'billed', 'transit'].includes(part.kind)
       ? incoming
       : part.kind === 'promised' || part.kind === 'reserved'
         ? promised

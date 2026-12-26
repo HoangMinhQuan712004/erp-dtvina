@@ -26,6 +26,7 @@ import { Switch } from '#components/ui/switch';
 import { useListData } from '#hooks/use-list-data';
 import { useFeatureOff } from '#lib/features';
 
+import { upToWhole } from '../whole.js';
 import { BAND_FRAME, BAND_ROW } from '../../accounting/band-grid.js';
 import { NumberCell } from '../../accounting/invoices/number-cell.js';
 import { DocControl } from '../../accounting/payments/doc-control.js';
@@ -703,7 +704,9 @@ function WorkOrderFullFields({
           </span>
         );
       case 'surplus': {
-        const extra = numberOf(row.transferredQty) - required;
+        const extra =
+          numberOf(row.transferredQty) -
+          upToWhole(required, uoms.byId.get(textOf(row.uomId)));
         return extra > 0.000001 ? (
           <span className='tabular-nums'>{figure(extra)}</span>
         ) : null;
@@ -806,7 +809,11 @@ function WorkOrderFullFields({
               value: withUnit(numberOf(row.onHand)),
             });
           const extra =
-            numberOf(row.transferredQty) - numberOf(row.requiredQty);
+            numberOf(row.transferredQty) -
+            upToWhole(
+              numberOf(row.requiredQty),
+              uoms.byId.get(textOf(row.uomId)),
+            );
           const short = numberOf(row.short);
           if (extra > 0.000001)
             pairs.push({

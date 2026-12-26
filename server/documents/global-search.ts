@@ -253,6 +253,25 @@ export class GlobalSearch {
   }
 
   /**
+   * Reads every table name once right after start, one at a time beside the requests: the first search of a process
+   * paid for inspecting over a hundred tables (2.1 s against 0.3 s; .agents/rules/performance.md).
+   */
+  async warm(stopped: () => boolean): Promise<void> {
+    try {
+      const connection = this.database.connection();
+      for (const type of this.registry.list()) {
+        if (stopped()) return;
+        if (type.globalSearch === false) continue;
+        await this.tableOf(connection, type.collection);
+        // SQLite runs on this thread: let whoever is waiting go first.
+        await new Promise((next) => setImmediate(next));
+      }
+    } catch {
+      // Only warming: a table that cannot be read is read, and fails, when a search asks for it.
+    }
+  }
+
+  /**
    * The types with at least one record holding every word, asked in one statement over the same `searchText` the lists
    * search. It reads no row and ignores scopes, which can only take matches away: each type returned here is still read
    * through its own list, so what the caller sees is unchanged. Should the statement fail or run past the time limit,

@@ -48,6 +48,7 @@ Built with `client/components/short-form/`. A missing piece is added to that fol
 - **Foot**: "Bỏ thay đổi" (Esc), "Lưu nháp" (Ctrl S), then the main button ("Xác nhận", "Xác nhận thu", "Xác nhận trả", "Xác nhận hoàn tiền"; permission and approval flow as before). It is there from the moment a document form opens and sits on the drawer's bottom at every width, an empty form included. A count, stock entry or transfer has a sentence that is not money at its left ("3 tài sản đổi nơi đặt").
 - "Xác nhận" saves and submits in one press. Refused, the draft is kept, the reason is shown, and pressing again never makes a second record.
 - A draft opens this form, with its Bình luận and Nhật ký tabs, never a read-only screen first. Someone who may not edit gets the view.
+- A box of the left column that can be chosen from always shows its arrow (a date its calendar), on desktop and phone alike; a locked one shows none and reads as text (#301).
 
 ## The view frame
 
@@ -157,3 +158,4 @@ By the width of the pane, not of the screen (container queries in `short-form.cs
 - A line nothing taxes says "Chọn thuế"; one taxed by the document's template shows that rate.
 - A short document's drawer cannot be narrowed below its two columns (1182px) on a screen that gives them: a kept
   narrower width is raised to it (`drawer-resize.tsx`).
+- A price typed below the list price is not a discount (#302): a line shows "CK %" and "CK mỗi đơn vị" only for a discount with a percentage; otherwise both are blank, never 0.

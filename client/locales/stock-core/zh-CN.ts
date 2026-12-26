@@ -10,8 +10,7 @@ export const errors = {
   UOM_CONVERSION_SAME: '请选择另一个单位。',
   UOM_CONVERSION_DUPLICATE: '{{from}} 与 {{to}} 之间已有换算。',
   UOM_CONVERSION_NOT_FOUND: '该换算已不存在。',
-  ACCOUNTING_STOCK_NEGATIVE:
-    '库存不足（现有 / 需要）：{{detail}}。',
+  ACCOUNTING_STOCK_NEGATIVE: '库存不足（现有 / 需要）：{{detail}}。',
   ACCOUNTING_STOCK_FROZEN: '该日期的库存交易已冻结。',
   ACCOUNTING_STOCK_BACKDATED: '您无权创建或修改过去日期的库存交易。',
   ACCOUNTING_STOCK_CLOSED: '该日期的库存交易已被库存结账单关闭。',
@@ -30,8 +29,7 @@ export const errors = {
   ACCOUNTING_STOCK_UNKNOWN_WAREHOUSE: '仓库不存在。',
   ACCOUNTING_STOCK_METHOD_INVALID: '按当前会计制度，该物料不得使用此计价方法。',
   ACCOUNTING_STOCK_METHOD_UNSUPPORTED: '暂不支持此计价方法。',
-  ACCOUNTING_STOCK_METHOD_LOCKED:
-    '已有库存数据，无法更改。',
+  ACCOUNTING_STOCK_METHOD_LOCKED: '已有库存数据，无法更改。',
   ACCOUNTING_STOCK_METHOD_PER_COMPANY:
     '计价方式在设置时为全公司选定一次；物料没有自己的方式。',
   ACCOUNTING_STOCK_PERIOD_VALUATION_OFF:
@@ -77,6 +75,8 @@ export const errors = {
     '盘点需短缺与盘盈科目（期初库存需对方科目）。',
   ACCOUNTING_STOCK_COUNT_NO_CHANGE: '没有与账面不同的行，无需过账。',
   ACCOUNTING_STOCK_BATCH_REQUIRED: '该物料按批次管理：行必须填写批次。',
+  ACCOUNTING_STOCK_BATCH_REQUIRED_named:
+    '第{{row}}行：{{itemName}}按批次管理，请选择批次。',
   ACCOUNTING_STOCK_BATCH_UNKNOWN: '该物料没有此批次。批次只能由入库创建。',
   ACCOUNTING_STOCK_BATCH_SHORTAGE:
     '该批次库存不足，个别计价法不允许批次负库存。',

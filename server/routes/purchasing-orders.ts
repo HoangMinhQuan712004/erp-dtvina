@@ -19,6 +19,7 @@ import { z } from 'zod';
 import { auditServiceToken } from '../audit/service.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
+import { serviceOrders } from '../purchasing/service-orders.js';
 import { featuresServiceToken } from '../features/service.js';
 import { processEngineToken } from '../process/engine.js';
 import {
@@ -365,6 +366,27 @@ export const purchasingOrderRoutes: AppApiRouteContribution<Application> =
         const { id: receiptId } = context.req.valid('param');
         const data = await translate(() =>
           receiptLedger(database(), deps, callerOf(context), receiptId),
+        );
+        return context.json({ data });
+      },
+    );
+
+    router.get(
+      '/purchasing/orders/serviceOnly',
+      describeRoute({
+        tags,
+        summary: 'Purchase orders that ask for services only',
+        description:
+          'The ids of the newest 500 such orders the caller may view: nothing of them is received into stock.',
+        operationId: 'listServiceOnlyPurchaseOrders',
+        responses: {
+          '200': dataResponse(z.array(z.string())),
+          ...errors,
+        },
+      }),
+      async (context) => {
+        const data = await translate(() =>
+          serviceOrders(database(), deps.documents(), callerOf(context)),
         );
         return context.json({ data });
       },

@@ -57,7 +57,9 @@ function page(
 
 const customers = page('salesCustomers');
 const accounts = page('accountingAccounts');
-const sales = page('sales', [customers]);
+// A list of papers too: someone with catalogs only has no overview of the subsystem (#286).
+const orders = page('salesOrders');
+const sales = page('sales', [customers, orders]);
 const accounting = page('accounting', [accounts]);
 
 function renderHomeFor(refused: AppClientRegisteredRoute[], loading = false) {
@@ -97,7 +99,7 @@ describe('home page for a person with one subsystem', () => {
   });
 
   it('stays home with none', async () => {
-    await renderHomeFor([sales, customers, accounting, accounts]);
+    await renderHomeFor([sales, customers, orders, accounting, accounts]);
     expect(homeHeading()).toBeInTheDocument();
   });
 

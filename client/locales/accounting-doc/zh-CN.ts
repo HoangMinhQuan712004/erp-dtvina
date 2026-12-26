@@ -115,6 +115,7 @@ export const messages: DocMessages = {
     refused: {
       submit: '草稿已保存，未能提交',
       confirm: '草稿已保存，未能确认',
+      approve: '未能批准',
     },
   },
   fold: {

@@ -428,3 +428,7 @@ Bản chuẩn: `storage/ui-workflow/vong-3/trang-chu/p2/*.png` và `ghi-chu.md`.
 ## Entry forms are closed to who may not make the record
 
 `client/routing/create-access.ts` marks the `new` child of every `doc.<type>` list route with `createOf`, and `ClientRoute` refuses it (title `createDenied.*`) unless the person may create that type. The template checks only the parent's `view`, so a typed address showed the whole form. A form opened by either of two rights (returns) is listed in `EITHER` there.
+
+## A subsystem with no papers for the viewer has no overview (#286, 2026-12-26)
+
+Somebody who may open none of a subsystem's lists of papers gets no "Tổng quan" row (`hasPapers` in `client/lib/module-map.ts`): the rail, the flyout, Home and the phone tile lead to the first page inside, and the home's address redirects there (`useHomeAway`). Never show such a person an empty overview.

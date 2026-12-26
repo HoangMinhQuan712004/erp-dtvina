@@ -1,4 +1,5 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
+import { draftPath, useDraftPapers } from '#hooks/use-draft-papers';
 import { useTranslation } from '@nocobase/i18n/client';
 import { PackageCheck, ReceiptText, Undo2 } from 'lucide-react';
 import {
@@ -373,6 +374,13 @@ function ReceiptRecord({ id }: { readonly id: string }): ReactElement {
   const unpriced = bundle ? bundle.record.grandTotal === undefined : false;
   const [returning, setReturning] = useState(false);
   const canBill = useDocumentCan('purchaseInvoice', 'create').can;
+  const drafts = useDraftPapers(
+    'purchaseReceipt',
+    id,
+    'purchaseInvoice',
+    canBill,
+  );
+  const draftTo = drafts?.covered ? draftPath('purchaseInvoice', drafts) : '';
   const navigate = useNavigate();
   const pageRef = useRef<RecordPageContextValue>(undefined);
   const dirty =
@@ -540,9 +548,10 @@ function ReceiptRecord({ id }: { readonly id: string }): ReactElement {
         tabs={[
           {
             value: 'info',
-            label: viewing || shortEntry
-              ? t('shortForms.purchaseView.goodsIn')
-              : t('purchasingScreens.lines'),
+            label:
+              viewing || shortEntry
+                ? t('shortForms.purchaseView.goodsIn')
+                : t('purchasingScreens.lines'),
             count:
               typedLines(viewing ? undefined : edits?.draft.lines.items) ??
               (bundle ? lines.length : undefined),
@@ -699,20 +708,29 @@ function ReceiptRecord({ id }: { readonly id: string }): ReactElement {
                         },
                       ]
                     : []),
-                  ...(billable
+                  ...(billable && draftTo
                     ? [
                         {
                           key: 'bill',
-                          label: t('purchasingScreens.invoice.make'),
+                          label: t('draftPapers.open.purchaseInvoice'),
                           icon: ReceiptText,
-                          onSelect: () =>
-                            void navigate({
-                              pathname: '/purchasing/purchase-invoices/new',
-                              search: `?receipt=${encodeURIComponent(id)}`,
-                            }),
+                          onSelect: () => void navigate(draftTo),
                         },
                       ]
-                    : []),
+                    : billable && !drafts?.covered
+                      ? [
+                          {
+                            key: 'bill',
+                            label: t('purchasingScreens.invoice.make'),
+                            icon: ReceiptText,
+                            onSelect: () =>
+                              void navigate({
+                                pathname: '/purchasing/purchase-invoices/new',
+                                search: `?receipt=${encodeURIComponent(id)}`,
+                              }),
+                          },
+                        ]
+                      : []),
                 ];
               },
             }

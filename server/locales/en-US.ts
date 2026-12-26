@@ -36,6 +36,20 @@ const enUS = {
       defaultTitle: 'Default flow',
     },
     notices: {
+      done: {
+        approved: 'You approved it',
+        returned: 'Returned to the submitter',
+        consulted: 'You gave your opinion',
+        other: '{{name}} approved it',
+        withdrawn: 'The submitter withdrew it',
+        cancelled: 'The document was cancelled',
+        auto: 'Approved automatically when due',
+        gone: 'No longer waiting for you',
+      },
+      either: '{{first}} or {{second}}',
+      both: '{{first}} and {{second}}',
+      orMore: '{{names}} or {{count}} others',
+      andMore: '{{names}} and {{count}} more',
       onBehalfOf: '(delegated by {{from}})',
       assigned: {
         title: 'To approve: {{type}} {{number}}',
@@ -57,9 +71,14 @@ const enUS = {
         title: 'Returned: {{type}} {{number}}',
         body: '{{type}} {{number}} was returned to you. Open it to see why.',
       },
+      stepApproved: {
+        title: 'Step approved: {{type}} {{number}}',
+        body: '{{actor}} approved; now waiting for {{next}}',
+      },
       approved: {
         title: 'Approved: {{type}} {{number}}',
-        body: '{{type}} {{number}} has been approved.',
+        body: '{{actor}} approved; all steps are done',
+        byTime: 'All steps are done',
       },
       delegation: {
         title: 'Approvals delegated to you',
@@ -304,14 +323,22 @@ const enUS = {
   meNotices,
   salesDocs: {
     customerReply: {
-      reply: { title: '{{customer}} answered quotation {{number}}', body: 'Open to read the answer.' },
-      bounce: { title: 'The letter of quotation {{number}} did not arrive', body: '{{customer}} did not receive it. Open to see why.' },
+      reply: {
+        title: '{{customer}} answered quotation {{number}}',
+        body: 'Open to read the answer.',
+      },
+      bounce: {
+        title: 'The letter of quotation {{number}} did not arrive',
+        body: '{{customer}} did not receive it. Open to see why.',
+      },
     },
     customerReplyTemplates: {
       category: 'Sales',
       name: 'A customer answered',
-      trigger: 'A customer answers a quotation sent by email, or the letter comes back',
-      recipients: "The person who sent the letter; the quotation's owner when that account is off",
+      trigger:
+        'A customer answers a quotation sent by email, or the letter comes back',
+      recipients:
+        "The person who sent the letter; the quotation's owner when that account is off",
       variables: { number: 'Quotation number', customer: 'Customer name' },
     },
     quotationMail: {

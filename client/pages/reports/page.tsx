@@ -17,7 +17,12 @@ import { PageHeader } from '#components/page-header';
 import { saveBlob } from '#components/print/model';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from '#components/ui/sheet';
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from '#components/ui/sheet';
 import { Spinner } from '#components/ui/spinner';
 import { useIsMobile } from '../../hooks/use-mobile.js';
 import { buildListPath, useListData } from '../../hooks/use-list-data.js';
@@ -29,7 +34,12 @@ import { Drill, type DrillRequest } from './drill.js';
 import { excelBody, printed, type Printed } from './output.js';
 import { usePlace } from './place.js';
 import { PrintSheet } from './print-sheet.js';
-import { formats, type ColumnFilter, type Fact, type ReportData } from './model.js';
+import {
+  formats,
+  type ColumnFilter,
+  type Fact,
+  type ReportData,
+} from './model.js';
 import { SPECS, type TabSpec, type TFunction } from './specs.js';
 import { FitRow } from './fit-row.js';
 import { ReportTable } from './table.js';
@@ -38,11 +48,16 @@ import { buildView, groupOfSpec, type ViewState } from './view.js';
 const PERIODS = ['month', 'lastMonth', 'quarter', 'year', 'range'] as const;
 
 const moduleOf = (path: string): string => path.split('/')[1] ?? '';
-const KIND: Record<string, string> = { 'fixed-assets': 'assets', purchasing: 'buying' };
+const KIND: Record<string, string> = {
+  'fixed-assets': 'assets',
+  purchasing: 'buying',
+};
 
 /** A day the address holds that is a real one. */
 const isDay = (value: string): boolean =>
-  /^\d{4}-\d{2}-\d{2}$/u.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().startsWith(value);
+  /^\d{4}-\d{2}-\d{2}$/u.test(value) &&
+  !Number.isNaN(Date.parse(value)) &&
+  new Date(value).toISOString().startsWith(value);
 
 const read = (key: string): string | null => {
   try {
@@ -65,13 +80,23 @@ export default function ReportPage(): ReactElement {
   const state = location.state as { tab?: boolean } | null;
   const { t } = useTranslation();
   const { session } = useAuthentication();
-  const spec = Object.values(SPECS).find((item) => pathname.endsWith(item.path));
-  const allowed = useListData<{ data: string[]; cost?: boolean }>('reports', { remember: true });
-  const tabKey = (key: string): string => `reportsUi.tab.${key === 'sales-profit' && allowed.data?.cost === false ? 'sales-sold' : key}`;
+  const spec = Object.values(SPECS).find((item) =>
+    pathname.endsWith(item.path),
+  );
+  const allowed = useListData<{ data: string[]; cost?: boolean }>('reports', {
+    remember: true,
+  });
+  const tabKey = (key: string): string =>
+    `reportsUi.tab.${key === 'sales-profit' && allowed.data?.cost === false ? 'sales-sold' : key}`;
   // The module's own address (/sales/reports) has no tab of its own: it opens the first one the roles admit (#210).
   const module = moduleOf(spec?.path ?? pathname);
   const tabs = useMemo(
-    () => Object.values(SPECS).filter((item) => moduleOf(item.path) === module && allowed.data?.data.includes(item.key)),
+    () =>
+      Object.values(SPECS).filter(
+        (item) =>
+          moduleOf(item.path) === module &&
+          allowed.data?.data.includes(item.key),
+      ),
     [module, allowed.data],
   );
   const memory = `reports:${session?.user.id ?? ''}`;
@@ -88,12 +113,19 @@ export default function ReportPage(): ReactElement {
   }, [open, resume, memory, module, spec]);
 
   if (!spec) {
-    if (tabs[0]) return <Navigate to={tabs[0].path} replace state={{ tab: true }} />;
-    return allowed.data ? <Navigate to='/' replace /> : <Spinner className='mx-auto my-12' />;
+    if (tabs[0])
+      return <Navigate to={tabs[0].path} replace state={{ tab: true }} />;
+    return allowed.data ? (
+      <Navigate to='/' replace />
+    ) : (
+      <Spinner className='mx-auto my-12' />
+    );
   }
-  if (resume) return <Navigate to={resume.path} replace state={{ tab: true }} />;
+  if (resume)
+    return <Navigate to={resume.path} replace state={{ tab: true }} />;
   // The menu's way in is the first tab the roles admit; one that also needs the price right goes on to the next.
-  if (allowed.data && !open && tabs[0] && !window.location.search) return <Navigate to={tabs[0].path} replace state={{ tab: true }} />;
+  if (allowed.data && !open && tabs[0] && !window.location.search)
+    return <Navigate to={tabs[0].path} replace state={{ tab: true }} />;
   return (
     <PageContainer>
       {!allowed.data ? (
@@ -105,31 +137,73 @@ export default function ReportPage(): ReactElement {
       ) : !open ? (
         <p className='text-sm text-muted-foreground'>{t('reportsUi.closed')}</p>
       ) : (
-        <Tab key={spec.key} spec={spec} tabs={tabs} memory={`${memory}:tab:${spec.key}`} tabKey={tabKey} />
+        <Tab
+          key={spec.key}
+          spec={spec}
+          tabs={tabs}
+          memory={`${memory}:tab:${spec.key}`}
+          tabKey={tabKey}
+        />
       )}
     </PageContainer>
   );
 }
 
+/** On a phone the strip scrolls sideways: a page opened straight on a far tab brings that tab into view. */
+function showCurrent(nav: HTMLElement | null): void {
+  const at = nav?.querySelector('[aria-current="page"]');
+  if (!nav || !at) return;
+  const room = nav.getBoundingClientRect();
+  const box = at.getBoundingClientRect();
+  if (box.left < room.left || box.right > room.right)
+    nav.scrollLeft += box.left - room.left - (room.width - box.width) / 2;
+}
+
 /** The fields a tab's filters and groups read that the client words itself. */
-function worded(key: string, rows: readonly Fact[], t: TFunction): readonly Fact[] {
+function worded(
+  key: string,
+  rows: readonly Fact[],
+  t: TFunction,
+): readonly Fact[] {
   if (key === 'mfg-open')
     return rows.map((fact) => {
       const left = fact.left as number | null;
-      const band = left === null ? null : left < 0 ? 'late' : left <= 7 ? 'week' : 'later';
-      return { ...fact, dueBand: band, dueBandName: band ? t(`reportsUi.due.${band}`) : null };
+      const band =
+        left === null ? null : left < 0 ? 'late' : left <= 7 ? 'week' : 'later';
+      return {
+        ...fact,
+        dueBand: band,
+        dueBandName: band ? t(`reportsUi.due.${band}`) : null,
+      };
     });
   if (key === 'mfg-material')
-    return rows.map((fact) => ({ ...fact, product: itemsLabel(fact.product, t) }));
+    return rows.map((fact) => ({
+      ...fact,
+      product: itemsLabel(fact.product, t),
+    }));
   if (key === 'assets-place')
     return rows.map((fact) => ({
       ...fact,
-      statusName: fact.status ? t(`reportsUi.assetStatus.${String(fact.status)}`, { defaultValue: String(fact.status) }) : null,
+      statusName: fact.status
+        ? t(`reportsUi.assetStatus.${String(fact.status)}`, {
+            defaultValue: String(fact.status),
+          })
+        : null,
     }));
   return rows;
 }
 
-function Tab({ spec, tabs, memory, tabKey }: { readonly spec: TabSpec; readonly tabs: readonly TabSpec[]; readonly memory: string; readonly tabKey: (key: string) => string }): ReactElement {
+function Tab({
+  spec,
+  tabs,
+  memory,
+  tabKey,
+}: {
+  readonly spec: TabSpec;
+  readonly tabs: readonly TabSpec[];
+  readonly memory: string;
+  readonly tabKey: (key: string) => string;
+}): ReactElement {
   const { t, i18n } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
@@ -140,7 +214,10 @@ function Tab({ spec, tabs, memory, tabKey }: { readonly spec: TabSpec; readonly 
   const [params, setParams] = useSearchParams();
 
   // Opened with a bare address: what this person had last time, until they change something.
-  const saved = useMemo(() => (window.location.search ? '' : (read(memory) ?? '')), [memory]);
+  const saved = useMemo(
+    () => (window.location.search ? '' : (read(memory) ?? '')),
+    [memory],
+  );
   const [touched, setTouched] = useState(false);
   const pending = !!saved && !touched && !params.toString();
   useEffect(() => {
@@ -167,18 +244,25 @@ function Tab({ spec, tabs, memory, tabKey }: { readonly spec: TabSpec; readonly 
   const group = groupOfSpec(spec, param('group')).id;
   const search = param('q');
   const sortText = param('sort');
-  const sort = sortText ? { id: sortText.replace(/^-/, ''), desc: sortText.startsWith('-') } : undefined;
+  const sort = sortText
+    ? { id: sortText.replace(/^-/, ''), desc: sortText.startsWith('-') }
+    : undefined;
   const columnText = param('cf');
   const columnFilters = useMemo<Record<string, ColumnFilter>>(() => {
     try {
-      return columnText ? (JSON.parse(columnText) as Record<string, ColumnFilter>) : {};
+      return columnText
+        ? (JSON.parse(columnText) as Record<string, ColumnFilter>)
+        : {};
     } catch {
       return {};
     }
   }, [columnText]);
   // The customer's own page links here by `parties`, as it does to the books.
   const filterValues = Object.fromEntries(
-    (spec.filters ?? []).map((item) => [item.id, param(item.id) || (item.id === 'customer' ? param('parties') : '')]),
+    (spec.filters ?? []).map((item) => [
+      item.id,
+      param(item.id) || (item.id === 'customer' ? param('parties') : ''),
+    ]),
   );
 
   // A range that cannot be read shows no figures at all: another period's numbers would pass for its own (#236).
@@ -193,11 +277,24 @@ function Tab({ spec, tabs, memory, tabKey }: { readonly spec: TabSpec; readonly 
             ? ('order' as const)
             : undefined;
   const query: Record<string, string | undefined> = {
-    ...(spec.periodic ? (!rangeProblem ? { period, ...(period === 'range' ? { from, to } : {}) } : { period: 'month' }) : {}),
-    ...Object.fromEntries((spec.filters ?? []).filter((item) => item.server && filterValues[item.id]).map((item) => [item.id, filterValues[item.id]])),
-    ...(spec.key === 'stock-summary' && group === 'warehouse' ? { by: 'warehouse' } : {}),
+    ...(spec.periodic
+      ? !rangeProblem
+        ? { period, ...(period === 'range' ? { from, to } : {}) }
+        : { period: 'month' }
+      : {}),
+    ...Object.fromEntries(
+      (spec.filters ?? [])
+        .filter((item) => item.server && filterValues[item.id])
+        .map((item) => [item.id, filterValues[item.id]]),
+    ),
+    ...(spec.key === 'stock-summary' && group === 'warehouse'
+      ? { by: 'warehouse' }
+      : {}),
   };
-  const answer = useListData<{ data: ReportData }>(buildListPath(`reports/${spec.key}`, query), { keepPreviousData: true, remember: true });
+  const answer = useListData<{ data: ReportData }>(
+    buildListPath(`reports/${spec.key}`, query),
+    { keepPreviousData: true, remember: true },
+  );
   const raw = answer.data?.data;
   const data = useMemo<ReportData>(
     () =>
@@ -205,14 +302,39 @@ function Tab({ spec, tabs, memory, tabKey }: { readonly spec: TabSpec; readonly 
         ? rangeProblem
           ? { ...raw, rows: [], span: null, before: null }
           : { ...raw, rows: worded(spec.key, raw.rows, t) }
-        : { rows: [], span: null, before: null, today: '', can: { money: false, cost: false, create: false } },
+        : {
+            rows: [],
+            span: null,
+            before: null,
+            today: '',
+            can: { money: false, cost: false, create: false },
+          },
     [raw, spec.key, t, rangeProblem],
   );
 
-  const columns = useMemo(() => (raw ? spec.columns({ t, data, day: fmt.date, years: fmt.years }) : []), [spec, t, data, fmt, raw]);
+  const columns = useMemo(
+    () =>
+      raw
+        ? spec.columns({
+            t,
+            data,
+            day: fmt.date,
+            years: fmt.years,
+            number: fmt.number,
+          })
+        : [],
+    [spec, t, data, fmt, raw],
+  );
   const filterKey = JSON.stringify(filterValues);
   const view = useMemo(
-    () => buildView(spec, data, columns, { group, search, filters: filterValues, columnFilters, sort } satisfies ViewState),
+    () =>
+      buildView(spec, data, columns, {
+        group,
+        search,
+        filters: filterValues,
+        columnFilters,
+        sort,
+      } satisfies ViewState),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [spec, data, columns, group, search, filterKey, columnFilters, sortText],
   );
@@ -230,9 +352,21 @@ function Tab({ spec, tabs, memory, tabKey }: { readonly spec: TabSpec; readonly 
   const span = data.span;
   const subtitle = [
     t(tabKey(spec.key)),
-    span ? t('reportsUi.fromTo', { from: fmt.date(span.from), to: fmt.date(span.to) }) : t('reportsUi.asOf', { date: fmt.date(data.today) }),
+    span
+      ? t('reportsUi.fromTo', {
+          from: fmt.date(span.from),
+          to: fmt.date(span.to),
+        })
+      : t('reportsUi.asOf', { date: fmt.date(data.today) }),
   ].join(', ');
-  const sheet = () => printed(view, columns, visible.current, collapsed, `${t('reportsUi.total')} ${countWords}`);
+  const sheet = () =>
+    printed(
+      view,
+      columns,
+      visible.current,
+      collapsed,
+      `${t('reportsUi.total')} ${countWords}`,
+    );
 
   useEffect(() => {
     if (!paper) return;
@@ -248,8 +382,15 @@ function Tab({ spec, tabs, memory, tabKey }: { readonly spec: TabSpec; readonly 
   const excel = async () => {
     setBusy(true);
     try {
-      const stream = await api.stream({ path: 'reports/export', method: 'POST', json: excelBody(sheet(), title, subtitle, t, fmt) });
-      await saveBlob(await new Response(stream).blob(), `${t(tabKey(spec.key))} ${data.today}.xlsx`);
+      const stream = await api.stream({
+        path: 'reports/export',
+        method: 'POST',
+        json: excelBody(sheet(), title, subtitle, t, fmt),
+      });
+      await saveBlob(
+        await new Response(stream).blob(),
+        `${t(tabKey(spec.key))} ${data.today}.xlsx`,
+      );
     } catch {
       toaster.show({ type: 'error', title: t('reportsUi.exportFailed') });
     } finally {
@@ -266,29 +407,64 @@ function Tab({ spec, tabs, memory, tabKey }: { readonly spec: TabSpec; readonly 
       const value = filter.value(fact);
       if (value) found.set(value, filter.name(fact) ?? value);
     }
-    return [...found].map(([value, name]) => ({ id: value, name })).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+    return [...found]
+      .map(([value, name]) => ({ id: value, name }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
   };
 
   const pickPeriod = (item: string) =>
-    set(item === 'range' ? { period: item, from: from || span?.from, to: to || span?.to } : { period: item, from: undefined, to: undefined });
+    set(
+      item === 'range'
+        ? { period: item, from: from || span?.from, to: to || span?.to }
+        : { period: item, from: undefined, to: undefined },
+    );
   const wrongDay = {
     from: !!rangeProblem && rangeProblem !== 'order' && !isDay(from),
     to: rangeProblem === 'order' || (!!rangeProblem && !isDay(to)),
   };
-  const dayBox = (wrong: boolean) => cn('w-48 shrink-0', wrong && '[&_button[aria-haspopup]]:border-destructive');
+  const dayBox = (wrong: boolean) =>
+    cn(
+      'w-48 shrink-0',
+      wrong && '[&_button[aria-haspopup]]:border-destructive',
+    );
   const rangeBar =
     spec.periodic && period === 'range' ? (
       <>
-        <DatePicker className={dayBox(wrongDay.from)} value={from} onChange={(value) => set({ from: value })} label={t('reportsUi.menu.from')} prefix={t('reportsUi.menu.from')} />
-        <DatePicker className={dayBox(wrongDay.to)} value={to} onChange={(value) => set({ to: value })} label={t('reportsUi.menu.to')} prefix={t('reportsUi.menu.to')} />
+        <DatePicker
+          className={dayBox(wrongDay.from)}
+          value={from}
+          onChange={(value) => set({ from: value })}
+          label={t('reportsUi.menu.from')}
+          prefix={t('reportsUi.menu.from')}
+        />
+        <DatePicker
+          className={dayBox(wrongDay.to)}
+          value={to}
+          onChange={(value) => set({ to: value })}
+          label={t('reportsUi.menu.to')}
+          prefix={t('reportsUi.menu.to')}
+        />
       </>
     ) : null;
   // A phone has no room for five buttons, nor has a narrow toolbar with date boxes: the period is then one box.
-  const periodChoice = <Choose value={period} options={PERIODS.map((item) => ({ id: item, name: t(`reportsUi.period.${item}`) }))} onChange={pickPeriod} />;
+  const periodChoice = (
+    <Choose
+      value={period}
+      options={PERIODS.map((item) => ({
+        id: item,
+        name: t(`reportsUi.period.${item}`),
+      }))}
+      onChange={pickPeriod}
+    />
+  );
   const periodBar = !spec.periodic ? null : phone ? (
     periodChoice
   ) : (
-    <div role='group' aria-label={t('reportsUi.period.label')} className='flex shrink-0 gap-0.5 rounded-lg bg-muted p-0.5'>
+    <div
+      role='group'
+      aria-label={t('reportsUi.period.label')}
+      className='flex shrink-0 gap-0.5 rounded-lg bg-muted p-0.5'
+    >
       {PERIODS.map((item) => (
         <button
           key={item}
@@ -296,7 +472,9 @@ function Tab({ spec, tabs, memory, tabKey }: { readonly spec: TabSpec; readonly 
           aria-pressed={period === item}
           className={cn(
             'h-8 rounded-md px-3 text-sm whitespace-nowrap pointer-coarse:min-h-11',
-            period === item ? 'bg-card font-medium shadow-sm' : 'text-muted-foreground hover:text-foreground',
+            period === item
+              ? 'bg-card font-medium shadow-sm'
+              : 'text-muted-foreground hover:text-foreground',
           )}
           onClick={() => pickPeriod(item)}
         >
@@ -307,14 +485,23 @@ function Tab({ spec, tabs, memory, tabKey }: { readonly spec: TabSpec; readonly 
   );
 
   const boxes = (spec.filters ?? []).map((item) => (
-    <Choose key={item.id} value={filterValues[item.id] ?? ''} options={options(item.id)} all={t(item.all)} onChange={(value) => set({ [item.id]: value })} />
+    <Choose
+      key={item.id}
+      value={filterValues[item.id] ?? ''}
+      options={options(item.id)}
+      all={t(item.all)}
+      onChange={(value) => set({ [item.id]: value })}
+    />
   ));
   const grouping =
     spec.groups.length > 1 ? (
       <Choose
         value={group}
         prefix={t('reportsUi.groupBy')}
-        options={spec.groups.map((item) => ({ id: item.id, name: t(item.label) }))}
+        options={spec.groups.map((item) => ({
+          id: item.id,
+          name: t(item.label),
+        }))}
         onChange={(value) => {
           setCollapsed(new Set());
           set({ group: value });
@@ -327,15 +514,23 @@ function Tab({ spec, tabs, memory, tabKey }: { readonly spec: TabSpec; readonly 
     if (!column) return null;
     const share = column.kind === 'percent' || column.kind === 'change';
     const show = (value: unknown) =>
-      typeof value === 'number' ? (share ? fmt.percent(value) : fmt.money(value)) : fmt.date(String(value));
+      typeof value === 'number'
+        ? share
+          ? fmt.percent(value)
+          : fmt.money(value)
+        : fmt.date(String(value));
     const words =
       'words' in filter
         ? filter.chosen?.length
           ? t('reportsUi.chosen', { count: filter.chosen.length })
           : filter.words
         : [
-            filter.from !== undefined ? `${t('reportsUi.menu.from')} ${show(filter.from)}` : '',
-            filter.to !== undefined ? `${t('reportsUi.menu.to')} ${show(filter.to)}` : '',
+            filter.from !== undefined
+              ? `${t('reportsUi.menu.from')} ${show(filter.from)}`
+              : '',
+            filter.to !== undefined
+              ? `${t('reportsUi.menu.to')} ${show(filter.to)}`
+              : '',
           ].join(' ');
     return (
       <Button
@@ -346,7 +541,9 @@ function Tab({ spec, tabs, memory, tabKey }: { readonly spec: TabSpec; readonly 
         onClick={() => {
           const next = { ...columnFilters };
           delete next[id];
-          set({ cf: Object.keys(next).length ? JSON.stringify(next) : undefined });
+          set({
+            cf: Object.keys(next).length ? JSON.stringify(next) : undefined,
+          });
         }}
       >
         <span className='font-medium'>{t(column.title)}:</span> {words}
@@ -357,7 +554,10 @@ function Tab({ spec, tabs, memory, tabKey }: { readonly spec: TabSpec; readonly 
 
   const searchBox = (
     <div className='relative min-w-24 flex-1 sm:min-w-44 sm:max-w-56'>
-      <Search aria-hidden className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground' />
+      <Search
+        aria-hidden
+        className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
+      />
       <Input
         type='search'
         className='pl-8 pointer-coarse:min-h-11'
@@ -372,15 +572,25 @@ function Tab({ spec, tabs, memory, tabKey }: { readonly spec: TabSpec; readonly 
   const filterButton = (
     <Button
       variant='outline'
-      className={cn('shrink-0 pointer-coarse:min-h-11', !activeBoxes && 'report-plain')}
+      className={cn(
+        'shrink-0 pointer-coarse:min-h-11',
+        !activeBoxes && 'report-plain',
+      )}
       onClick={() => setFiltersOpen(true)}
     >
       <Filter aria-hidden />
       {t('reportsUi.filter')}
-      {activeBoxes ? <span className='rounded-md bg-primary px-1.5 text-12 text-primary-foreground'>{activeBoxes}</span> : null}
+      {activeBoxes ? (
+        <span className='rounded-md bg-primary px-1.5 text-12 text-primary-foreground'>
+          {activeBoxes}
+        </span>
+      ) : null}
     </Button>
   );
-  const toolbar = (columnActions: DataTableColumnActions | undefined, shown: readonly string[]) => {
+  const toolbar = (
+    columnActions: DataTableColumnActions | undefined,
+    shown: readonly string[],
+  ) => {
     visible.current = shown;
     actions.current = columnActions;
     const end = (
@@ -407,11 +617,15 @@ function Tab({ spec, tabs, memory, tabKey }: { readonly spec: TabSpec; readonly 
               {periodBar}
               {boxes.length || grouping ? filterButton : null}
             </div>
-            {rangeBar ? <div className='flex flex-wrap gap-2'>{rangeBar}</div> : null}
+            {rangeBar ? (
+              <div className='flex flex-wrap gap-2'>{rangeBar}</div>
+            ) : null}
           </div>
         ) : (
           // Always one line: what does not fit is folded, first the filters into "Lọc", then the period into one box.
-          <FitRow signature={`${period}|${group}|${boxes.length}|${JSON.stringify(filterValues)}|${data.options ? 1 : 0}|${i18n.language}`}>
+          <FitRow
+            signature={`${period}|${group}|${boxes.length}|${JSON.stringify(filterValues)}|${data.options ? 1 : 0}|${i18n.language}`}
+          >
             {(fold) => (
               <>
                 {fold > 1 && periodBar ? periodChoice : periodBar}
@@ -428,13 +642,20 @@ function Tab({ spec, tabs, memory, tabKey }: { readonly spec: TabSpec; readonly 
             {t(`reportsUi.range.${rangeProblem}`)}
           </p>
         ) : null}
-        {chips.length ? <div className='flex flex-wrap items-center gap-2'>{chips}</div> : null}
-        {data.truncated ? <p className='text-sm text-muted-foreground'>{t('reportsUi.truncated')}</p> : null}
+        {chips.length ? (
+          <div className='flex flex-wrap items-center gap-2'>{chips}</div>
+        ) : null}
+        {data.truncated ? (
+          <p className='text-sm text-muted-foreground'>
+            {t('reportsUi.truncated')}
+          </p>
+        ) : null}
       </div>
     );
   };
 
-  const filtered = !!search || activeBoxes > 0 || Object.keys(columnFilters).length > 0;
+  const filtered =
+    !!search || activeBoxes > 0 || Object.keys(columnFilters).length > 0;
   const empty = !raw ? null : rangeProblem ? (
     <div className='py-10' />
   ) : (
@@ -443,14 +664,25 @@ function Tab({ spec, tabs, memory, tabKey }: { readonly spec: TabSpec; readonly 
         {filtered
           ? t('reportsUi.noMatch')
           : span
-            ? t('reportsUi.emptyIn', { from: fmt.date(span.from), to: fmt.date(span.to) })
+            ? t('reportsUi.emptyIn', {
+                from: fmt.date(span.from),
+                to: fmt.date(span.to),
+              })
             : t('reportsUi.emptyNow')}
       </p>
       {filtered ? (
         <Button
           variant='outline'
           className='report-plain'
-          onClick={() => set({ q: undefined, cf: undefined, ...Object.fromEntries((spec.filters ?? []).map((item) => [item.id, undefined])) })}
+          onClick={() =>
+            set({
+              q: undefined,
+              cf: undefined,
+              ...Object.fromEntries(
+                (spec.filters ?? []).map((item) => [item.id, undefined]),
+              ),
+            })
+          }
         >
           {t('reportsUi.clearFilters')}
         </Button>
@@ -461,7 +693,11 @@ function Tab({ spec, tabs, memory, tabKey }: { readonly spec: TabSpec; readonly 
           onClick={() =>
             set(
               period !== 'month' && data.before
-                ? { period: 'range', from: data.before.from, to: data.before.to }
+                ? {
+                    period: 'range',
+                    from: data.before.from,
+                    to: data.before.to,
+                  }
                 : { period: 'lastMonth', from: undefined, to: undefined },
             )
           }
@@ -473,7 +709,12 @@ function Tab({ spec, tabs, memory, tabKey }: { readonly spec: TabSpec; readonly 
   );
 
   return (
-    <div ref={root} onScrollCapture={onScrollCapture} className='report-page flex min-w-0 flex-col gap-3' data-module={KIND[module] ?? module}>
+    <div
+      ref={root}
+      onScrollCapture={onScrollCapture}
+      className='report-page flex min-w-0 flex-col gap-3'
+      data-module={KIND[module] ?? module}
+    >
       <PageHeader
         compact
         inlineActions
@@ -481,21 +722,36 @@ function Tab({ spec, tabs, memory, tabKey }: { readonly spec: TabSpec; readonly 
         actions={
           <>
             {phone ? null : (
-              <Button variant='outline' className='report-plain' disabled={!view.rows.length} onClick={() => setPaper(sheet())}>
+              <Button
+                variant='outline'
+                className='report-plain'
+                disabled={!view.rows.length}
+                onClick={() => setPaper(sheet())}
+              >
                 <Printer aria-hidden />
                 <span className='max-sm:sr-only'>{t('reportsUi.print')}</span>
               </Button>
             )}
-            <Button variant='outline' className='report-plain' disabled={busy || !view.rows.length} onClick={() => void excel()}>
+            <Button
+              variant='outline'
+              className='report-plain'
+              disabled={busy || !view.rows.length}
+              onClick={() => void excel()}
+            >
               <Download aria-hidden />
               <span className='max-sm:sr-only'>{t('reportsUi.excel')}</span>
             </Button>
           </>
         }
       />
-      <nav aria-label={title} className='report-tabs'>
+      <nav ref={showCurrent} aria-label={title} className='report-tabs'>
         {tabs.map((item) => (
-          <Link key={item.key} to={item.path} state={{ tab: true }} aria-current={item.key === spec.key ? 'page' : undefined}>
+          <Link
+            key={item.key}
+            to={item.path}
+            state={{ tab: true }}
+            aria-current={item.key === spec.key ? 'page' : undefined}
+          >
             {t(tabKey(item.key))}
           </Link>
         ))}
@@ -503,7 +759,11 @@ function Tab({ spec, tabs, memory, tabKey }: { readonly spec: TabSpec; readonly 
       {answer.error && !raw ? (
         <div className='flex flex-col items-center gap-3 py-10 text-sm'>
           <p className='text-destructive'>{t('reportsUi.failed')}</p>
-          <Button variant='outline' className='report-plain' onClick={answer.reload}>
+          <Button
+            variant='outline'
+            className='report-plain'
+            onClick={answer.reload}
+          >
             {t('reportsUi.retry')}
           </Button>
         </div>
@@ -537,7 +797,9 @@ function Tab({ spec, tabs, memory, tabKey }: { readonly spec: TabSpec; readonly 
             const next = { ...columnFilters };
             if (filter) next[id] = filter;
             else delete next[id];
-            set({ cf: Object.keys(next).length ? JSON.stringify(next) : undefined });
+            set({
+              cf: Object.keys(next).length ? JSON.stringify(next) : undefined,
+            });
           }}
           onDrill={(column, line) => setDrill({ column, line })}
         />
@@ -567,7 +829,15 @@ function Tab({ spec, tabs, memory, tabKey }: { readonly spec: TabSpec; readonly 
           </div>
         </SheetContent>
       </Sheet>
-      {paper ? <PrintSheet sheet={paper} title={title} subtitle={subtitle} t={t} fmt={fmt} /> : null}
+      {paper ? (
+        <PrintSheet
+          sheet={paper}
+          title={title}
+          subtitle={subtitle}
+          t={t}
+          fmt={fmt}
+        />
+      ) : null}
     </div>
   );
 }

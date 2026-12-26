@@ -160,9 +160,9 @@ const core = {
         'The item of this row is not a material of the work order.',
       ACCOUNTING_MFG_PAPER_WAREHOUSE: 'Each row needs a warehouse.',
       ACCOUNTING_MFG_PAPER_TRANSFER_EXCESS:
-        'Cannot issue or use {{qty}} of {{item}}: the order allows at most {{pending}} more (its need plus the extra percentage, less what was issued). To issue more, raise "Extra issue (%) beyond the need of the order" in Manufacturing settings.',
+        'Cannot issue or use {{qty}} of {{item}}: the order allows at most {{pending}} more. Ask the production manager if more is needed.',
       ACCOUNTING_MFG_PAPER_ADDITIONAL_EXCESS:
-        'The extra issue is more than the extra-material percentage in Manufacturing settings allows.',
+        'The extra issue is more than the order allows. Ask the production manager if more is needed.',
       ACCOUNTING_MFG_PAPER_RETURN_EXCESS:
         'The quantity returned is more than is left in the workshop.',
       ACCOUNTING_MFG_PAPER_PRODUCED_EXCESS:

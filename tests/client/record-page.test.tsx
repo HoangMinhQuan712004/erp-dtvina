@@ -41,7 +41,21 @@ import packageMetadata from '../../package.json' with { type: 'json' };
 const copy = {
   ...enUS,
   orders: { title: 'Orders', delivery: 'Deliveries', quote: 'Quote' },
+  catalogs: {
+    ...enUS.catalogs,
+    types: { ...enUS.catalogs.types, orders: 'Order' },
+  },
+  ownerTransfer: {
+    ...enUS.ownerTransfer,
+    held: { ...enUS.ownerTransfer.held, orders: 'orders' },
+  },
 };
+
+// The fixture types have no registered page; give `deliveries` one, so a related record the viewer may open is a link.
+vi.mock('../../client/components/record-page/use-link-to.js', () => ({
+  useLinkTo: () => (type: string, id: string) =>
+    type === 'deliveries' ? `/deliveries/${id}` : undefined,
+}));
 
 function bundleOf(overrides: Partial<RecordPageBundle> = {}): RecordPageBundle {
   return {
@@ -99,6 +113,8 @@ function bundleOf(overrides: Partial<RecordPageBundle> = {}): RecordPageBundle {
     },
     approval: { taskId: null, hasRuns: false },
     commentCount: 1,
+    // The number on the Log tab comes with the bundle: its rows wait for the tab.
+    activityCount: 2,
     ...overrides,
   };
 }
@@ -187,10 +203,21 @@ const api = vi.fn(({ method, path }: ApiCall) => {
         { id: 'u-2', name: 'Minh Le' },
       ],
     };
-  if (method === 'GET' && path === 'documents/orders/records/r1/ownerOptions')
+  if (method === 'GET' && path === 'documents/orders/ownerCandidates')
     return {
-      data: [{ id: 'u-2', name: 'Minh Le', email: 'minh@example.test' }],
-      meta: { hiddenMatches: true },
+      data: [
+        {
+          id: 'u-2',
+          name: 'Minh Le',
+          unitId: null,
+          unitTitle: null,
+          teamTitle: null,
+          jobTitle: null,
+          position: null,
+          count: 3,
+        },
+      ],
+      meta: { nextCursor: null },
     };
   if (method === 'GET' && path === 'documents/orders/records/r1/mentionOptions')
     return { data: mentionReply };
@@ -388,17 +415,21 @@ describe('RecordPage', () => {
       expect.stringMatching(/^Comments\d*$/u),
       expect.stringMatching(/^Log\d*$/u),
     ]);
+    // Neither feed is read before its tab is opened (performance.md, "Opening a record in one round").
+    const asked = (feed: string) =>
+      api.mock.calls.some(
+        ([call]) => call.path === `documents/orders/records/r1/${feed}`,
+      );
+    expect(asked('comments')).toBe(false);
+    expect(asked('activity')).toBe(false);
     await userEvent.click(screen.getByRole('tab', { name: /^Comments/u }));
     expect(await screen.findByText('Please check')).toBeInTheDocument();
     // A named person shows as a chip of their name.
     expect(screen.getAllByText('Lan Tran').length).toBeGreaterThan(0);
-    expect(
-      await screen.findByText(/to In review/u),
-    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: /^Log/u }));
+    expect(await screen.findByText(/to In review/u)).toBeInTheDocument();
     // A field of a group the viewer may not see: the fact, not the values.
-    expect(
-      screen.getByText('changed'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('changed')).toBeInTheDocument();
     const reads = api.mock.calls.map(([call]) => `${call.method} ${call.path}`);
     expect(
       reads.filter((read) => read === 'GET documents/orders/records/r1/page'),
@@ -406,69 +437,65 @@ describe('RecordPage', () => {
     expect(reads).not.toContain('GET documents/orders/records/r1');
   });
 
-  it('asks for the first comments and activity together with the bundle, not after it (perf-client.md Q1)', async () => {
-    // Hold the bundle: under the old waterfall nothing else was asked for until it arrived.
-    let releaseBundle: () => void = () => undefined;
-    const held = new Promise<void>((resolve) => {
-      releaseBundle = resolve;
-    });
-    const sent: string[] = [];
-    const holdingFetch = async (request: Request): Promise<Response> => {
-      const path = new URL(request.url).pathname.replace(/^.*?\/api\//, '');
-      sent.push(`${request.method} ${path}`);
-      if (path === 'documents/orders/records/r1/page') await held;
-      return answer(request);
-    };
-    await renderWithApp(
-      <SignedIn>
-        <Routes>
-          <Route path='/orders/:id' element={<OrdersPage />} />
-        </Routes>
-      </SignedIn>,
-      {
-        route: '/orders/r1',
-        namespace: packageMetadata.name,
-        namespaces: { [packageMetadata.name]: copy },
-        fetch: holdingFetch,
-        services: signedInServices,
-      },
-    );
-    await waitFor(() =>
-      expect(sent).toEqual(
-        expect.arrayContaining([
-          'GET documents/orders/records/r1/page',
-          'GET documents/orders/records/r1/comments',
-          'GET documents/orders/records/r1/activity',
-        ]),
-      ),
-    );
-    // All three left while the bundle was still held: one round trip instead of two.
-    expect(
-      screen.queryByRole('heading', { level: 1, name: 'SO-001' }),
-    ).toBeNull();
-    expect(sent.slice(0, 3)).toEqual([
-      'GET documents/orders/records/r1/page',
-      'GET documents/orders/records/r1/comments',
-      'GET documents/orders/records/r1/activity',
-    ]);
-    releaseBundle();
-    await screen.findByRole('heading', { level: 1, name: 'SO-001' });
-    expect(await screen.findByText('Please check')).toBeInTheDocument();
-    expect(
-      await screen.findByText(/to In review/u),
-    ).toBeInTheDocument();
-    // The feeds are not read a second time once the page mounts.
-    expect(
-      sent.filter(
-        (call) => call === 'GET documents/orders/records/r1/comments',
-      ),
-    ).toHaveLength(1);
-    expect(
-      sent.filter(
-        (call) => call === 'GET documents/orders/records/r1/activity',
-      ),
-    ).toHaveLength(1);
-  });
+  it.each([
+    ['comments', 'comments', 'activity'],
+    ['log', 'activity', 'comments'],
+  ])(
+    'asks for the feed of the open tab (%s) together with the bundle, not after it (perf-client.md Q1)',
+    async (tab, feed, other) => {
+      // Hold the bundle: under the old waterfall nothing else was asked for until it arrived.
+      let releaseBundle: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => {
+        releaseBundle = resolve;
+      });
+      const sent: string[] = [];
+      const holdingFetch = async (request: Request): Promise<Response> => {
+        const path = new URL(request.url).pathname.replace(/^.*?\/api\//, '');
+        sent.push(`${request.method} ${path}`);
+        if (path === 'documents/orders/records/r1/page') await held;
+        return answer(request);
+      };
+      await renderWithApp(
+        <SignedIn>
+          <Routes>
+            <Route path='/orders/:id' element={<OrdersPage />} />
+          </Routes>
+        </SignedIn>,
+        {
+          route: `/orders/r1?detailTab=${tab}`,
+          namespace: packageMetadata.name,
+          namespaces: { [packageMetadata.name]: copy },
+          fetch: holdingFetch,
+          services: signedInServices,
+        },
+      );
+      const bundleRead = 'GET documents/orders/records/r1/page';
+      const feedRead = `GET documents/orders/records/r1/${feed}`;
+      await waitFor(() =>
+        expect(sent).toEqual(expect.arrayContaining([bundleRead, feedRead])),
+      );
+      // Both left while the bundle was still held: one round trip instead of two.
+      expect(
+        screen.queryByRole('heading', { level: 1, name: 'SO-001' }),
+      ).toBeNull();
+      expect(sent.slice(0, 2)).toEqual([bundleRead, feedRead]);
+      releaseBundle();
+      await screen.findByRole('heading', { level: 1, name: 'SO-001' });
+      // The activity table redraws once after the rows arrive: ask again each time.
+      await waitFor(
+        () =>
+          expect(
+            screen.getByText(
+              feed === 'comments' ? 'Please check' : /to In review/u,
+            ),
+          ).toBeInTheDocument(),
+        { timeout: 5000 },
+      );
+      // The open feed is not read a second time once the page mounts, and the closed one not at all.
+      expect(sent.filter((call) => call === feedRead)).toHaveLength(1);
+      expect(sent).not.toContain(`GET documents/orders/records/r1/${other}`);
+    },
+  );
 
   it('keeps the activity in its own Log tab, filtered by kind and person in the address', async () => {
     const user = userEvent.setup();
@@ -476,7 +503,8 @@ describe('RecordPage', () => {
     const panel = screen.getByRole('tabpanel', { name: /^Log/u });
     // The table redraws once after the rows arrive, so ask again each time rather than hold the first node.
     await waitFor(
-      () => expect(within(panel).getByText(/to In review/u)).toBeInTheDocument(),
+      () =>
+        expect(within(panel).getByText(/to In review/u)).toBeInTheDocument(),
       { timeout: 5000 },
     );
     // Comments are their own tab, never inside the log.
@@ -512,7 +540,7 @@ describe('RecordPage', () => {
   });
 
   it('does not read who changed the record before its Log tab is opened', async () => {
-    await renderPage();
+    await renderPage('/orders/r1?detailTab=comments');
     await screen.findByText('Please check');
     expect(
       api.mock.calls.some(
@@ -606,7 +634,9 @@ describe('RecordPage', () => {
     expect(
       await screen.findByRole('button', { name: 'Approve' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Send back' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Send back' }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
   });
 
@@ -614,7 +644,10 @@ describe('RecordPage', () => {
     await renderPage();
     // The summary is no longer a fold (rule 24): its content is already on the page.
     expect(screen.getByText('No permission to view')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'DL-7' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'DL-7' })).toHaveAttribute(
+      'href',
+      '/deliveries/d1',
+    );
     expect(screen.getAllByText('Lan Tran').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: /Change/ })).toBeInTheDocument();
   });
@@ -709,24 +742,20 @@ describe('RecordPage', () => {
     expect(call?.query).toEqual({ search: 'lvt' });
   });
 
-  it('offers new owners from the record’s own list, with a muted line when some would not see it', async () => {
+  it('offers new owners only from the list the server gives for this type', async () => {
     await renderPage('/orders/r1?detailTab=comments');
     // The summary is no longer a fold (rule 24): its content is already on the page.
     await userEvent.click(
       await screen.findByRole('button', { name: /Change owner/ }),
     );
-    await userEvent.click(
-      await screen.findByRole('combobox', { name: 'New owner' }),
-    );
-    await screen.findByRole('option', { name: /Minh Le/ });
+    await screen.findByRole('combobox', { name: 'Search people' });
     expect(
-      await screen.findByText(
-        'Some people match but would not be able to view this record.',
-      ),
+      await screen.findByText('Minh Le', { selector: '[data-person] *' }),
     ).toBeInTheDocument();
+    expect(document.querySelectorAll('[data-person]')).toHaveLength(1);
     expect(
       api.mock.calls.some(
-        ([c]) => c.path === 'documents/orders/records/r1/ownerOptions',
+        ([c]) => c.path === 'documents/orders/ownerCandidates',
       ),
     ).toBe(true);
   });
@@ -863,9 +892,9 @@ function widePage(width = 1100): void {
   vi.stubGlobal(
     'ResizeObserver',
     class {
-      constructor(private readonly callback: () => void) {}
+      constructor(private readonly callback: (entries: []) => void) {}
       observe(): void {
-        this.callback();
+        this.callback([]);
       }
       unobserve(): void {}
       disconnect(): void {}
@@ -922,7 +951,7 @@ describe('RecordPage side column (record-side.md)', () => {
     expect(within(top as HTMLElement).queryByText('Draft')).toBeNull();
     expect(
       within(top as HTMLElement).getByRole('button', {
-        name: 'Change owner, currently Lan Tran',
+        name: 'Change owner, now Lan Tran',
       }),
     ).toBeInTheDocument();
     // Rule 25: no files or comments block in the column; "Được giao" is a row of the "People" group at its end.
@@ -954,13 +983,14 @@ describe('RecordPage side column (record-side.md)', () => {
     await renderPage();
     await userEvent.click(
       await screen.findByRole('button', {
-        name: 'Change owner, currently Lan Tran',
+        name: 'Change owner, now Lan Tran',
       }),
     );
     expect(
-      await screen.findByRole('combobox', { name: 'New owner' }),
+      await screen.findByRole('combobox', { name: 'Search people' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Change owner' })).toBeDisabled();
+    // Opening the list changes nothing: only picking a person does.
+    expect(api.mock.calls.some(([call]) => call.method === 'PUT')).toBe(false);
   });
 
   it('shows a reader the owner without the change button', async () => {
@@ -989,7 +1019,7 @@ describe('RecordPage side column (record-side.md)', () => {
     });
     expect(
       within(side).getByRole('button', {
-        name: /Change owner, currently Lan Tran/,
+        name: /Change owner, now Lan Tran/,
       }),
     ).toBeInTheDocument();
     expect(
@@ -1008,7 +1038,7 @@ describe('RecordPage side column (record-side.md)', () => {
     expect(block).toHaveTextContent('Amount');
     expect(block).toHaveTextContent('12,500');
     expect(
-      screen.getByRole('button', { name: /Change owner, currently Lan Tran/ }),
+      screen.getByRole('button', { name: /Change owner, now Lan Tran/ }),
     ).toBeInTheDocument();
   });
 
@@ -1147,8 +1177,7 @@ describe('the comment box: files, replies and the file lists', () => {
           call.method === 'POST' &&
           call.path === 'documents/orders/records/r1/comments',
       );
-  const box = () =>
-    screen.findByRole('combobox', { name: 'Write a comment' });
+  const box = () => screen.findByRole('combobox', { name: 'Write a comment' });
 
   it('takes a pasted file, sends it again after a failure, and posts its id', async () => {
     uploadReplies = [500, 201];
@@ -1204,9 +1233,7 @@ describe('the comment box: files, replies and the file lists', () => {
         ([call]) => call.path === 'documents/orders/records/r1/commentFiles',
       );
     expect(listed()).toHaveLength(0);
-    await userEvent.click(
-      screen.getByRole('button', { name: /^Files/u }),
-    );
+    await userEvent.click(screen.getByRole('button', { name: /^Files/u }));
     await waitFor(() => expect(listed()).toHaveLength(1));
     expect(listed()[0]![0].query).toMatchObject({ kind: 'file' });
   });

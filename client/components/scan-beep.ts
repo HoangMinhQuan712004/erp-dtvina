@@ -3,8 +3,9 @@
  * is taken, two low notes when it is refused (already scanned, another item, not found, not saved). A phone that can vibrate (Android)
  * also buzzes; Safari on iPhone cannot vibrate, and its ringer switch on silent mutes the sound as it mutes every web page.
  *
- * The tones are made by Web Audio, no sound file. Phones only let a page play sound after a touch, so the first touch anywhere on the
- * page after this module loads wakes the audio; every scan screen is reached by a tap, so it is awake before the first code.
+ * The tones are made by Web Audio, no sound file. Phones only let a page play sound after a touch, so the first touch or key on a
+ * screen that scans wakes the audio (`armScanSound`); the camera is opened by a tap and a hand scanner types, so it is awake
+ * before the first code.
  */
 let audio: AudioContext | undefined;
 
@@ -28,8 +29,20 @@ function wake(): void {
   if (ready?.state === 'suspended') void ready.resume().catch(() => undefined);
 }
 
-if (typeof document !== 'undefined') {
-  document.addEventListener('pointerdown', wake, { capture: true, passive: true });
+let armed = false;
+
+/**
+ * Called by a screen that scans (`ScanInput`, the delivery screens): from then on a touch or a key wakes the audio.
+ * Not at module load: building the audio took 46 ms of the first click of every session, scan or not
+ * (.agents/rules/performance.md).
+ */
+export function armScanSound(): void {
+  if (armed || typeof document === 'undefined') return;
+  armed = true;
+  document.addEventListener('pointerdown', wake, {
+    capture: true,
+    passive: true,
+  });
   document.addEventListener('keydown', wake, { capture: true, passive: true });
 }
 

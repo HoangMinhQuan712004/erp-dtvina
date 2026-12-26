@@ -50,11 +50,7 @@ import {
 import type { ProcessPartDefinition } from '../process/declaration.js';
 import type { ProcessEngine } from '../process/engine.js';
 import { belowOf } from '../process/progress.js';
-import type {
-  WorkCreatePlan,
-  WorkGate,
-  WorkHolder,
-} from '../process/work.js';
+import type { WorkCreatePlan, WorkGate, WorkHolder } from '../process/work.js';
 import type { WorkNotice, WorkNoticeKind, WorkNotifier } from './notify.js';
 import {
   measureOf,
@@ -2135,8 +2131,9 @@ export class AssignmentService implements WorkGate {
       const own = items.filter((item) => item.sourceId === id);
       if (!own.length) continue;
       const mine = own.filter((item) => this.takes(snapshot, userId, item));
-      // Work of the person's own: nothing to say.
+      // Work of the person's own: nothing to say. Work all done holds nobody back any more: the form says what is left.
       if (mine.some((item) => item.assigneeId === userId)) continue;
+      if (!own.some((item) => OPEN.includes(item.status))) continue;
       const held = await this.heldBy(connection, own);
       const may = admin || mine.some((item) => OPEN.includes(item.status));
       const open = own.find(
@@ -2148,7 +2145,8 @@ export class AssignmentService implements WorkGate {
       const reassign = open
         ? { reassign: { itemId: open.id, unitId: open.holderUnitId! } }
         : {};
-      if (held?.holder) found.set(id, { holder: held.holder, may, ...reassign });
+      if (held?.holder)
+        found.set(id, { holder: held.holder, may, ...reassign });
       else if (!may) found.set(id, { may, ...reassign });
     }
     return found;
@@ -3136,11 +3134,11 @@ export class AssignmentService implements WorkGate {
             ? await this.aboveQueue(change, unit)
             : item.status === 'queued'
               ? parent
-              ? [change.snapshot.units.get(parent)?.headId ?? '']
-              : []
-            : unit
-              ? dispatchersOf(change.snapshot, unit)
-              : [];
+                ? [change.snapshot.units.get(parent)?.headId ?? '']
+                : []
+              : unit
+                ? dispatchersOf(change.snapshot, unit)
+                : [];
         await this.notice(
           change,
           { ...item, seq: item.seq + 1 },

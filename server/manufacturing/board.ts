@@ -16,12 +16,15 @@ import { numberOf } from './material-common.js';
 import { readManufacturingSettings } from './settings.js';
 import { materialsOfOrders } from './work-order-papers.js';
 import { usableParts } from '../stock/usable.js';
-import { workItemsOf } from './work-order-sales.js';
+import { workItemsByOrder } from './work-order-sales.js';
+import { draftAsk, draftAskRows } from '../purchasing/request-drafts.js';
 
 interface Shortage {
   qty: number;
   date: string | null;
   orders: string[];
+  /** The order a row opens for who may not open the draft asking for it. */
+  orderId: string;
   uomId?: string;
   /** The warehouses the orders take the item from; none: any. */
   places: Set<string>;
@@ -33,7 +36,11 @@ interface Supply {
   /** Left to ask for. */
   readonly rest: number;
   readonly supply: NonNullable<StepRow['supply']>;
-  /** The paper to open when nothing is left to ask for. */
+  /** A draft the person may open already asks for it. */
+  readonly draft?: boolean;
+  /** A draft the person may not open asks for it. */
+  readonly closed?: boolean;
+  /** The paper to open when nothing is left to ask for, or the draft. */
   readonly open?: { readonly key: string; readonly to: string };
 }
 
@@ -59,7 +66,12 @@ async function supplyOf(
     connection,
     [...short.values()].map((held) => held.uomId),
   );
-  const parts = await usableParts(connection, [...short.keys()]);
+  const drafts = await draftAskRows(connection, [...short.keys()]);
+  const unsent = new Set(drafts.map((row) => row.id));
+  const parts = (await usableParts(connection, [...short.keys()])).filter(
+    // A draft the night made counts for the next night, never as "asked for" on a screen (#270).
+    (part) => !(part.kind === 'requested' && unsent.has(part.documentId ?? '')),
+  );
   const mine = parts.filter((part) => {
     const places = short.get(part.item)?.places;
     return (
@@ -80,6 +92,13 @@ async function supplyOf(
     for (const record of await readableOf(type, ids))
       readable.add(String(record.id));
   }
+  const openable = new Set(
+    drafts.length
+      ? (await readableOf('materialRequest', [...unsent])).map((row) =>
+          String(row.id),
+        )
+      : [],
+  );
   for (const [itemId, held] of short) {
     const counted = whole.has(held.uomId ?? '');
     const qty = upWhole(held.qty, counted);
@@ -92,7 +111,8 @@ async function supplyOf(
     ] as const) {
       const found = mine.filter(
         (part) =>
-          part.item === itemId && (kinds as readonly string[]).includes(part.kind),
+          part.item === itemId &&
+          (kinds as readonly string[]).includes(part.kind),
       );
       const covered = upWhole(
         Math.min(
@@ -125,7 +145,36 @@ async function supplyOf(
           to: first.to,
         };
     }
-    out.set(itemId, { qty, rest: upWhole(rest, counted), supply, open });
+    const draft = draftAsk(
+      drafts.filter(
+        (row) =>
+          row.item === itemId &&
+          (!row.warehouse ||
+            !held.places.size ||
+            held.places.has(row.warehouse)),
+      ),
+      openable,
+    );
+    if (draft && rest > 0) {
+      const to = draft.id ? `${PAPERS.materialRequest}/${draft.id}` : undefined;
+      supply.push({
+        kind: 'draft',
+        qty: draft.qty,
+        papers: [
+          { number: draft.number ?? draft.maker ?? '', ...(to ? { to } : {}) },
+        ],
+      });
+      // The draft is opened and added to, never written twice.
+      if (to) open = { key: 'openDraft', to };
+    }
+    out.set(itemId, {
+      qty,
+      rest: upWhole(rest, counted),
+      supply,
+      open,
+      draft: Boolean(draft?.id) && rest > 0,
+      closed: Boolean(draft) && !draft?.id,
+    });
   }
   return out;
 }
@@ -451,7 +500,8 @@ export async function manufacturingExtras(
   const open = status(['approved', 'active', 'paused']);
 
   // 1. Sales orders with something to make and no work order for it yet.
-  const canMake = (await may('workOrder')) && (await viewable(deps, caller, 'workOrder'));
+  const canMake =
+    (await may('workOrder')) && (await viewable(deps, caller, 'workOrder'));
   if (
     !forStore &&
     !closed.has('sales') &&
@@ -470,9 +520,14 @@ export async function manufacturingExtras(
         'customers',
         orders.records.map((row) => row.customer),
       );
+      const toMake = await workItemsByOrder(
+        connection,
+        orders.records.map((row) => String(row.id)),
+        false,
+      );
       for (const order of orders.records) {
         const id = String(order.id);
-        const lines = await workItemsOf(connection, id, false);
+        const lines = toMake.get(id) ?? [];
         const line = lines[0];
         if (!line) continue;
         const date = day(order.deliveryDate);
@@ -529,6 +584,7 @@ export async function manufacturingExtras(
           qty: 0,
           date: null,
           orders: [],
+          orderId: id,
           uomId: row.uomId ?? undefined,
           places: new Set<string>(),
         };
@@ -605,7 +661,10 @@ export async function manufacturingExtras(
         if (!one) continue;
         if (one.holder) row.holder = one.holder;
         if (!one.may && row.action?.key === key)
-          row.action = { key: 'viewOrder', to: `/manufacturing/work-orders/${row.id}` };
+          row.action = {
+            key: 'viewOrder',
+            to: `/manufacturing/work-orders/${row.id}`,
+          };
       }
     }
     // `waiting` also lists orders already made in part, whose issue is held the same way.
@@ -649,6 +708,8 @@ export async function manufacturingExtras(
               })
             : [],
         );
+    // Buying's pages are closed to who may not view requests: the row then opens the work order (#270).
+    const asks = await viewable(deps, caller, 'materialRequest');
     if (!forStore)
       await add(
         'short',
@@ -665,10 +726,13 @@ export async function manufacturingExtras(
             qty,
             uomId: held.uomId,
             supply: found?.supply,
-            to: '/purchasing/material-requests',
+            to:
+              asks && !found?.closed
+                ? '/purchasing/material-requests'
+                : `/manufacturing/work-orders/${held.orderId}`,
             // All of it asked for or coming: the button opens that paper instead of asking twice.
             action:
-              rest > 0
+              rest > 0 && !found?.draft
                 ? canBuy
                   ? {
                       key: 'request',

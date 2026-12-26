@@ -9,7 +9,7 @@ import { Button } from '#components/ui/button';
 
 import { numberOf } from '../../purchasing/model.js';
 import { ORDER_PATH } from './config.js';
-import type { CreditStatus } from './credit-status.js';
+import { unbilledOf, type CreditStatus } from './credit-status.js';
 
 const RECEIPTS_PATH = '/sales/receipts';
 
@@ -33,6 +33,7 @@ export function CreditUsage({
   const { t } = useTranslation();
   const limit = numberOf(status.limit);
   const used = numberOf(status.outstanding) + adds;
+  const unbilled = unbilledOf(status);
   const share =
     limit > 0 ? Math.min(100, Math.max(0, (used / limit) * 100)) : 0;
   return (
@@ -43,6 +44,11 @@ export function CreditUsage({
         </span>
         <span className='tabular-nums'>{money(used)}</span>
       </div>
+      {unbilled > 0 ? (
+        <p className='text-12 text-muted-foreground'>
+          {t('shortForms.frame.unbilledIn', { amount: money(unbilled) })}
+        </p>
+      ) : null}
       <div
         className='h-1.5 w-full overflow-hidden rounded-full bg-muted'
         role='progressbar'
@@ -62,12 +68,19 @@ export function CreditUsage({
         </span>
         <span className='tabular-nums'>{money(limit)}</span>
       </div>
-      <div className='flex items-baseline justify-between gap-3 text-13'>
-        <span className='text-muted-foreground'>
-          {t('sales.screens.credit.left')}
-        </span>
-        <span className='tabular-nums'>{money(Math.max(limit - used, 0))}</span>
-      </div>
+      {used > limit ? (
+        <div className='flex items-baseline justify-between gap-3 text-13 font-semibold text-destructive'>
+          <span>{t('sales.screens.credit.passed')}</span>
+          <span className='tabular-nums'>{money(used - limit)}</span>
+        </div>
+      ) : (
+        <div className='flex items-baseline justify-between gap-3 text-13'>
+          <span className='text-muted-foreground'>
+            {t('sales.screens.credit.left')}
+          </span>
+          <span className='tabular-nums'>{money(limit - used)}</span>
+        </div>
+      )}
     </div>
   );
 }

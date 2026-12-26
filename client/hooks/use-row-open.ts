@@ -2,6 +2,8 @@ import type { MouseEvent } from 'react';
 import { useRef } from 'react';
 import { useHref, useNavigate, type To } from 'react-router';
 
+import { keepRecordPreview } from '#components/record-preview';
+
 /** What does its own work inside a row: the number's link, a tick box, the row's menu. */
 const OWN =
   'a, button, input, label, [role="checkbox"], [role="menuitem"], [role="menu"]';
@@ -29,6 +31,11 @@ export function useRowOpen<TRow>(to: (row: TRow) => To | undefined): {
       if (event && (event.target as HTMLElement).closest(OWN)) return;
       const target = to(row.original);
       if (!target) return;
+      // What the row says is shown at once while the record is read, as when its number is pressed.
+      const link = (event?.target as HTMLElement | undefined)
+        ?.closest("tr, [data-slot='data-table-card']")
+        ?.querySelector<HTMLAnchorElement>("a[data-slot='record-link']");
+      if (link) keepRecordPreview(link);
       const path =
         typeof target === 'string' ? target : (target.pathname ?? '');
       if (event && (event.ctrlKey || event.metaKey))

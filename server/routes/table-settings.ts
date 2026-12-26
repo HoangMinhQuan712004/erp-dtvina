@@ -11,6 +11,7 @@ import {
   type AppApiRouteContribution,
 } from '@nocobase/app-server/router';
 import { Hono, type Context } from 'hono';
+import { z } from 'zod';
 
 import {
   TABLE_ID_PATTERN,
@@ -53,6 +54,25 @@ export const tableSettingsRoutes: AppApiRouteContribution<Application> =
     const auth = app.container.resolve(authenticationToken);
     const settings = () => app.container.resolve(tableSettingsServiceToken);
     router.use('/me/tableSettings/*', auth.required());
+
+    router.use('/me/savedTableSettings', auth.required());
+    router.get(
+      '/me/savedTableSettings',
+      describeRoute({
+        tags: ['Table settings'],
+        summary:
+          "Read all the caller's saved table and drawer settings at once",
+        description: '`data` maps a table id to its settings.',
+        operationId: 'listSavedTableSettings',
+        responses: {
+          '200': dataResponse(z.record(z.string(), TableSettings)),
+          '401': apiErrorResponse(401),
+          '500': apiErrorResponse(500),
+        },
+      }),
+      async (context) =>
+        context.json({ data: await settings().all(userOf(context)) }),
+    );
 
     router.get(
       '/me/tableSettings/:tableId',

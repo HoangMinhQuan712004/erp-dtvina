@@ -4,6 +4,7 @@ import type { Application } from '@nocobase/app-server/application';
 import { databaseManagerToken } from '@nocobase/db';
 import { ServiceProvider } from '@nocobase/service-provider';
 
+import { approvalServiceToken } from '../approval/service.js';
 import { auditServiceToken } from '../audit/service.js';
 import type { FeaturesConfig } from '../config/features.js';
 import { guardAuthorization } from '../features/authz.js';
@@ -93,6 +94,12 @@ export default class FeaturesProvider extends ServiceProvider<Application> {
         container.resolve(inAppNotificationStoreToken),
         () => container.resolve(featuresServiceToken).closed(),
         () => container.resolve(databaseManagerToken).connection(),
+        container.has(approvalServiceToken)
+          ? (userId, taskIds) =>
+              container
+                .resolve(approvalServiceToken)
+                .finishedNotices(userId, taskIds)
+          : undefined,
       );
     if (!container.has(authorizationToken)) return Promise.resolve();
     const authz = container.resolve(authorizationToken);

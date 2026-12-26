@@ -274,7 +274,7 @@ export const messages = {
   ownWarehouse: 'Own warehouse',
   ownSource: 'Own source',
   ownTarget: 'Own target',
-  followHead: 'As above',
+  followHead: 'As on paper',
   cardLeft: '{{have}} on hand, {{qty}} left after',
   cardShort: '{{have}} on hand, {{qty}} short',
   costValue: 'Cost',

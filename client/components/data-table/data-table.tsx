@@ -1785,9 +1785,15 @@ export function DataTable<TData, TValue = unknown>({
     tree,
     groups,
   ]);
+  // The same words in the same widths are cut where they were: a table shown again (a drawer kept and reopened runs
+  // every effect again) does not measure every head once more, 75 ms of a reopened record (performance.md).
+  const headCheckedRef = useRef<string | null>(null);
   useEffect(() => {
     const head = headerRef.current;
     if (!fixedLayout || stale >= 2 || !head || selecting) return;
+    const checked = `${JSON.stringify(widths)}${JSON.stringify(measured?.widths)}${stale}${fontEpoch}${head.textContent}`;
+    if (headCheckedRef.current === checked) return;
+    headCheckedRef.current = checked;
     const cut = [...head.querySelectorAll<HTMLElement>('th[data-column]')].some(
       (cell) =>
         widths[cell.dataset.column ?? ''] === undefined &&
@@ -1800,7 +1806,7 @@ export function DataTable<TData, TValue = unknown>({
         ),
     );
     if (cut) setStale((count) => count + 1);
-  }, [fixedLayout, stale, selecting, widths, measured]);
+  }, [fixedLayout, stale, selecting, widths, measured, fontEpoch]);
   // Owner 2026-11-28: "Còn nợ" showed "23.985…" after a filter, because the widths were measured on the first rows
   // (all zeros). A column that does not wrap and has no width a person set must never cut its cell: when a body cell is
   // cut, the columns are measured again on the rows now drawn (naturals only rise, the text columns give way first).
@@ -1832,9 +1838,13 @@ export function DataTable<TData, TValue = unknown>({
   const rowsSeenRef = useRef<string | null>(null);
   const rowsRetriesRef = useRef(0);
   const rowsCutWidthsRef = useRef<string | null>(null);
+  const rowsCheckedRef = useRef<string | null>(null);
   useLayoutEffect(() => {
     const body = bodyRef.current;
-    if (!fixedLayout || !body || selecting || cards) return;
+    if (!fixedLayout || !body || selecting || cards) {
+      rowsCheckedRef.current = null;
+      return;
+    }
     const signature = rows.map((item) => item.id).join('\u0000');
     if (rowsSeenRef.current !== signature) {
       rowsSeenRef.current = signature;
@@ -1842,6 +1852,11 @@ export function DataTable<TData, TValue = unknown>({
       rowsCutWidthsRef.current = null;
     }
     if (rowsRetriesRef.current >= 3) return;
+    // Some of the values below are new on every render, so this ran when a drawer opened over the list and laid the whole
+    // table out again. The same words in the same widths are cut where they were: nothing to ask the layout (performance.md).
+    const checked = `${JSON.stringify(widths)}${JSON.stringify(measured?.widths)}${staged}${body.textContent}`;
+    if (rowsCheckedRef.current === checked) return;
+    rowsCheckedRef.current = checked;
     const cut = [...body.querySelectorAll<HTMLElement>('td[data-column]')].some(
       (cell) => {
         const id = cell.dataset.column ?? '';

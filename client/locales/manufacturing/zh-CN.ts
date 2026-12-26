@@ -127,9 +127,9 @@ const core = {
       ACCOUNTING_MFG_PAPER_ITEM: '此行的物料不属于该工单的材料。',
       ACCOUNTING_MFG_PAPER_WAREHOUSE: '每一行都需要仓库。',
       ACCOUNTING_MFG_PAPER_TRANSFER_EXCESS:
-        '无法发出或耗用 {{qty}} {{item}}：该工单最多还可 {{pending}}（工单需求加允许超发比例，减去已发）。如需更多，请在生产设置中调整“允许超发比例（%）”。',
+        '无法发出或耗用 {{qty}} {{item}}：该工单最多还可 {{pending}}。如需更多，请联系生产主管。',
       ACCOUNTING_MFG_PAPER_ADDITIONAL_EXCESS:
-        '额外发料超过生产设置允许的额外材料比例。',
+        '额外发料超过该工单允许的数量。如需更多，请联系生产主管。',
       ACCOUNTING_MFG_PAPER_RETURN_EXCESS: '退料数量超过车间剩余数量。',
       ACCOUNTING_MFG_PAPER_PRODUCED_EXCESS:
         '入库成品超过工单数量（含允许的超产）。',

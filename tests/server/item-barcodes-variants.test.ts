@@ -26,7 +26,10 @@ test.beforeEach(({ app }) => {
   enableLegacyMethods(app);
 });
 
-async function switches(app: Application, enabled: readonly string[]): Promise<void> {
+async function switches(
+  app: Application,
+  enabled: readonly string[],
+): Promise<void> {
   const query = app.container.resolve(databaseManagerToken).connection().query;
   const values = {
     disabled: '[]',
@@ -41,7 +44,11 @@ async function switches(app: Application, enabled: readonly string[]): Promise<v
     .where('id', '=', 'main')
     .execute();
   if (row.length)
-    await query.updateTable('featureToggles').set(values).where('id', '=', 'main').execute();
+    await query
+      .updateTable('featureToggles')
+      .set(values)
+      .where('id', '=', 'main')
+      .execute();
   else
     await query
       .insertInto('featureToggles')
@@ -49,8 +56,9 @@ async function switches(app: Application, enabled: readonly string[]): Promise<v
       .execute();
 }
 
-const refusal = (reply: { body: { error?: { reason: string } } }): string | undefined =>
-  reply.body.error?.reason;
+const refusal = (reply: {
+  body: { error?: { reason: string } };
+}): string | undefined => reply.body.error?.reason;
 
 async function bases(admin: Session) {
   const mark = randomUUID().slice(0, 6);
@@ -72,9 +80,12 @@ test('with the switch off the scan and the variant routes answer as if they did 
   expect(scan.status).toBe(200);
   expect((scan.body.data as { matches: unknown[] }).matches).toEqual([]);
   const anonymous = await testApp.fetch(
-    new Request(`http://localhost${testApp.publicBasePath}/api/stock/scan?code=1`, {
-      headers: { origin: 'http://localhost' },
-    }),
+    new Request(
+      `http://localhost${testApp.publicBasePath}/api/stock/scan?code=1`,
+      {
+        headers: { origin: 'http://localhost' },
+      },
+    ),
   );
   expect(anonymous.status).toBe(401);
   expect((await call(w.stranger, '/stock/scan?code=123')).status).toBe(403);
@@ -112,6 +123,22 @@ test('a barcode names one item: the check digit, a repeat, another item and a un
     uom: case12,
     conversionFactor: 12,
   });
+  // A UPC code is the same code with or without the leading 0 an EAN-13 reader adds.
+  const twin = await call(w.admin, `/stock/scan?code=0${code.slice(0, 12)}`);
+  expect((twin.body.data as { matches: Row[] }).matches).toEqual([]);
+  const upc = '012345678905';
+  const other = await create(
+    w.admin,
+    'item',
+    { name: `Trà ${mark}`, uom, itemGroup },
+    {
+      lines: { barcodes: [{ values: { barcode: upc, barcodeType: 'upcA' } }] },
+    },
+  );
+  const long = await call(w.admin, `/stock/scan?code=0${upc}`);
+  expect((long.body.data as { matches: Row[] }).matches[0]).toMatchObject({
+    itemCode: other,
+  });
 
   const make = (rows: Row[]) =>
     call(
@@ -124,11 +151,15 @@ test('a barcode names one item: the check digit, a repeat, another item and a un
       }),
     );
   // The same code on another item names that item.
-  const taken = await make([{ values: { barcode: code, barcodeType: 'ean13' } }]);
+  const taken = await make([
+    { values: { barcode: code, barcodeType: 'ean13' } },
+  ]);
   expect(taken.status).toBeGreaterThanOrEqual(400);
   expect(refusal(taken)).toBe('ACCOUNTING_STOCK_BARCODE_TAKEN');
   // A wrong check digit says which digit is right.
-  const bad = await make([{ values: { barcode: '4006381333930', barcodeType: 'ean13' } }]);
+  const bad = await make([
+    { values: { barcode: '4006381333930', barcodeType: 'ean13' } },
+  ]);
   expect(refusal(bad)).toBe('ACCOUNTING_STOCK_BARCODE_CHECK');
   // The same code twice on one item.
   const twice = await make([
@@ -139,7 +170,9 @@ test('a barcode names one item: the check digit, a repeat, another item and a un
   // A unit the item does not count in.
   const foreign = await create(w.admin, 'uom', { name: `Lạ ${mark}` });
   const unit = await make([
-    { values: { barcode: '5901234123457', barcodeType: 'ean13', uom: foreign } },
+    {
+      values: { barcode: '5901234123457', barcodeType: 'ean13', uom: foreign },
+    },
   ]);
   expect(refusal(unit)).toBe('ACCOUNTING_STOCK_BARCODE_UOM');
 });
@@ -193,19 +226,34 @@ test('a template makes its variants once, the same combination is not made twice
   const grid = await call(w.admin, `/stock/variants/${template}/grid`);
   expect(grid.status).toBe(200);
   expect(
-    (grid.body.data as unknown as { attributes: { id: string }[] }).attributes.map((a) => a.id).sort(),
+    (grid.body.data as unknown as { attributes: { id: string }[] }).attributes
+      .map((a) => a.id)
+      .sort(),
   ).toEqual([size, colour].sort());
 
   const combos = [
     { [size]: 'S', [colour]: 'Đỏ' },
     { [size]: 'M', [colour]: 'Xanh' },
   ];
-  const made = await call(w.admin, `/stock/variants/${template}`, send({ combinations: combos }));
+  const made = await call(
+    w.admin,
+    `/stock/variants/${template}`,
+    send({ combinations: combos }),
+  );
   expect(made.status).toBe(200);
-  expect((made.body.data as unknown as { created: Row[]; existing: Row[] }).created).toHaveLength(2);
+  expect(
+    (made.body.data as unknown as { created: Row[]; existing: Row[] }).created,
+  ).toHaveLength(2);
   // The same again: nothing new, both are named as existing.
-  const again = await call(w.admin, `/stock/variants/${template}`, send({ combinations: combos }));
-  const answer = again.body.data as unknown as { created: Row[]; existing: Row[] };
+  const again = await call(
+    w.admin,
+    `/stock/variants/${template}`,
+    send({ combinations: combos }),
+  );
+  const answer = again.body.data as unknown as {
+    created: Row[];
+    existing: Row[];
+  };
   expect([answer.created.length, answer.existing.length]).toEqual([0, 2]);
   // A value the attribute does not have.
   const wrong = await call(
@@ -223,13 +271,28 @@ test('a template makes its variants once, the same combination is not made twice
   expect(flood.status).toBe(400);
   // The variants carry their template and their values; a member with no right is refused.
   const gridAfter = await call(w.admin, `/stock/variants/${template}/grid`);
-  const variants = (gridAfter.body.data as unknown as { variants: { attributes: Record<string, string> }[] }).variants;
+  const variants = (
+    gridAfter.body.data as unknown as {
+      variants: { attributes: Record<string, string> }[];
+    }
+  ).variants;
   expect(variants).toHaveLength(2);
   expect(variants.map((v) => v.attributes[size]).sort()).toEqual(['M', 'S']);
-  expect((await call(w.stranger, `/stock/variants/${template}`, send({ combinations: combos }))).status).toBe(403);
+  expect(
+    (
+      await call(
+        w.stranger,
+        `/stock/variants/${template}`,
+        send({ combinations: combos }),
+      )
+    ).status,
+  ).toBe(403);
 
   // The report lists the template with its variants.
-  const report = await call(w.admin, `/stock/variants/report?templates=${template}`);
+  const report = await call(
+    w.admin,
+    `/stock/variants/report?templates=${template}`,
+  );
   expect(report.status).toBe(200);
   expect((report.body.data as unknown as { rows: Row[] }).rows).toHaveLength(3);
 
@@ -282,7 +345,13 @@ test('an attribute with a numeric range makes its own values and refuses one out
     w.admin,
     '/documents/itemAttribute/records',
     send({
-      values: { name: `Sai ${mark}`, numericValues: true, fromRange: 5, increment: 1, toRange: 2 },
+      values: {
+        name: `Sai ${mark}`,
+        numericValues: true,
+        fromRange: 5,
+        increment: 1,
+        toRange: 2,
+      },
       code: `A-${mark}`,
     }),
   );
@@ -303,7 +372,9 @@ test('ten or more new variants are made by a job: the answer is 202 and the vari
     { name: `Số ${mark}` },
     {
       lines: {
-        values: names.map((name) => ({ values: { attributeValue: name, abbr: name } })),
+        values: names.map((name) => ({
+          values: { attributeValue: name, abbr: name },
+        })),
       },
     },
   );
@@ -315,7 +386,8 @@ test('ten or more new variants are made by a job: the answer is 202 and the vari
   );
   const grid = async () =>
     (
-      (await call(w.admin, `/stock/variants/${template}/grid`)).body.data as unknown as {
+      (await call(w.admin, `/stock/variants/${template}/grid`)).body
+        .data as unknown as {
         variants: { id: string }[];
       }
     ).variants;
@@ -352,7 +424,8 @@ test('ten or more new variants are made by a job: the answer is 202 and the vari
   expect(queued.body.data).toEqual({ queued: true, count: 12 });
   const count = async () =>
     (
-      (await call(w.admin, `/stock/variants/${other}/grid`)).body.data as unknown as {
+      (await call(w.admin, `/stock/variants/${other}/grid`)).body
+        .data as unknown as {
         variants: unknown[];
       }
     ).variants.length;
@@ -407,22 +480,35 @@ test('the codes a template would take, what an attribute is used by and the Exce
 
   const codes = await call(w.admin, codesPath);
   expect(codes.status).toBe(200);
-  expect(Array.isArray((codes.body.data as unknown as { codes: string[] }).codes)).toBe(true);
+  expect(
+    Array.isArray((codes.body.data as unknown as { codes: string[] }).codes),
+  ).toBe(true);
   const usage = await call(w.admin, usagePath);
   expect(usage.status).toBe(200);
-  expect((usage.body.data as unknown as { templates: { id: string }[] }).templates.map((t) => t.id)).toEqual([template]);
+  expect(
+    (
+      usage.body.data as unknown as { templates: { id: string }[] }
+    ).templates.map((t) => t.id),
+  ).toEqual([template]);
   const file = await call(w.admin, '/stock/reports/export', exportBody);
   expect([file.status, file.body.error]).toEqual([202, undefined]);
 
   expect((await anonymous('GET', codesPath)).status).toBe(401);
   expect((await anonymous('GET', usagePath)).status).toBe(401);
   expect(
-    (await anonymous('POST', '/stock/reports/export', { report: 'variants', filters: {} })).status,
+    (
+      await anonymous('POST', '/stock/reports/export', {
+        report: 'variants',
+        filters: {},
+      })
+    ).status,
   ).toBe(401);
 
   expect((await call(w.stranger, codesPath)).status).toBe(403);
   expect((await call(w.stranger, usagePath)).status).toBe(403);
-  expect((await call(w.stranger, '/stock/reports/export', exportBody)).status).toBe(403);
+  expect(
+    (await call(w.stranger, '/stock/reports/export', exportBody)).status,
+  ).toBe(403);
 
   await switches(app, []);
   expect((await call(w.admin, codesPath)).status).toBe(404);
@@ -447,21 +533,43 @@ test('an older template with a method of its own hands it to neither a variant n
   const template = await create(
     w.admin,
     'item',
-    { name: `Áo ${mark}`, uom, itemGroup, hasVariants: true, valuationMethod: 'FIFO' },
+    {
+      name: `Áo ${mark}`,
+      uom,
+      itemGroup,
+      hasVariants: true,
+      valuationMethod: 'FIFO',
+    },
     { lines: { variantAttributes: [{ values: { attribute: size } }] } },
   );
-  const made = await call(w.admin, `/stock/variants/${template}`, send({ combinations: [{ [size]: 'S' }] }));
+  const made = await call(
+    w.admin,
+    `/stock/variants/${template}`,
+    send({ combinations: [{ [size]: 'S' }] }),
+  );
   expect(made.status).toBe(200);
-  const variant = (made.body.data as unknown as { created: { id: string }[] }).created[0]!.id;
+  const variant = (made.body.data as unknown as { created: { id: string }[] })
+    .created[0]!.id;
   const read = async (id: string) =>
-    (await call(w.admin, `/documents/item/records/${id}`)).body.data as unknown as { values?: Row } & Row;
-  const own = (record: { values?: Row } & Row) => (record.values ?? record).valuationMethod ?? null;
+    (await call(w.admin, `/documents/item/records/${id}`)).body
+      .data as unknown as { values?: Row } & Row;
+  const own = (record: { values?: Row } & Row) =>
+    (record.values ?? record).valuationMethod ?? null;
   expect(own(await read(template))).toBe('FIFO');
   expect(own(await read(variant))).toBeNull();
   // "Nhân bản" of an older item with a method of its own: the copy is made and holds none.
-  const older = await create(w.admin, 'item', { name: `Cũ ${mark}`, uom, itemGroup, valuationMethod: 'FIFO' });
+  const older = await create(w.admin, 'item', {
+    name: `Cũ ${mark}`,
+    uom,
+    itemGroup,
+    valuationMethod: 'FIFO',
+  });
   expect(own(await read(older))).toBe('FIFO');
-  const copy = await call(w.admin, `/documents/item/records/${older}/duplicate`, send({}));
+  const copy = await call(
+    w.admin,
+    `/documents/item/records/${older}/duplicate`,
+    send({}),
+  );
   expect(copy.status).toBeLessThan(300);
   const copyId = (copy.body.data as unknown as { id: string }).id;
   expect(own(await read(copyId))).toBeNull();
@@ -499,14 +607,20 @@ test('"Nhân bản" of a template with variants succeeds and carries its attribu
       },
     },
   );
-  const copy = await call(w.admin, `/documents/item/records/${template}/duplicate`, send({}));
+  const copy = await call(
+    w.admin,
+    `/documents/item/records/${template}/duplicate`,
+    send({}),
+  );
   expect(copy.status).toBeLessThan(300);
   const copyId = (copy.body.data as unknown as { id: string }).id;
   expect(copyId).not.toBe(template);
   const grid = await call(w.admin, `/stock/variants/${copyId}/grid`);
   expect(grid.status).toBe(200);
   expect(
-    (grid.body.data as unknown as { attributes: { id: string }[] }).attributes.map((a) => a.id).sort(),
+    (grid.body.data as unknown as { attributes: { id: string }[] }).attributes
+      .map((a) => a.id)
+      .sort(),
   ).toEqual([size, colour].sort());
 });
 
@@ -529,16 +643,27 @@ test('"Nhân bản" of a VARIANT is refused with 409 and no copy is made: one va
     { name: `Áo ${mark}`, uom, itemGroup, hasVariants: true },
     { lines: { variantAttributes: [{ values: { attribute: size } }] } },
   );
-  const made = await call(w.admin, `/stock/variants/${template}`, send({ combinations: [{ [size]: 'S' }] }));
+  const made = await call(
+    w.admin,
+    `/stock/variants/${template}`,
+    send({ combinations: [{ [size]: 'S' }] }),
+  );
   expect(made.status).toBe(200);
-  const variant = (made.body.data as unknown as { created: { id: string }[] }).created[0]!.id;
+  const variant = (made.body.data as unknown as { created: { id: string }[] })
+    .created[0]!.id;
   const before = await call(w.admin, `/stock/variants/${template}/grid`);
   const countOf = (reply: typeof before): number =>
     (reply.body.data as unknown as { variants: unknown[] }).variants.length;
   expect(countOf(before)).toBe(1);
 
-  const copy = await call(w.admin, `/documents/item/records/${variant}/duplicate`, send({}));
+  const copy = await call(
+    w.admin,
+    `/documents/item/records/${variant}/duplicate`,
+    send({}),
+  );
   expect(copy.status).toBe(409);
   expect(JSON.stringify(copy.body)).toContain('ACCOUNTING_STOCK_VARIANT_SAME');
-  expect(countOf(await call(w.admin, `/stock/variants/${template}/grid`))).toBe(1);
+  expect(countOf(await call(w.admin, `/stock/variants/${template}/grid`))).toBe(
+    1,
+  );
 });

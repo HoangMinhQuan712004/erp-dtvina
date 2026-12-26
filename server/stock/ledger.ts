@@ -812,6 +812,50 @@ export function changed(row: SleRow, values: Record<string, unknown>): boolean {
   );
 }
 
+/** What a voucher's issues ask of each pair beyond what the pair holds now. */
+async function shortIssues(
+  knex: Knex,
+  voucher: StockVoucher,
+  items: ReadonlyMap<string, ItemInfo>,
+): Promise<Shortage[]> {
+  const asked = new Map<
+    string,
+    { item: string; warehouse: string; need: number }
+  >();
+  for (const entry of voucher.entries) {
+    if (entry.actualQty >= 0 || items.get(entry.itemCode)?.allowNegativeStock)
+      continue;
+    const key = pairKey(entry.itemCode, entry.warehouse);
+    const one = asked.get(key) ?? {
+      item: entry.itemCode,
+      warehouse: entry.warehouse,
+      need: 0,
+    };
+    one.need -= entry.actualQty;
+    asked.set(key, one);
+  }
+  const short: Shortage[] = [];
+  for (const { item, warehouse, need } of asked.values()) {
+    const bin = (await knex(BIN_TABLE)
+      .where({ item_code: item, warehouse })
+      .first('actual_qty')) as { actual_qty?: unknown } | undefined;
+    const have = numberOf(bin?.actual_qty);
+    if (need - have > 0.0001)
+      short.push({
+        itemCode: item,
+        warehouse,
+        postingDate: voucher.postingDate,
+        postingTime: voucher.postingTime ?? '',
+        shortBy: need - have,
+        voucherType: voucher.voucherType,
+        voucherNo: voucher.voucherNumber ?? voucher.voucherId,
+        have,
+        need,
+      });
+  }
+  return short;
+}
+
 /** The refusal names each short item and warehouse as a person knows them, with what is there and what is asked. */
 async function shortageError(knex: Knex, shortages: readonly Shortage[]) {
   const pairs = new Map<string, Shortage>();
@@ -1022,7 +1066,8 @@ export class StockLedgerService {
           hasExpiryDate:
             row.has_expiry_date === true || row.has_expiry_date === 1,
           shelfLifeInDays:
-            row.shelf_life_in_days === null || row.shelf_life_in_days === undefined
+            row.shelf_life_in_days === null ||
+            row.shelf_life_in_days === undefined
               ? null
               : numberOf(row.shelf_life_in_days),
         });
@@ -1055,7 +1100,12 @@ export class StockLedgerService {
         'ACCOUNTING_STOCK_BATCH_EXPIRED',
         `Batch ${name} of ${item.id} expired on ${expiry}.`,
         field,
-        { itemCode: item.id, batchNo: name, expiryDate: expiry, date: expiry.split('-').reverse().join('/') },
+        {
+          itemCode: item.id,
+          batchNo: name,
+          expiryDate: expiry,
+          date: expiry.split('-').reverse().join('/'),
+        },
       );
   }
 
@@ -1076,20 +1126,49 @@ export class StockLedgerService {
       if (!item?.hasBatchNo) continue;
       const field = `entries.${index}.batchNo`;
       const name = entry.batchNo?.trim();
-      if (!name)
+      if (!name) {
+        // An issue with no batch is most often an empty warehouse ("take the lot that expires first" found none): say
+        // what is short, every short line together, and ask for a batch only when the goods are there (#314).
+        if (
+          entry.actualQty < 0 &&
+          !voucher.allowNegativeStock &&
+          !context.settings.allowNegativeStock
+        ) {
+          const short = await shortIssues(knex, voucher, items);
+          if (short.some((one) => one.itemCode === item.id))
+            throw await shortageError(knex, short);
+        }
+        const named = (await knex('items')
+          .where({ id: item.id })
+          .first('name')) as { name?: string } | undefined;
+        const lines = [
+          ...new Set(
+            voucher.entries.map((row, at) => row.voucherDetailNo ?? at),
+          ),
+        ];
         throw stockError(
           'ACCOUNTING_STOCK_BATCH_REQUIRED',
           `${item.id} is kept by batch: the row names none.`,
           field,
           {
             itemCode: item.id,
+            itemName: named?.name ?? item.id,
+            row: lines.indexOf(entry.voucherDetailNo ?? index) + 1,
+            context: 'named',
           },
         );
+      }
       const found = await knex(BATCH_TABLE)
         .where({ item_code: item.id, name })
         .first('id', 'unit_cost', 'active', 'expiry_date');
       if (found)
-        this.assertBatchUsable(voucher, item, name, found as Record<string, unknown>, field);
+        this.assertBatchUsable(
+          voucher,
+          item,
+          name,
+          found as Record<string, unknown>,
+          field,
+        );
       if (entry.actualQty < 0 || entry.incomingRateFromIndex !== undefined) {
         if (!found)
           throw stockError(
@@ -1127,18 +1206,28 @@ export class StockLedgerService {
             `entries.${index}.expiryDate`,
             { manufacturingDate: manufacturing, expiryDate: expiry },
           );
-        if (expiry && expiry < voucher.postingDate && voucher.expired !== 'allow')
+        if (
+          expiry &&
+          expiry < voucher.postingDate &&
+          voucher.expired !== 'allow'
+        )
           throw stockError(
             'ACCOUNTING_STOCK_BATCH_EXPIRED',
             `Batch ${name} of ${item.id} expired on ${expiry}.`,
             `entries.${index}.expiryDate`,
-            { itemCode: item.id, batchNo: name, expiryDate: expiry, date: expiry.split('-').reverse().join('/') },
+            {
+              itemCode: item.id,
+              batchNo: name,
+              expiryDate: expiry,
+              date: expiry.split('-').reverse().join('/'),
+            },
           );
         await knex(BATCH_TABLE).insert({
           id: randomUUID(),
           name,
           item_code: item.id,
-          manufacturing_date: entry.manufacturingDate ?? (expiry ? manufacturing : null),
+          manufacturing_date:
+            entry.manufacturingDate ?? (expiry ? manufacturing : null),
           expiry_date: expiry,
           supplier: entry.supplier ?? null,
           unit_cost: entry.incomingRate ?? 0,

@@ -1,4 +1,5 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
+import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { PackageCheck, PackageMinus, Undo2 } from 'lucide-react';
 import {
@@ -49,6 +50,8 @@ import { StockLedgerTab } from '../../stock/ledger-tab.js';
 import { useStockLedgerRows } from '../../stock/ledger-rows.js';
 import { JOB_CARD_KEY, JOB_CARD_PATH } from '../job-card/model.js';
 import { WORK_ORDER_KEY, WORK_ORDER_PATH } from '../work-order/model.js';
+import { restoreLines } from './restore-lines.js';
+import { readTicks, tickedOf, withTicks, writeTicks } from './ticks.js';
 import { PaperViewLeft, PaperViewLinks, PaperViewMain } from './view.js';
 import { StatusBadge } from '#components/status-badge';
 import { PaperChip } from './status.js';
@@ -63,32 +66,14 @@ import {
 
 const EDITABLE = new Set(['draft', 'returned', 'review']);
 
-/** The short form of an issue ticks its lines: a saved line is a ticked one. */
-function ticked(draft: CatalogDraft): CatalogDraft {
-  return {
-    ...draft,
-    lines: {
-      ...draft.lines,
-      items: (draft.lines.items ?? []).map((row) => ({
-        ...row,
-        values: { ...row.values, picked: '1' },
-      })),
-    },
-  };
-}
-
-/** What a save writes of a ticked draft: the lines still ticked. */
-function written(draft: CatalogDraft): CatalogDraft {
-  return {
-    ...draft,
-    lines: {
-      ...draft.lines,
-      items: (draft.lines.items ?? []).filter(
-        (row) => row.values.picked === '1',
-      ),
-    },
-  };
-}
+/** The draft with `picked` of its lines as the ticks kept say. */
+const shownWith = (
+  draft: CatalogDraft,
+  ticks: readonly string[],
+): CatalogDraft => ({
+  ...draft,
+  lines: { ...draft.lines, items: withTicks(draft.lines.items ?? [], ticks) },
+});
 
 interface Edits {
   readonly stamp: string;
@@ -114,6 +99,8 @@ function PaperTab({
   description,
   edits,
   onEdit,
+  ticks,
+  onTicks,
 }: {
   readonly type: PaperType;
   readonly page: RecordPageContextValue;
@@ -121,6 +108,9 @@ function PaperTab({
   readonly description: DocumentTypeDescription | undefined;
   readonly edits: Edits | undefined;
   readonly onEdit: (edits: Edits | undefined) => void;
+  /** Of an issue, the lines ticked as picked; `undefined` for a paper that writes every line. */
+  readonly ticks: readonly string[] | undefined;
+  readonly onTicks: (ticks: readonly string[]) => void;
 }): ReactElement {
   const phone = useIsMobile();
   const step = useSubmitStep({
@@ -141,7 +131,6 @@ function PaperTab({
   }, [errors]);
   const record = page.bundle.record;
   const status = textOf(record.status);
-  const ticks = useFeatureOff('fullEntry') && type !== ENTRY_KEY;
   const order = useListData<{ data: { number?: string } }>(
     `documents/${WORK_ORDER_KEY}/records/${encodeURIComponent(textOf(record.workOrderId))}`,
     { active: textOf(record.workOrderId) !== '' },
@@ -150,19 +139,24 @@ function PaperTab({
 
   const stamp = textOf(record.updatedAt);
   const saved = draftOf(description, record);
-  const stored = ticks ? ticked(saved) : saved;
+  const stored = saved;
   const kept =
     edits &&
     (edits.stamp === stamp ||
-      changesOf(
-        description,
-        edits.base,
-        ticks ? written(edits.draft) : edits.draft,
-      ) !== undefined)
+      changesOf(description, edits.base, edits.draft) !== undefined)
       ? edits
       : undefined;
-  const draft = kept?.draft ?? stored;
+  const held = kept?.draft ?? stored;
+  const draft = ticks ? shownWith(held, ticks) : held;
   const edit = (next: CatalogDraft): void => {
+    if (ticks) {
+      onTicks(tickedOf(next.lines.items ?? []));
+      // A tick alone is no change of the paper: nothing to save.
+      if (!kept && changesOf(description, stored, next) === undefined) {
+        if (Object.keys(page.errors).length) page.replaceErrors({});
+        return;
+      }
+    }
     onEdit({
       stamp: kept?.stamp ?? stamp,
       base: kept?.base ?? stored,
@@ -186,13 +180,13 @@ function PaperTab({
           editable &&
           (kept ||
             (status === 'draft' &&
-              (editedCells(stored, draft) > 0 ||
+              (editedCells(stored, held) > 0 ||
                 Object.keys(page.errors).length > 0 ||
                 (phone && step?.canSubmit))))
             ? {
                 onSave: () => void page.save(),
                 busy: page.saving,
-                edited: editedCells(kept?.base ?? stored, draft),
+                edited: editedCells(kept?.base ?? stored, held),
                 pageSaves: true,
                 send:
                   phone && step?.canSubmit
@@ -236,50 +230,98 @@ function PaperRecord({
   const [edits, setEdits] = useState<Edits>();
   const [bundle, setBundle] = useState<RecordPageBundle>();
   const pageRef = useRef<RecordPageContextValue>(undefined);
-  const ticks = useFeatureOff('fullEntry') && type !== ENTRY_KEY;
-  const sent = edits && (ticks ? written(edits.draft) : edits.draft);
+  const { session } = useAuthentication();
+  const userId = session?.user.id ?? '';
+  const [ticked, setTicked] = useState<readonly string[]>(() =>
+    readTicks(userId, id),
+  );
+  const keepTicks = (next: readonly string[]): void => {
+    setTicked(next);
+    writeTicks(userId, id, next);
+  };
+  // Only an issue is ticked off: a return, a consumption and an entry write every line they name.
+  const short = useFeatureOff('fullEntry');
+  const ticking =
+    short &&
+    type === TRANSFER_KEY &&
+    bundle !== undefined &&
+    kindOfRecord(bundle.record) !== 'return';
   const dirty =
     description !== undefined &&
     edits !== undefined &&
-    changesOf(description, edits.base, sent!) !== undefined;
+    changesOf(description, edits.base, edits.draft) !== undefined;
 
-  const save = useCallback(async () => {
-    if (!description || !edits) return;
-    const writing = ticks ? written(edits.draft) : edits.draft;
-    const body = changesOf(description, edits.base, writing);
-    if (!body) return;
-    const target = recordPath(type, id);
-    try {
-      const saved = await submission.run(
-        { path: target, body },
-        (key, signal) =>
-          api
-            .request({
-              path: target,
-              method: 'PATCH',
-              json: body,
-              headers: { 'Idempotency-Key': key },
-              signal,
-            })
-            .then(() => true),
-      );
-      if (!saved) return;
-    } catch (error) {
-      settleSubmission(submission, error);
-      const failed = problems.server(error, writing);
-      throw Object.keys(failed).length ? invalidForm(failed, error) : error;
-    }
-    setEdits({ ...edits, base: edits.draft });
-    announceDataChange({ scopes: [`documents/${type}`] });
-  }, [api, description, edits, id, problems, submission, ticks, type]);
+  /** Writes what was changed; `only` writes that draft instead, as "Xác nhận" does with the ticked lines. */
+  const save = useCallback(
+    async (only?: CatalogDraft) => {
+      if (!description) return;
+      const base =
+        edits?.base ??
+        (only && bundle ? draftOf(description, bundle.record) : undefined);
+      const writing = only ?? edits?.draft;
+      if (!base || !writing) return;
+      const body = changesOf(description, base, writing);
+      if (!body) return;
+      const target = recordPath(type, id);
+      try {
+        const saved = await submission.run(
+          { path: target, body },
+          (key, signal) =>
+            api
+              .request({
+                path: target,
+                method: 'PATCH',
+                json: body,
+                headers: { 'Idempotency-Key': key },
+                signal,
+              })
+              .then(() => true),
+        );
+        if (!saved) return;
+      } catch (error) {
+        settleSubmission(submission, error);
+        const failed = problems.server(error, writing);
+        throw Object.keys(failed).length ? invalidForm(failed, error) : error;
+      }
+      setEdits(only || !edits ? undefined : { ...edits, base: edits.draft });
+      announceDataChange({ scopes: [`documents/${type}`] });
+    },
+    [api, bundle, description, edits, id, problems, submission, type],
+  );
+
+  // The draft as it stood before "Xác nhận" dropped its unticked lines, to put back if the server refuses.
+  const beforeSend = useRef<{ all: CatalogDraft; sent: CatalogDraft }>(
+    undefined,
+  );
 
   /** "Xác nhận": the draft is saved first; a refusal is shown at its cell. */
   const gate: SubmitGate = {
     before: (go) => {
       void (async () => {
-        if (dirty) {
+        // Confirming an issue writes the lines ticked; the others leave the paper, as on a new one.
+        let only: CatalogDraft | undefined;
+        beforeSend.current = undefined;
+        if (ticking && description && bundle) {
+          const all = shownWith(
+            edits?.draft ?? draftOf(description, bundle.record),
+            ticked,
+          );
+          const rows = all.lines.items ?? [];
+          const chosen = rows.filter((row) => row.values.picked === '1');
+          if (!chosen.length) {
+            pageRef.current?.replaceErrors({
+              items: t('manufacturingShort.paper.nothing'),
+            });
+            return;
+          }
+          if (chosen.length < rows.length) {
+            only = { ...all, lines: { ...all.lines, items: chosen } };
+            beforeSend.current = { all, sent: only };
+          }
+        }
+        if (dirty || only) {
           try {
-            await save();
+            await save(only);
           } catch {
             toaster.show({
               type: 'error',
@@ -291,10 +333,35 @@ function PaperRecord({
         void go();
       })();
     },
-    onError: (error) => {
+    onError: (error, fromNew) => {
       const page = pageRef.current;
       if (!page || !description || !bundle) return false;
-      const draft = edits?.draft ?? draftOf(description, bundle.record);
+      const dropped = beforeSend.current;
+      beforeSend.current = undefined;
+      // Refused: the draft keeps every line and its ticks.
+      if (dropped)
+        void restoreLines(api, description, type, id, dropped.all.lines)
+          .then(() => {
+            announceDataChange({ scopes: [`documents/${type}`] });
+            page.reload();
+          })
+          .catch(() => {
+            toaster.show({
+              type: 'error',
+              title: t('manufacturingScreens.paper.saveFirstFailed'),
+            });
+          });
+      // The refusal counts the lines sent: the ticked ones.
+      let draft =
+        dropped?.sent ?? edits?.draft ?? draftOf(description, bundle.record);
+      // A new paper wrote only its ticked lines for the step, so its refusal counts those.
+      if (fromNew && ticking) {
+        const all = shownWith(draft, ticked);
+        const items = (all.lines.items ?? []).filter(
+          (row) => row.values.picked === '1',
+        );
+        draft = { ...all, lines: { ...all.lines, items } };
+      }
       const shown = problems.server(error, draft);
       if (!Object.keys(shown).length) return false;
       page.replaceErrors(shown);
@@ -303,7 +370,6 @@ function PaperRecord({
   };
 
   // A project of short forms opens a confirmed paper on its view (`xem-xuat-nguyen-lieu`, `xem-nhap-thanh-pham`).
-  const short = useFeatureOff('fullEntry');
   const noStock = useFeatureOff('stock');
   const status = textOf(bundle?.record.status);
   const viewing = short && bundle !== undefined && !EDITABLE.has(status);
@@ -422,6 +488,8 @@ function PaperRecord({
                 description={description}
                 edits={edits}
                 onEdit={setEdits}
+                ticks={ticking ? ticked : undefined}
+                onTicks={keepTicks}
               />
             );
           },
@@ -488,7 +556,7 @@ function PaperRecord({
         description && edits ? editedCells(edits.base, edits.draft) : 0
       }
       dirty={dirty}
-      onSave={save}
+      onSave={() => save()}
       onDiscard={() => setEdits(undefined)}
       watch={[`documents/${type}`]}
     />

@@ -97,7 +97,26 @@ function hiddenBy(
   return merged;
 }
 
+/**
+ * The answer for each set of switches, worked out once: it walks every feature and was asked by every cell that hides a
+ * field and by every API request (3.5 ms a request, 20 ms of a record opened again; .agents/rules/performance.md). The
+ * manifest does not change while the process runs, so the switched-off keys are the whole key. Callers only read it.
+ */
+const answers = new Map<string, Closed>();
+
 export function closedBy(disabled: Iterable<FeatureKey>): Closed {
+  const given = [...disabled];
+  const asked = given.join(',');
+  let answer = answers.get(asked);
+  if (!answer) {
+    if (answers.size > 50) answers.clear();
+    answer = workOut(given);
+    answers.set(asked, answer);
+  }
+  return answer;
+}
+
+function workOut(disabled: readonly FeatureKey[]): Closed {
   const keys = withRequirements(disabled);
   const off = new Set(keys);
   const features = FEATURES.filter((feature) => off.has(feature.key));

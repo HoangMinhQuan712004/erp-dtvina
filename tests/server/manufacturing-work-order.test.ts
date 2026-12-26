@@ -8,6 +8,7 @@ import { expect } from 'vitest';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 
 import { documentRegistryToken } from '../../server/documents/registry.js';
+import { paper } from './manufacturing-material-world.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import {
   anonymous,
@@ -490,6 +491,20 @@ test('approve, pause, resume, close, cancel; a stale step answers 409; cancellin
   expect((await read(w, id)).status).toBe('closed');
   const other = (await makeOrder(w, { itemId: p.item, qty: 4 })).body.data!.id;
   await approve(w, 'workOrder', other);
+  // A draft paper below: the record page offers no Huỷ then, and the route refuses for the same reason.
+  const draft = await paper(app, 'transfer', { workOrderId: other }, []);
+  const below = await step(w.admin, 'workOrder', other, 'cancel');
+  expect([below.status, below.body.error?.reason]).toEqual([
+    400,
+    'HAS_EFFECTIVE_DESCENDANTS',
+  ]);
+  expect((await read(w, other)).status).toBe('approved');
+  // Once nothing stands below, the same order is cancelled.
+  await connectionOf(app)
+    .query.updateTable('docRegistry')
+    .set({ status: 'cancelled' })
+    .where('key', '=', `manufactureTransfer:${draft}`)
+    .execute();
   expect((await step(w.admin, 'workOrder', other, 'cancel')).status).toBe(200);
   expect((await read(w, other)).status).toBe('cancelled');
 });

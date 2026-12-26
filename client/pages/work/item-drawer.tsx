@@ -2,6 +2,7 @@
  * One piece of work in a drawer (mockup cv-mo-viec): the road of its document from the person who made it to the next
  * department, and what the viewer may do at this point pinned to the bottom.
  */
+import { RecordLink } from '#components/record-link';
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useQuery } from '@tanstack/react-query';
@@ -187,6 +188,7 @@ function Body({
   });
   const lower = (value: string) => value.toLocaleLowerCase(i18n.language);
   const open = item.status === 'queued' || item.status === 'assigned';
+  const sourceTo = links.record(item.source.type, item.source.id);
   const due = open ? workDue(item, t, now) : null;
   const moment = (iso: string) => `${shortDate(iso)}, ${clock(iso)}`;
   const me = item.actions.giveBack;
@@ -260,16 +262,12 @@ function Body({
     over: (
       <>
         {sourceType}{' '}
-        <Link
-          className='font-semibold text-primary underline-offset-4 hover:underline'
-          to={links.record(
-            item.source.type,
-            item.source.id,
-            item.source.number,
-          )}
+        <RecordLink
+          className='font-semibold text-primary'
+          to={links.record(item.source.type, item.source.id)}
         >
           {item.source.number}
-        </Link>
+        </RecordLink>
       </>
     ),
     name: shownName(round?.submitter) || undefined,
@@ -479,23 +477,17 @@ function Body({
         <StepTimeline steps={steps} />
       </div>
       <SheetFooter className='mt-0 flex-row flex-wrap items-center gap-2.5 border-t px-5.5 py-3.5'>
-        <Button
-          variant='outline'
-          // On a phone the three do not fit one row: the source takes its own.
-          className={`${primary} max-sm:w-full`}
-          nativeButton={false}
-          render={
-            <Link
-              to={links.record(
-                item.source.type,
-                item.source.id,
-                item.source.number,
-              )}
-            />
-          }
-        >
-          {t('workPage.drawer.openSource', { type: lower(sourceType) })}
-        </Button>
+        {sourceTo ? (
+          <Button
+            variant='outline'
+            // On a phone the three do not fit one row: the source takes its own.
+            className={`${primary} max-sm:w-full`}
+            nativeButton={false}
+            render={<Link to={sourceTo} />}
+          >
+            {t('workPage.drawer.openSource', { type: lower(sourceType) })}
+          </Button>
+        ) : null}
         <div className='ml-auto flex flex-wrap justify-end gap-2.5 max-sm:w-full'>
           {buttons}
         </div>

@@ -1,6 +1,9 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
-import { bypassesOrderCheck, ledgerOutstanding } from '../accounting/credit-limit.js';
+import {
+  bypassesOrderCheck,
+  ledgerOutstanding,
+} from '../accounting/credit-limit.js';
 import { readCompany } from '../accounting/company.js';
 import { numberOf, precisionOf, roundTo } from '../accounting/posting-math.js';
 import { flag, text } from '../accounting/records.js';
@@ -32,7 +35,13 @@ export async function creditDetail(
   const deliveredOnly = await bypassesOrderCheck(tx, customer);
   const rows = await tx.query
     .selectFrom('salesOrders')
-    .select(['id', 'number', 'baseGrandTotal', 'progressDelivered', 'progressInvoiced'])
+    .select([
+      'id',
+      'number',
+      'baseGrandTotal',
+      'progressDelivered',
+      'progressInvoiced',
+    ])
     .where('customer', '=', customer)
     .where('status', 'in', OUTSTANDING)
     .where('progressInvoiced', '<', 100)
@@ -64,7 +73,10 @@ export async function creditDetail(
     .filter((row) => !flag(row.isReturn) && !text(row.salesOrder))
     .reduce(
       (sum, row) =>
-        sum + (numberOf(row.baseGrandTotal) * (100 - numberOf(row.progressInvoiced))) / 100,
+        sum +
+        (numberOf(row.baseGrandTotal) *
+          (100 - numberOf(row.progressInvoiced))) /
+          100,
       0,
     );
 
@@ -88,15 +100,19 @@ export async function creditDetail(
     overdue: {
       count: late.length,
       // What is owed is in the invoice's own currency: its share of the total gives it in the company's money.
-      amount: roundTo(late.reduce(
-        (sum, row) =>
-          sum +
-          (numberOf(row.grandTotal) > 0
-            ? (numberOf(row.outstandingAmount) * numberOf(row.baseGrandTotal)) /
-              numberOf(row.grandTotal)
-            : numberOf(row.outstandingAmount)),
-        0,
-      ), places),
+      amount: roundTo(
+        late.reduce(
+          (sum, row) =>
+            sum +
+            (numberOf(row.grandTotal) > 0
+              ? (numberOf(row.outstandingAmount) *
+                  numberOf(row.baseGrandTotal)) /
+                numberOf(row.grandTotal)
+              : numberOf(row.outstandingAmount)),
+          0,
+        ),
+        places,
+      ),
     },
   };
 }
@@ -106,6 +122,14 @@ export async function controllerNames(
   tx: DatabaseConnection,
   ids: readonly string[],
 ): Promise<string[]> {
+  return (await controllers(tx, ids)).map((person) => person.name);
+}
+
+/** The same people with their ids, by name. */
+export async function controllers(
+  tx: DatabaseConnection,
+  ids: readonly string[],
+): Promise<{ id: string; name: string }[]> {
   if (!ids.length) return [];
   const rows = await tx.query
     .selectFrom('user')
@@ -113,5 +137,10 @@ export async function controllerNames(
     .where('id', 'in', [...ids])
     .orderBy('name')
     .execute<Row>();
-  return rows.map((row) => text(row.name) ?? text(row.username) ?? '').filter(Boolean);
+  return rows
+    .map((row) => ({
+      id: String(row.id),
+      name: text(row.name) ?? text(row.username) ?? '',
+    }))
+    .filter((person) => person.name);
 }

@@ -601,7 +601,11 @@ function InboxContent({
         after: roadAfter(row.task!),
       })),
     );
-    setChecked(new Set());
+    setChecked((current) => {
+      const next = new Set(current);
+      for (const row of list) next.delete(row.key);
+      return next;
+    });
   });
   // Stable for the rows (`InboxRowView` is memoised): a new function per render would redraw every row on each click.
   const onCheck = useCallback((target: InboxRow, value: boolean): void => {
@@ -648,6 +652,7 @@ function InboxContent({
       {
         taskId: current.task!.taskId,
         title: spoken(current),
+        number: current.task!.number ?? undefined,
         comment,
         ...(after ? { after } : {}),
       },
@@ -938,8 +943,10 @@ function InboxContent({
     return () => cancelAnimationFrame(handle);
   }, [activeKey, visible, windowed, shownCount, drawn.length]);
 
-  const pickedTotal = selectionTotal(checkedRows);
-  const batchApproval = allApprovable(checkedRows);
+  // The batch Duyệt is for the picked rows that can be decided; plain messages picked beside them stay picked (#306).
+  const toApprove = checkedRows.filter((row) => allApprovable([row]));
+  const pickedTotal = selectionTotal(toApprove);
+  const batchApproval = toApprove.length > 0;
 
   const tabLabel = (value: InboxTab): string => t(`inboxPage.tabs.${value}`);
   const tabCount = (value: InboxTab): number | undefined =>
@@ -1070,7 +1077,7 @@ function InboxContent({
           >
             <CheckIcon data-icon='inline-start' />
             {t('inboxPage.selection.approve', {
-              count: checkedRows.length,
+              count: toApprove.length,
             })}
           </Button>
         ) : null}
@@ -1737,9 +1744,7 @@ function InboxContent({
               position={position + 1}
               total={visible.length}
               onStep={(by) => step(by)}
-              approved={
-                selectedRow ? decidedHere(selectedRow) : false
-              }
+              approved={selectedRow ? decidedHere(selectedRow) : false}
               onApprove={approveFromDrawer}
               onNext={openNextTask}
               onClose={() => void navigate(closeDrawerTo(), { replace: true })}
@@ -1806,9 +1811,7 @@ function InboxContent({
           position={position + 1}
           total={visible.length}
           onStep={(by) => step(by)}
-          approved={
-            decidedHere(selectedRow)
-          }
+          approved={decidedHere(selectedRow)}
           onApprove={approveFromDrawer}
           onNext={openNextTask}
           onClose={() => void navigate(closeDrawerTo(), { replace: true })}
@@ -1827,21 +1830,21 @@ function InboxContent({
         open={confirming}
         onClose={() => setConfirming(false)}
         tone='neutral'
-        title={t('inboxPage.confirm.title', { count: checkedRows.length })}
+        title={t('inboxPage.confirm.title', { count: toApprove.length })}
         description={t('inboxPage.confirm.description')}
         confirmLabel={t('inboxPage.confirm.confirm', {
-          count: checkedRows.length,
+          count: toApprove.length,
         })}
         onConfirm={() => {
           setConfirming(false);
-          approveRows(checkedRows);
+          approveRows(toApprove);
         }}
       >
         <ul
           data-testid='inbox-confirm-list'
           className='grid max-h-64 gap-1 overflow-y-auto text-sm'
         >
-          {checkedRows.map((row) => (
+          {toApprove.map((row) => (
             <li
               key={row.key}
               className='flex items-baseline justify-between gap-3'

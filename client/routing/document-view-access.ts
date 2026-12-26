@@ -68,6 +68,24 @@ function viewableTypes(
   return keys;
 }
 
+/**
+ * The answers already had, per session snapshot, so a screen drawn again (the second record opened) has them on its first
+ * render instead of one frame later (.agents/rules/performance.md, "Opening a record in one round"). A new revision
+ * starts empty.
+ */
+const answered = new WeakMap<
+  AuthorizationClient,
+  { revision: number; can: Map<string, boolean> }
+>();
+
+function answersOf(client: AuthorizationClient): Map<string, boolean> {
+  const revision = client.revision();
+  let held = answered.get(client);
+  if (!held || held.revision !== revision)
+    answered.set(client, (held = { revision, can: new Map() }));
+  return held.can;
+}
+
 /** Whether the session permits the requirement; throws when the answer cannot be had. */
 export async function canAccess(
   api: ApiClient,
@@ -104,10 +122,13 @@ export function useRouteCan(check: AuthorizationRequirement | undefined): {
     () => ({ api, client, revision, unrestricted, type, id, action }),
     [api, client, revision, unrestricted, type, id, action],
   );
-  const [result, setResult] = useState<{
-    request: typeof request;
-    can: boolean;
-  }>();
+  const asked = unrestricted ? 'unrestricted' : `${type}:${id}:${action}`;
+  const [result, setResult] = useState<
+    { request: typeof request; can: boolean } | undefined
+  >(() => {
+    const known = check ? answersOf(client).get(asked) : undefined;
+    return known === undefined ? undefined : { request, can: known };
+  });
   useEffect(() => {
     let requirement: AuthorizationRequirement;
     if (request.unrestricted) requirement = 'unrestricted';
@@ -122,8 +143,15 @@ export function useRouteCan(check: AuthorizationRequirement | undefined): {
       };
     else return;
     let current = true;
+    const held = answersOf(request.client);
+    const name = request.unrestricted
+      ? 'unrestricted'
+      : `${request.type}:${request.id}:${request.action}`;
     void canAccess(request.api, request.client, requirement).then(
-      (can) => current && setResult({ request, can }),
+      (can) => {
+        held.set(name, can);
+        if (current) setResult({ request, can });
+      },
       () => current && setResult({ request, can: false }),
     );
     return () => {

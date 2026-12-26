@@ -208,10 +208,7 @@ function RelatedRow({
           </span>
         ) : (
           <div className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
-            <RecordLink
-              to={linkTo(item.type, item.id, item.number)}
-              className='break-all'
-            >
+            <RecordLink to={linkTo(item.type, item.id)} className='break-all'>
               {item.number ?? item.id}
             </RecordLink>
             {isStatus(item.status) ? (

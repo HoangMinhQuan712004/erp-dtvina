@@ -379,6 +379,12 @@ export const SHORT_ROWS: readonly (readonly [
   ['manufacturingShort.paper.returnTo', 'Về kho', 'Into', '退入'],
   ['manufacturingShort.paper.returnFrom', 'Trả từ', 'Return from', '退料来源'],
   [
+    'manufacturingShort.paper.whereTaken',
+    'Đúng kho đã lấy ra',
+    'Where each was taken from',
+    '各自的领料仓库',
+  ],
+  [
     'manufacturingShort.paper.manyStores',
     'Nhiều kho',
     'Several warehouses',
@@ -485,7 +491,7 @@ export const SHORT_ROWS: readonly (readonly [
   ['manufacturingShort.paper.all', 'Đánh dấu lấy hết', 'Tick all', '全部勾选'],
   [
     'manufacturingShort.paper.nothing',
-    'Chưa đánh dấu dòng nào đã lấy.',
+    'Chưa tích nguyên liệu nào đã lấy.',
     'No line is ticked.',
     '尚未勾选任何行。',
   ],
@@ -524,6 +530,18 @@ export const SHORT_ROWS: readonly (readonly [
     'Tồn {{qty}}',
     'Stock {{qty}}',
     '库存 {{qty}}',
+  ],
+  [
+    'manufacturingShort.paper.workshopLeft',
+    'Kho dở dang chỉ còn {{qty}}',
+    'Only {{qty}} left in the workshop store',
+    '在制品仓库仅剩 {{qty}}',
+  ],
+  [
+    'manufacturingShort.paper.workshopNone',
+    'Không còn trong kho dở dang',
+    'No longer in the workshop store',
+    '在制品仓库已无库存',
   ],
   [
     'manufacturingShort.paper.held',
@@ -922,6 +940,25 @@ export const SHORT_ROWS: readonly (readonly [
     'đã yêu cầu, chưa đặt',
     'asked, not ordered',
     '已申请未订购',
+  ],
+  [
+    'manufacturingShort.buy.draft',
+    'Có nháp {{qty}} {{uom}}, chưa gửi',
+    'Draft of {{qty}} {{uom}}, not sent',
+    '草稿 {{qty}} {{uom}}，未发送',
+  ],
+  ['manufacturingShort.buy.column', 'Mua hàng', 'Purchasing', '采购'],
+  [
+    'manufacturingShort.buy.machine',
+    'máy tự lập',
+    'made automatically',
+    '系统自动生成',
+  ],
+  [
+    'manufacturingShort.buy.sent',
+    'Đã yêu cầu {{qty}} {{uom}}',
+    '{{qty}} {{uom}} requested',
+    '已申请 {{qty}} {{uom}}',
   ],
   [
     'manufacturingShort.wo.usableAt',

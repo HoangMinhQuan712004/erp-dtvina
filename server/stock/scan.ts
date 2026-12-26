@@ -139,9 +139,22 @@ export async function scanCode(
   if (!typed) return [];
   const exact = await namedBy(tx, typed);
   if (exact.length) return exact;
+  // A UPC code stored in one of its two spellings and read in the other.
+  const twin = upcTwin(typed);
+  const asTwin = twin ? await namedBy(tx, twin) : [];
+  if (asTwin.length) return asTwin;
   // Typed in another case ("mh00002"): looked up again as the code is stored.
   const stored = await storedSpelling(tx, typed);
   return stored ? namedBy(tx, stored) : [];
+}
+
+/**
+ * The other spelling of a UPC code: the 12 digits under the bars, or the same with a leading 0 (what a reader that sees it as an
+ * EAN-13 gives, and what an iPhone's camera wrote into items before 2026-12-26).
+ */
+function upcTwin(code: string): string | undefined {
+  if (/^\d{12}$/u.test(code)) return `0${code}`;
+  return /^0\d{12}$/u.test(code) ? code.slice(1) : undefined;
 }
 
 /** The codes a scan box reads, each as its table and column. */

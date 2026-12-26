@@ -34,6 +34,20 @@ const viVN: AppServerResource = {
       defaultTitle: 'Luồng mặc định',
     },
     notices: {
+      done: {
+        approved: 'Bạn đã duyệt',
+        returned: 'Đã trả lại người lập',
+        consulted: 'Bạn đã cho ý kiến',
+        other: '{{name}} đã duyệt',
+        withdrawn: 'Người lập đã rút',
+        cancelled: 'Phiếu đã huỷ',
+        auto: 'Đã tự duyệt theo hạn',
+        gone: 'Không còn chờ bạn duyệt',
+      },
+      either: '{{first}} hoặc {{second}}',
+      both: '{{first}} và {{second}}',
+      orMore: '{{names}} hoặc {{count}} người khác',
+      andMore: '{{names}} và {{count}} người nữa',
       onBehalfOf: '(uỷ quyền từ {{from}})',
       assigned: {
         title: 'Cần duyệt: {{type}} {{number}}',
@@ -55,9 +69,14 @@ const viVN: AppServerResource = {
         title: 'Bị trả lại: {{type}} {{number}}',
         body: '{{type}} {{number}} đã bị trả lại cho bạn. Mở chứng từ để xem lý do.',
       },
+      stepApproved: {
+        title: 'Duyệt xong một bước: {{type}} {{number}}',
+        body: '{{actor}} đã duyệt, đang chờ {{next}}',
+      },
       approved: {
         title: 'Đã duyệt: {{type}} {{number}}',
-        body: '{{type}} {{number}} đã được duyệt.',
+        body: '{{actor}} đã duyệt, xong hết các bước',
+        byTime: 'Đã duyệt xong hết các bước',
       },
       delegation: {
         title: 'Bạn được uỷ quyền duyệt',
@@ -299,14 +318,21 @@ const viVN: AppServerResource = {
   meNotices,
   salesDocs: {
     customerReply: {
-      reply: { title: '{{customer}} đã trả lời báo giá {{number}}', body: 'Mở để đọc thư trả lời.' },
-      bounce: { title: 'Thư báo giá {{number}} không tới khách', body: '{{customer}} chưa nhận được thư. Mở để xem lý do.' },
+      reply: {
+        title: '{{customer}} đã trả lời báo giá {{number}}',
+        body: 'Mở để đọc thư trả lời.',
+      },
+      bounce: {
+        title: 'Thư báo giá {{number}} không tới khách',
+        body: '{{customer}} chưa nhận được thư. Mở để xem lý do.',
+      },
     },
     customerReplyTemplates: {
       category: 'Bán hàng',
       name: 'Khách trả lời thư',
       trigger: 'Khách trả lời báo giá đã gửi bằng thư, hoặc thư bị trả về',
-      recipients: 'Người đã gửi thư; tài khoản đó đã tắt thì người phụ trách báo giá',
+      recipients:
+        'Người đã gửi thư; tài khoản đó đã tắt thì người phụ trách báo giá',
       variables: { number: 'Số báo giá', customer: 'Tên khách hàng' },
     },
     quotationMail: {

@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
+import { draftPapers } from './draft-papers.js';
+import { flag } from '../accounting/records.js';
 import type { AuthorizationContext } from '@nocobase/app-plugin-authorization/server';
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication/server';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
@@ -67,11 +69,7 @@ import {
   TRANSITION_ACTIONS,
 } from '../process/declaration.js';
 import { SYSTEM_TRANSITIONS } from '../process/lifecycle.js';
-import {
-  assertSeen,
-  contentMarkOf,
-  type SentMark,
-} from './content-mark.js';
+import { assertSeen, contentMarkOf, type SentMark } from './content-mark.js';
 import { normalizeSearch, searchTextOf, searchWords } from './search.js';
 import { uniqueTargetOf } from './unique-target.js';
 import {
@@ -145,6 +143,9 @@ import {
   pricedSide,
   pricesOfSources,
   unpricedLine,
+  mustPrice,
+  priceRefusal,
+  zeroPriceLines,
 } from './source-reach.js';
 import { dateText } from '../accounting/records.js';
 import { asSystemWrite, isSystemWrite, sourceChange } from './system-write.js';
@@ -408,6 +409,8 @@ export interface DocumentRefOption {
   readonly rootType?: string | null;
   /** An item's picture, null when it has none. */
   readonly imageFileId?: string | null;
+  /** An item kept in stock; false for a service. */
+  readonly stock?: boolean;
 }
 
 /** The field that holds the number a ledger catalog is called by (docs/design/accounting-ui.md, "Tài khoản trong ô chọn"). */
@@ -674,7 +677,11 @@ async function clearFigures(
 
 /** A column value as text; nothing for what is not text. */
 const textOf = (value: unknown): string =>
-  typeof value === 'string' ? value : typeof value === 'number' ? String(value) : '';
+  typeof value === 'string'
+    ? value
+    : typeof value === 'number'
+      ? String(value)
+      : '';
 
 export class DocumentService {
   constructor(
@@ -1131,7 +1138,19 @@ export class DocumentService {
     id: string,
   ): Promise<void> {
     const side = pricedSide(type.key);
-    if (!side || (await this.seesMoney(caller, side))) return;
+    if (!side) return;
+    const sees = await this.seesMoney(caller, side);
+    if (mustPrice(type.key)) {
+      const bare = await zeroPriceLines(
+        this.database.connection(),
+        type,
+        this.registry,
+        id,
+      );
+      if (!bare.length) return;
+      throw priceRefusal(bare, sees);
+    }
+    if (sees) return;
     const item = await unpricedLine(this.database.connection(), type, id);
     if (item !== undefined)
       throw new DocumentError(
@@ -1217,6 +1236,8 @@ export class DocumentService {
       'code',
       'name',
       ...(type.key === 'item' ? ['imageFileId'] : []),
+      // Screens round a quantity of a unit counted whole (#313): that is no secret of the catalog.
+      ...(type.key === 'uom' ? ['wholeNumber'] : []),
     ];
     let select = this.database
       .connection()
@@ -1240,7 +1261,13 @@ export class DocumentService {
       .offset(Math.max(query.offset ?? 0, 0))
       .execute<DocumentRecord>();
     return {
-      items: rows.slice(0, limit),
+      items: rows
+        .slice(0, limit)
+        .map((row) =>
+          type.key === 'uom'
+            ? { ...row, wholeNumber: flag(row.wholeNumber) }
+            : row,
+        ),
       hasMore: rows.length > limit,
       refs: { users: {}, units: {}, catalogs: {} },
     };
@@ -1557,8 +1584,7 @@ export class DocumentService {
         .select(['applyDiscountOn'])
         .where('id', '=', origin.id)
         .executeTakeFirst<Record<string, unknown>>();
-      if (row?.applyDiscountOn)
-        return { applyDiscountOn: row.applyDiscountOn };
+      if (row?.applyDiscountOn) return { applyDiscountOn: row.applyDiscountOn };
     }
     return { applyDiscountOn: 'netTotal' };
   }
@@ -2145,6 +2171,11 @@ export class DocumentService {
        * search without a sort), whose order is built page by page.
        */
       readonly idsOnly?: boolean;
+      /**
+       * Only `total` and `totalCapped`, with no items: a board that counts its steps reads no page, no names and no
+       * approval groups (.agents/rules/performance.md).
+       */
+      readonly countOnly?: boolean;
       /** A picker or a screen over HTTP: a caller who only reads names of this catalog gets them ({@link namesOnly}). */
       readonly names?: boolean;
     } = {},
@@ -2284,10 +2315,7 @@ export class DocumentService {
           const text = f.string('searchText').includes(word);
           const hits = named.get(word);
           return hits?.length
-            ? f.or([
-                text,
-                ...hits.map(([field, id]) => f.string(field).eq(id)),
-              ])
+            ? f.or([text, ...hits.map(([field, id]) => f.string(field).eq(id))])
             : text;
         }),
         ...(wantsMine && type.kind === 'document'
@@ -2451,6 +2479,16 @@ export class DocumentService {
             limit: TOTAL_CAP + 1,
           })) as DocumentRecord[]
       ).length;
+    if (options.countOnly) {
+      const counted = await count();
+      return {
+        items: [],
+        hasMore: false,
+        total: Math.min(counted, TOTAL_CAP),
+        totalCapped: counted > TOTAL_CAP,
+        refs: { users: {}, units: {}, catalogs: {} },
+      };
+    }
     // On PostgreSQL the count runs beside the page, on a connection of its own from the pool, as the audit trail's
     // does; on SQLite (one connection) and inside a caller's transaction it runs after the page.
     const beside =
@@ -2651,7 +2689,7 @@ export class DocumentService {
             ...(target.titleField ? [target.titleField] : []),
             ...(numberField ? [numberField] : []),
             ...(key === 'account' ? ['rootType'] : []),
-            ...(key === 'item' ? ['imageFileId'] : []),
+            ...(key === 'item' ? ['imageFileId', 'isStockItem'] : []),
           ])
           .where('id', 'in', ids.slice(at, at + 500))
           .execute<Record<string, unknown>>())
@@ -2664,7 +2702,11 @@ export class DocumentService {
               ? { rootType: textOrNull(row.rootType) || null }
               : {}),
             ...(key === 'item'
-              ? { imageFileId: textOrNull(row.imageFileId) || null }
+              ? {
+                  imageFileId: textOrNull(row.imageFileId) || null,
+                  // A service is neither received nor delivered (#277).
+                  stock: isOn(row.isStockItem),
+                }
               : {}),
           };
       result[key] = labels;
@@ -3490,6 +3532,17 @@ export class DocumentService {
     if (type.lines.length)
       record.lines =
         (await this.process.readLines(connection, type, [id])).get(id) ?? {};
+    // A credit limit is selling money: whoever sees no selling price and may not edit the party is not sent it (a
+    // driver reads the customer with the delivery note's page). An editor keeps the rows, or saving would drop them.
+    if (
+      (type.key === 'customer' || type.key === 'customerGroup') &&
+      !(await this.canAct(caller, type, id, 'update')) &&
+      !(await this.seesMoney(caller, 'price'))
+    )
+      record.lines = {
+        ...(record.lines as Record<string, unknown>),
+        creditLimits: [],
+      };
     const approving = fromTokens(found!.approverUsers).includes(caller.userId);
     return withoutHidden(
       await (approving ? this.hiddenOf(type) : this.hiddenFor(type, levels)),
@@ -5392,7 +5445,7 @@ export class DocumentService {
         // A type that does not count drafts refuses through its own `cancel` rule, naming the documents.
         const own = type.processModel.draftsBelowDoNotCount;
         if (
-          !own &&
+          (!own || type.processModel.draftsBelowStopCancel) &&
           [...entries.values()].some((item) => item.status !== 'cancelled')
         )
           throw new DocumentError(
@@ -5571,7 +5624,11 @@ export class DocumentService {
     }[] = [];
     for (const link of links) {
       const linkedType = this.type(link.type);
-      const linkedScopes = await this.scopesFor(caller, linkedType, 'changeOwner');
+      const linkedScopes = await this.scopesFor(
+        caller,
+        linkedType,
+        'changeOwner',
+      );
       const skipped: LinkedOutcome['skipped'] =
         linkedScopes.action === false
           ? 'ACTION_DENIED'
@@ -5634,11 +5691,24 @@ export class DocumentService {
             const id = String(row.id);
             try {
               const did = await tx.transaction((inner) =>
-                this.applyOwner(inner, plan.linkedScopes, plan.linkedType, id, ownerId, caller, true),
+                this.applyOwner(
+                  inner,
+                  plan.linkedScopes,
+                  plan.linkedType,
+                  id,
+                  ownerId,
+                  caller,
+                  true,
+                ),
               );
               if (did.changed) {
                 outcome.changed += 1;
-                moves.push({ type: plan.link.type, id, from: did.from, to: ownerId });
+                moves.push({
+                  type: plan.link.type,
+                  id,
+                  from: did.from,
+                  to: ownerId,
+                });
               } else outcome.unchanged += 1;
             } catch (caught) {
               if (!(caught instanceof DocumentError)) throw caught;
@@ -5720,7 +5790,9 @@ export class DocumentService {
     typeKey: string,
     ids: readonly string[],
   ): Promise<{
-    readonly perRecord: Readonly<Record<string, Readonly<Record<string, number>>>>;
+    readonly perRecord: Readonly<
+      Record<string, Readonly<Record<string, number>>>
+    >;
     readonly totals: Readonly<Record<string, number>>;
   }> {
     const type = this.type(typeKey);
@@ -5756,7 +5828,11 @@ export class DocumentService {
     }
     for (const link of links) {
       const linkedType = this.type(link.type);
-      const linkedScope = await this.roleScope(caller, linkedType, 'changeOwner');
+      const linkedScope = await this.roleScope(
+        caller,
+        linkedType,
+        'changeOwner',
+      );
       const rows = await this.openLinked(
         connection,
         linkedType,
@@ -5816,7 +5892,10 @@ export class DocumentService {
     const may = new Map<string, boolean>();
     for (const move of moves) {
       if (!scopes.has(move.type))
-        scopes.set(move.type, await this.scopesFor(caller, this.type(move.type), 'changeOwner'));
+        scopes.set(
+          move.type,
+          await this.scopesFor(caller, this.type(move.type), 'changeOwner'),
+        );
       const key = `${move.from}:${move.type}`;
       if (move.from && !may.has(key))
         may.set(key, mayOwn ? await mayOwn(move.from, move.type) : true);
@@ -6008,7 +6087,9 @@ export class DocumentService {
     let at = input.cursor;
     while (at < ordered.length && people.length < input.limit) {
       const batch = ordered.slice(at, at + 20);
-      const may = await Promise.all(batch.map((person) => input.mayOwn(person.id)));
+      const may = await Promise.all(
+        batch.map((person) => input.mayOwn(person.id)),
+      );
       for (let index = 0; index < batch.length; index += 1) {
         at += 1;
         if (may[index]) people.push(batch[index]);
@@ -6729,8 +6810,7 @@ export class DocumentService {
         id,
       );
       for (const line of type.lines.filter(
-        (item) =>
-          (amending || !item.noCopy) && !hiddenTable(hidden, item.key),
+        (item) => (amending || !item.noCopy) && !hiddenTable(hidden, item.key),
       ))
         lines[line.key] = (own?.[line.key] ?? []).map((row) => ({
           values: Object.fromEntries(
@@ -6933,6 +7013,60 @@ export class DocumentService {
    * What a new document created from `sources` starts with, for its form (process.md, "Lập tiếp"): the copied header
    * fields and, per source line, what remains and how far the overrun parameter lets it go. Nothing is saved.
    */
+  /**
+   * Who has the work of making this new `typeKey`, when the caller may not make it: the form says so as it opens
+   * instead of at "Xác nhận" (#309). Asked with what the form would send, so the same sources are judged as by
+   * `create`. Null when nothing holds them back.
+   */
+  async workHolder(
+    caller: DocumentCaller,
+    typeKey: string,
+    input: {
+      readonly values?: Readonly<Record<string, unknown>>;
+      readonly lines?: Readonly<Record<string, unknown>>;
+      readonly sources?: readonly {
+        readonly type: string;
+        readonly id: string;
+      }[];
+    },
+  ) {
+    const type = this.type(typeKey);
+    const values = input.values ?? {};
+    const gate = this.engine()?.workGate();
+    if (
+      !gate?.holders ||
+      type.kind !== 'document' ||
+      values.isReturn === true ||
+      values.isReturn === 'true' ||
+      (await this.roleScope(caller, type, 'create')) === false
+    )
+      return null;
+    // Also the sources named by a field or a line: a form that has not read its source's rows yet sends it alone.
+    const sources = [
+      ...(input.sources ?? []),
+      ...(gate.namedSources?.(type.key, values, input.lines) ?? []),
+    ];
+    for (const source of sources) {
+      const found = (
+        await gate.holders(caller.userId, source.type, [source.id], type.key)
+      ).get(source.id);
+      if (found && !found.may) {
+        // A draft of the holder's own already says who is on it: the form shows that one line, not two (#309).
+        const drafts = await draftPapers(
+          this.database.connection(),
+          source.type,
+          source.id,
+          type.key,
+        );
+        return {
+          ...found,
+          drafted: drafts.papers.some((paper) => paper.maker === found.holder),
+        };
+      }
+    }
+    return null;
+  }
+
   async draftFrom(
     caller: DocumentCaller,
     typeKey: string,
@@ -7031,14 +7165,16 @@ export class DocumentService {
     return {
       values: withoutHidden(hidden, values),
       lines,
-      room: (room ?? []).map((item) => ({
-        source: parseDocKey(item.sourceKey),
-        lineId: item.lineId,
-        quantity: item.quantity,
-        allocated: item.allocated,
-        remaining: item.remaining,
-        limit: item.limit,
-      })),
+      room: (room ?? [])
+        .filter((item) => !item.service)
+        .map((item) => ({
+          source: parseDocKey(item.sourceKey),
+          lineId: item.lineId,
+          quantity: item.quantity,
+          allocated: item.allocated,
+          remaining: item.remaining,
+          limit: item.limit,
+        })),
     };
   }
 

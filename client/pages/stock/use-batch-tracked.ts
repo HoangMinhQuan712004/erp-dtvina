@@ -1,6 +1,8 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useEffect, useState } from 'react';
 
+import { usePaperFlags } from './catalog-rows.js';
+
 const tracked = new Map<string, boolean>();
 
 /**
@@ -10,6 +12,7 @@ const tracked = new Map<string, boolean>();
 export function useBatchTracked(codes: readonly string[]): ReadonlySet<string> {
   const api = useApiClient();
   const [, bump] = useState(0);
+  usePaperFlags('hasBatchNo', tracked);
   const key = [...new Set(codes.filter(Boolean))].sort().join('|');
   useEffect(() => {
     const missing = key.split('|').filter((code) => code && !tracked.has(code));
@@ -21,7 +24,12 @@ export function useBatchTracked(codes: readonly string[]): ReadonlySet<string> {
           .request<{ data: Record<string, unknown> }>({
             path: `documents/item/records/${encodeURIComponent(code)}`,
           })
-          .then(({ data }) => tracked.set(code, data.hasBatchNo === true || data.hasBatchNo === 'true'))
+          .then(({ data }) =>
+            tracked.set(
+              code,
+              data.hasBatchNo === true || data.hasBatchNo === 'true',
+            ),
+          )
           .catch(() => tracked.set(code, false)),
       ),
     ).then(() => {

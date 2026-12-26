@@ -88,6 +88,7 @@ export const salesCollect = {
   overdueDays: '{{count}} days overdue',
   overdueDays_one: '{{count}} days overdue',
   daysLeft: '{{count}} days left',
+  daysLeft_zero: 'today',
   daysLeft_one: '{{count}} days left',
   dueToday: 'due today',
   needOn: 'Delivery {{date}}',

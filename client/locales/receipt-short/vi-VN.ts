@@ -9,7 +9,7 @@ export const messages = {
   timeNow: 'Bây giờ',
   lineWarehouse: 'Kho riêng',
   needConfirm: 'Cần người có quyền xác nhận phiếu nhận chọn mục này.',
-  followHead: 'Theo kho chung',
+  followHead: 'Theo phiếu',
   batch: 'Số lô',
   reason: 'Lý do không đạt',
   equipment: 'Thiết bị',

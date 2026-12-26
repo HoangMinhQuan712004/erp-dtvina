@@ -26,13 +26,11 @@ import {
   type PurchasingDeps,
   type Row,
 } from './shared.js';
-import {
-  voucherLedger,
-  withoutCost,
-} from '../stock/voucher-figures.js';
+import { voucherLedger, withoutCost } from '../stock/voucher-figures.js';
 import { readSettingsGroup } from '../settings/erp-settings.js';
 import { orderQuotationCorrected } from './quote-links.js';
 import { orderRequestCorrected } from './request-links.js';
+import { assertStillPriced } from '../documents/source-reach.js';
 
 /** "Sửa đơn" and "Đã trả người bán" (docs/design/mua-hang-fields/dot-1-don-va-nhan.md, mục 2.4 and decision 1). */
 
@@ -235,6 +233,20 @@ export async function updateOrderItems(
     header,
     items,
     stored.taxes.map(withoutKeys),
+  );
+  assertStillPriced(
+    // A typed 0 is judged as typed: the build would quietly put the list price in its place (#287).
+    built.items.map((row, index) => {
+      const line = input[index];
+      return line?.rate !== undefined && !numberOf(line.rate)
+        ? { itemName: row.itemName, isFreeItem: row.isFreeItem, rate: 0 }
+        : row;
+    }),
+    (index) => {
+      const line = input[index];
+      return line?.id ? byId.get(line.id) : undefined;
+    },
+    (access.levels.get('cost') ?? 'edit') !== 'hidden',
   );
   input.forEach((line, index) => {
     const kept = line.id ? byId.get(line.id) : undefined;

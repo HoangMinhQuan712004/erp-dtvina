@@ -52,6 +52,7 @@ import {
 } from '@nocobase/app-client/route-containers';
 import { cn } from 'cn';
 import { useGoOrigin, useReturnOrigin } from '#lib/return-origin';
+import { useShownAgain } from '../routing/kept-drawers.js';
 
 // The template's own forms that ask their own question render it inside the overlay; see `discard-guard.tsx`.
 export { OwnDiscardQuestion } from '#components/discard-guard';
@@ -238,6 +239,21 @@ export interface RouteOverlayHostProps {
   readonly children?: ReactNode;
 }
 
+/** The × a bare drawer's record head shows in its first row (`#components/drawer-head`). */
+function InlineCloseButton(): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <DialogClose
+      render={<Button variant='ghost' size='icon-sm' className='shrink-0' />}
+    >
+      <XIcon />
+      <span className='sr-only'>
+        {t('routeOverlay.close', { defaultValue: 'Close' })}
+      </span>
+    </DialogClose>
+  );
+}
+
 /**
  * The panel the application opens for a route that declares a `dialog` or `drawer` presentation, before the page
  * module, its authorization check or its data are ready. Waiting, denial and failure render as its children; once the
@@ -319,6 +335,8 @@ function RouteOverlayFrame({
     !drawer && (header != null || overlaySize != null || status != null);
   const { t } = useTranslation();
   const parentPopup = useContext(ParentPopupContext);
+  // A drawer kept under its list only appears when opened again (`#/routing/kept-drawers`).
+  const again = useShownAgain();
   const popupRef = useRef<HTMLDivElement>(null);
   // Application change (docs/design/drawer.md, "Co giãn"): every drawer is resizable from its left edge.
   const size = useDrawerSize({
@@ -436,13 +454,13 @@ function RouteOverlayFrame({
     }),
     [close],
   );
-  const closeButton = (inline: boolean) => (
+  const closeButton = (
     <DialogClose
       render={
         <Button
           variant='ghost'
           size='icon-sm'
-          className={inline ? 'shrink-0' : 'absolute top-2 right-2'}
+          className='absolute top-2 right-2'
         />
       }
     >
@@ -452,16 +470,26 @@ function RouteOverlayFrame({
       </span>
     </DialogClose>
   );
-  const head = bare
-    ? {
-        start:
-          drawer && size.expandable ? (
-            <DrawerExpandButton size={size} inline />
-          ) : null,
-        end: closeButton(true),
-        claim: claimHead,
-      }
-    : null;
+  // One object while the buttons are the same: every record head inside reads this context, so a new object on each
+  // drawer render (the host renders whenever its page configures it) drew the whole form again (performance.md).
+  const canExpand = drawer && size.expandable;
+  const { expanded, toggleExpanded } = size;
+  const head = useMemo(
+    () =>
+      bare
+        ? {
+            start: canExpand ? (
+              <DrawerExpandButton
+                size={{ expandable: true, expanded, toggleExpanded }}
+                inline
+              />
+            ) : null,
+            end: <InlineCloseButton />,
+            claim: claimHead,
+          }
+        : null,
+    [bare, canExpand, expanded, toggleExpanded, claimHead],
+  );
 
   return (
     <RouteOverlayContext.Provider value={value}>
@@ -491,6 +519,7 @@ function RouteOverlayFrame({
                 // The blur comes from the unlayered overlay rule in styles.css, which a utility cannot override; the
                 // drawer's overlay is marked for its own rule there.
                 data-presentation={drawer ? 'drawer' : 'dialog'}
+                className={cn(again && 'data-open:animate-none')}
               />
               <DialogPrimitive.Popup
                 ref={attachPopup}
@@ -540,10 +569,11 @@ function RouteOverlayFrame({
                     'max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:max-h-[calc(100dvh-0.75rem)] max-sm:max-w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:pb-[env(safe-area-inset-bottom)] max-sm:data-open:zoom-in-100 max-sm:data-open:slide-in-from-bottom-8',
                   // The viewport constraints are deliberate; all ordinary styling uses theme tokens.
                   drawer &&
-                    'top-0 right-0 left-auto h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 rounded-none sm:max-w-xl data-open:slide-in-from-right data-open:zoom-in-100',
-                  // Application change (drawer.md, "Hết khựng"): the drawer slides in over 200ms, easing out, so the slide is
-                  // seen rather than swallowed by the first frame as the 100ms entrance was; closing stays instant, as the
-                  // owner asked. Reduced motion skips the slide.
+                    'top-0 right-0 left-auto h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 rounded-none sm:max-w-xl data-open:slide-in-from-right-12 data-open:zoom-in-100',
+                  // Application change (drawer.md, "Hết khựng"): the drawer slides the last 3rem in over 150ms, easing out;
+                  // closing stays instant, as the owner asked. Reduced motion skips the slide. It does not come from outside
+                  // the screen: the first frame then showed nothing of it, and the record was seen 150 to 200ms late
+                  // (owner, 2026-12-26: the motion must not make the content late).
                   // Only the entrance animation is timed: no transition on the panel, so its width follows a dragged edge
                   // frame by frame (`transition: all 200ms` left the edge up to 93px behind the pointer, 2026-11-22).
                   // Application change (numbering, brief-2): a dialog still fades in, but a drawer never does. Its panel
@@ -551,7 +581,7 @@ function RouteOverlayFrame({
                   // drawer while it slid in; a drawer's background is solid from its first frame.
                   drawer ? 'data-open:fade-in-100' : 'data-open:fade-in-0',
                   drawer &&
-                    'transition-none duration-200 ease-out motion-reduce:data-open:animate-none',
+                    'transition-none duration-150 ease-out motion-reduce:data-open:animate-none',
                   // The resize handle sits half outside the left edge; a drawer has no rounded corners to clip.
                   drawer && 'overflow-visible',
                   // Application change (owner review 2026-11-24): when Tab puts focus on the resize handle, the `--ring`
@@ -560,6 +590,7 @@ function RouteOverlayFrame({
                   drawer &&
                     'after:pointer-events-none after:absolute after:inset-0 after:z-20 after:ring-2 after:ring-ring after:ring-inset after:hidden has-[[data-slot=drawer-resize-handle]:focus-visible]:after:block',
                   className,
+                  again && 'data-open:animate-none',
                 )}
                 style={size.style}
                 data-expanded={size.expanded ? '' : undefined}
@@ -624,7 +655,7 @@ function RouteOverlayFrame({
                           <DialogDescription>{description}</DialogDescription>
                         )}
                       </DialogHeader>
-                      {bare ? null : closeButton(true)}
+                      {bare ? null : <InlineCloseButton />}
                     </header>
                     <div
                       data-slot='route-overlay-body'
@@ -667,7 +698,7 @@ function RouteOverlayFrame({
                 {(identity || bare) && !headControls ? (
                   <>
                     {drawer ? <DrawerExpandButton size={size} /> : null}
-                    {closeButton(false)}
+                    {closeButton}
                   </>
                 ) : null}
               </DialogPrimitive.Popup>

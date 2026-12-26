@@ -3,6 +3,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import {
   useCallback,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -80,6 +81,9 @@ function naturalWidth(popup: HTMLElement): number {
     'height',
     'max-height',
   ].map((name) => [name, style.getPropertyValue(name)] as const);
+  // With nothing inline to take off, the width on screen is the classes' own: touching the styles restyled and laid out
+  // the whole record again (20ms twice per opening, 2026-12-26).
+  if (kept.every(([, value]) => !value)) return popup.offsetWidth;
   for (const [name] of kept) style.removeProperty(name);
   style.setProperty('transition', 'none');
   const width = Math.round(popup.getBoundingClientRect().width);
@@ -154,11 +158,19 @@ export function useDrawerSize({
     enabled && expandable && !phone && Boolean(settings?.expanded);
 
   const [node, setNode] = useState<HTMLElement | null>(null);
-  useLayoutEffect(() => {
+  useEffect(() => {
     if (!enabled || !node) return;
-    // The default width is the panel's class width, readable only from the mounted panel.
-    // eslint-disable-next-line react-hooks/set-state-in-effect, @eslint-react/set-state-in-effect -- a DOM measurement
-    setDefaultWidth(naturalWidth(node));
+    // The default width is the panel's class width, readable only from the mounted panel. Read after the frame is on
+    // screen, when the layout is done: read in a layout effect it laid the whole page out twice before the drawer's
+    // first frame (owner, 2026-12-26; .agents/rules/performance.md).
+    let timer: number | undefined;
+    const frame = window.requestAnimationFrame(() => {
+      timer = window.setTimeout(() => setDefaultWidth(naturalWidth(node)));
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
   }, [enabled, node, viewport, className, phone]);
 
   // The edge moves when the rail or the sidebar changes its width, as well as with the window.
@@ -224,6 +236,9 @@ export function useDrawerSize({
       };
     else if (defaultWidth > 0 && width !== defaultWidth)
       style = { maxWidth: width };
+    // The first frame, before the default width has been read: a kept width holds from the start.
+    else if (defaultWidth === 0 && stored !== undefined)
+      style = { maxWidth: Math.min(stored, viewport - DRAWER_GUTTER) };
   }
   return {
     style,
@@ -382,7 +397,7 @@ export function DrawerExpandButton({
   size,
   inline = false,
 }: {
-  readonly size: DrawerSize;
+  readonly size: Pick<DrawerSize, 'expandable' | 'expanded' | 'toggleExpanded'>;
   /** In the first row of a bare drawer's record head (`#components/drawer-head`) instead of its top left corner. */
   readonly inline?: boolean;
 }): ReactElement | null {

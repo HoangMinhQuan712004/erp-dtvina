@@ -323,6 +323,8 @@ export const messages = {
     reason: '原因',
   },
   supply: {
+    machine: '（系统自动生成）',
+    draft: '草稿 {{qty}} {{uom}}，未发送',
     asked: '已申请 {{qty}} {{uom}}',
     coming: '在途 {{qty}} {{uom}}',
   },
@@ -339,6 +341,7 @@ export const messages = {
     request: '请购',
     start: '开始',
     carryOn: '继续做',
+    openDraft: '打开草稿',
     openRequest: '打开物料申请',
     openPurchase: '打开采购订单',
     returnLeft: '退料',

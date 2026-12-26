@@ -70,6 +70,7 @@ interface Item {
   itemTaxTemplate: string | null;
   itemTaxRate: ItemTaxMap;
   unroundedNetAmount: number | null;
+  givenNoCharge: boolean;
 }
 
 interface Tax {
@@ -267,6 +268,11 @@ class Calculator {
       discountPercentage: toNumber(input.discountPercentage),
       discountAmount: toNumber(input.discountAmount),
       rate: toNumber(input.rate),
+      // A price of 0 somebody gave is a price (#315); only a line that gives none takes the calculated one.
+      givenNoCharge:
+        input.rate !== undefined &&
+        input.rate !== null &&
+        toNumber(input.rate) === 0,
       amount: 0,
       netRate: 0,
       netAmount: 0,
@@ -422,13 +428,24 @@ class Calculator {
 
     const calculatedRate = this.p(item.rateWithMargin - item.discountAmount);
 
-    // Rate 0: the calculated rate is preferred.
-    if (!item.rate) {
+    // No rate given: the calculated rate. A given 0 stays.
+    if (!item.rate && !item.givenNoCharge) {
       item.rate = calculatedRate;
       return;
     }
     // Discount and margin are correct.
     if (item.rate === calculatedRate) return;
+
+    // A typed 0 is a price nobody set, not a discount of everything (goods given away say 100%): it is kept as it
+    // stands, so the paper is held back like any other with no price (#315).
+    if (item.givenNoCharge) {
+      item.rateWithMargin = item.priceListRate;
+      item.discountAmount = 0;
+      item.discountPercentage = 0;
+      item.marginType = null;
+      item.marginRateOrAmount = 0;
+      return;
+    }
 
     // The typed rate wins; reset the margin or the discount so they agree with it.
     if (item.rate > item.priceListRate) {

@@ -12,6 +12,12 @@ import {
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import {
+  sourceKeyOf,
+  useSourceWork,
+  sourcesIn,
+} from '#components/assignment/use-source-work';
+import { WorkHeldContext } from '#components/draft-papers';
+import {
   approverOf,
   firstApproverOf,
   goodsOf,
@@ -19,6 +25,7 @@ import {
   SendEstimateContext,
   useSendPreview,
 } from '#components/approval/send-preview';
+import { handRefused } from '#components/approval/send-refused';
 import { SendStrip } from '#components/approval/send-strip';
 import { AboveBarContext } from '#components/short-form/above-bar';
 
@@ -154,8 +161,12 @@ export function PurchaseCreateDrawer({
   description,
   initial,
   body,
+  emptyLines,
+  onCreated,
+  onRefused,
   children,
   notice,
+  note,
   tone,
   confirm,
   locked,
@@ -179,7 +190,14 @@ export function PurchaseCreateDrawer({
   readonly body?: (
     made: ReturnType<typeof createBody>,
     draft: CatalogDraft,
+    sendOn: boolean,
   ) => Record<string, unknown>;
+  /** The new paper's id, before its page opens. */
+  readonly onCreated?: (id: string) => void;
+  /** A new paper saved for "Xác nhận" was refused and stays a draft: what the page puts back on it. */
+  readonly onRefused?: (id: string) => Promise<void>;
+  /** Said at the lines, and nothing is written, when the body would carry none of them (#308). */
+  readonly emptyLines?: string;
   readonly children: (props: CreateFormProps) => ReactElement;
   /** A button of the page in the head, beside the close button ("Chép từ định mức khác"). */
   readonly headAction?: (form: {
@@ -188,6 +206,8 @@ export function PurchaseCreateDrawer({
   }) => ReactNode;
   /** A message over the form (the source could not be read). */
   readonly notice?: ReactNode;
+  /** A note over the form that is no failure, drawn as it comes (why the new paper is empty, #278). */
+  readonly note?: ReactNode;
   /** The paper is not the reader's to write (`notice` says why): the form is read, nothing of it is typed or saved. */
   readonly locked?: boolean;
   readonly tone?: 'blue' | 'amber';
@@ -300,6 +320,24 @@ export function PurchaseCreateDrawer({
     header && draft ? goodsOf(draft) : undefined,
   );
   const approver = firstApproverOf(preview);
+  // The work of the source is someone else's (#309): said and locked as the form opens. A page that locks by itself
+  // says it by itself.
+  const fromSource = sourceKeyOf(params);
+  const asked =
+    fromSource && locked === undefined && description && base
+      ? {
+          sources: sourcesIn(
+            params,
+            typeKey.startsWith('purchase') ? 'purchase' : 'sales',
+          ),
+          ...(body
+            ? body(createBody(description, base), base, false)
+            : createBody(description, base)),
+        }
+      : undefined;
+  const held = useSourceWork(typeKey, fromSource, asked);
+  const shut = Boolean(locked || held.shut);
+  const said = notice ?? held.notice;
   // A page's own words stand ("Trả hàng"); the general send words, its own or ours, follow the road these values take.
   const generic =
     confirm?.label === t('approval.submit.submit') ||
@@ -320,19 +358,25 @@ export function PurchaseCreateDrawer({
     summary: t('doc.leave.title', { count: edited }),
   });
 
-  const submit = (sendOn = false): Promise<void> => once.run(() => make(sendOn));
+  const submit = (sendOn = false): Promise<void> =>
+    once.run(() => make(sendOn));
 
   async function make(sendOn: boolean): Promise<void> {
-    if (!description || !draft || busy) return;
+    if (!description || !draft || busy || held.shut) return;
     setFailure(undefined);
     setProblems({});
     savedRef.current = false;
     const path = `documents/${typeKey}/records`;
     const made = createBody(description, draft);
     const json = {
-      ...(body ? body(made, draft) : made),
+      ...(body ? body(made, draft, sendOn) : made),
       ...(amend.draft ? { amendedFrom: amend.draft.id } : {}),
     };
+    const lines = (json as { lines?: { items?: readonly unknown[] } }).lines;
+    if (emptyLines && lines?.items && !lines.items.length) {
+      setProblems({ items: emptyLines });
+      return;
+    }
     setSaving(true);
     let created: { id: string; number?: string } | undefined;
     try {
@@ -373,10 +417,12 @@ export function PurchaseCreateDrawer({
     if (!created) return;
     announceDataChange({ scopes: [`documents/${typeKey}`] });
     savedRef.current = true;
+    onCreated?.(created.id);
     leave.allow();
     // A refused send says why by itself; a "created" notice over it would hide the reason.
-    if (sendOn) await send(created.id);
-    else
+    if (sendOn) {
+      if (!(await send(created.id))) await onRefused?.(created.id);
+    } else
       toaster.show({
         type: 'success',
         title: t('purchasingScreens.created', { number: created.number ?? '' }),
@@ -424,13 +470,20 @@ export function PurchaseCreateDrawer({
         reason?: string;
         payload?: { error?: { metadata?: Record<string, unknown> } };
       } | null;
-      toaster.show({
-        type: 'error',
-        title: t(`docs.errors.${found?.reason ?? ''}`, {
-          ...found?.payload?.error?.metadata,
-          defaultValue: t('approval.submit.failed'),
-        }),
+      const message = t(`docs.errors.${found?.reason ?? ''}`, {
+        ...found?.payload?.error?.metadata,
+        defaultValue: t('approval.submit.failed'),
       });
+      // The draft's page says it (#308); no toast beside that.
+      handRefused(
+        id,
+        {
+          error,
+          message,
+          kind: description?.submitLabel === 'submit' ? 'submit' : 'confirm',
+        },
+        () => toaster.show({ type: 'error', title: message }),
+      );
       return false;
     }
   }
@@ -475,7 +528,9 @@ export function PurchaseCreateDrawer({
               <Button
                 type='button'
                 className='pointer-coarse:min-h-11'
-                disabled={busy || sendAction.disabled || preview?.blocked}
+                disabled={
+                  busy || shut || sendAction.disabled || preview?.blocked
+                }
                 onClick={() => void submit(true)}
               >
                 <Send data-icon='inline-start' />
@@ -486,18 +541,21 @@ export function PurchaseCreateDrawer({
             ) : null
           }
         />
-        {(failure ?? notice) ? (
+        {(failure ?? said) ? (
           <div className='px-3 pt-3 @min-[40rem]/overlay:px-6'>
             <Alert variant='destructive'>
               <CircleAlert />
-              <AlertTitle>{failure ?? notice}</AlertTitle>
+              <AlertTitle>{failure ?? said}</AlertTitle>
             </Alert>
           </div>
+        ) : null}
+        {note && !held.notice ? (
+          <div className='px-3 pt-3 @min-[40rem]/overlay:px-6'>{note}</div>
         ) : null}
         <AmendNote draft={amend.draft} />
         <fieldset
           ref={rootRef}
-          disabled={busy || locked}
+          disabled={busy || shut}
           onKeyDown={(event) => {
             if (
               event.key === 'Enter' &&
@@ -513,70 +571,74 @@ export function PurchaseCreateDrawer({
           className='contents'
         >
           {description && draft ? (
-            <SendEstimateContext.Provider value={setEstimate}>
-              <AboveBarContext.Provider
-                value={
-                  params.get('workItem') ? (
-                    <WorkFormBar itemId={params.get('workItem')!} />
-                  ) : preview ? (
-                    <SendStrip
-                      preview={preview}
-                      send={
-                        sendAction && !headAction
+            <WorkHeldContext.Provider value={Boolean(held.notice)}>
+              <SendEstimateContext.Provider value={setEstimate}>
+                <AboveBarContext.Provider
+                  value={
+                    params.get('workItem') ? (
+                      <WorkFormBar itemId={params.get('workItem')!} />
+                    ) : preview ? (
+                      <SendStrip
+                        preview={preview}
+                        send={
+                          sendAction && !headAction
+                            ? {
+                                label: preview.blocked
+                                  ? t('docRoad.cannotSend')
+                                  : (sendName ?? sendAction.label),
+                                disabled:
+                                  busy ||
+                                  sendAction.disabled ||
+                                  preview.blocked,
+                                onSelect: () => void submit(true),
+                              }
+                            : undefined
+                        }
+                      />
+                    ) : null
+                  }
+                >
+                  <CreateBody
+                    render={children}
+                    draft={draft}
+                    onChange={(next) => {
+                      setTyped(next);
+                      setProblems({});
+                    }}
+                    problems={problems}
+                    onFill={(patch) => {
+                      setFills((held) => ({ ...held, ...patch }));
+                      setTyped(
+                        (held) =>
+                          held && {
+                            ...held,
+                            values: { ...held.values, ...patch },
+                          },
+                      );
+                    }}
+                    bar={{
+                      send:
+                        sendInBar && sendAction
                           ? {
-                              label: preview.blocked
-                                ? t('docRoad.cannotSend')
-                                : (sendName ?? sendAction.label),
-                              disabled:
-                                busy || sendAction.disabled || preview.blocked,
+                              label: sendName ?? sendAction.label,
+                              disabled: sendAction.disabled || preview?.blocked,
                               onSelect: () => void submit(true),
                             }
-                          : undefined
-                      }
-                    />
-                  ) : null
-                }
-              >
-                <CreateBody
-                  render={children}
-                  draft={draft}
-                  onChange={(next) => {
-                    setTyped(next);
-                    setProblems({});
-                  }}
-                  problems={problems}
-                  onFill={(patch) => {
-                    setFills((held) => ({ ...held, ...patch }));
-                    setTyped(
-                      (held) =>
-                        held && {
-                          ...held,
-                          values: { ...held.values, ...patch },
-                        },
-                    );
-                  }}
-                  bar={{
-                    send:
-                      sendInBar && sendAction
-                        ? {
-                            label: sendName ?? sendAction.label,
-                            disabled: sendAction.disabled || preview?.blocked,
-                            onSelect: () => void submit(true),
-                          }
-                        : undefined,
-                    onSave: () => void submit(),
-                    busy,
-                    // A new document has nothing saved to differ from: the short foot says no "Đã sửa".
-                    edited: shortEntry ? 0 : edited,
-                    onDiscard: () => {
-                      setTyped(undefined);
-                      setProblems({});
-                      setFailure(undefined);
-                    },
-                  }}
-                />
-              </AboveBarContext.Provider>
-            </SendEstimateContext.Provider>
+                          : undefined,
+                      onSave: () => void submit(),
+                      busy,
+                      // A new document has nothing saved to differ from: the short foot says no "Đã sửa".
+                      edited: shortEntry ? 0 : edited,
+                      onDiscard: () => {
+                        setTyped(undefined);
+                        setProblems({});
+                        setFailure(undefined);
+                      },
+                    }}
+                  />
+                </AboveBarContext.Provider>
+              </SendEstimateContext.Provider>
+            </WorkHeldContext.Provider>
           ) : (
             <div className='px-3 py-4 @min-[40rem]/overlay:px-6'>
               <Skeleton className='h-24 w-full' />

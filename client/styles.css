@@ -625,6 +625,10 @@ input[data-slot='input-group-control'] {
   column-gap: calc(var(--spacing) * 3);
   border-radius: var(--radius-lg);
 }
+/* A title alone: the icon keeps to its row, or a second empty row puts the line above the middle (#309, #314). */
+[data-slot='alert']:has(> svg + [data-slot='alert-title']:last-child) > svg {
+  grid-row: auto;
+}
 [data-slot='alert'][data-tone='info'] {
   background: color-mix(in srgb, var(--primary) 5%, var(--card));
   border-color: color-mix(in srgb, var(--primary) 18%, var(--border));

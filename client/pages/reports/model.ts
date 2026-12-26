@@ -23,8 +23,19 @@ export interface Line {
   readonly v: Readonly<Record<string, Value>>;
 }
 
-export type Kind = 'name' | 'text' | 'number' | 'money' | 'percent' | 'change' | 'date' | 'days' | 'doc' | 'action' | 'status';
-export type Tone = 'bad' | 'good' | 'warn' | 'muted';
+export type Kind =
+  | 'name'
+  | 'text'
+  | 'number'
+  | 'money'
+  | 'percent'
+  | 'change'
+  | 'date'
+  | 'days'
+  | 'doc'
+  | 'action'
+  | 'status';
+export type Tone = 'bad' | 'good' | 'warn' | 'muted' | 'draft';
 
 export interface Column {
   readonly id: string;
@@ -83,29 +94,55 @@ export interface FilterSpec {
   readonly server?: boolean;
 }
 
-export const num = (value: unknown): number => (typeof value === 'number' ? value : 0);
-export const sum = (facts: readonly Fact[], field: string, when?: (fact: Fact) => boolean): number => {
+export const num = (value: unknown): number =>
+  typeof value === 'number' ? value : 0;
+export const sum = (
+  facts: readonly Fact[],
+  field: string,
+  when?: (fact: Fact) => boolean,
+): number => {
   let total = 0;
   for (const fact of facts) if (!when || when(fact)) total += num(fact[field]);
   return Math.round(total * 1e6) / 1e6;
 };
 /** The sum of a field, `null` when no fact carries it (nothing to show, not zero). */
-export const sumKnown = (facts: readonly Fact[], field: string, when?: (fact: Fact) => boolean): number | null =>
-  facts.some((fact) => (!when || when(fact)) && typeof fact[field] === 'number') ? sum(facts, field, when) : null;
+export const sumKnown = (
+  facts: readonly Fact[],
+  field: string,
+  when?: (fact: Fact) => boolean,
+): number | null =>
+  facts.some((fact) => (!when || when(fact)) && typeof fact[field] === 'number')
+    ? sum(facts, field, when)
+    : null;
 /** Quantities add up only in one unit. */
 export const sameUom = (facts: readonly Fact[]): string | null => {
   const found = new Set(facts.map((fact) => fact.uom));
   return found.size === 1 ? String(facts[0]?.uom ?? '') : null;
 };
-export const qtySum = (facts: readonly Fact[], field: string, when?: (fact: Fact) => boolean): number | null =>
-  sameUom(when ? facts.filter(when) : facts) === null ? null : sumKnown(facts, field, when);
-export const ratio = (part: number | null, whole: number | null): number | null =>
-  part === null || !whole ? null : part / whole;
+export const qtySum = (
+  facts: readonly Fact[],
+  field: string,
+  when?: (fact: Fact) => boolean,
+): number | null =>
+  sameUom(when ? facts.filter(when) : facts) === null
+    ? null
+    : sumKnown(facts, field, when);
+export const ratio = (
+  part: number | null,
+  whole: number | null,
+): number | null => (part === null || !whole ? null : part / whole);
 export const latest = (facts: readonly Fact[], field: string): Fact =>
-  facts.reduce((best, fact) => (String(fact[field] ?? '') >= String(best[field] ?? '') ? fact : best), facts[0]);
+  facts.reduce(
+    (best, fact) =>
+      String(fact[field] ?? '') >= String(best[field] ?? '') ? fact : best,
+    facts[0],
+  );
 
 /** Now against before: the share of change, or the word when one side is nothing. */
-export type Change = { readonly word: 'new' | 'gone' | 'same' } | { readonly share: number } | undefined;
+export type Change =
+  | { readonly word: 'new' | 'gone' | 'same' }
+  | { readonly share: number }
+  | undefined;
 export function changeOf(now: number | null, before: number | null): Change {
   const a = now ?? 0;
   const b = before ?? 0;
@@ -116,11 +153,18 @@ export function changeOf(now: number | null, before: number | null): Change {
   return { share: (a - b) / Math.abs(b) };
 }
 /** The number a change column sorts and filters by. */
-export const changeValue = (now: number | null, before: number | null): number | null => {
+export const changeValue = (
+  now: number | null,
+  before: number | null,
+): number | null => {
   const found = changeOf(now, before);
   if (!found) return null;
   if ('share' in found) return found.share;
-  return found.word === 'new' ? Number.MAX_SAFE_INTEGER : found.word === 'gone' ? -1 : 0;
+  return found.word === 'new'
+    ? Number.MAX_SAFE_INTEGER
+    : found.word === 'gone'
+      ? -1
+      : 0;
 };
 
 export interface Formats {
@@ -133,15 +177,28 @@ export interface Formats {
 export function formats(language: string): Formats {
   const whole = new Intl.NumberFormat(language, { maximumFractionDigits: 3 });
   const money = new Intl.NumberFormat(language, { maximumFractionDigits: 2 });
-  const percent = new Intl.NumberFormat(language, { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  const full = new Intl.NumberFormat(language, { style: 'percent', maximumFractionDigits: 0 });
-  const tenth = new Intl.NumberFormat(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const percent = new Intl.NumberFormat(language, {
+    style: 'percent',
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+  const full = new Intl.NumberFormat(language, {
+    style: 'percent',
+    maximumFractionDigits: 0,
+  });
+  const tenth = new Intl.NumberFormat(language, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
   return {
     years: (value) => tenth.format(value),
     number: (value) => whole.format(value),
-    money: (value) => money.format(Math.abs(value) >= 1000 ? Math.round(value) : value),
-    percent: (value) => (Math.abs(value - 1) < 0.0005 ? full : percent).format(value),
-    date: (value) => (value ? value.slice(0, 10).split('-').reverse().join('/') : ''),
+    money: (value) =>
+      money.format(Math.abs(value) >= 1000 ? Math.round(value) : value),
+    percent: (value) =>
+      (Math.abs(value - 1) < 0.0005 ? full : percent).format(value),
+    date: (value) =>
+      value ? value.slice(0, 10).split('-').reverse().join('/') : '',
   };
 }
 
@@ -154,18 +211,31 @@ export type ColumnFilter =
 export function matches(filter: ColumnFilter, value: Value): boolean {
   if ('words' in filter) {
     const text = String(value ?? '').toLocaleLowerCase('vi');
-    if (filter.chosen?.length) return filter.chosen.includes(String(value ?? ''));
+    if (filter.chosen?.length)
+      return filter.chosen.includes(String(value ?? ''));
     return !filter.words || text.includes(filter.words.toLocaleLowerCase('vi'));
   }
   if ('day' in filter) {
     const day = String(value ?? '');
-    return !!day && (!filter.from || day >= filter.from) && (!filter.to || day <= filter.to);
+    return (
+      !!day &&
+      (!filter.from || day >= filter.from) &&
+      (!filter.to || day <= filter.to)
+    );
   }
   const range = filter as { from?: number; to?: number };
   const n = typeof value === 'number' ? value : null;
-  return n !== null && (range.from === undefined || n >= range.from) && (range.to === undefined || n <= range.to);
+  return (
+    n !== null &&
+    (range.from === undefined || n >= range.from) &&
+    (range.to === undefined || n <= range.to)
+  );
 }
 
 /** Without accents and case, so "khuon" finds "Khuôn". */
 export const fold = (text: string): string =>
-  text.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/giu, 'd').toLowerCase();
+  text
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/đ/giu, 'd')
+    .toLowerCase();

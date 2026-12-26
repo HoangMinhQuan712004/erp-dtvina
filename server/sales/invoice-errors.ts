@@ -21,6 +21,9 @@ export const SALES_INVOICE_ERRORS = {
   SALES_UPDATE_STOCK_WITH_DN: 'INVALID_ARGUMENT',
   /** The delivery note a line names is a draft or was cancelled (sales_invoice.py `check_prev_docstatus`). */
   SALES_DELIVERY_NOT_APPROVED: 'FAILED_PRECONDITION',
+  /** The order is closed or on hold and the line bills goods it has not delivered (#290). */
+  SALES_ORDER_CLOSED_UNDELIVERED: 'ABORTED',
+  SALES_ORDER_PAUSED_UNDELIVERED: 'ABORTED',
   /** The delivery note is closed (sales_invoice.py `validate_closed_delivery_notes`:904-916). */
   SALES_DELIVERY_CLOSED: 'ABORTED',
   /** The line of the note was made from another invoice, which already bills it (sales_invoice.py `validate_delivery_note_rows_billed_by_invoice`:918-938). */
@@ -60,11 +63,5 @@ export function refuseInvoice(
   field?: string,
   metadata?: Readonly<Record<string, unknown>>,
 ): never {
-  throw new DocumentError(
-    reason,
-    message,
-    field,
-    undefined,
-    metadata,
-  );
+  throw new DocumentError(reason, message, field, undefined, metadata);
 }

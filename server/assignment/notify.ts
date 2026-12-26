@@ -88,7 +88,13 @@ export function renderWorkNotice(
   variables: WorkNoticeVariables,
   t: Translate,
 ): { title: string; body: string } {
-  const vars: Record<string, string> = { ...variables };
+  // The type sits mid-sentence: "lập lệnh sản xuất", not "lập Lệnh sản xuất".
+  const vars: Record<string, string> = {
+    ...variables,
+    target:
+      variables.target.charAt(0).toLocaleLowerCase('vi') +
+      variables.target.slice(1),
+  };
   const body = t(`assignment.notices.${kind}.body`, vars);
   return {
     title: t(`assignment.notices.${kind}.title`, vars),

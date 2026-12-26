@@ -361,6 +361,7 @@ export const selling = {
         'Over the credit limit by {{amount}}. You have the Manage level in Sales and can still confirm it.',
       overController:
         'Over the credit limit by {{amount}}. You control credit limits and may still confirm.',
+      passed: 'Over the limit by',
       using: 'In use',
       left: 'Left to owe',
       rows: {
@@ -489,10 +490,12 @@ export const selling = {
           recipient: 'The address {{email}} does not accept mail.',
           mailboxFull: 'The mailbox {{email}} is full.',
           rejected: 'The customer’s server refused the email to {{email}}.',
-          authentication: 'The company mailbox cannot sign in. Tell the administrator.',
+          authentication:
+            'The company mailbox cannot sign in. Tell the administrator.',
           content: 'The email was refused for its content or attachment.',
           connection: 'The mail server cannot be reached.',
-          unknown: 'It is not known whether the email left. Ask the customer before sending again.',
+          unknown:
+            'It is not known whether the email left. Ask the customer before sending again.',
           other: 'The mail server did not take the email to {{email}}.',
         },
         from: 'From',
@@ -541,14 +544,16 @@ export const selling = {
         noMailWhere:
           'It is set up in System settings, Notifications, Channels.',
         offTitle: 'Sending email is switched off',
-        offText: 'Switch it on in System settings, Notifications. Until then, download the PDF and send it yourself.',
+        offText:
+          'Switch it on in System settings, Notifications. Until then, download the PDF and send it yourself.',
         replyYours: 'Replies come to your mailbox',
         replyCompany: 'Replies go to the company mailbox',
         cancel: 'Cancel',
         submit: 'Send email',
         done: 'Quotation {{number}} sent',
         failed: 'The quotation was not sent.',
-        saveFailed: 'The email was sent, but the address was not kept on the customer.',
+        saveFailed:
+          'The email was sent, but the address was not kept on the customer.',
       },
       chat: {
         you: 'You',

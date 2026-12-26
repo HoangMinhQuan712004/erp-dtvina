@@ -7,6 +7,7 @@ import {
   type DataChange,
   type DataScope,
 } from './use-data-changes.js';
+import { peekRead } from '#lib/read-ahead';
 import { recall, remember as keep } from '#lib/remembered-answers';
 
 export interface ListDataOptions<T> {
@@ -224,10 +225,15 @@ export function useListData<T>(
     key?: typeof key;
     data?: T;
     error?: unknown;
-  }>(() => ({
-    path,
-    data: remember ? recall<T>(api, path) : undefined,
-  }));
+  }>(() => {
+    // What arrived with the record's page draws on the first render, with no waiting frame (`#lib/read-ahead`).
+    const early = active ? peekRead<T>(path) : undefined;
+    return {
+      path,
+      key: early?.current ? key : undefined,
+      data: early?.data ?? (remember ? recall<T>(api, path) : undefined),
+    };
+  });
   useEffect(() => {
     if (!active || isGone(path)) return;
     const request = new AbortController();
@@ -240,14 +246,20 @@ export function useListData<T>(
           // perf-client.md C2: parts equal to what is shown keep their references (structural sharing, as React
           // Query does by default), so a re-read with unchanged rows draws no row again and an edited row draws
           // alone. The value is the server's answer either way.
-          setResult((old) => ({
-            path,
-            key,
-            data:
+          setResult((old) => {
+            const next =
               old.data === undefined
                 ? data
-                : replaceEqualDeep<T>(old.data, data),
-          }));
+                : replaceEqualDeep<T>(old.data, data);
+            // The same answer for the same question keeps the same object, so nothing is drawn again for it: what
+            // came with a record's page is read once more here, and on a form each such draw was 100 ms.
+            return old.path === path &&
+              old.key === key &&
+              old.data === next &&
+              old.error === undefined
+              ? old
+              : { path, key, data: next };
+          });
       },
       (error: unknown) => {
         if (request.signal.aborted || ticket !== generationRef.current) return;
@@ -321,11 +333,16 @@ export function useListData<T>(
     // A view that stays mounted while its path changes (a role to another role) shows the remembered answer of
     // the new path at once, as a view that mounts does, while the new read is on its way.
     data:
-      result.path === path || keepPreviousData
-        ? result.data
-        : remember
-          ? recall<T>(api, path)
-          : undefined,
+      result.path === path
+        ? // A view that was not asking yet (waiting to know the right) still draws what came with the record's page.
+          (result.data ??
+          (result.error === undefined ? peekRead<T>(path)?.data : undefined))
+        : (peekRead<T>(path)?.data ??
+          (keepPreviousData
+            ? result.data
+            : remember
+              ? recall<T>(api, path)
+              : undefined)),
     loading: !active || result.path !== path || result.key !== key,
     error: result.path === path ? result.error : undefined,
     revision,

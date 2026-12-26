@@ -2,6 +2,8 @@
  * "Công việc › Duyệt" (mockup cv-duyet): the documents waiting for the viewer with the way each one goes, those the
  * viewer sent, and those already decided. "Duyệt" waits five seconds as in the Inbox.
  */
+import { useDecideRefusals } from '#components/approval/decide-refused';
+import { RecordLink } from '#components/record-link';
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
@@ -172,6 +174,7 @@ export function ApprovalsTab({
   const links = useWorkLinks();
   const action = useWorkAction();
   const deferred = useDeferredApprovals();
+  const refusals = useDecideRefusals();
   const narrow = useMediaQuery('(max-width: 1023px)');
   const { rows: all, query } = useApprovalRows(view);
   const sent = useApprovalRows('sent').rows;
@@ -199,22 +202,27 @@ export function ApprovalsTab({
       next.set('approvalTask', row.task.taskId);
       return `/work?${next}`;
     }
-    return links.record(
-      record(row).type,
-      record(row).recordId,
-      record(row).number,
-    );
+    return links.record(record(row).type, record(row).recordId);
   };
   // Where closing returns to: this tab, as it stands.
   const from = () => originState(location, t('navigation.work'));
-  const openRow = (row: Row) =>
-    void navigate(openPath(row), { state: from() });
+  const openRow = (row: Row) => {
+    const to = openPath(row);
+    if (to) void navigate(to, { state: from() });
+  };
   const peek = view === 'waiting' ? params.get('approvalTask') : null;
   const approve = (held: readonly Row[]) =>
     deferred.defer(
       held.map((row) => ({
         taskId: row.task!.taskId,
-        title: titleOf(row),
+        // The number beside the type: a refusal has to say which paper stayed (#295).
+        title: [
+          [typeName(row), record(row).number].filter(Boolean).join(' '),
+          row.party,
+        ]
+          .filter(Boolean)
+          .join(', '),
+        number: record(row).number ?? undefined,
         comment: '',
       })),
     );
@@ -248,14 +256,22 @@ export function ApprovalsTab({
       }}
       title={titleOf(row)}
       sub={
-        <Link
-          to={openPath(row)}
-          state={from()}
-          onClick={(event) => event.stopPropagation()}
-          className='font-semibold text-primary underline-offset-4 hover:underline'
-        >
-          {record(row).number}
-        </Link>
+        <>
+          <RecordLink
+            to={openPath(row)}
+            state={from()}
+            onClick={(event) => event.stopPropagation()}
+            className='font-semibold text-primary'
+          >
+            {record(row).number}
+          </RecordLink>
+          {/* An approval the server refused: why, on the row it came back to (#316). */}
+          {refusals.has(row.task?.taskId ?? '') ? (
+            <span className='block whitespace-normal text-destructive'>
+              {refusals.get(row.task!.taskId)}
+            </span>
+          ) : null}
+        </>
       }
     />
   );
@@ -365,21 +381,20 @@ export function ApprovalsTab({
   };
 
   const decisionCell = (row: Row, equal = false) => (
-    <span
-      className='flex gap-2'
-      onClick={(event) => event.stopPropagation()}
-    >
-      <Button
-        variant='outline'
-        className={cn(
-          'min-h-9 px-5 font-semibold pointer-coarse:min-h-11 max-lg:px-3',
-          equal ? 'flex-1' : 'flex-none',
-        )}
-        nativeButton={false}
-        render={<Link to={openPath(row)} state={from()} />}
-      >
-        {t('workPage.actions.open')}
-      </Button>
+    <span className='flex gap-2' onClick={(event) => event.stopPropagation()}>
+      {openPath(row) ? (
+        <Button
+          variant='outline'
+          className={cn(
+            'min-h-9 px-5 font-semibold pointer-coarse:min-h-11 max-lg:px-3',
+            equal ? 'flex-1' : 'flex-none',
+          )}
+          nativeButton={false}
+          render={<Link to={openPath(row)!} state={from()} />}
+        >
+          {t('workPage.actions.open')}
+        </Button>
+      ) : null}
       <Button
         variant='outline'
         className='min-h-9 flex-1 font-semibold text-primary pointer-coarse:min-h-11'
@@ -486,15 +501,7 @@ export function ApprovalsTab({
       : []),
     ...(narrow && view === 'waiting'
       ? []
-      : [
-          column(
-            'path',
-            t('workPage.columns.path'),
-            290,
-            pathNote,
-            pathCell,
-          ),
-        ]),
+      : [column('path', t('workPage.columns.path'), 290, pathNote, pathCell)]),
     column(
       'age',
       t(
@@ -529,7 +536,9 @@ export function ApprovalsTab({
       id: 'actions',
       enableSorting: false,
       enableHiding: false,
-      header: () => <span className='sr-only'>{t('workPage.actions.more')}</span>,
+      header: () => (
+        <span className='sr-only'>{t('workPage.actions.more')}</span>
+      ),
       cell: ({ row }) => menu(row.original),
     },
   ];
@@ -612,7 +621,15 @@ export function ApprovalsTab({
                       key: 'approve',
                       label: t('workPage.actions.approve'),
                       icon: FileCheck2,
-                      onSelect: () => setBulk(held.map((row) => row.original)),
+                      // Only what can be decided: a consultation picked beside them is left as it is (#306).
+                      onSelect: () => {
+                        const can = held
+                          .map((row) => row.original)
+                          .filter(
+                            (row) => row.task && row.task.kind !== 'consult',
+                          );
+                        if (can.length) setBulk(can);
+                      },
                     },
                   ],
                 }

@@ -94,6 +94,7 @@ export const delivery = {
           cap: 'Deliver {{left}} {{unit}}',
         },
         short: {
+          more: 'And {{count}} more items.',
           cell: 'short {{qty}}',
           head: '{{name}} is short by {{short}} {{unit}} in {{from}}. {{other}} holds {{otherQty}} {{unit}}.',
           headNone: '{{name}} is short by {{short}} {{unit}} in {{from}}.',

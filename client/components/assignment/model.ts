@@ -73,7 +73,11 @@ export interface WorkSummary {
     readonly number: string | null;
   } | null;
   readonly supply?:
-    | { readonly kind: 'issue'; readonly short: number; readonly ready: boolean }
+    | {
+        readonly kind: 'issue';
+        readonly short: number;
+        readonly ready: boolean;
+      }
     | {
         readonly kind: 'deliver';
         readonly can: number;
@@ -283,8 +287,10 @@ export function workTitleParts(
   item: Pick<WorkItem, 'source' | 'target'>,
   t: (key: string, options?: Record<string, unknown>) => string,
 ): { target: string; source: string } {
+  const target = typeWord(item.target.type, item.target.typeTitle, t);
   return {
-    target: typeWord(item.target.type, item.target.typeTitle, t),
+    // Said in the middle of a sentence ("Lập lệnh sản xuất"): no capital of its own.
+    target: target.charAt(0).toLocaleLowerCase() + target.slice(1),
     source:
       item.source.number ??
       typeWord(item.source.type, item.source.typeTitle, t),

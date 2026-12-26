@@ -88,8 +88,8 @@ export function SummaryLine({
           : next;
       });
     };
-    fit();
-    if (typeof ResizeObserver === 'undefined') return;
+    // The observer reports once when it starts, after the layout, so nothing is read here.
+    if (typeof ResizeObserver === 'undefined') return fit();
     const observer = new ResizeObserver(fit);
     observer.observe(box);
     return () => observer.disconnect();

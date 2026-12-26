@@ -306,6 +306,13 @@ function Loaded({
         field !== money &&
         !(domestic && CURRENCY_FIELDS.has(field.name)) &&
         !field.ref &&
+        // What the discount is taken on is a choice of the entry screen (it would print its raw value), and a
+        // discount of nothing says nothing (#316).
+        field.name !== 'applyDiscountOn' &&
+        !(
+          /discount/iu.test(field.name) &&
+          Number(task.document?.[field.name]) === 0
+        ) &&
         task.document?.[field.name] != null &&
         task.document[field.name] !== '' &&
         // A reference the approver cannot name is an id: it says nothing (the name stands in its own field).
@@ -448,7 +455,10 @@ function Loaded({
                   </StatusBadge>
                 ) : null}
                 {due && waiting ? (
-                  <StatusBadge tone={due.overdue ? 'danger' : 'warning'}>
+                  <StatusBadge
+                    tone={due.overdue ? 'danger' : 'warning'}
+                    dot={false}
+                  >
                     <ClockIcon aria-hidden='true' />
                     {due.text}
                   </StatusBadge>

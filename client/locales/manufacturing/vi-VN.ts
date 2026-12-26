@@ -43,8 +43,7 @@ const core = {
       new: 'Thêm quy trình',
       newTitle: 'Quy trình mới',
       emptyTitle: 'Chưa có quy trình nào',
-      emptyText:
-        'Thêm quy trình như Trộn, Ép, Cắt bavia để định mức dùng lại.',
+      emptyText: 'Thêm quy trình như Trộn, Ép, Cắt bavia để định mức dùng lại.',
       operationsTab: 'Công đoạn',
     },
     workstation: {
@@ -155,9 +154,9 @@ const core = {
         'Mặt hàng của dòng này không nằm trong nguyên liệu của lệnh.',
       ACCOUNTING_MFG_PAPER_WAREHOUSE: 'Mỗi dòng cần có kho.',
       ACCOUNTING_MFG_PAPER_TRANSFER_EXCESS:
-        'Không xuất hoặc dùng được {{qty}} {{item}}: lệnh chỉ còn cho tối đa {{pending}} (số cần của lệnh cộng phần trăm được xuất thêm, trừ phần đã xuất). Muốn xuất nhiều hơn, chỉnh "% được xuất thêm so với số cần của lệnh" trong Thiết lập sản xuất.',
+        'Không xuất hoặc dùng được {{qty}} {{item}}: lệnh chỉ còn cho tối đa {{pending}}. Cần nhiều hơn thì báo người quản lý sản xuất.',
       ACCOUNTING_MFG_PAPER_ADDITIONAL_EXCESS:
-        'Số xuất thêm vượt tỷ lệ nguyên liệu thêm cho phép trong Thiết lập sản xuất.',
+        'Số xuất thêm vượt mức được xuất thêm của lệnh. Cần nhiều hơn thì báo người quản lý sản xuất.',
       ACCOUNTING_MFG_PAPER_RETURN_EXCESS:
         'Số trả vượt số nguyên liệu còn lại ở kho xưởng.',
       ACCOUNTING_MFG_PAPER_PRODUCED_EXCESS:

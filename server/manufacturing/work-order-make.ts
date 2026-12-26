@@ -15,6 +15,7 @@ import { docKey } from '../documents/registry.js';
 import { lockEntries } from '../process/progress.js';
 import { SALES_ORDER } from '../sales/documents.js';
 import { figuresOf, partsFor, usableParts } from '../stock/usable.js';
+import { receivingWarehouses } from './work-order-sales.js';
 import { explodeBom } from './bom-explode.js';
 import {
   ANY_ORDER,
@@ -177,8 +178,7 @@ async function linesOf(
       orderId: String(order.id),
       orderNumber: text(order.number) ?? '',
       customerName: text(order.customerName),
-      deliveryDate:
-        dateText(line.deliveryDate) ?? dateText(order.deliveryDate),
+      deliveryDate: dateText(line.deliveryDate) ?? dateText(order.deliveryDate),
       itemId,
       itemName: text(item?.name) ?? text(line.itemName) ?? itemId,
       imageFileId: text(item?.imageFileId),
@@ -315,9 +315,9 @@ export async function otherMakeLines(
     .orderBy('deliveryDate')
     .execute<Row>();
   // Drafts and orders in approval count here too, so some of these are covered already.
-  const open = (
-    await linesOf(tx, orders, shortEntry, found.lineIds)
-  ).filter((line) => roundTo(line.ordered - line.made, 6) > 0);
+  const open = (await linesOf(tx, orders, shortEntry, found.lineIds)).filter(
+    (line) => roundTo(line.ordered - line.made, 6) > 0,
+  );
   const wanted = query.search?.trim().toLocaleLowerCase('vi');
   return (
     wanted
@@ -387,11 +387,9 @@ export async function makeFromLines(
     orderIds.map((id) => docKey(SALES_ORDER, id)),
   );
   const orders = new Map(
-    (
-      await salesOrders(tx)
-        .where('id', 'in', orderIds)
-        .execute<Row>()
-    ).map((row) => [String(row.id), row]),
+    (await salesOrders(tx).where('id', 'in', orderIds).execute<Row>()).map(
+      (row) => [String(row.id), row],
+    ),
   );
   const seenOrders = await documents.join(tx, () =>
     documents.viewable(caller, SALES_ORDER, orderIds),
@@ -412,6 +410,11 @@ export async function makeFromLines(
           .filter((row) => !flag(row.isGroup))
           .map((row) => String(row.id))
       : [],
+  );
+
+  const receiving = await receivingWarehouses(
+    tx,
+    found.flatMap((row) => text(row.itemCode) ?? []),
   );
 
   const picked = new Set<string>();
@@ -464,10 +467,12 @@ export async function makeFromLines(
     const salesIds = [...new Set(group.map((pick) => String(pick.order.id)))];
     const salesOrderId = salesIds.length === 1 ? salesIds[0] : null;
     const single = group.length === 1 ? group[0] : null;
+    // What is made goes to the item's own warehouse, else the order line's (#293).
     const warehouseOf = (line: Row) =>
-      warehouses.has(String(line.warehouse))
+      receiving.get(String(line.itemCode)) ??
+      (warehouses.has(String(line.warehouse))
         ? String(line.warehouse)
-        : undefined;
+        : undefined);
     const day = group
       .flatMap(
         (pick) =>

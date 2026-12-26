@@ -12,6 +12,8 @@ export interface RequestTelemetry {
   /** The client address, behind trusted proxies only (audit.md, "IP và thiết bị"). */
   readonly ip?: string;
   readonly userAgent?: string;
+  /** A `GET`: it writes nothing, so it may be handed shared values (providers/collection-read-cache.ts). */
+  readonly reading?: true;
   /**
    * Values a service computes once per request, such as the organisation snapshot that several permission checks of
    * one request read (build-plan.md, phase 5). Created on first use.

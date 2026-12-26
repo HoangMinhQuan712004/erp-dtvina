@@ -605,7 +605,8 @@ export function EntryShortForm({
             {lot ? (
               <ShortFact
                 name='batchNo'
-                label={`${text('lotNo')} *`}
+                label={text('lotNo')}
+                required
                 error={problems.batchNo}
               >
                 <BatchCell

@@ -127,11 +127,12 @@ export function UnitTable({
     [kindLabel],
   );
   const kinds = useMemo(
-    () => [
-      ...new Map(
-        (listing.rows ?? []).map((item) => [item.stepId, kindLabel(item)]),
-      ),
-    ].map(([id, label]) => ({ id, label })),
+    () =>
+      [
+        ...new Map(
+          (listing.rows ?? []).map((item) => [item.stepId, kindLabel(item)]),
+        ),
+      ].map(([id, label]) => ({ id, label })),
     [listing.rows, kindLabel],
   );
 
@@ -411,19 +412,13 @@ export function UnitTable({
             label: t('workPage.actions.openDetail'),
             onClick: () => onOpen(item.id),
           },
-          {
+          links.record(item.source.type, item.source.id) !== undefined && {
             key: 'source',
             label: t('workPage.actions.openSource', {
               type: source.toLocaleLowerCase(i18n.language),
             }),
             onClick: () =>
-              void navigate(
-                links.record(
-                  item.source.type,
-                  item.source.id,
-                  item.source.number,
-                ),
-              ),
+              void navigate(links.record(item.source.type, item.source.id)!),
           },
           dispatcher &&
             open &&
@@ -594,51 +589,54 @@ export function UnitTable({
       id: 'actions',
       enableSorting: false,
       enableHiding: false,
-      header: () => <span className='sr-only'>{t('workPage.actions.more')}</span>,
+      header: () => (
+        <span className='sr-only'>{t('workPage.actions.more')}</span>
+      ),
       cell: ({ row }) => menu(row.original),
     },
   ];
 
   // A new function each render on purpose: the cells read this render's people and clock.
   const card = (row: { original: UnitRow }, parts: DataTableCardParts) => {
-      const held = row.original;
-      const { item } = held;
-      if (held.line)
-        return (
-          <div className='ml-6 grid gap-2 rounded-xl border bg-card p-4'>
-            {lineCell(held.line)}
-            {assigneeCell(held)}
-          </div>
-        );
+    const held = row.original;
+    const { item } = held;
+    if (held.line)
       return (
-        <div className='grid gap-2.5 rounded-xl border bg-card p-4' onClick={() => onOpen(item.id)}>
-          <div className='flex items-start gap-2'>
-            <div className='min-w-0 flex-1'>
-              <TaskCell
-                look={lookOf(item.stepId)}
-                title={title(item)}
-                sub={partyText(item, t)}
-              />
-            </div>
-            <DueText
-              due={view === 'done' ? null : workDue(item, t, now)}
-            />
-            <span onClick={(event) => event.stopPropagation()}>
-              {parts.actions}
-            </span>
-          </div>
-          <GoodsCell item={item} withNote />
-          {/* The document's number: a phone has no column for it. */}
-          <SourceLink
-            type={item.source.type}
-            id={item.source.id}
-            number={item.source.number}
-          />
-          <div onClick={(event) => event.stopPropagation()}>
-            {assigneeCell(held)}
-          </div>
+        <div className='ml-6 grid gap-2 rounded-xl border bg-card p-4'>
+          {lineCell(held.line)}
+          {assigneeCell(held)}
         </div>
       );
+    return (
+      <div
+        className='grid gap-2.5 rounded-xl border bg-card p-4'
+        onClick={() => onOpen(item.id)}
+      >
+        <div className='flex items-start gap-2'>
+          <div className='min-w-0 flex-1'>
+            <TaskCell
+              look={lookOf(item.stepId)}
+              title={title(item)}
+              sub={partyText(item, t)}
+            />
+          </div>
+          <DueText due={view === 'done' ? null : workDue(item, t, now)} />
+          <span onClick={(event) => event.stopPropagation()}>
+            {parts.actions}
+          </span>
+        </div>
+        <GoodsCell item={item} withNote />
+        {/* The document's number: a phone has no column for it. */}
+        <SourceLink
+          type={item.source.type}
+          id={item.source.id}
+          number={item.source.number}
+        />
+        <div onClick={(event) => event.stopPropagation()}>
+          {assigneeCell(held)}
+        </div>
+      </div>
+    );
   };
 
   const open = view === 'open';
@@ -824,7 +822,8 @@ export function UnitTable({
   );
 }
 
-const rank = (role: string) => (role === 'head' ? 0 : role === 'deputy' ? 1 : 2);
+const rank = (role: string) =>
+  role === 'head' ? 0 : role === 'deputy' ? 1 : 2;
 
 export function Failed({
   onRetry,

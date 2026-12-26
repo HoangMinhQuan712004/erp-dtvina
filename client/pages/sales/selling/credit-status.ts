@@ -51,7 +51,21 @@ export function useCreditStatus(
     : undefined;
 }
 
+/** Ordered or delivered and not yet invoiced: what the server adds to the confirmed debt. */
+export const unbilledOf = (status: CreditStatus): number =>
+  Math.max(
+    0,
+    Math.round((numberOf(status.outstanding) - numberOf(status.owed)) * 100) /
+      100,
+  );
+
 /** Whether the order, with what it adds, goes over the limit. */
-export function goesOver(status: CreditStatus | undefined, adds: number): boolean {
-  return Boolean(status) && numberOf(status!.outstanding) + adds > numberOf(status!.limit);
+export function goesOver(
+  status: CreditStatus | undefined,
+  adds: number,
+): boolean {
+  return (
+    Boolean(status) &&
+    numberOf(status!.outstanding) + adds > numberOf(status!.limit)
+  );
 }

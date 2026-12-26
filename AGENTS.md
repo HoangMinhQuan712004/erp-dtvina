@@ -68,7 +68,8 @@ Application change (template 2.0.0-beta.11): this application keeps its own Ngư
 ### Architecture and scale
 
 Before adding a route, job, schedule, cache, list, notice, table or data-loading page, read
-[.agents/rules/architecture.md](.agents/rules/architecture.md). New code must be correct with two or more processes.
+[.agents/rules/architecture.md](.agents/rules/architecture.md). Every screen must meet the
+[binding speed rules](.agents/rules/performance.md): over a limit = not done. New code must be correct with two or more processes.
 Follow rules marked Now, never assume a Target exists or build one unasked, and leave Pending owner decisions to the owner.
 
 ### Pages and routes

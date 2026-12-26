@@ -83,6 +83,9 @@ export function installErrorReporter(
     try {
       if (count >= MAX_REPORTS_PER_PAGE) return;
       const { name, message, stack } = describeError(error);
+      // Not a fault: the browser says a size observer will be told again in the next frame. It came with almost every
+      // record opened, one POST each with its own page address (.agents/rules/performance.md).
+      if (message.startsWith('ResizeObserver loop')) return;
       const firstFrame = stack
         ?.split('\n')
         .find((line) => line.trim().startsWith('at '));

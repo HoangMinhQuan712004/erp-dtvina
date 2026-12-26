@@ -290,7 +290,15 @@ export async function buildSalesDocument(
         { item: item.name },
       );
     seen.add(key);
-    if (!(numberOf(row.priceListRate) > 0) && priceList) {
+    // A price of 0 typed as the price before its discount is not a missing one (#315).
+    const typedNothing =
+      row.priceListRate !== null &&
+      row.priceListRate !== undefined &&
+      row.priceListRate !== '' &&
+      numberOf(row.priceListRate) === 0 &&
+      (numberOf(row.discountPercentage) > 0 ||
+        numberOf(row.discountAmount) > 0);
+    if (!(numberOf(row.priceListRate) > 0) && !typedNothing && priceList) {
       const listed = await listedPrice(tx, settings, priceList, item.id, uom);
       // A price list of another currency cannot be read into the document's.
       if (listed !== null && out.priceListCurrency === money.currency)
@@ -443,8 +451,9 @@ export async function buildSalesDocument(
   });
   Object.assign(out, result.header);
   if (kind === 'order')
+    // An order of services only has nothing to deliver, whatever the setting says (#277): no note is offered,
+    // no list waits for one, and billing it finishes it.
     out.skipDeliveryNote =
-      settings.skipDeliveryNoteForServiceItems === true &&
       rows.length > 0 &&
       rows.every((row) => !items.get(String(row.itemCode))?.isStockItem);
 

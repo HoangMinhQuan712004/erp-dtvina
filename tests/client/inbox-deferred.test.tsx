@@ -9,6 +9,7 @@ import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import packageMetadata from '../../package.json' with { type: 'json' };
+import { SignedIn, signedInServices } from './signed-in.js';
 import locales from '../../client/locales/index.js';
 import {
   UNDO_MS,
@@ -41,14 +42,17 @@ function Probe() {
 
 const render = () =>
   renderWithApp(
-    <DeferredApprovalsProvider>
-      <Probe />
-    </DeferredApprovalsProvider>,
+    <SignedIn>
+      <DeferredApprovalsProvider>
+        <Probe />
+      </DeferredApprovalsProvider>
+    </SignedIn>,
     {
       route: '/inbox',
       namespace: packageMetadata.name,
       namespaces: { [packageMetadata.name]: locales },
       fetch: answerApi(api),
+      services: signedInServices,
     },
   );
 
@@ -88,6 +92,8 @@ it('sends what waits at once when the page is left, with keepalive', async () =>
   try {
     const view = await render();
     fireEvent.click(screen.getByText('approve'));
+    // The page itself is closed or reloaded: only a `keepalive` request outlives it.
+    fireEvent(window, new Event('pagehide'));
     view.unmount();
     expect(keepalive).toHaveBeenCalledTimes(1);
     expect(keepalive.mock.calls[0]).toMatchObject([
@@ -97,4 +103,11 @@ it('sends what waits at once when the page is left, with keepalive', async () =>
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it('sends what waits at once when the Inbox is left inside the application (#295)', async () => {
+  const view = await render();
+  fireEvent.click(screen.getByText('approve'));
+  view.unmount();
+  await vi.waitFor(() => expect(approvals()).toHaveLength(1));
 });

@@ -17,6 +17,7 @@ import { useVoucherPath } from '../../stock/reports/model.js';
 import { VariantSiblings } from '../../stock/variants/siblings.js';
 
 import type { Overview, OverviewMovement, OverviewWarehouse } from './data.js';
+import { STOCK_STATE_TONE, stockState } from './stock-state.js';
 
 /** Cards shown before "Xem tất cả". */
 const FIRST = 6;
@@ -69,7 +70,41 @@ function WarehouseCard({
   const money = useMoneyUnit();
   const say = (value: number) => numberText(value, i18n.language, 3);
   const watched = row.level !== null && row.max !== null && row.max > 0;
-  const short = row.need > 0;
+  const state = stockState(row);
+  const short = state !== 'enough';
+  const named = (words: string, number: string | null): string =>
+    number ? `${words} (${number})` : words;
+  // What is coming, asked for or only written stands beside the state and changes it in nothing.
+  const beside = [
+    row.incoming > 0
+      ? {
+          key: 'incoming',
+          words: named(
+            t('itemView.incoming', { qty: say(row.incoming), unit }),
+            row.incomingNumber,
+          ),
+        }
+      : undefined,
+    row.asked > 0
+      ? {
+          key: 'asked',
+          words: named(
+            t('itemView.asked', { qty: say(row.asked), unit }),
+            row.askedNumber,
+          ),
+        }
+      : undefined,
+    row.draft > 0
+      ? {
+          key: 'draft',
+          words: named(
+            t('itemView.draft', { qty: say(row.draft), unit }),
+            row.draftNumber,
+          ),
+          tone: 'text-(--status-warning)',
+        }
+      : undefined,
+  ].filter((part) => part !== undefined);
   const share = (value: number) =>
     `${Math.max(0, Math.min(1, value / (row.max || 1))) * 100}%`;
   return (
@@ -97,7 +132,11 @@ function WarehouseCard({
             <span
               className={cn(
                 'absolute inset-y-0 left-0 rounded-full',
-                short ? 'bg-destructive' : 'bg-tone-green',
+                state === 'out'
+                  ? 'bg-destructive'
+                  : state === 'low'
+                    ? 'bg-(--status-warning)'
+                    : 'bg-tone-green',
               )}
               style={{ width: share(row.qty) }}
             />
@@ -123,21 +162,17 @@ function WarehouseCard({
       <footer className='flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-t pt-2 text-13'>
         <span className='flex flex-wrap items-baseline gap-x-3'>
           {watched ? (
-            <b
-              className={
-                short ? 'text-destructive' : 'text-tone-green-foreground'
-              }
+            <b className={STOCK_STATE_TONE[state]}>{t(`itemView.${state}`)}</b>
+          ) : null}
+          {beside.map((part, index) => (
+            <span
+              key={part.key}
+              className={part.tone ?? 'text-muted-foreground'}
             >
-              {short
-                ? t('itemView.short', { qty: say(row.need), unit })
-                : t('itemView.enough')}
-            </b>
-          ) : null}
-          {row.incoming > 0 ? (
-            <span className='text-muted-foreground'>
-              {t('itemView.incoming', { qty: say(row.incoming), unit })}
+              {part.words}
+              {index < beside.length - 1 ? ',' : ''}
             </span>
-          ) : null}
+          ))}
           {row.expiring > 0 ? (
             <span className='text-muted-foreground'>
               {t('itemView.expiring', { count: row.expiring })}

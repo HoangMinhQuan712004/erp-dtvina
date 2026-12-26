@@ -1,4 +1,5 @@
 import type { DatabaseConnection } from '@nocobase/db';
+import type { Knex } from 'knex';
 
 import { numberOf, roundTo } from '../accounting/posting-math.js';
 import { dateText } from '../accounting/records.js';
@@ -10,7 +11,7 @@ import {
   pendingLossQty,
 } from './finished-goods.js';
 import { issuedLots, splitByLot } from './issued-lots.js';
-import { readOrder, text } from './material-common.js';
+import { leftToIssue, readOrder, text } from './material-common.js';
 import { pendingTransferRows, returnableRows } from './material-issue.js';
 import { readManufacturingSettings } from './settings.js';
 import { deliveryDateOf, shortOf } from './work-order-needs.js';
@@ -23,6 +24,7 @@ function materialsOf(
   },
   parts: Awaited<ReturnType<typeof usableParts>>,
   needBy: Parameters<typeof figuresOf>[1],
+  whole: ReadonlySet<string>,
 ): MaterialView[] {
   const own = new Set([String(order.head.id)]);
   return order.items
@@ -32,7 +34,11 @@ function materialsOf(
         text(row.sourceWarehouseId) ?? text(order.head.sourceWarehouseId);
       const required = numberOf(row.requiredStockQty);
       const transferred = numberOf(row.transferredQty);
-      const pending = Math.max(roundTo(required - transferred, 9), 0);
+      const pending = leftToIssue(
+        required,
+        transferred,
+        whole.has(String(row.stockUomId ?? row.uomId)),
+      );
       const figures = figuresOf(
         partsFor(parts, {
           item: String(row.itemId),
@@ -87,6 +93,10 @@ export async function materialsOfOrders(
   const parts = await usableParts(tx, [
     ...new Set(items.map((row) => String(row.itemId))),
   ]);
+  const whole = await wholeUnitsOf(
+    tx,
+    items.map((row) => text(row.stockUomId)),
+  );
   for (const head of heads) {
     const id = String(head.id);
     const salesOrderId = text(head.salesOrderId);
@@ -106,6 +116,7 @@ export async function materialsOfOrders(
         { head, items: items.filter((row) => String(row.documentId) === id) },
         parts,
         needBy,
+        whole,
       ),
     );
   }
@@ -158,11 +169,11 @@ export async function overviewOf(
       )
     : null;
   const needBy = start ?? end ?? salesDay;
-  const needs = materialsOf(order, parts, needBy);
   const whole = await wholeUnitsOf(
     tx,
-    needs.map((row) => row.uomId),
+    order.items.map((row) => text(row.stockUomId) ?? text(row.uomId)),
   );
+  const needs = materialsOf(order, parts, needBy, whole);
   const materials = needs.map((row) => ({
     ...row,
     short: upWhole(row.short, whole.has(row.uomId ?? '')),
@@ -273,12 +284,67 @@ export async function paperDefaults(
   if (kind === 'transfer' || kind === 'additional') return found;
   const { items } = await readOrder(tx, orderId);
   const lots = await issuedLots(tx, orderId, items);
+  // The rows of an entry come split already.
+  const rows = kind === 'entry' ? found.rows : splitByLot(found.rows, lots);
+  if (kind !== 'return')
+    return { ...found, rows, lots: Object.fromEntries(lots) };
+  const held = await workshopStock(tx, orderId);
   return {
     ...found,
-    // The rows of an entry come split already.
-    rows: kind === 'entry' ? found.rows : splitByLot(found.rows, lots),
+    rows: withinStock(rows, held),
     lots: Object.fromEntries(lots),
+    workshopStock: Object.fromEntries(held),
   };
+}
+
+/**
+ * What the order's workshop store holds of its materials, in the stock unit, by item and by `item|lot`: what was issued may
+ * since have left it on another paper, and only what lies there can be given back (#289).
+ */
+async function workshopStock(
+  tx: DatabaseConnection,
+  orderId: string,
+): Promise<Map<string, number>> {
+  const order = await readOrder(tx, orderId);
+  const held = new Map<string, number>();
+  const warehouse = text(order.head.wipWarehouseId);
+  const items = order.items.map((row) => String(row.itemId));
+  if (!warehouse || !items.length) return held;
+  for (const item of items) held.set(item, 0);
+  const knex = await tx.client<Knex>();
+  const entries = (await knex('stock_ledger_entries')
+    .where({ warehouse, is_cancelled: false })
+    .whereIn('item_code', items)
+    .groupBy('item_code', 'batch_no')
+    .select('item_code', 'batch_no')
+    .sum({ qty: 'actual_qty' })) as unknown as {
+    item_code: string;
+    batch_no: string | null;
+    qty: number | string | null;
+  }[];
+  for (const row of entries) {
+    const qty = Math.max(numberOf(row.qty), 0);
+    held.set(row.item_code, roundTo((held.get(row.item_code) ?? 0) + qty, 9));
+    if (row.batch_no) held.set(`${row.item_code}|${row.batch_no}`, qty);
+  }
+  return held;
+}
+
+/** The rows of a return, none above what still lies in the workshop: a material that is gone stands at 0. */
+function withinStock(
+  rows: readonly Record<string, unknown>[],
+  held: ReadonlyMap<string, number>,
+): Record<string, unknown>[] {
+  const left = new Map(held);
+  return rows.map((row) => {
+    const item = String(row.itemId);
+    const lot = text(row.batchNo);
+    const key = lot ? `${item}|${lot}` : item;
+    const factor = numberOf(row.conversionFactor) || 1;
+    const qty = Math.min(numberOf(row.qty) * factor, left.get(key) ?? 0);
+    left.set(key, roundTo((left.get(key) ?? 0) - qty, 9));
+    return { ...row, qty: roundTo(qty / factor, 9) };
+  });
 }
 
 async function paperRows(

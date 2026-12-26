@@ -70,7 +70,8 @@ export interface SubmitGate {
     ask: boolean,
   ) => Promise<void> | void;
   /** Gets the refusal first; true when it showed it, so no toast is made. */
-  readonly onError?: (error: unknown) => boolean;
+  /** `fromNew`: the refusal of the save that made this draft, handed over by the new form. */
+  readonly onError?: (error: unknown, fromNew?: boolean) => boolean;
   /** Other words for the submit button, drawn as a choice not recommended ("Vẫn trả tiền mặt"). */
   readonly warningLabel?: string;
   /** Drawn as an outline: the screen has another main step first (a job card with no run yet: "Bắt đầu lượt"). */
@@ -251,9 +252,7 @@ export function useSubmitStep({
     } catch (error) {
       if (gate?.onError?.(error)) {
         if (name === 'submit')
-          setSendRefused(
-            view.submitLabel === 'submit' ? 'submit' : 'confirm',
-          );
+          setSendRefused(view.submitLabel === 'submit' ? 'submit' : 'confirm');
         process.reload();
         return;
       }

@@ -183,7 +183,15 @@ export async function buildOrder(
     row.scheduleDate = scheduleDate;
     const last = await lastBaseRate(tx, item.id);
     row.lastPurchaseRate = lastRateIn(last, factor, money.conversionRate);
-    if (!(numberOf(row.priceListRate) > 0) && priceList) {
+    // A price of 0 typed as the price before its discount is not a missing one (#315).
+    const typedNothing =
+      row.priceListRate !== null &&
+      row.priceListRate !== undefined &&
+      row.priceListRate !== '' &&
+      numberOf(row.priceListRate) === 0 &&
+      (numberOf(row.discountPercentage) > 0 ||
+        numberOf(row.discountAmount) > 0);
+    if (!(numberOf(row.priceListRate) > 0) && !typedNothing && priceList) {
       const listed = await listedBuyingPrice(tx, priceList, item.id, uom, {
         company: money.company,
         currency: money.currency,

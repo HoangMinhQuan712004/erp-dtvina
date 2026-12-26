@@ -247,20 +247,12 @@ export function CatalogPicker({
     };
   }, [api, open, search, attempt, source, extraKey]);
 
-  // The first list is asked for before the box is opened: when the form is idle, and as a pointer or the focus reaches it.
+  // The first list is asked for as a pointer or the focus reaches the box, not when the form opens: a record with four
+  // boxes read four lists nobody opened (owner, 2026-12-26; .agents/rules/performance.md).
   const prefetch = () => {
     if (!disabled && !keptList(api, source, extraKey))
       void loadList(api, source, extraKey).catch(() => undefined);
   };
-  useEffect(() => {
-    if (disabled || typeof window.requestIdleCallback !== 'function') return;
-    const idle = window.requestIdleCallback(() => {
-      if (!keptList(api, source, extraKey))
-        void loadList(api, source, extraKey).catch(() => undefined);
-    });
-    return () => window.cancelIdleCallback(idle);
-  }, [api, disabled, source, extraKey]);
-
   const current =
     value === null
       ? undefined

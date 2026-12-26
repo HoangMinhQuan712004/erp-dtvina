@@ -542,7 +542,7 @@ export function SalesHome(): ReactElement {
   const attention =
     nothingYet && steps.length ? (
       <StartPanel steps={steps} />
-    ) : (
+    ) : !data && home.error ? null : (
       <section
         aria-label={t('catalogList.home.attention')}
         aria-busy={!data}
@@ -553,12 +553,10 @@ export function SalesHome(): ReactElement {
           {t('catalogList.home.attention')}
         </h2>
         {!data ? (
-          home.error ? null : (
-            <div className='flex flex-col gap-2 px-2'>
-              <Skeleton className='h-9 w-full' />
-              <Skeleton className='h-9 w-full' />
-            </div>
-          )
+          <div className='flex flex-col gap-2 px-2'>
+            <Skeleton className='h-9 w-full' />
+            <Skeleton className='h-9 w-full' />
+          </div>
         ) : lines.length === 0 ? (
           <p className='px-2 py-1 text-sm text-muted-foreground'>
             {t('catalogList.home.attentionNone')}

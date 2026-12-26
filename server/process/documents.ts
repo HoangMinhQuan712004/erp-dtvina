@@ -157,7 +157,7 @@ export class DocumentProcess {
       // Default lines: what remains of every source line, its fields copied.
       const defaults: Record<string, DocumentLineInput[]> = {};
       for (const item of room) {
-        if (item.remaining <= 0) continue;
+        if (item.remaining <= 0 || item.service) continue;
         const { type: sourceType, id } = parseDocKey(item.sourceKey);
         const lines = type.processModel.from[sourceType].lines!;
         const values: Record<string, unknown> = {};

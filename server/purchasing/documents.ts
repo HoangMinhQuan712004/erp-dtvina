@@ -548,6 +548,7 @@ const purchaseReceipt = (): DocumentTypeDefinition => ({
           },
           quantity: { from: 'qty', to: 'qty' },
           takenFrom: 'receivedQty',
+          goodsOnly: true,
           into: { document: 'purchaseOrder', line: 'purchaseOrderItem' },
         },
       },

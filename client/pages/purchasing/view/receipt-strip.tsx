@@ -7,6 +7,8 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { Banknote, ClipboardList, PackageCheck, Receipt } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
 
+import { draftStep } from '#components/draft-papers';
+import { useDraftPapers } from '#hooks/use-draft-papers';
 import type { RecordPageContextValue } from '#components/record-page/context';
 import {
   billedWords,
@@ -129,8 +131,7 @@ function useChain(
           if (from && !payments.includes(from)) payments.push(from);
         }
       }
-      if (live)
-        setHeld({ orderDate, payments, paid, owed, billedBy, unread });
+      if (live) setHeld({ orderDate, payments, paid, owed, billedBy, unread });
     };
     void run();
     return () => {
@@ -163,6 +164,13 @@ export function ReceiptStrip({
   );
   const uoms = useCatalogRows('uom');
   const readsPayments = useDocumentCan('paymentEntry', 'view');
+  const drafts = useDraftPapers(
+    'purchaseReceipt',
+    textOf(record.id),
+    'purchaseInvoice',
+    textOf(record.status) !== 'cancelled' &&
+      Math.round(numberOf(record.progressInvoiced)) < 100,
+  );
   if (record.isReturn === true) return null;
   const hidden = relatedDocuments(page.bundle).filter((item) => item.forbidden);
 
@@ -306,12 +314,11 @@ export function ReceiptStrip({
     // An invoice the reader may not open is never "none".
     link:
       !invoices.length &&
-      (billedShare > 0 || hidden.some((item) => item.type === 'purchaseInvoice'))
+      (billedShare > 0 ||
+        hidden.some((item) => item.type === 'purchaseInvoice'))
         ? undefined
         : named(invoices, INVOICE_PATH, ''),
-    title: prices
-      ? number(billed)
-      : billedWords(t, billedShare),
+    title: prices ? number(billed) : billedWords(t, billedShare),
     aside:
       prices && grand > billed
         ? t('shortForms.view.rest', { amount: number(grand - billed) })
@@ -322,6 +329,13 @@ export function ReceiptStrip({
   const money = prices && chain ? moneyStep(chain) : undefined;
   if (money) steps.push(money);
   return (
-    <ViewProgress steps={steps} label={t('sales.screens.groups.progress')} />
+    <ViewProgress
+      steps={steps.map((step) =>
+        step.key === 'invoice'
+          ? draftStep(t, step, 'purchaseInvoice', drafts)
+          : step,
+      )}
+      label={t('sales.screens.groups.progress')}
+    />
   );
 }

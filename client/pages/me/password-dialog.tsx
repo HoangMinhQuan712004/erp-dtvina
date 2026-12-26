@@ -1,5 +1,6 @@
 import { useToaster } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
+import { settlePendingDecisions } from '#lib/pending-decisions';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Check, KeyRound } from 'lucide-react';
 import { useId, useState, type ReactElement } from 'react';
@@ -85,6 +86,8 @@ export function ChangePasswordDialog({
     setError(undefined);
     setWrongCurrent(false);
     try {
+      // Approvals still waiting go out on the session they were made on (#295).
+      await settlePendingDecisions();
       const result = await client.changePassword({
         currentPassword: current,
         newPassword: next,
@@ -150,9 +153,7 @@ export function ChangePasswordDialog({
             setCurrent(value);
             setWrongCurrent(false);
           }}
-          error={
-            wrongCurrent ? t('personal.security.currentWrong') : undefined
-          }
+          error={wrongCurrent ? t('personal.security.currentWrong') : undefined}
         />
         <div className='flex flex-col gap-2'>
           <Field

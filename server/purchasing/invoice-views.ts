@@ -12,6 +12,7 @@ import { APPROVED, receiptParts, rowMode } from './capture.js';
 import { awaitedByOthers, stillWaitable, waitableQty } from './order-waits.js';
 import { countedQty } from './receipt.js';
 import { readItems, type PurchasingDeps, type Row } from './shared.js';
+import { heldByDrafts, lessHeld } from '../documents/draft-papers.js';
 
 /**
  * What the screens of the purchase invoice show, worked out here so that they add nothing up themselves: what each row
@@ -261,6 +262,12 @@ export async function invoiceSources(tx: DatabaseConnection, supplier: string) {
     'purchaseOrderItems',
     lines.flatMap((line) => text(line.purchaseOrderItem) ?? []),
   );
+  const drafted = await heldByDrafts(
+    tx,
+    'purchaseReceipt',
+    'purchaseInvoice',
+    lines.map((line) => String(line.id)),
+  );
   return receipts.map((receipt) => ({
     id: String(receipt.id),
     taxesAndCharges: text(receipt.taxesAndCharges),
@@ -281,17 +288,21 @@ export async function invoiceSources(tx: DatabaseConnection, supplier: string) {
         uom: text(line.uom),
         conversionFactor: numberOf(line.conversionFactor) || 1,
         // Goods returned before they were billed are not billed any more; a surplus of unknown cause goes back first.
-        qty: roundTo(
-          countedQty(line) -
-            Math.max(
-              numberOf(line.returnedQty) -
-                (line.surplusHandling === 'unknown'
-                  ? numberOf(line.surplusQty)
-                  : 0),
-              0,
-            ) -
-            numberOf(line.invoicedQty),
-          9,
+        qty: lessHeld(
+          roundTo(
+            countedQty(line) -
+              Math.max(
+                numberOf(line.returnedQty) -
+                  (line.surplusHandling === 'unknown'
+                    ? numberOf(line.surplusQty)
+                    : 0),
+                0,
+              ) -
+              numberOf(line.invoicedQty),
+            9,
+          ),
+          line.conversionFactor,
+          drafted.get(String(line.id)),
         ),
         // The agreed price and its discount; the discount on the whole document comes with the head.
         rate: numberOf(line.rate),
@@ -442,6 +453,13 @@ export async function orderSources(tx: DatabaseConnection, supplier: string) {
     ORDER_TAX_TABLES.purchase,
     orders.map((row) => String(row.id)),
   );
+  const drafted = await heldByDrafts(
+    tx,
+    'purchaseOrder',
+    'purchaseInvoice',
+    lines.map((line) => String(line.id)),
+    'purchaseReceiptItem',
+  );
   return orders.map((order) => ({
     id: String(order.id),
     number: text(order.number),
@@ -460,10 +478,14 @@ export async function orderSources(tx: DatabaseConnection, supplier: string) {
         uom: text(line.uom),
         conversionFactor: numberOf(line.conversionFactor) || 1,
         // What was received comes from the receipts (they are listed with the receipts); what is left is billed in advance.
-        qty: roundTo(
-          numberOf(line.qty) -
-            Math.max(numberOf(line.invoicedQty), numberOf(line.receivedQty)),
-          9,
+        qty: lessHeld(
+          roundTo(
+            numberOf(line.qty) -
+              Math.max(numberOf(line.invoicedQty), numberOf(line.receivedQty)),
+            9,
+          ),
+          line.conversionFactor,
+          drafted.get(String(line.id)),
         ),
         rate: numberOf(line.rate),
         priceListRate: numberOf(line.priceListRate),

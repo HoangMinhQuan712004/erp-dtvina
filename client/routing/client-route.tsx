@@ -34,6 +34,7 @@ import { cn } from 'cn';
 import type { CreateRoute } from './create-access.js';
 import { useDocumentCan, useRouteCan } from './document-view-access.js';
 import { isSwitchableRoute } from './feature-routes.js';
+import { KeptDrawers } from './kept-drawers.js';
 import { PageRouteScope } from './page-route-scope.js';
 import { loadRouteModule } from './route-modules.js';
 
@@ -208,7 +209,13 @@ export function ClientRoute({ route }: ClientRouteProps): ReactElement {
                 so a child route opening or closing over it does not re-render it. See .agents/rules/components.md. */}
             <PageRouteScope>
               <NamespaceScope ns={route.packageName}>
-                <Component />
+                {kind ? (
+                  <Component />
+                ) : (
+                  <KeptDrawers>
+                    <Component />
+                  </KeptDrawers>
+                )}
               </NamespaceScope>
             </PageRouteScope>
           </ErrorBoundary>

@@ -115,6 +115,7 @@ export const messages: DocMessages = {
     refused: {
       submit: 'Đã lưu nháp, chưa gửi được',
       confirm: 'Đã lưu nháp, chưa xác nhận được',
+      approve: 'Chưa duyệt được',
     },
   },
   fold: {

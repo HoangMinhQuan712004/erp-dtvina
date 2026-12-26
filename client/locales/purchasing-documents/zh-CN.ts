@@ -160,6 +160,10 @@ export const errors = {
   PURCHASING_PO_HAS_DOCUMENTS: '订单已有 {{list}},请先取消。',
   PURCHASING_PO_ON_HOLD: '订单 {{number}} 已暂停。',
   PURCHASING_PO_CLOSED: '订单 {{number}} 已关闭。',
+  PURCHASING_PO_CLOSED_UNRECEIVED:
+    '订单 {{number}} 已关闭，未收货的货物不能开票。请先重新打开订单。',
+  PURCHASING_PO_PAUSED_UNRECEIVED:
+    '订单 {{number}} 已暂停，未收货的货物不能开票。请先恢复订单。',
   PURCHASING_PO_NOT_APPROVED: '订单 {{number}} 未审批或已取消。',
   PURCHASING_PO_BELOW_RECEIVED: '{{item}}:不能低于已收货数量。',
   PURCHASING_PO_BELOW_INVOICED: '{{item}}:不能低于已开票数量。',
@@ -167,6 +171,7 @@ export const errors = {
   PURCHASING_PO_PRICE_INVOICED: '{{item}}:已开票,不能改价。',
   PURCHASING_PO_LINE_CHANGED: '{{item}}:行的物料和单位不能更改。',
   PURCHASING_PO_BELOW_ADVANCE: '订单总额不能低于预付金额。',
+  PURCHASING_PR_SERVICE: '第 {{row}} 行是服务，无需入库，请删除该行。',
   PURCHASING_PR_EMPTY: '每行需填写收货数量或不合格数量。',
   PURCHASING_PR_SUPPLIER_MISMATCH: '订单 {{number}} 属于其他供应商。',
   PURCHASING_PR_REJECT_REASON: '请填写不合格原因。',

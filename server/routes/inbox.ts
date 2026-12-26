@@ -12,7 +12,8 @@ import { databaseManagerToken } from '@nocobase/db';
 import { Hono } from 'hono';
 import { z } from 'zod';
 
-import { openNotices } from '../features/inbox.js';
+import { approvalServiceToken } from '../approval/service.js';
+import { openNotices, withOutcomes } from '../features/inbox.js';
 import { featuresServiceToken } from '../features/service.js';
 import { normalizeSearch, MAX_SEARCH_LENGTH } from '../documents/search.js';
 
@@ -133,7 +134,15 @@ export const inboxRoutes: AppApiRouteContribution<Application> =
             kind: string | null;
             target: unknown;
           }>();
-        const found = scanned.filter((row) => {
+        const finished = app.container.has(approvalServiceToken)
+          ? (viewer: string, taskIds: readonly string[]) =>
+              app.container
+                .resolve(approvalServiceToken)
+                .finishedNotices(viewer, taskIds)
+          : undefined;
+        // Searched as it is shown: a finished approval no longer says "Cần duyệt".
+        const shown = await withOutcomes(finished, userId, scanned);
+        const found = shown.filter((row) => {
           const text = normalizeSearch(`${row.title ?? ''} ${row.body}`);
           return words.every((word) => text.includes(word));
         });
@@ -154,7 +163,12 @@ export const inboxRoutes: AppApiRouteContribution<Application> =
               .where('id', 'in', ids)
               .execute<Row>()
           : [];
-        const byId = new Map(rows.map((row) => [row.id, row]));
+        const byId = new Map(
+          (await withOutcomes(finished, userId, rows)).map((row) => [
+            row.id,
+            row,
+          ]),
+        );
         const items = ids.flatMap((id) => {
           const row = byId.get(id);
           if (!row) return [];

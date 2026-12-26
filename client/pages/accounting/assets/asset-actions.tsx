@@ -710,7 +710,8 @@ function SplitDialog({
         }),
       });
       onClose();
-      void navigate(linkTo(ASSET_KEY, done.id, done.number));
+      const made = linkTo(ASSET_KEY, done.id);
+      if (made) void navigate(made);
     } catch (error) {
       setProblem(reasonText(error, t('accounting.assetActions.splitFailed')));
     } finally {

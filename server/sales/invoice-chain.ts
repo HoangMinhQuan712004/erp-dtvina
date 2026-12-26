@@ -384,17 +384,28 @@ export async function checkSalesChain(
     }
   }
 
-  // The orders the rows name are confirmed and not on hold or closed.
+  // The orders the rows name are confirmed. One on hold or closed still has its delivered goods billed (a row from a
+  // delivery note); a row straight from the order, or one this invoice delivers itself, is refused (#290).
   for (const order of orders.values()) {
     const number = text(order.number) ?? '';
     const status = String(order.status);
-    if (status === 'paused' || status === 'closed')
-      refuseInvoice(
-        'SALES_ORDER_ON_HOLD',
-        `Order ${number} is on hold or closed.`,
-        undefined,
-        { number },
+    if (status === 'paused' || status === 'closed') {
+      const undelivered = rows.findIndex(
+        (row) =>
+          text(row.salesOrder) === String(order.id) &&
+          (stocking || !text(row.deliveryNote)),
       );
+      if (undelivered >= 0)
+        refuseInvoice(
+          status === 'paused'
+            ? 'SALES_ORDER_PAUSED_UNDELIVERED'
+            : 'SALES_ORDER_CLOSED_UNDELIVERED',
+          `Order ${number} is ${status}: goods not delivered are not billed.`,
+          lineField(undelivered, 'itemCode'),
+          { number },
+        );
+      continue;
+    }
     if (!ORDER_OPEN.includes(status))
       refuseInvoice(
         'SALES_ORDER_NOT_APPROVED',

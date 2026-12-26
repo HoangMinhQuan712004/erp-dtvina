@@ -9,7 +9,7 @@ export const messages = {
   timeNow: '现在',
   lineWarehouse: '单独仓库',
   needConfirm: '需由有权确认收货单的人选择此项。',
-  followHead: '同统一仓库',
+  followHead: '按单据',
   batch: '批号',
   reason: '拒收原因',
   equipment: '设备',

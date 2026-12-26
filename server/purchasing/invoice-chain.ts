@@ -410,9 +410,9 @@ async function assertOrdersOpen(
     const number = text(orders.get(order)?.number) ?? '';
     refuse(
       status === 'paused'
-        ? 'PURCHASING_PO_ON_HOLD'
+        ? 'PURCHASING_PO_PAUSED_UNRECEIVED'
         : status === 'closed'
-          ? 'PURCHASING_PO_CLOSED'
+          ? 'PURCHASING_PO_CLOSED_UNRECEIVED'
           : 'PURCHASING_PO_NOT_APPROVED',
       `Order ${number} takes no invoice: ${status}.`,
       lineField(index, 'itemCode'),

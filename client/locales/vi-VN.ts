@@ -142,7 +142,8 @@ const viVN: AppResource = {
       category: 'Bán hàng',
       name: 'Khách trả lời thư',
       trigger: 'Khách trả lời báo giá đã gửi bằng thư, hoặc thư bị trả về',
-      recipients: 'Người đã gửi thư; tài khoản đó đã tắt thì người phụ trách báo giá',
+      recipients:
+        'Người đã gửi thư; tài khoản đó đã tắt thì người phụ trách báo giá',
       variables: { number: 'Số báo giá', customer: 'Tên khách hàng' },
     },
   },
@@ -1173,6 +1174,21 @@ const viVN: AppResource = {
   priceBoard: priceBoard.messages,
   groupForm: groupForm.messages,
   salesShort: salesShort.messages,
+  draftPapers: {
+    nothing: 'Phiếu nguồn không còn hàng nào để lập tiếp.',
+    having: 'Đang có nháp',
+    theirs: 'Nháp của {{name}}',
+    covered: 'Hàng của {{source}} đã nằm hết trong phiếu nháp',
+    part: 'Đã trừ phần nằm trong phiếu nháp',
+    openNew: 'Mở nháp',
+    by: 'của {{name}}',
+    open: {
+      salesInvoice: 'Mở hoá đơn nháp',
+      deliveryNote: 'Mở phiếu giao nháp',
+      purchaseInvoice: 'Mở hoá đơn nháp',
+      purchaseReceipt: 'Mở phiếu nhận nháp',
+    },
+  },
   receiptShort: receiptShort.messages,
   muaForm: muaForm.messages,
   invoiceShort: invoiceShort.messages,
@@ -1371,7 +1387,10 @@ const viVN: AppResource = {
     showAll: 'Xem tất cả {{count}} kho',
     min: 'Tối thiểu {{qty}}',
     max: 'Tối đa {{qty}}',
-    short: 'Dưới tối thiểu, cần thêm {{qty}} {{unit}}',
+    out: 'Hết hàng',
+    low: 'Sắp hết',
+    asked: 'đã yêu cầu {{qty}} {{unit}}',
+    draft: 'có nháp {{qty}}, chưa gửi',
     enough: 'Đủ hàng',
     incoming: 'đang về {{qty}} {{unit}}',
     expiring_one: '{{count}} lô sắp hết hạn',
@@ -1380,7 +1399,6 @@ const viVN: AppResource = {
     endOfLife: 'Ngừng dùng từ',
     sumGroup: 'Cộng nhóm kho',
     owner: 'Phụ trách',
-    needMore: 'Cần thêm {{qty}}',
     holding: 'đang có {{qty}}',
     general: 'Thông tin chung',
     code: 'Mã',
@@ -2844,8 +2862,7 @@ const viVN: AppResource = {
         'Thuế đã gồm trong giá không được tính trên tổng dòng trước.',
       ACCOUNTING_SI_INCLUSIVE_TAX_VALUATION:
         'Thuế đã gồm trong giá không được là phí tính vào giá trị hàng.',
-      ACCOUNTING_SI_DISCOUNT_EXCEEDS_TOTAL:
-        'Giảm giá phải từ 0 đến tiền hàng.',
+      ACCOUNTING_SI_DISCOUNT_EXCEEDS_TOTAL: 'Giảm giá phải từ 0 đến tiền hàng.',
       ACCOUNTING_SI_CONVERSION_RATE_REQUIRED: 'Hãy nhập tỷ giá.',
       ACCOUNTING_SI_ITEM_WISE_TAX_MISMATCH:
         'Thuế theo mặt hàng không khớp dòng thuế.',
@@ -2942,8 +2959,7 @@ const viVN: AppResource = {
         'Thuế đã gồm trong giá không được tính trên tổng dòng trước.',
       ACCOUNTING_PI_INCLUSIVE_TAX_VALUATION:
         'Thuế đã gồm trong giá không được là phí tính vào giá trị hàng.',
-      ACCOUNTING_PI_DISCOUNT_EXCEEDS_TOTAL:
-        'Giảm giá phải từ 0 đến tiền hàng.',
+      ACCOUNTING_PI_DISCOUNT_EXCEEDS_TOTAL: 'Giảm giá phải từ 0 đến tiền hàng.',
       ACCOUNTING_PI_CONVERSION_RATE_REQUIRED: 'Hãy nhập tỷ giá.',
       ACCOUNTING_PI_ITEM_WISE_TAX_MISMATCH:
         'Thuế theo mặt hàng không khớp dòng thuế.',
@@ -3112,7 +3128,10 @@ const viVN: AppResource = {
         'Luật của loại chứng từ này chưa cho làm việc này lúc này.',
       TRANSITION_NOT_FOUND: 'Loại chứng từ này không có bước đó.',
       DOCUMENT_PRICE_MISSING:
-        'Chưa có giá cho mặt hàng {{item}}. Cần người xem được giá điền rồi mới xác nhận được.',
+        'Phiếu này còn mặt hàng chưa có đơn giá, nhờ người có quyền xem giá nhập giúp.',
+      DOCUMENT_PRICE_ZERO: '\u2063Chưa nhập đơn giá cho {{items}}.',
+      DOCUMENT_PRICE_ZERO_more:
+        '\u2063Chưa nhập đơn giá cho {{items}} và {{more}} mặt hàng nữa.',
       LINE_NOT_ALLOWED:
         'Một dòng trỏ tới dòng nguồn không thuộc chứng từ nguồn của chứng từ này.',
       QUANTITY_EXCEEDED: 'Số lượng vượt quá phần còn lại của dòng nguồn.',
@@ -5621,6 +5640,10 @@ const viVN: AppResource = {
       transfer: 'Được chuyển tới',
     },
     decide: {
+      overCreditTitle: 'Vượt hạn mức nợ',
+      overCredit:
+        'Khách sẽ nợ {{outstanding}} đ trên hạn mức {{limit}} đ. Vẫn duyệt?',
+      overCreditConfirm: 'Vẫn duyệt',
       label: 'Quyết định của bạn',
       comment: 'Ý kiến',
       commentPlaceholder: 'Ghi ý kiến (không bắt buộc)',
@@ -5852,6 +5875,7 @@ const viVN: AppResource = {
         number: 'Số chứng từ',
         submitter: 'Người gửi duyệt',
         actor: 'Người thêm, chuyển, xin ý kiến hoặc trả lại',
+        next: 'Người đang được chờ',
         from: 'Người uỷ quyền',
         start: 'Bắt đầu uỷ quyền',
         end: 'Kết thúc uỷ quyền',
@@ -5883,9 +5907,14 @@ const viVN: AppResource = {
         trigger: 'Một cấp từ chối và trả chứng từ về người gửi',
         recipients: 'Người gửi chứng từ',
       },
+      stepApproved: {
+        name: 'Một bước đã duyệt',
+        trigger: 'Một bước duyệt xong mà chứng từ còn chờ bước khác',
+        recipients: 'Người gửi chứng từ',
+      },
       approved: {
         name: 'Chứng từ được duyệt',
-        trigger: 'Cấp cuối duyệt chứng từ (chỉ vào Hộp thư)',
+        trigger: 'Cấp cuối duyệt chứng từ (Hộp thư và điện thoại)',
         recipients: 'Người gửi chứng từ',
       },
       delegation: {
@@ -5921,6 +5950,11 @@ const viVN: AppResource = {
       assignee: 'Người được giao',
       arrived: 'Đến lúc',
       dispatchDue: 'Hạn chia',
+      customer: 'Khách hàng',
+      supplier: 'Nhà cung cấp',
+      goods: 'Hàng',
+      role: 'Vai trò nhận',
+      sourceDue: 'Hạn giao',
       workDue: 'Hạn làm',
       lines: 'Các dòng',
       returnReason: 'Lý do trả lại',
@@ -6399,6 +6433,7 @@ const viVN: AppResource = {
       openList: 'Mở danh sách',
       openInList: 'Mở trong danh sách',
       noResults: "Không tìm thấy gì cho '{{q}}'.",
+      noNumber: 'Không có chứng từ nào anh/chị mở được mang số {{q}}.',
       noResultsHint: 'Kiểm lại chính tả, hoặc gõ ít từ hơn.',
       columns: {
         number: 'Số',
@@ -7022,6 +7057,11 @@ const viVN: AppResource = {
   returnOrigin: { previous: 'Trang trước' },
   ownerTransfer,
   recordPage: {
+    closed: {
+      title: 'Không được mở chứng từ này',
+      hint: 'Việc cần làm và các số liệu cần biết nằm ngay trong tin hoặc việc được giao.',
+      back: 'Về Hộp thư',
+    },
     saveDraft: 'Lưu nháp',
     drawerTitle: 'Bản ghi',
     tabs: 'Các phần của bản ghi',

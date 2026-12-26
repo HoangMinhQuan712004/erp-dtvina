@@ -90,6 +90,7 @@ export const requestTelemetryMiddleware = defineHttpMiddleware<Application>({
         requestId: getRequestId(context),
         ip: clientAddressOf(context),
         userAgent: context.req.header('user-agent')?.slice(0, 1024),
+        ...(context.req.method === 'GET' ? { reading: true as const } : {}),
       };
       // Measuring aid (sql-trace.ts), off unless PERF_SQL_TRACE=1.
       if (sqlTraceEnabled) {

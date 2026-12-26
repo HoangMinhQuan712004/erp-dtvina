@@ -34,7 +34,7 @@ export function InvoicePaymentsTab({
   readonly advances: readonly Readonly<Record<string, unknown>>[];
   /** Left out (Kế toán is off), a payment opens on the screen of Mua hàng or Bán hàng. */
   readonly linkTo:
-    ((type: string, id: string, number?: string | null) => string) | undefined;
+    ((type: string, id: string) => string | undefined) | undefined;
 }): ReactElement {
   const { t } = useTranslation();
   return (
@@ -81,7 +81,7 @@ function PaymentRow({
   readonly invoiceId: string;
   readonly advances: readonly Readonly<Record<string, unknown>>[];
   readonly linkTo:
-    ((type: string, id: string, number?: string | null) => string) | undefined;
+    ((type: string, id: string) => string | undefined) | undefined;
 }): ReactElement {
   const { t, i18n } = useTranslation();
   const base = sale ? 'sales/receipts' : 'purchasing/payments';
@@ -96,7 +96,7 @@ function PaymentRow({
   const paid =
     view?.invoices.find((one) => one.id === invoiceId)?.amount || ahead;
   const to = linkTo
-    ? linkTo(item.type, id, item.number)
+    ? linkTo(item.type, id)
     : view
       ? `/${base}/${encodeURIComponent(id)}`
       : undefined;

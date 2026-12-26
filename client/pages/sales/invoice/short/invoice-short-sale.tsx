@@ -50,6 +50,7 @@ import {
 } from '#components/short-form';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
+import { useServiceItems } from '#hooks/use-services-only';
 import { useListData } from '#hooks/use-list-data';
 import { useFeatureOff } from '#lib/features';
 
@@ -78,7 +79,7 @@ import {
   withDiscount,
   withPrice,
 } from '../../selling/quotation-price.js';
-import { useCreditStatus } from '../../selling/credit-status.js';
+import { unbilledOf, useCreditStatus } from '../../selling/credit-status.js';
 import { useDeliveryContext } from '../../selling/use-delivery-context.js';
 import { LotSelect } from '../../../stock/lot-select.js';
 import { useBatchTracked } from '../../../stock/use-batch-tracked.js';
@@ -205,7 +206,12 @@ export function InvoiceShortSale(props: InvoiceShortSaleProps): ReactElement {
   const noStock = useFeatureOff('stock');
   // With the short forms the level "Quản lý" of Bán hàng confirms, not a role: the words `…_manager`.
   const managed = useFeatureOff('fullEntry') ? { context: 'manager' } : {};
-  const stocked = takesStock && values.updateStock === 'true';
+  const isService = useServiceItems(items.map((row) => row.values.itemCode));
+  // Services move no goods: the warehouse switch would do nothing for them, so it is not there.
+  const hasGoods = items.some(
+    (row) => row.values.itemCode && !isService(row.values.itemCode),
+  );
+  const stocked = takesStock && hasGoods && values.updateStock === 'true';
   const has = (name: string): boolean => Boolean(kit.lineField('items', name));
   const title = (name: string): string => {
     const field = kit.lineField('items', name);
@@ -263,11 +269,10 @@ export function InvoiceShortSale(props: InvoiceShortSaleProps): ReactElement {
       row.values.stockUom &&
       row.values.uom !== row.values.stockUom,
   );
-  // A discount given in money (from a source document): the percentage says nothing about it.
-  const amountDiscounted = items.some(
-    (row) =>
-      amountOf(row.values.discountAmount) &&
-      !amountOf(row.values.discountPercentage),
+  // Only a discount somebody gave is shown (#302): a price typed below the list price also leaves a difference in
+  // `discountAmount`, with no percentage, and that is not a discount.
+  const discounted = items.some(
+    (row) => amountOf(row.values.discountPercentage) > 0,
   );
 
   // What else a line may hold (a project with its books on, an asset): the same cells the full form keeps in a line's panel.
@@ -349,11 +354,16 @@ export function InvoiceShortSale(props: InvoiceShortSaleProps): ReactElement {
           ),
         ]
       : []),
-    ...(amountDiscounted && has('discountAmount')
+    ...(discounted && has('discountAmount')
       ? [
-          column('discountAmount', title('discountAmount'), SHORT_WIDTH.rate, {
-            role: 'rate',
-          }),
+          column(
+            'discountAmount',
+            t('invoiceShort.discountPerUnit'),
+            SHORT_WIDTH.rate,
+            {
+              role: 'amount',
+            },
+          ),
         ]
       : []),
     ...(has('itemTaxTemplate')
@@ -559,7 +569,12 @@ export function InvoiceShortSale(props: InvoiceShortSaleProps): ReactElement {
           />
         );
       case 'discountAmount':
-        return kit.cell('items', row, 'discountAmount', index);
+        // Read from the percentage beside it, never typed here.
+        return amountOf(row.values.discountPercentage) > 0 ? (
+          <span className='block text-right tabular-nums'>
+            {formatAmount(row.values.discountAmount ?? '', i18n.language)}
+          </span>
+        ) : null;
       case 'itemTaxTemplate':
         return picker(
           'itemTaxTemplate',
@@ -859,6 +874,7 @@ export function InvoiceShortSale(props: InvoiceShortSaleProps): ReactElement {
                 label={t('saleInvoiceShort.debt')}
                 used={owes + adds}
                 adds={adds}
+                unbilled={unbilledOf(status)}
                 limit={limit}
                 money={money}
               />
@@ -949,7 +965,7 @@ export function InvoiceShortSale(props: InvoiceShortSaleProps): ReactElement {
           {props.rate}
         </div>
       ) : null}
-      {takesStock ? (
+      {takesStock && hasGoods ? (
         <div data-doc-field='updateStock' className='contents'>
           <ShortSwitch
             label={fieldTitle('updateStock')}

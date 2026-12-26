@@ -3,7 +3,6 @@ import { useMemo } from 'react';
 import {
   DOCUMENT_TYPE_ROUTES,
   resolveDocumentLinks,
-  searchPagePath,
 } from '#lib/document-links';
 
 import { useRouteAccess, useRouteTree } from '../../routing/route-context.js';
@@ -24,10 +23,13 @@ const WORK_TYPE_ROUTES = DOCUMENT_TYPE_ROUTES.map((entry) =>
     : entry,
 );
 
-/** Where "Lập B" and the source's number lead: the module's create page and the record page, as the routes declare. */
+/**
+ * Where "Lập B" and the source's number lead: the module's create page and the record page, as the routes declare. No
+ * record page for who may not open the paper: its number is then plain words, never a search (#305).
+ */
 export function useWorkLinks(): {
   readonly create: (item: WorkItem) => string | undefined;
-  readonly record: (type: string, id: string, number: string | null) => string;
+  readonly record: (type: string, id: string) => string | undefined;
 } {
   const routes = useRouteTree();
   const { denied } = useRouteAccess();
@@ -54,8 +56,7 @@ export function useWorkLinks(): {
             : {}),
         })}`;
       },
-      record: (type, id, number) =>
-        links.recordPath(type, id) ?? searchPagePath(number ?? id, type),
+      record: (type, id) => links.recordPath(type, id),
     }),
     [links],
   );

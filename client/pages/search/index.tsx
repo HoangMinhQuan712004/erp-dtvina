@@ -7,8 +7,8 @@ import {
   FileText,
   SearchIcon,
 } from 'lucide-react';
-import { useMemo, type ReactElement } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { useMemo, type ReactElement, useEffect } from 'react';
+import { Link, useSearchParams, useNavigate } from 'react-router';
 
 import {
   documentTypeTone,
@@ -37,7 +37,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '#components/ui/tabs';
 import { buildListPath, useListData } from '#hooks/use-list-data';
 import { useTableFilterUrlState } from '#hooks/use-table-url-state';
 import { useOriginState } from '#lib/return-origin';
-import { resolveDocumentLinks, searchPagePath } from '#lib/document-links';
+import {
+  canOpen,
+  openableResult,
+  resolveDocumentLinks,
+  searchPagePath,
+} from '#lib/document-links';
 import { SHELL_PAGE_TONES } from '#lib/module-tone';
 import { cn } from 'cn';
 
@@ -69,20 +74,33 @@ export default function SearchPage(): ReactElement {
   const path = buildListPath('search', { q, limit: 5 });
   const result = useListData<{ data: SearchResult }>(path, { active: ready });
   const current = result.path === path && !result.loading;
-  const data = current ? result.data?.data : undefined;
+  const routes = useRouteTree();
+  const { denied } = useRouteAccess();
+  const links = useMemo(
+    () => resolveDocumentLinks(routes, denied, routeKey),
+    [routes, denied],
+  );
+  const data = useMemo(
+    () =>
+      current && result.data
+        ? openableResult(links, result.data.data)
+        : undefined,
+    [current, result.data, links],
+  );
+  // One paper has exactly the number asked for: it is opened, not listed alone (#305).
+  const only = data?.exact.length === 1 ? data.exact[0] : undefined;
+  const onlyPath =
+    only && !type ? links.recordPath(only.type, only.id) : undefined;
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (onlyPath) void navigate(onlyPath, { replace: true });
+  }, [onlyPath, navigate]);
   const groups = useMemo(
     () =>
       (data?.groups ?? []).filter(
         (group) => group.state !== 'ok' || group.total > 0,
       ),
     [data],
-  );
-
-  const routes = useRouteTree();
-  const { denied } = useRouteAccess();
-  const links = useMemo(
-    () => resolveDocumentLinks(routes, denied, routeKey),
-    [routes, denied],
   );
 
   // The type of the URL keeps its tab while the results load, or after they stopped including it.
@@ -98,9 +116,13 @@ export default function SearchPage(): ReactElement {
   };
   const tabs = [
     ...groups.map((group) => group.type),
-    ...(type && !groups.some((group) => group.type === type) ? [type] : []),
+    ...(type &&
+    canOpen(links, type) &&
+    !groups.some((group) => group.type === type)
+      ? [type]
+      : []),
   ];
-  const tab = type && ready ? type : ALL;
+  const tab = type && ready && canOpen(links, type) ? type : ALL;
 
   const selectTab = (next: string) =>
     setParams((old) => {
@@ -217,7 +239,7 @@ export default function SearchPage(): ReactElement {
                         ...item,
                         href:
                           links.recordPath(item.type, item.id) ??
-                          searchPagePath(item.number ?? q, item.type),
+                          links.listPath(item.type, item.number ?? q)!,
                       }))}
                     />
                   </ResultSection>
@@ -249,7 +271,7 @@ export default function SearchPage(): ReactElement {
                           ...item,
                           href:
                             links.recordPath(group.type, item.id) ??
-                            searchPagePath(item.number ?? q, group.type),
+                            links.listPath(group.type, item.number ?? q)!,
                         }))}
                       />
                     ) : (
@@ -306,12 +328,20 @@ export default function SearchPage(): ReactElement {
 
 function NoResults({ q }: { readonly q: string }): ReactElement {
   const { t } = useTranslation();
+  // A document number is not a misspelling: say the reader has no such paper to open.
+  const number = /^\p{Lu}{1,8}-\d{4}-\d+$/u.test(
+    q.trim().toLocaleUpperCase('vi'),
+  );
   return (
     <EmptyState
       icon={SearchIcon}
       tone={SHELL_PAGE_TONES.search}
-      title={t('search.page.noResults', { q })}
-      description={t('search.page.noResultsHint')}
+      title={
+        number
+          ? t('search.page.noNumber', { q })
+          : t('search.page.noResults', { q })
+      }
+      description={number ? undefined : t('search.page.noResultsHint')}
     />
   );
 }

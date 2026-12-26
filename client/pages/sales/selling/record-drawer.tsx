@@ -1,4 +1,5 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
+import { draftPath, useDraftPapers } from '#hooks/use-draft-papers';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   ClipboardList,
@@ -667,10 +668,12 @@ function SellingRecord({
     textOf(bundle?.record.currency),
     defaults.companyCurrency,
   );
+  // Only a paper not yet confirmed asks: its button reads "Vẫn xác nhận" over the limit.
   const credit = useCreditStatus(
     textOf(bundle?.record.customer),
     id,
-    kind === 'order' && Boolean(bundle),
+    kind === 'order' &&
+      ['draft', 'review', 'returned'].includes(textOf(bundle?.record.status)),
   );
 
   const save = useCallback(async () => {
@@ -756,6 +759,18 @@ function SellingRecord({
     offered.find((item) => item.key === 'salesInvoice') ??
     // For who only takes money, "Thu tiền" is the next thing to do.
     (kind === 'order' && record ? advanceOf(record)[0] : undefined);
+  // "Lập hoá đơn" with every good already on a draft opens that draft instead of an empty paper (#278).
+  const target =
+    next?.key === 'salesInvoice' || next?.key === 'deliveryNote'
+      ? next.key
+      : '';
+  const drafts = useDraftPapers(
+    kind === 'order' ? 'salesOrder' : 'deliveryNote',
+    id,
+    target,
+    kind !== 'quotation' && Boolean(target),
+  );
+  const draftTo = drafts?.covered ? draftPath(target, drafts) : '';
   // Beside it, a delivery note keeps "Khách trả hàng" in the head.
   const beside =
     kind === 'delivery' ? offered.find((item) => item !== next) : undefined;
@@ -1123,7 +1138,14 @@ function SellingRecord({
                 else beside.onSelect?.();
               },
             });
-          if (next)
+          if (draftTo)
+            steps.push({
+              key: 'next',
+              label: t(`draftPapers.open.${target}`),
+              icon: Receipt,
+              onSelect: () => void navigate(draftTo),
+            });
+          else if (next && !drafts?.covered)
             steps.push({
               key: 'next',
               label: t(

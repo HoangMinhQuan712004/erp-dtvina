@@ -13,7 +13,12 @@ import {
   writeSalesInvoiced,
 } from '../../server/sales/invoice-progress.js';
 import { createStandaloneServer } from '../../server/standalone.js';
-import { connectionOf, create, rowOf, type Row } from './accounting-fx-world.js';
+import {
+  connectionOf,
+  create,
+  rowOf,
+  type Row,
+} from './accounting-fx-world.js';
 import { approve, buildWorld, type World } from './purchasing-cases.js';
 import {
   cancel,
@@ -69,7 +74,10 @@ test('an approved invoice tells its order and its note what is billed; a cancel 
   const sent = await deliveredFrom(app, w, customer, item, 10, from);
 
   // The example of the spec (7): 4 of 10 at 100,000 billed from the note; 40 per cent of it, 6 left.
-  const invoice = await invoiceOf(w, customer, item, 4, { tax: 8, taxAccount: await outputVat(app) });
+  const invoice = await invoiceOf(w, customer, item, 4, {
+    tax: 8,
+    taxAccount: await outputVat(app),
+  });
   await link(app, invoice, {
     dnDetail: sent.line,
     deliveryNote: sent.note,
@@ -78,16 +86,27 @@ test('an approved invoice tells its order and its note what is billed; a cancel 
   });
   await approve(w, 'salesInvoice', invoice);
   await writeSalesInvoiced(connection, invoice, null);
-  expect(Number((await rowOf(app, 'salesOrderItems', from.line)).invoicedQty)).toBe(4);
-  expect(Number((await rowOf(app, 'deliveryNoteItems', sent.line)).invoicedQty)).toBe(4);
-  expect(Number((await rowOf(app, 'deliveryNotes', sent.note)).progressInvoiced)).toBe(40);
+  expect(
+    Number((await rowOf(app, 'salesOrderItems', from.line)).invoicedQty),
+  ).toBe(4);
+  expect(
+    Number((await rowOf(app, 'deliveryNoteItems', sent.line)).invoicedQty),
+  ).toBe(4);
+  expect(
+    Number((await rowOf(app, 'deliveryNotes', sent.note)).progressInvoiced),
+  ).toBe(40);
 
   for (const kind of ['salesOrder', 'deliveryNote'] as const) {
-    const [one] = await billableLines(
-      connection,
-      { kind, id: kind === 'salesOrder' ? from.order : sent.note },
-    );
-    expect(one).toMatchObject({ qty: 10, invoiced: 4, drafting: 0, remaining: 6 });
+    const [one] = await billableLines(connection, {
+      kind,
+      id: kind === 'salesOrder' ? from.order : sent.note,
+    });
+    expect(one).toMatchObject({
+      qty: 10,
+      invoiced: 4,
+      drafting: 0,
+      remaining: 6,
+    });
   }
 
   // A draft that names the same line takes its share off what is left, unless it is the one being edited.
@@ -108,9 +127,15 @@ test('an approved invoice tells its order and its note what is billed; a cancel 
   // The invoice taken back leaves the order and the note as they were.
   expect((await cancel(w, 'salesInvoice', invoice)).status).toBe(200);
   await writeSalesInvoiced(connection, invoice, null);
-  expect(Number((await rowOf(app, 'salesOrderItems', from.line)).invoicedQty)).toBe(0);
-  expect(Number((await rowOf(app, 'deliveryNoteItems', sent.line)).invoicedQty)).toBe(0);
-  expect(Number((await rowOf(app, 'deliveryNotes', sent.note)).progressInvoiced)).toBe(0);
+  expect(
+    Number((await rowOf(app, 'salesOrderItems', from.line)).invoicedQty),
+  ).toBe(0);
+  expect(
+    Number((await rowOf(app, 'deliveryNoteItems', sent.line)).invoicedQty),
+  ).toBe(0);
+  expect(
+    Number((await rowOf(app, 'deliveryNotes', sent.note)).progressInvoiced),
+  ).toBe(0);
 });
 
 test('the invoice takes what the note and the order say, and does not bill past them', async ({
@@ -128,7 +153,14 @@ test('the invoice takes what the note and the order say, and does not bill past 
   // From the note: the order's line, the customer and what the note delivered.
   const header: Row = {};
   const rows: Row[] = [
-    { itemCode: item, itemName: 'x', qty: 4, conversionFactor: 1, rate: 100_000, dnDetail: sent.line },
+    {
+      itemCode: item,
+      itemName: 'x',
+      qty: 4,
+      conversionFactor: 1,
+      rate: 100_000,
+      dnDetail: sent.line,
+    },
   ];
   const set = await fillSalesChain(connection, deps, header, rows);
   expect(set).toMatchObject({
@@ -167,36 +199,72 @@ test('the invoice takes what the note and the order say, and does not bill past 
   expect(await check({}, [{ ...rows[0], qty: 3 }])).toEqual([]);
 
   // An invoice later than the day the goods left is said, not refused (NĐ254/2026 Điều 9).
-  const late = await check({ postingDate: '2099-01-01' }, [{ ...rows[0], qty: 3 }]);
+  const late = await check({ postingDate: '2099-01-01' }, [
+    { ...rows[0], qty: 3 },
+  ]);
   expect(late.map((one) => one.code)).toEqual(['SALES_LATE_INVOICE']);
 
   // An invoice that takes the goods out names no note (sales_invoice.py `validate_delivery_note`).
-  expect(await reason(check({ updateStock: true }, rows))).toBe('SALES_UPDATE_STOCK_WITH_DN');
+  expect(await reason(check({ updateStock: true }, rows))).toBe(
+    'SALES_UPDATE_STOCK_WITH_DN',
+  );
 
   // Stock goods with no note and no stock rows stay in the warehouse: a warning.
   const free: Row[] = [
-    { itemCode: item, itemName: 'x', qty: 1, conversionFactor: 1, rate: 100_000 },
+    {
+      itemCode: item,
+      itemName: 'x',
+      qty: 1,
+      conversionFactor: 1,
+      rate: 100_000,
+    },
   ];
-  expect((await check({}, free)).map((one) => one.code)).toEqual(['SALES_STOCK_NOT_MOVED']);
-  expect(await reason(check({ updateStock: true }, free))).toBe('SALES_WAREHOUSE_REQUIRED');
+  expect((await check({}, free)).map((one) => one.code)).toEqual([
+    'SALES_STOCK_NOT_MOVED',
+  ]);
+  expect(await reason(check({ updateStock: true }, free))).toBe(
+    'SALES_WAREHOUSE_REQUIRED',
+  );
   expect(
-    await check({ updateStock: true }, [{ ...free[0], warehouse: w.warehouse }]),
+    await check({ updateStock: true }, [
+      { ...free[0], warehouse: w.warehouse },
+    ]),
   ).toEqual([]);
 
   // An order on hold or a closed note takes no invoice.
   const knex = await connection.client<Knex>();
-  await knex('sales_orders').where({ id: from.order }).update({ status: 'paused' });
-  expect(await reason(check({}, [{ ...rows[0], qty: 3 }]))).toBe('SALES_ORDER_ON_HOLD');
-  await knex('sales_orders').where({ id: from.order }).update({ status: 'approved' });
-  await knex('delivery_notes').where({ id: sent.note }).update({ status: 'closed' });
-  expect(await reason(check({}, [{ ...rows[0], qty: 3 }]))).toBe('SALES_DELIVERY_CLOSED');
-  await knex('delivery_notes').where({ id: sent.note }).update({ status: 'approved' });
+  await knex('sales_orders')
+    .where({ id: from.order })
+    .update({ status: 'paused' });
+  // Goods already delivered are still billed (#290); a row straight from the order, not yet delivered, is refused.
+  expect(await reason(check({}, [{ ...rows[0], qty: 3 }]))).toBeNull();
+  expect(
+    await reason(
+      check({}, [{ ...rows[0], qty: 3, deliveryNote: null, dnDetail: null }]),
+    ),
+  ).toBe('SALES_ORDER_PAUSED_UNDELIVERED');
+  await knex('sales_orders')
+    .where({ id: from.order })
+    .update({ status: 'approved' });
+  await knex('delivery_notes')
+    .where({ id: sent.note })
+    .update({ status: 'closed' });
+  expect(await reason(check({}, [{ ...rows[0], qty: 3 }]))).toBe(
+    'SALES_DELIVERY_CLOSED',
+  );
+  await knex('delivery_notes')
+    .where({ id: sent.note })
+    .update({ status: 'approved' });
   // A note made from an invoice that bills it is not billed by another.
   await knex('delivery_note_items')
     .where({ id: sent.line })
     .update({ against_sales_invoice: first });
-  expect(await reason(check({}, [{ ...rows[0], qty: 3 }]))).toBe('SALES_DELIVERY_BILLED');
-  await knex('delivery_note_items').where({ id: sent.line }).update({ against_sales_invoice: null });
+  expect(await reason(check({}, [{ ...rows[0], qty: 3 }]))).toBe(
+    'SALES_DELIVERY_BILLED',
+  );
+  await knex('delivery_note_items')
+    .where({ id: sent.line })
+    .update({ against_sales_invoice: null });
 });
 
 test('"an order is required" and "a delivery note is required" are asked of every stock line; a sale with no tax shows none', async ({
@@ -209,7 +277,14 @@ test('"an order is required" and "a delivery note is required" are asked of ever
   const customer = await customerOf(w);
   const item = await stocked(app, w, 10);
   const lines: Row[] = [
-    { itemCode: item, itemName: 'x', qty: 1, conversionFactor: 1, rate: 1, warehouse: w.warehouse },
+    {
+      itemCode: item,
+      itemName: 'x',
+      qty: 1,
+      conversionFactor: 1,
+      rate: 1,
+      warehouse: w.warehouse,
+    },
   ];
   const check = (input: Row, rows: Row[], taxes?: Row[]) =>
     checkSalesChain(connection, deps, {
@@ -243,11 +318,18 @@ test('"an order is required" and "a delivery note is required" are asked of ever
     .first('id')) as { id: string };
   expect(vat).toBeDefined();
   const taxes = [{ accountHead: vat.id, rate: 8 }];
-  expect(await reason(check({ taxMode: 'plain' }, lines, taxes))).toBe('SALES_TAX_NOT_ALLOWED');
+  expect(await reason(check({ taxMode: 'plain' }, lines, taxes))).toBe(
+    'SALES_TAX_NOT_ALLOWED',
+  );
   expect(await reason(check({ taxMode: 'vat' }, lines, taxes))).toBeNull();
   // Bán hàng dot 6: a plain invoice needs a tax industry group on every line.
-  expect(await reason(check({ taxMode: 'plain' }, lines, []))).toBe('SALES_TAX_GROUP_REQUIRED');
-  const grouped = lines.map((line) => ({ ...line, taxIndustryGroup: 'tax-industry-g1' }));
+  expect(await reason(check({ taxMode: 'plain' }, lines, []))).toBe(
+    'SALES_TAX_GROUP_REQUIRED',
+  );
+  const grouped = lines.map((line) => ({
+    ...line,
+    taxIndustryGroup: 'tax-industry-g1',
+  }));
   expect(await reason(check({ taxMode: 'plain' }, grouped, []))).toBeNull();
   // A tax that is not VAT stays.
   const other = (await knex('accounts')
@@ -255,7 +337,11 @@ test('"an order is required" and "a delivery note is required" are asked of ever
     .first('id')) as { id: string } | undefined;
   if (other)
     expect(
-      await reason(check({ taxMode: 'plain' }, grouped, [{ accountHead: other.id, rate: 5 }])),
+      await reason(
+        check({ taxMode: 'plain' }, grouped, [
+          { accountHead: other.id, rate: 5 },
+        ]),
+      ),
     ).toBeNull();
 });
 
@@ -266,8 +352,12 @@ test('the credit limit is asked only of an invoice with a free line (sales_invoi
   const w = await worldOf(app, testApp);
   const customer = await customerOf(w);
   const connection = connectionOf(app);
-  expect(await creditLimitApplies(connection, customer, [{ salesOrder: 'a' }])).toBe(false);
-  expect(await creditLimitApplies(connection, customer, [{ deliveryNote: 'a' }])).toBe(false);
+  expect(
+    await creditLimitApplies(connection, customer, [{ salesOrder: 'a' }]),
+  ).toBe(false);
+  expect(
+    await creditLimitApplies(connection, customer, [{ deliveryNote: 'a' }]),
+  ).toBe(false);
   expect(
     await creditLimitApplies(connection, customer, [{ salesOrder: 'a' }, {}]),
   ).toBe(true);

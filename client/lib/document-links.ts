@@ -431,3 +431,25 @@ export function searchPagePath(q: string, type?: string): string {
   const search = params.toString();
   return search ? `/search?${search}` : '/search';
 }
+
+/** Whether the viewer has a page that opens documents of this type: a search never lists a row that opens nothing (#305). */
+export function canOpen(links: DocumentLinks, type: string): boolean {
+  return (
+    links.recordPath(type, '-') !== undefined ||
+    links.listPath(type) !== undefined
+  );
+}
+
+/** A search answer with the rows the viewer cannot open left out. */
+export function openableResult<
+  T extends {
+    readonly exact: readonly { readonly type: string }[];
+    readonly groups: readonly { readonly type: string }[];
+  },
+>(links: DocumentLinks, result: T): T {
+  return {
+    ...result,
+    exact: result.exact.filter((item) => canOpen(links, item.type)),
+    groups: result.groups.filter((group) => canOpen(links, group.type)),
+  };
+}

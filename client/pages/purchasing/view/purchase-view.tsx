@@ -3,6 +3,7 @@
  * (`de-bai-man-xem.md`, lượt 2, mocks `mau-that/xem-{don-mua,phieu-nhan,hoa-don-mua}`): the supplier, their debt and the
  * facts at the left; the progress strip, the read table and the totals. The record drawers put both into `RecordPage`.
  */
+import { useReturnedOff } from '#hooks/use-returned-off';
 import { Link } from 'react-router';
 import { cn } from 'cn';
 import { RequestWorkOrders, WorkOrderTag } from '../order/work-order-tag.js';
@@ -16,6 +17,8 @@ import {
 } from 'lucide-react';
 import type { ReactElement } from 'react';
 
+import { draftStep } from '#components/draft-papers';
+import { useDraftPapers } from '#hooks/use-draft-papers';
 import { documentDiscount } from '#components/short-form/document-discount';
 import { DocLines, type DocLineColumn } from '#components/document-form';
 import type { RecordPageContextValue } from '#components/record-page/context';
@@ -115,8 +118,7 @@ export function PurchaseViewLeft({
     { active: seesDebt && Boolean(supplier) },
   ).data?.data.rows.find(
     (row) =>
-      row.supplier === supplier &&
-      (!currency || row.currency === currency),
+      row.supplier === supplier && (!currency || row.currency === currency),
   );
   // What is owed with returns and money ahead netted off, as on the payment form and Công nợ phải trả.
   const net = owed ? Math.max(0, owed.debt - (owed.prepaid ?? 0)) : 0;
@@ -186,8 +188,13 @@ export function PurchaseViewLeft({
               <b className='tabular-nums'>{number(net)}</b>
             </div>
             {owed.prepaid ? (
-              <p data-slot='owed-netted' className='text-12 text-muted-foreground'>
-                {t('shortForms.view.netPrepaid', { amount: number(owed.prepaid) })}
+              <p
+                data-slot='owed-netted'
+                className='text-12 text-muted-foreground'
+              >
+                {t('shortForms.view.netPrepaid', {
+                  amount: number(owed.prepaid),
+                })}
               </p>
             ) : null}
             <div
@@ -421,7 +428,29 @@ export function PurchaseViewMain({
       ?.taxes,
   });
   const due = numberOf(record.outstandingAmount);
-  const paid = Math.max(grand - due, 0);
+  const orderRunning =
+    kind === 'order' &&
+    !['draft', 'returned', 'review', 'cancelled'].includes(
+      textOf(record.status),
+    );
+  const receiptDrafts = useDraftPapers(
+    'purchaseOrder',
+    textOf(record.id),
+    'purchaseReceipt',
+    orderRunning,
+  );
+  const billDrafts = useDraftPapers(
+    'purchaseOrder',
+    textOf(record.id),
+    'purchaseInvoice',
+    orderRunning && Math.round(numberOf(record.progressInvoiced)) < 100,
+  );
+  // What returned goods took off the debt was not paid by anybody (#263).
+  const returnedOff = useReturnedOff(
+    'purchaseInvoice',
+    kind === 'invoice' && record.isReturn !== true ? textOf(record.id) : '',
+  );
+  const paid = Math.max(grand - due - returnedOff, 0);
   // A cancelled invoice owes nothing and nothing was paid on it: its total stands alone.
   const cancelled = textOf(record.status) === 'cancelled';
   const advance = numberOf(record.advancePaid);
@@ -477,6 +506,15 @@ export function PurchaseViewMain({
   const documents = (count: number): string =>
     t('shortForms.purchaseView.documents', { count });
 
+  // A service is never received: it is left out of what the order waits for (#277).
+  const service = (line: Line): boolean =>
+    page.bundle.refs?.catalogs?.item?.[textOf(line.itemCode)]?.stock === false;
+  const noReceive = (): ReactElement => (
+    <span className='text-muted-foreground'>
+      {t('shortForms.purchaseView.noReceive')}
+    </span>
+  );
+
   const steps: ViewStep[] = [];
   if (kind === 'order') {
     if (of('materialRequest').length)
@@ -490,11 +528,12 @@ export function PurchaseViewMain({
           linked('materialRequest', REQUEST_PATH, documents),
         ),
       );
+    const goods = lines.filter((line) => !service(line));
     const got = receivedWords(
       t,
       number,
       uoms.name,
-      lines.map((line) => ({
+      goods.map((line) => ({
         qty: numberOf(line.qty),
         received: numberOf(line.receivedQty),
         uom: textOf(line.uom),
@@ -505,11 +544,13 @@ export function PurchaseViewMain({
         'receive',
         <PackageCheck aria-hidden />,
         t('shortForms.purchaseView.receive'),
-        got.percent,
-        got.title,
-        linked('purchaseReceipt', RECEIPT_PATH, documents),
+        goods.length ? got.percent : 0,
+        goods.length ? got.title : t('shortForms.purchaseView.noReceive'),
+        goods.length
+          ? linked('purchaseReceipt', RECEIPT_PATH, documents)
+          : undefined,
       ),
-      aside: got.rest,
+      aside: goods.length ? got.rest : undefined,
     });
   }
   if (kind !== 'order' && of('purchaseOrder').length)
@@ -589,9 +630,16 @@ export function PurchaseViewMain({
         undefined,
       ),
       aside:
-        due > 0
-          ? t('shortForms.view.rest', { amount: number(due) })
-          : undefined,
+        [
+          returnedOff > 0
+            ? t('shortForms.view.returnedOffAmount', {
+                amount: number(returnedOff),
+              })
+            : '',
+          due > 0 ? t('shortForms.view.rest', { amount: number(due) }) : '',
+        ]
+          .filter(Boolean)
+          .join(', ') || undefined,
     });
   if (kind === 'order' && prices)
     steps.push(
@@ -779,6 +827,7 @@ export function PurchaseViewMain({
     );
   };
   const cell = (line: Line, column: DocLineColumn): ReactElement | string => {
+    if (column.key === 'received' && service(line)) return noReceive();
     switch (column.key) {
       case 'item': {
         const code = textOf(line.itemCode);
@@ -840,7 +889,9 @@ export function PurchaseViewMain({
         return doneCell(
           line,
           line.receivedQty,
-          t('shortForms.purchaseView.received').toLocaleLowerCase(i18n.language),
+          t('shortForms.purchaseView.received').toLocaleLowerCase(
+            i18n.language,
+          ),
         );
       case 'invoiced':
         return doneCell(line, line.invoicedQty);
@@ -868,9 +919,7 @@ export function PurchaseViewMain({
       case 'tax': {
         const { rate } = taxOf(line);
         return rate === null
-          ? shortTaxName(
-              refName(page, 'itemTaxTemplate', line.itemTaxTemplate),
-            )
+          ? shortTaxName(refName(page, 'itemTaxTemplate', line.itemTaxTemplate))
           : `${number(rate)}%`;
       }
       case 'taxAmount': {
@@ -899,7 +948,13 @@ export function PurchaseViewMain({
         <ReceiptStrip page={page} />
       ) : (
         <ViewProgress
-          steps={steps}
+          steps={steps.map((step) =>
+            step.key === 'receive'
+              ? draftStep(t, step, 'purchaseReceipt', receiptDrafts)
+              : step.key === 'invoice'
+                ? draftStep(t, step, 'purchaseInvoice', billDrafts)
+                : step,
+          )}
           label={t('sales.screens.groups.progress')}
         />
       )}
@@ -970,17 +1025,21 @@ export function PurchaseViewMain({
         <ShortTotals
           cells={[
             {
-                key: 'net',
-                label: t('shortForms.view.net'),
-                value: number(discount ? discount.goods : net),
-              },
-              discount && {
-                key: 'discount',
-                label: discount.percent
-                  ? `${t(record.applyDiscountOn === 'netTotal' ? 'shortForms.frame.docDiscount' : 'shortForms.frame.docDiscountAfterTax')} ${discount.percent.toLocaleString('vi-VN')}%`
-                  : t(record.applyDiscountOn === 'netTotal' ? 'shortForms.frame.docDiscount' : 'shortForms.frame.docDiscountAfterTax'),
-                value: number(-discount.off),
-              },
+              key: 'net',
+              label: t('shortForms.view.net'),
+              value: number(discount ? discount.goods : net),
+            },
+            discount && {
+              key: 'discount',
+              label: discount.percent
+                ? `${t(record.applyDiscountOn === 'netTotal' ? 'shortForms.frame.docDiscount' : 'shortForms.frame.docDiscountAfterTax')} ${discount.percent.toLocaleString('vi-VN')}%`
+                : t(
+                    record.applyDiscountOn === 'netTotal'
+                      ? 'shortForms.frame.docDiscount'
+                      : 'shortForms.frame.docDiscountAfterTax',
+                  ),
+              value: number(-discount.off),
+            },
             {
               key: 'tax',
               label:
@@ -1028,6 +1087,13 @@ export function PurchaseViewMain({
                 key: 'grand',
                 label: t('shortForms.view.total'),
                 value: number(grand),
+              },
+            kind === 'invoice' &&
+              !cancelled &&
+              returnedOff > 0 && {
+                key: 'returned',
+                label: t('shortForms.view.returnedOff'),
+                value: number(returnedOff),
               },
             kind === 'invoice' &&
               !cancelled && {

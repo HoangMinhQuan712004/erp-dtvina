@@ -23,9 +23,11 @@ describe('flowOf', () => {
   it('closes up a hidden step, with its arrow and the room the wide card held for it', () => {
     const flow = flowOf(places, ['orders', 'receipts', 'returns'], [3], false);
     expect(flow.column('receipts')).toBe('3');
-    expect(flow.column('returns')).toBe('3');
+    // What is left fits one row (#303): the lower card follows, with no arrow leading to it.
+    expect(flow.column('returns')).toBe('5');
     expect(flow.joins).toEqual([2]);
-    expect(flow.template.match(/172px/g)).toHaveLength(2);
+    expect(flow.drops).toEqual([]);
+    expect(flow.template.match(/172px/g)).toHaveLength(3);
   });
 });
 

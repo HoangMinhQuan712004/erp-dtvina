@@ -7,6 +7,7 @@ import { numberOf, roundTo } from '../accounting/posting-math.js';
 import { dateText } from '../accounting/records.js';
 import { upWhole, wholeUnitsOf } from '../catalogs/uom.js';
 import { projectedOf, projectedParts } from '../purchasing/projected.js';
+import { draftAskRows } from '../purchasing/request-drafts.js';
 import { reorderNeed } from '../purchasing/reorder-need.js';
 import type { ItemPanel } from './panels.js';
 
@@ -31,8 +32,16 @@ export interface OverviewWarehouse {
   /** The reorder row of the warehouse; `null` when it has none with numbers. */
   readonly level: number | null;
   readonly max: number | null;
-  /** On the way: ordered, billed, in transit or asked for. */
+  /** On the way: ordered, billed, in transit or being made. A request is not (#312). */
   readonly incoming: number;
+  /** The papers below are named when one alone holds the quantity. */
+  readonly incomingNumber: string | null;
+  /** Asked for by a sent request and not ordered yet. */
+  readonly asked: number;
+  readonly askedNumber: string | null;
+  /** In requests still being written: counted nowhere. */
+  readonly draft: number;
+  readonly draftNumber: string | null;
   /** What the run would ask for now. */
   readonly need: number;
   /** Lots with stock here, and how many of them expire soon. */
@@ -68,22 +77,45 @@ export async function itemOverview(
   const reorders = await knex('item_reorders')
     .where({ document_id: item })
     .orderBy('sort')
-    .select('warehouse', 'warehouse_group', 'reorder_level', 'reorder_qty', 'max_level');
+    .select(
+      'warehouse',
+      'warehouse_group',
+      'reorder_level',
+      'reorder_qty',
+      'max_level',
+    );
   const parts = reorders.length ? await projectedParts(connection) : [];
   const stockUom = String(
     (await knex('items').where('id', item).first('uom'))?.uom ?? '',
   );
   const whole = (await wholeUnitsOf(connection, [stockUom])).has(stockUom);
   const projected = projectedOf(parts);
-  const coming = new Map<string, number>();
-  for (const part of parts)
-    if (
-      part.item === item &&
-      part.warehouse &&
-      ['purchase', 'billed', 'transit', 'requested'].includes(part.kind)
-    )
-      coming.set(part.warehouse, (coming.get(part.warehouse) ?? 0) + part.qty);
-  const houses = await knex('warehouses').select('id', 'name', 'is_group', 'lft', 'rgt');
+  const drafts = reorders.length ? await draftAskRows(connection, [item]) : [];
+  const unsent = new Set(drafts.map((row) => row.id));
+  const mine = parts.filter((part) => part.item === item && part.qty > 0);
+  const coming = mine.filter((part) =>
+    ['purchase', 'billed', 'transit', 'making'].includes(part.kind),
+  );
+  // The night's own drafts stand among the requested parts, so that it does not ask twice; a screen says draft of them.
+  const asked = mine.filter(
+    (part) => part.kind === 'requested' && !unsent.has(part.documentId ?? ''),
+  );
+  const only = (numbers: readonly (string | null)[]): string | null =>
+    new Set(numbers).size === 1 ? numbers[0] : null;
+  const held = (rows: readonly { qty: number; number: string | null }[]) => ({
+    qty: roundTo(
+      rows.reduce((sum, row) => sum + row.qty, 0),
+      9,
+    ),
+    number: only(rows.map((row) => row.number)),
+  });
+  const houses = await knex('warehouses').select(
+    'id',
+    'name',
+    'is_group',
+    'lft',
+    'rgt',
+  );
   const house = new Map(houses.map((row) => [String(row.id), row]));
   const isGroup = (value: unknown) =>
     value === true || value === 1 || value === '1';
@@ -123,7 +155,18 @@ export async function itemOverview(
   }
 
   const balances = new Map(panel.balances.map((row) => [row.warehouse, row]));
-  const levels = new Map<string, { level: number; max: number; need: number; incoming: number }>();
+  const levels = new Map<
+    string,
+    Pick<
+      OverviewWarehouse,
+      | 'incoming'
+      | 'incomingNumber'
+      | 'asked'
+      | 'askedNumber'
+      | 'draft'
+      | 'draftNumber'
+    > & { level: number; max: number; need: number }
+  >();
   for (const row of reorders) {
     const warehouse = String(row.warehouse);
     const limits = {
@@ -134,10 +177,19 @@ export async function itemOverview(
     if (!(limits.level > 0) && !(limits.max > 0) && !(limits.qty > 0)) continue;
     const under = places(warehouse, row.warehouse_group);
     const expected = roundTo(
-      under.reduce((sum, place) => sum + (projected.get(`${item}|${place}`) ?? 0), 0),
+      under.reduce(
+        (sum, place) => sum + (projected.get(`${item}|${place}`) ?? 0),
+        0,
+      ),
       9,
     );
-    const incoming = under.reduce((sum, place) => sum + (coming.get(place) ?? 0), 0);
+    const at = (part: { warehouse: string | null }) =>
+      part.warehouse !== null && under.includes(part.warehouse);
+    const incoming = held(coming.filter(at));
+    const requested = held(asked.filter(at));
+    const written = held(
+      drafts.filter((one) => !one.warehouse || under.includes(one.warehouse)),
+    );
     // A warehouse with a row for buying and one for moving shows the first; both are on the "Khai báo" table.
     if (levels.has(warehouse)) continue;
     levels.set(warehouse, {
@@ -145,7 +197,12 @@ export async function itemOverview(
       // A row from before the maximum tops up by its quantity: its bar ends at minimum plus that.
       max: limits.max > 0 ? limits.max : roundTo(limits.level + limits.qty, 9),
       need: upWhole(reorderNeed(limits, expected), whole),
-      incoming: Math.max(0, roundTo(incoming, 9)),
+      incoming: incoming.qty,
+      incomingNumber: incoming.number,
+      asked: requested.qty,
+      askedNumber: requested.number,
+      draft: written.qty,
+      draftNumber: written.number,
     });
   }
 
@@ -156,7 +213,8 @@ export async function itemOverview(
       const level = levels.get(id);
       return {
         warehouse: id,
-        warehouseName: balance?.warehouseName ?? String(house.get(id)?.name ?? id),
+        warehouseName:
+          balance?.warehouseName ?? String(house.get(id)?.name ?? id),
         qty: balance?.qty ?? 0,
         value: balance?.value ?? 0,
         rate: balance?.rate ?? 0,
@@ -166,6 +224,11 @@ export async function itemOverview(
         level: level?.level ?? null,
         max: level?.max ?? null,
         incoming: level?.incoming ?? 0,
+        incomingNumber: level?.incomingNumber ?? null,
+        asked: level?.asked ?? 0,
+        askedNumber: level?.askedNumber ?? null,
+        draft: level?.draft ?? 0,
+        draftNumber: level?.draftNumber ?? null,
         need: level?.need ?? 0,
         lots: lots.get(id)?.lots ?? 0,
         expiring: lots.get(id)?.expiring ?? 0,

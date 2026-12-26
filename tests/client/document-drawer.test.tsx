@@ -367,6 +367,8 @@ describe("a document's record drawer", () => {
   it('remembers the full-size choice per person and type', async () => {
     const user = await renderAt('/orders/r1');
     const drawer = await screen.findByRole('dialog', { name: 'Orders' }, LOAD);
+    // The frame comes first and the record after it: wait for the record's own head.
+    await within(drawer).findByRole('heading', { name: 'SO-001' }, LOAD);
     await user.click(
       within(drawer).getByRole('button', { name: enUS.drawer.expand }),
     );
@@ -417,9 +419,9 @@ describe("a document's record drawer", () => {
       head.querySelector('[data-slot="record-header-actions"]')
         ?.nextElementSibling,
     );
-    expect(within(closeColumn as HTMLElement).getByRole('button')).toHaveAccessibleName(
-      close,
-    );
+    expect(
+      within(closeColumn as HTMLElement).getByRole('button'),
+    ).toHaveAccessibleName(close);
     // The drawer's own head is only read out.
     expect(
       drawer.querySelector('[data-slot="route-overlay-header"]'),

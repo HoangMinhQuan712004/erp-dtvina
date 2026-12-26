@@ -54,6 +54,8 @@ export const sales = {
       '客户 {{customerName}} 超出信用额度（{{outstanding}}/{{limit}}）。需要销售模块“管理”级别的人员确认。',
     SALES_CREDIT_LIMIT_BLOCKED_manager:
       '客户 {{customerName}} 超出信用额度。需要销售模块“管理”级别的人员确认。',
+    SALES_CREDIT_LIMIT_EXCEEDED_approval:
+      '客户将欠款 {{outstanding}}，信用额度 {{limit}}。可超额批准的人员：{{names}}。',
     SALES_CREDIT_LIMIT_EXCEEDED:
       '客户 {{customerName}} 超出信用额度（{{outstanding}}/{{limit}}）。需信用控制人确认。',
     SALES_CREDIT_LIMIT_BLOCKED:

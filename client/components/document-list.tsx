@@ -161,6 +161,8 @@ export type CatalogRefs = Readonly<
           readonly number?: string | null;
           /** An account's root (`asset`, `liability`…): the picker colours the number by it. */
           readonly rootType?: string | null;
+          /** An item kept in stock; false for a service. */
+          readonly stock?: boolean;
         }
       >
     >

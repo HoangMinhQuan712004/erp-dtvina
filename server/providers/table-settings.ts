@@ -69,6 +69,25 @@ export class TableSettingsService {
     return parsed.success ? parsed.data : null;
   }
 
+  /** Every table and drawer the person changed, by table id (the client reads them once per session). */
+  async all(userId: string): Promise<Record<string, TableSettings>> {
+    const rows = await this.database
+      .connection()
+      .query.selectFrom(TABLE)
+      .select(['tableId', 'config'])
+      .where('userId', '=', userId)
+      .limit(1000)
+      .execute<{ tableId: string; config: unknown }>();
+    const saved: Record<string, TableSettings> = {};
+    for (const row of rows) {
+      const parsed = TableSettings.safeParse(
+        typeof row.config === 'string' ? JSON.parse(row.config) : row.config,
+      );
+      if (parsed.success) saved[row.tableId] = parsed.data;
+    }
+    return saved;
+  }
+
   /** Replaces the person's settings of the table in one statement pair inside a transaction. */
   async set(
     userId: string,

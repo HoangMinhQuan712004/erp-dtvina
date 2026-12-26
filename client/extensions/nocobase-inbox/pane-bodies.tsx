@@ -555,6 +555,40 @@ function ResultBody({
       break;
     }
   }
+  // A step's news (#294): who the round waits for now, each step named once after its people; "hoặc" when any one
+  // of them is enough, at most two names.
+  const waitingNames = (round?.levels ?? [])
+    .filter((level) => level.status === 'active')
+    .flatMap((level) => {
+      const names = level.tasks
+        .filter((task) => task.status === 'pending' && task.kind !== 'consult')
+        .flatMap((task) => (task.assignee ? [task.assignee.name] : []));
+      if (!names.length) return [];
+      const open = level.groups.filter((group) => group.status === 'open');
+      const any = open.length === 1 && open[0].mode === 'one';
+      const joined =
+        names.length === 1
+          ? names[0]
+          : names.length === 2
+            ? t(`inboxPage.pane.${any ? 'either' : 'both'}`, {
+                first: names[0],
+                second: names[1],
+              })
+            : t(`inboxPage.pane.${any ? 'orPeople' : 'andPeople'}`, {
+                names: names.slice(0, 2).join(', '),
+                count: names.length - 2,
+              });
+      return [
+        t('inboxPage.pane.waitingName', { name: joined, role: level.title }),
+      ];
+    })
+    .join(', ');
+  const who = personLine(
+    t,
+    returned ? 'returnedBy' : 'approvedBy',
+    decided?.task.assignee?.name ?? null,
+    decided?.level ?? null,
+  );
   const creatorId =
     typeof recordRow?.createdById === 'string' ? recordRow.createdById : null;
   const creator = creatorId
@@ -577,14 +611,19 @@ function ResultBody({
         kindLabel={
           returned
             ? t('inboxPage.pane.kindReturned')
-            : t('inboxPage.pane.kindApproved')
+            : // The news of one step (#294): the round is still going.
+              outcome === 'approved'
+              ? t('inboxPage.pane.kindApproved')
+              : t('inboxPage.pane.kindRunning')
         }
-        meta={personLine(
-          t,
-          returned ? 'returnedBy' : 'approvedBy',
-          decided?.task.assignee?.name ?? null,
-          decided?.level ?? null,
-        )}
+        meta={
+          who && waitingNames && !returned && outcome !== 'approved'
+            ? t('inboxPage.pane.thenWaiting', {
+                line: who,
+                names: waitingNames,
+              })
+            : who
+        }
         primary={
           docLink
             ? {

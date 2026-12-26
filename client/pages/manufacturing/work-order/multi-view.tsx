@@ -31,6 +31,7 @@ import { useIsMobile } from '#hooks/use-mobile';
 import { dayText } from '#lib/day-text';
 import { useFeatureOff } from '#lib/features';
 
+import { upToWhole } from '../whole.js';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { formatAmount, textOf } from '../../catalogs/form-model.js';
 import { numberOf } from '../../purchasing/model.js';
@@ -72,6 +73,7 @@ function useWords() {
         i18n.language,
       ),
     uomName: (id: unknown): string => uoms.name(textOf(id)),
+    uomRow: (id: unknown) => uoms.byId.get(textOf(id)),
   };
 }
 
@@ -287,7 +289,7 @@ export function MultiViewMain({
 }: {
   readonly page: RecordPageContextValue;
 }): ReactElement {
-  const { t, words, view, figure, uomName } = useWords();
+  const { t, words, view, figure, uomName, uomRow } = useWords();
   const record = page.bundle.record;
   const status = textOf(record.status);
   const items = useCatalogRows('item');
@@ -619,7 +621,7 @@ export function MultiViewMain({
       case 'issued':
         return amountCell(
           numberOf(row.transferredQty),
-          numberOf(row.requiredQty),
+          upToWhole(numberOf(row.requiredQty), uomRow(row.uomId)),
         );
       default:
         return '';

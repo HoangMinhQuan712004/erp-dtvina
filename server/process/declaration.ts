@@ -125,6 +125,8 @@ export interface ProcessSourceDefinition {
      * write is never refused for taking too much; the type judges that when the document is approved.
      */
     readonly takenFrom?: string;
+    /** Only goods move on this paper: a service line of the source is not copied onto it (#277). */
+    readonly goodsOnly?: boolean;
     /** This type's line fields the server writes the source document and line into, from the line's source. */
     readonly into?: { readonly document: string; readonly line: string };
   };
@@ -226,6 +228,8 @@ export interface DocumentProcessDefinition extends ProcessVersionDefinition {
    * cancelled, and the type's own `cancel` rule says what does.
    */
   readonly draftsBelowDoNotCount?: boolean;
+  /** With `draftsBelowDoNotCount`: a draft below still refuses a person's Huỷ (the record page offers none then). */
+  readonly draftsBelowStopCancel?: boolean;
   /** Pause and close also from Đã duyệt, with nothing below; a closed document can be resumed. */
   readonly closeWithoutBelow?: boolean;
   /** Earlier versions that documents still run; keep them until no document of them is left. */
@@ -245,6 +249,7 @@ export interface NormalizedProcess {
   readonly progressColumns: readonly string[];
   readonly hasExecution: boolean;
   readonly draftsBelowDoNotCount: boolean;
+  readonly draftsBelowStopCancel: boolean;
   readonly closeWithoutBelow: boolean;
 }
 
@@ -361,6 +366,7 @@ export function normalizeProcess(
     progressColumns,
     hasExecution: versions.some((version) => version.execution),
     draftsBelowDoNotCount: declared?.draftsBelowDoNotCount === true,
+    draftsBelowStopCancel: declared?.draftsBelowStopCancel === true,
     closeWithoutBelow: declared?.closeWithoutBelow === true,
   };
 }

@@ -75,8 +75,7 @@ function pointersOf(
   return Object.keys(fields).flatMap((field): Pointer[] => {
     if (field === OWN) return [{ field, target: type.key, line: false }];
     if (field === OWN_LINE) return [{ field, target: type.key, line: true }];
-    if (TYPED[field])
-      return [{ field, typeField: TYPED[field], line: false }];
+    if (TYPED[field]) return [{ field, typeField: TYPED[field], line: false }];
     if (DOCUMENTS[field])
       return [{ field, target: DOCUMENTS[field], line: false }];
     if (LINES[field]) return [{ field, target: LINES[field], line: true }];
@@ -101,9 +100,7 @@ function namedBy(
   return pointers.flatMap((pointer) => {
     const id = text(row[pointer.field]);
     const target =
-      pointer.target ??
-      text(row[pointer.typeField ?? '']) ??
-      undefined;
+      pointer.target ?? text(row[pointer.typeField ?? '']) ?? undefined;
     return id && target
       ? [{ target, id, line: pointer.line, path: path(pointer.field) }]
       : [];
@@ -126,6 +123,117 @@ const PRICED_TYPES: Readonly<Record<string, 'price' | 'cost'>> = {
 
 export const pricedSide = (typeKey: string): 'price' | 'cost' | undefined =>
   PRICED_TYPES[typeKey];
+
+/** The papers that are not sent or confirmed with a line of no price, whoever does it (#287, #288). */
+const MUST_PRICE: ReadonlySet<string> = new Set([
+  'quotation',
+  'salesOrder',
+  'salesInvoice',
+  'purchaseOrder',
+  'purchaseInvoice',
+]);
+
+export const mustPrice = (typeKey: string): boolean => MUST_PRICE.has(typeKey);
+
+/** A price before the discount: goods given away carry their price and a discount of all of it. */
+const priced = (row: Row): boolean =>
+  Number(row.rate ?? 0) !== 0 ||
+  (Number(row.priceListRate ?? 0) > 0 &&
+    (Number(row.discountPercentage ?? 0) >= 100 ||
+      Number(row.discountAmount ?? 0) >= Number(row.priceListRate)));
+
+/**
+ * The lines of a paper that carry no price, by their place in the form. A return, an opening balance, a free item and a
+ * line taken from a confirmed paper that already had no price are let through, so work begun before is not stuck.
+ */
+export async function zeroPriceLines(
+  connection: DatabaseConnection,
+  type: DocumentType,
+  registry: DocumentRegistry,
+  id: string,
+): Promise<readonly { readonly index: number; readonly name: string }[]> {
+  const table = type.lines.find((line) => line.key === 'items');
+  if (!table || !('rate' in table.fields)) return [];
+  const head = await connection.query
+    .selectFrom(type.collection)
+    .selectAll()
+    .where('id', '=', id)
+    .executeTakeFirst<Record<string, unknown>>();
+  if (!head || Number(head.isReturn) || Number(head.isOpening)) return [];
+  const pointers = pointersOf(type, table.fields).filter(
+    (pointer) => pointer.line,
+  );
+  const rows = await connection.query
+    .selectFrom(table.collection)
+    .selectAll()
+    .where('documentId', '=', id)
+    .orderBy('sort')
+    .execute<Record<string, unknown>>();
+  const bare: { index: number; name: string }[] = [];
+  for (const [index, row] of rows.entries()) {
+    if (priced(row) || Number(row.isFreeItem)) continue;
+    let inherited = false;
+    for (const one of namedBy(pointers, row, (field) => field)) {
+      const source = registry.get(one.target);
+      const from = source && pricedSide(source.key) && itemsTable(source);
+      if (!from) continue;
+      const taken = await connection.query
+        .selectFrom(from)
+        .selectAll()
+        .where('id', '=', one.id)
+        .executeTakeFirst<Record<string, unknown>>();
+      inherited ||= Boolean(taken) && !priced(taken as Row);
+    }
+    if (!inherited)
+      bare.push({
+        index,
+        name: text(row.itemName) ?? text(row.itemCode) ?? '',
+      });
+  }
+  return bare;
+}
+
+/** The refusal of lines with no price (#287): who does not see prices is told nothing about them. */
+export function priceRefusal(
+  bare: readonly { readonly index: number; readonly name: string }[],
+  sees: boolean,
+): DocumentError {
+  const field = `lines.items.${bare[0].index}.rate`;
+  if (!sees)
+    return new DocumentError(
+      'DOCUMENT_PRICE_MISSING',
+      'Some goods have no price yet: someone who sees prices must enter it.',
+      field,
+    );
+  const names = bare.slice(0, 3).map((line) => line.name);
+  const items = names.join(', ');
+  const more = bare.length - names.length;
+  return new DocumentError(
+    'DOCUMENT_PRICE_ZERO',
+    `${items} has no unit price: goods given away keep their price with a discount of 100%.`,
+    field,
+    undefined,
+    { items, ...(more ? { more, context: 'more' } : {}) },
+  );
+}
+
+/**
+ * "Sửa số lượng, giá" of an approved order: a line added, or one that had a price, may not end without one. A line that
+ * already had none and keeps none does not stop the others being corrected.
+ */
+export function assertStillPriced(
+  after: readonly Row[],
+  before: (index: number) => Row | undefined,
+  sees: boolean,
+): void {
+  const bare = after.flatMap((row, index) => {
+    const kept = before(index);
+    return !priced(row) && !Number(row.isFreeItem) && (!kept || priced(kept))
+      ? [{ index, name: text(row.itemName) ?? text(row.itemCode) ?? '' }]
+      : [];
+  });
+  if (bare.length) throw priceRefusal(bare, sees);
+}
 
 /**
  * The first line of a document that has no price and took none from anywhere: it names no source line, is not a free item
@@ -150,9 +258,7 @@ export async function unpricedLine(
       !row.isFreeItem &&
       !namedBy(pointers, row, (field) => field).length,
   );
-  return bare
-    ? (text(bare.itemName) ?? text(bare.itemCode) ?? '')
-    : undefined;
+  return bare ? (text(bare.itemName) ?? text(bare.itemCode) ?? '') : undefined;
 }
 
 export async function assertSourcesInReach(
@@ -295,10 +401,7 @@ export async function pricesOfSources<
   const wanted = new Map<string, Set<string>>();
   for (const row of rows)
     for (const one of namedBy(pointers, row.values, () => ''))
-      wanted.set(
-        one.target,
-        (wanted.get(one.target) ?? new Set()).add(one.id),
-      );
+      wanted.set(one.target, (wanted.get(one.target) ?? new Set()).add(one.id));
   if (!wanted.size) return prepared;
   const sources = new Map<string, Record<string, unknown>>();
   for (const [target, ids] of wanted) {
@@ -319,7 +422,9 @@ export async function pricesOfSources<
       items: rows.map((row) => {
         // A return takes the price of the line it gives back, ahead of the order behind it.
         const found = namedBy(pointers, row.values, (field) => field)
-          .sort((a, b) => Number(b.path === OWN_LINE) - Number(a.path === OWN_LINE))
+          .sort(
+            (a, b) => Number(b.path === OWN_LINE) - Number(a.path === OWN_LINE),
+          )
           .map((one) => sources.get(one.id))
           .find(Boolean);
         if (!found) return row;

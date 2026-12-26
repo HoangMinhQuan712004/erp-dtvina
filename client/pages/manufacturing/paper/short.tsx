@@ -7,6 +7,7 @@ import { ScanBarcode, Warehouse } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
 import { ItemThumb } from '#components/item-photo';
+import { cn } from '#lib/utils';
 import { ScanCamera } from '#components/scan-camera';
 import { DatePicker } from '#components/date-picker';
 import {
@@ -80,6 +81,7 @@ export function PaperShortForm({
   const record = useRecordReader();
   const items = useCatalogRows('item');
   const uoms = useCatalogRows('uom');
+  const warehouses = useCatalogRows('warehouse');
   const noStock = useFeatureOff('stock');
   const values = draft.values;
   const rows = draft.lines.items ?? [];
@@ -97,6 +99,36 @@ export function PaperShortForm({
   const materials = new Map(
     (overview?.materials ?? []).map((row) => [row.itemId, row]),
   );
+  // A return comes out of the workshop, and so does what is used up once material was issued to the order: the store is said, not
+  // chosen (#298, #299). A draft that already names another store keeps its box, to be put right.
+  const stays = isReturn || consumption;
+  const defaults = useListData<{
+    data: {
+      values?: { fromWarehouseId?: string | null };
+      /** Of a return: what the workshop still holds, by item and `item|lot`, in the stock unit. */
+      workshopStock?: Readonly<Record<string, number>>;
+    };
+  }>(
+    `manufacturing/workOrders/${encodeURIComponent(orderId)}/paperDefaults?kind=${isReturn ? 'return' : 'consumption'}`,
+    { active: stays && orderId !== '' },
+  );
+  const workshop = defaults.data?.data.values?.fromWarehouseId ?? '';
+  const elsewhere =
+    workshop !== '' &&
+    [
+      values.fromWarehouseId,
+      ...rows.map((row) => row.values.sourceWarehouseId),
+    ].some((store) => store && store !== workshop);
+  // Until the order is read the store is only said, so the box never changes into a text under the pointer.
+  const storeFixed =
+    stays &&
+    orderId !== '' &&
+    !defaults.error &&
+    !elsewhere &&
+    (isReturn ||
+      !overview ||
+      !defaults.data ||
+      overview.materials.some((row) => row.transferred > 0));
   const batchItems = useBatchTracked(
     rows.map((row) => row.values.itemId ?? ''),
   );
@@ -251,7 +283,10 @@ export function PaperShortForm({
     lotsAsked || serverNoLot ? unlotted.map((row) => row.key) : [],
   );
   const errors: DocError[] = [
-    ...(nothing ? [{ field: 'items', label: text('nothing') }] : []),
+    // "Nothing ticked" leads to the first box to tick.
+    ...(nothing
+      ? [{ field: named[0]?.key ?? 'items', label: text('nothing') }]
+      : []),
     ...[...noLot].map((key) => ({
       field: `lot-${key}`,
       label: `${items.name(
@@ -266,7 +301,8 @@ export function PaperShortForm({
         const row = line ? picked[Number(line[1])] : undefined;
         const field = byName.get(path);
         return {
-          field: row?.key ?? path,
+          field:
+            row?.key ?? (path === 'items' ? (named[0]?.key ?? path) : path),
           label: line
             ? `${items.name(row?.values.itemId ?? '')}: ${message}`
             : field
@@ -314,26 +350,39 @@ export function PaperShortForm({
         field={name}
         error={problems[name]}
       >
-        <DocControl
-          docType={type}
-          field={field}
-          id={fieldId(idPrefix, name)}
-          label={label}
-          value={shown.value}
-          onChange={(next) =>
-            onChange?.(
-              followHeadWarehouse(draft, 'items', name, rowField, next),
-            )
-          }
-          head={values}
-          refs={refs}
-          invalid={Boolean(problems[name])}
-          clearable={false}
-          bare
-          clamp={2}
-          className='w-full min-w-0'
-        />
-        {shown.many ? <span data-short-label>{text('manyStores')}</span> : null}
+        {name === 'fromWarehouseId' && storeFixed && shown.value ? (
+          <span data-short-party-plain>{warehouses.name(shown.value)}</span>
+        ) : (
+          <DocControl
+            docType={type}
+            field={field}
+            id={fieldId(idPrefix, name)}
+            label={label}
+            value={shown.value}
+            onChange={(next) =>
+              onChange?.(
+                followHeadWarehouse(draft, 'items', name, rowField, next),
+              )
+            }
+            head={values}
+            refs={refs}
+            invalid={Boolean(problems[name])}
+            clearable={false}
+            bare
+            clamp={2}
+            // Lines of several stores are no box left to fill (#300): one bold line says it, and it can still be changed.
+            placeholder={
+              shown.many
+                ? text(isReturn ? 'whereTaken' : 'manyStores')
+                : undefined
+            }
+            className={cn(
+              'w-full min-w-0',
+              shown.many &&
+                '[&_[data-slot=catalog-picker]_span]:font-semibold [&_[data-slot=catalog-picker]_span]:text-foreground',
+            )}
+          />
+        )}
       </WarehouseRow>
     ) : null;
   };
@@ -354,6 +403,46 @@ export function PaperShortForm({
       0,
     );
   };
+  // Of a return: what the line's material (of its lot) still has in the workshop, and whether the lines take more.
+  const lying = (
+    row: LineDraft,
+  ): { qty: number; over: boolean } | undefined => {
+    const held = defaults.data?.data.workshopStock;
+    const item = row.values.itemId ?? '';
+    if (!isReturn || !held || held[item] === undefined) return undefined;
+    const lot = row.values.batchNo ?? '';
+    const qty = lot ? (held[`${item}|${lot}`] ?? 0) : held[item];
+    const taken = named
+      .filter(
+        (one) =>
+          one.values.itemId === item && (!lot || one.values.batchNo === lot),
+      )
+      .reduce(
+        (sum, one) =>
+          sum +
+          numberOf(one.values.qty) *
+            (numberOf(one.values.conversionFactor) || 1),
+        0,
+      );
+    return { qty, over: taken > qty + 1e-9 };
+  };
+  const stockNote = (
+    row: LineDraft,
+  ): { readonly words: string; readonly over: boolean } | undefined => {
+    if (!row.values.batchNo && !firstOfItem(row)) return undefined;
+    const found = lying(row);
+    const held = materials.get(row.values.itemId ?? '');
+    if (!found || !held) return undefined;
+    const left = held.transferred - held.consumed - held.returned;
+    if (found.qty >= left - 1e-9 && !found.over) return undefined;
+    return {
+      words:
+        found.qty > 1e-9
+          ? text('workshopLeft', { qty: figure(found.qty) })
+          : text('workshopNone'),
+      over: found.over,
+    };
+  };
   const after = (row: LineDraft): ReactNode => {
     const held = materials.get(row.values.itemId ?? '');
     if (!held || !row.values.itemId || !firstOfItem(row)) return null;
@@ -361,7 +450,12 @@ export function PaperShortForm({
     // What can be given back or used is what was issued and not yet used or returned.
     const have =
       isReturn || consumption
-        ? Math.max(held.transferred - held.consumed - held.returned, 0)
+        ? Math.min(
+            Math.max(held.transferred - held.consumed - held.returned, 0),
+            (isReturn
+              ? defaults.data?.data.workshopStock?.[row.values.itemId]
+              : undefined) ?? Infinity,
+          )
         : held.onHand;
     const over = qty > have + 1e-9;
     const top = Math.max(qty, have);
@@ -404,9 +498,7 @@ export function PaperShortForm({
 
   const lotColumn =
     !phone &&
-    rows.some(
-      (row) => row.values.itemId && batchItems.has(row.values.itemId),
-    );
+    rows.some((row) => row.values.itemId && batchItems.has(row.values.itemId));
 
   const columns: DocLineColumn[] = [
     ...(tickless
@@ -453,7 +545,8 @@ export function PaperShortForm({
       key: 'qty',
       header: text(isReturn ? 'giveQty' : consumption ? 'useQty' : 'qty'),
       role: 'quantity',
-      width: SHORT_WIDTH.qty,
+      // "Dùng lần này" is longer than the other two headings.
+      width: consumption && !isReturn ? '8rem' : SHORT_WIDTH.qty,
       required: true,
     },
     { key: 'uom', header: text('uom'), role: 'text', width: SHORT_WIDTH.uom },
@@ -543,7 +636,8 @@ export function PaperShortForm({
     switch (column.key) {
       case 'tick':
         return tickBox(row);
-      case 'item':
+      case 'item': {
+        const note = stockNote(row);
         return (
           <span className='flex min-w-0 items-start gap-1'>
             {phone && !tickless ? (
@@ -559,6 +653,8 @@ export function PaperShortForm({
               <ShortItem
                 itemCode={row.values.itemId ?? ''}
                 title={items.name(row.values.itemId ?? '')}
+                sub={note?.words}
+                subTone={note?.over ? 'danger' : undefined}
               >
                 {itemField ? (
                   <DocControl
@@ -583,6 +679,7 @@ export function PaperShortForm({
             </span>
           </span>
         );
+      }
       case 'lot':
         return lotPicker(row, id);
       case 'used': {
@@ -637,7 +734,7 @@ export function PaperShortForm({
             onChange={(next) => patch(row.key, { qty: next, picked: '1' })}
             unit='number'
             label={text('qty')}
-            invalid={false}
+            invalid={Boolean(lying(row)?.over)}
             className='w-full min-w-0 pointer-coarse:h-11'
           />
         );
@@ -706,33 +803,42 @@ export function PaperShortForm({
                 label={text('useFrom')}
                 error={problems.fromWarehouseId}
               >
-                <DocControl
-                  docType={type}
-                  field={byName.get('fromWarehouseId')!}
-                  id={fieldId(idPrefix, 'fromWarehouseId')}
-                  label={text('useFrom')}
-                  value={
-                    headStore('fromWarehouseId', 'sourceWarehouseId').value
-                  }
-                  onChange={(next) =>
-                    onChange?.(
-                      followHeadWarehouse(
-                        draft,
-                        'items',
-                        'fromWarehouseId',
-                        'sourceWarehouseId',
-                        next,
-                      ),
-                    )
-                  }
-                  head={values}
-                  refs={refs}
-                  invalid={Boolean(problems.fromWarehouseId)}
-                  clearable={false}
-                  bare
-                  clamp={2}
-                  className='w-full min-w-0'
-                />
+                {storeFixed &&
+                headStore('fromWarehouseId', 'sourceWarehouseId').value ? (
+                  <span data-short-party-plain>
+                    {warehouses.name(
+                      headStore('fromWarehouseId', 'sourceWarehouseId').value,
+                    )}
+                  </span>
+                ) : (
+                  <DocControl
+                    docType={type}
+                    field={byName.get('fromWarehouseId')!}
+                    id={fieldId(idPrefix, 'fromWarehouseId')}
+                    label={text('useFrom')}
+                    value={
+                      headStore('fromWarehouseId', 'sourceWarehouseId').value
+                    }
+                    onChange={(next) =>
+                      onChange?.(
+                        followHeadWarehouse(
+                          draft,
+                          'items',
+                          'fromWarehouseId',
+                          'sourceWarehouseId',
+                          next,
+                        ),
+                      )
+                    }
+                    head={values}
+                    refs={refs}
+                    invalid={Boolean(problems.fromWarehouseId)}
+                    clearable={false}
+                    bare
+                    clamp={2}
+                    className='w-full min-w-0'
+                  />
+                )}
               </ShortFact>
             ) : null}
             {postingDate ? (
@@ -788,7 +894,8 @@ export function PaperShortForm({
             primary={{
               label: text('saveDraft'),
               shortcut: 'Ctrl S',
-              onSelect: guard(bar.onSave),
+              // A draft may be saved with nothing ticked: it keeps every line (#308).
+              onSelect: bar.onSave,
             }}
           />
         ) : null

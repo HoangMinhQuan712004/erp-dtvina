@@ -20,7 +20,13 @@ export function focusDocField(name: string, reveal?: () => void): void {
           '[data-slot="doc-line-details"] [data-invalid="true"] :is(input,select,textarea,[role="combobox"])',
         )
       : null;
-    (refused ?? field.querySelector<HTMLElement>(FOCUSABLE))?.focus({
+    // Else the box framed red on the line itself: an empty price takes the cursor, not the line's first box.
+    const marked = field.matches('[data-doc-row]')
+      ? field.querySelector<HTMLElement>(
+          ':is(input,select,textarea)[aria-invalid="true"], [data-invalid="true"] :is(input,select,textarea,[role="combobox"])',
+        )
+      : null;
+    (refused ?? marked ?? field.querySelector<HTMLElement>(FOCUSABLE))?.focus({
       preventScroll: true,
     });
   };

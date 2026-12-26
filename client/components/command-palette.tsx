@@ -65,6 +65,8 @@ import {
 } from '#hooks/use-recent-items';
 import {
   resolveDocumentLinks,
+  canOpen,
+  openableResult,
   searchPagePath,
   type DocumentLinks,
 } from '#lib/document-links';
@@ -630,11 +632,10 @@ const PaletteResults = memo(function PaletteResults({
   const openDocument = (document: RecentDocument) => {
     recent.rememberDocument(document);
     const record = links.recordPath(document.type, document.id);
-    go(
+    const target =
       record ??
-        searchPagePath(document.number ?? document.label ?? q, document.type),
-      record !== undefined,
-    );
+      links.listPath(document.type, document.number ?? document.label ?? q);
+    if (target) go(target, record !== undefined);
   };
   const asRecent = (
     type: string,
@@ -662,7 +663,9 @@ const PaletteResults = memo(function PaletteResults({
 
   const groups: ReactNode[] = [];
   if (!q) {
-    const recentDocuments = recent.documents.slice(0, RECENT_SHOWN);
+    const recentDocuments = recent.documents
+      .filter((document) => canOpen(links, document.type))
+      .slice(0, RECENT_SHOWN);
     const byKey = new Map(pages.map((page) => [page.key, page]));
     const recentPages = recent.pages
       .flatMap((entry) => {
@@ -711,7 +714,9 @@ const PaletteResults = memo(function PaletteResults({
       );
   } else {
     const data =
-      remote.state?.status === 'done' ? remote.state.data : undefined;
+      remote.state?.status === 'done'
+        ? openableResult(links, remote.state.data)
+        : undefined;
     const titleOf = (type: string) =>
       data?.groups.find((group) => group.type === type)?.title;
     // 1. Mở chứng từ
@@ -822,7 +827,8 @@ const PaletteResults = memo(function PaletteResults({
       );
       // While the next answer is on its way, the rows of the last one that still match stay on screen, so the list
       // neither blanks nor jumps between keys.
-      const shown = data ?? remote.previous;
+      const shown =
+        data ?? (remote.previous && openableResult(links, remote.previous));
       const rows = shown
         ? bestDocuments(
             shown.groups.map((group) => ({
@@ -975,8 +981,8 @@ const PaletteResults = memo(function PaletteResults({
   const searchedNothing =
     q.length >= 2 &&
     remote.state?.status === 'done' &&
-    !remote.state.data.exact.length &&
-    !remote.state.data.groups.length &&
+    !openableResult(links, remote.state.data).exact.length &&
+    !openableResult(links, remote.state.data).groups.length &&
     groups.length <= (list ? 2 : 1)
       ? t('search.palette.noResults', { q })
       : undefined;

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
+import { afterFonts } from '#lib/after-fonts';
 
 /**
  * The 48px edge fade of a sideways strip (record-layout.md rule 35): the edge that still hides content fades from
@@ -25,7 +26,7 @@ export function useEdgeFade<T extends HTMLElement>(): readonly [
     const observer = new ResizeObserver(measure);
     observer.observe(observed);
     for (const child of Array.from(observed.children)) observer.observe(child);
-    void document.fonts?.ready.then(measure);
+    afterFonts(measure);
     return () => observer.disconnect();
   }, [measure, observed]);
   const mask = `linear-gradient(to right, ${

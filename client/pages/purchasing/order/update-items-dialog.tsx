@@ -19,6 +19,7 @@ import {
 } from '#hooks/use-submissions';
 
 import { NumberCell } from '../../accounting/invoices/number-cell.js';
+import { useRefusedPrice } from '../../sales/selling/use-refused-price.js';
 import { DocControl } from '../../accounting/payments/doc-control.js';
 import { textOf } from '../../catalogs/form-model.js';
 import { ORDER_KEY } from '../config.js';
@@ -57,6 +58,7 @@ export function UpdateItemsDialog({
   const submission = useSubmission();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
+  const price = useRefusedPrice((key) => `update-rate-${key}`);
   const stored = (
     (record.lines as Record<string, Record<string, unknown>[]> | undefined)
       ?.items ?? []
@@ -103,7 +105,10 @@ export function UpdateItemsDialog({
             ? { scheduleDate: row.values.scheduleDate }
             : {}),
           // An untouched price is left to the order; a typed one is sent.
-          ...(prices && row.values.rate && row.values.rate !== was?.rate
+          // An emptied price goes as 0 and is refused (#287); an untouched one stays with the order.
+          ...(prices &&
+          (row.values.rate ?? '') !== (was?.rate ?? '') &&
+          (was || row.values.rate)
             ? { rate: numberOf(row.values.rate) }
             : {}),
         };
@@ -111,6 +116,7 @@ export function UpdateItemsDialog({
     };
     setBusy(true);
     setFailure(undefined);
+    price.clear();
     try {
       const sent = await submission.run({ path, json }, (key, signal) =>
         api
@@ -129,6 +135,10 @@ export function UpdateItemsDialog({
       }
     } catch (error) {
       settleSubmission(submission, error);
+      price.point(
+        error,
+        kept.map((row) => row.key),
+      );
       const found = error as {
         reason?: string;
         metadata?: Record<string, unknown>;
@@ -258,7 +268,12 @@ export function UpdateItemsDialog({
                       {t('purchasingScreens.order.rate')}
                       <NumberCell
                         value={row.values.rate ?? ''}
-                        onChange={(next) => patch(row.key, { rate: next })}
+                        id={`update-rate-${row.key}`}
+                        invalid={price.refusedKey === row.key}
+                        onChange={(next) => {
+                          price.clear();
+                          patch(row.key, { rate: next });
+                        }}
                         unit='money'
                         label={`${t('purchasingScreens.order.rate')} ${index + 1}`}
                         className='w-32 pointer-coarse:h-11'

@@ -164,7 +164,15 @@ export function linesRule(
     // A delivery note that takes goods back is worked out from the note it returns (dot 4, return-note.ts).
     const returning = kind === 'delivery' && flag(header.isReturn);
     const built = returning
-      ? await buildReturnNote(tx, deps, header, items, taxes, rights, id ?? null)
+      ? await buildReturnNote(
+          tx,
+          deps,
+          header,
+          items,
+          taxes,
+          rights,
+          id ?? null,
+        )
       : await buildSalesDocument(tx, deps, kind, header, items, taxes, rights);
     if (kind === 'order') {
       await assertPoFree(
@@ -416,6 +424,7 @@ interface Step {
   readonly transition: string;
   readonly from: string | null;
   readonly to: string;
+  readonly input?: Readonly<Record<string, unknown>>;
 }
 
 /**
@@ -448,7 +457,11 @@ export async function orderStep(
     await lockEntries(tx, [docKey('customer', customerId)]);
     await assertPoFreeAt(tx, record);
     await assertNotReplaced(tx, lines.items);
-    const bypass = plan?.bypassCredit === true;
+    // A flow's last approval fires with no plan: the approval service says whether someone who approved in this round
+    // may pass the limit, or who could (bug #316).
+    const bypass =
+      plan?.bypassCredit === true || step.input?.$creditPassed === true;
+    const names = step.input?.$creditNames;
     // The order's own share is not counted against itself: it is added once, in what it still owes.
     await checkCreditLimit(
       tx,
@@ -461,6 +474,7 @@ export async function orderStep(
             100,
       {
         isCreditController: bypass,
+        ...(typeof names === 'string' ? { approvalNames: names } : {}),
         exclude: { type: 'salesOrder', id: step.id },
       },
     );

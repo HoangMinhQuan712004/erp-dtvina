@@ -2,6 +2,7 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 
+import { handRefused } from '#components/approval/send-refused';
 import { approverOf, sendWording } from '#components/approval/send-preview';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { settleSubmission } from '#hooks/use-submissions';
@@ -49,15 +50,15 @@ export function useSendAfterSave(type: string): (
         metadata?: Record<string, unknown>;
         payload?: { error?: { metadata?: Record<string, unknown> } };
       } | null;
-      toaster.show({
-        type: 'error',
-        title:
-          refused?.(error) ??
-          t(`docs.errors.${found?.reason ?? ''}`, {
-            ...(found?.payload?.error?.metadata ?? found?.metadata),
-            defaultValue: t('approval.submit.failed'),
-          }),
-      });
+      const message =
+        refused?.(error) ??
+        t(`docs.errors.${found?.reason ?? ''}`, {
+          ...(found?.payload?.error?.metadata ?? found?.metadata),
+          defaultValue: t('approval.submit.failed'),
+        });
+      handRefused(id, { error, message, kind: 'confirm' }, () =>
+        toaster.show({ type: 'error', title: message }),
+      );
       return false;
     }
   };

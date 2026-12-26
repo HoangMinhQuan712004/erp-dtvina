@@ -12,7 +12,6 @@
 > and `@nocobase/app-plugin-authorization` (beta.44) are re-made because upstream still clones the grant table on each check
 > and still rebuilds `describeCollection` per check (both measured as top lines of `GET /api/documents`).
 
-
 `@nocobase/db` 1.0.0-beta.29 builds a new `CollectionRegistry`, with an empty cache, for every transaction and savepoint. Each transaction therefore read the metadata document and inspected the physical table again for every Collection it touched: about 17 ms per inspection on PostgreSQL, and two per record in an Excel import, one transaction per record. A 5 000-row import took 218 s on PostgreSQL against a 120 s budget. The owner chose to patch the package (2026-11-21) rather than lower the import limit.
 
 ## What the patch does
@@ -84,6 +83,7 @@ An application table may gain or lose a column while the application runs, but o
 ## Other patches made for speed (2026-12-02, docs/design/perf-server.md)
 
 - `@nocobase/db` patch also memoises `snakeCase` (`dist/src/naming/utils.js`, a Map of at most 50 000 names, emptied when full): the name conversion was a top CPU line of every query build. Same output.
+- It also memoises the look-up of a field by walking a definition's fields (`fieldOfColumn` in `repository/internal/knex-execution-adapter.js`, `fieldsByName` in `query/internal/knex/adapter.js`, a `WeakMap` per definition): every selected column walked every field, and a record page bundle went from 355 to 260 ms. Same output (205 API answers compared). On a `@nocobase/db` upgrade, re-make it or check upstream looks fields up by name.
 - `patches/@nocobase__authorization@1.0.0-beta.19.patch` (declared with the exact version in `pnpm-workspace.yaml`): `unsupported` and `composeComposite` read a resource's actions through `itemActionNames` and `peekAction` instead of cloning `items.get` (a structured clone of the grant table on each check). Marked `PATCH (erp2)`. On an `@nocobase/authorization` upgrade, re-make it the same way as the db patch above, or drop it if upstream no longer clones; run `tests/server/authorization-assignment-safety.test.ts` and `tests/server/permissions.test.ts`.
 - `@nocobase/db` patch (2026-12-02): `getPhysical()` answers from the cached resolution instead of inspecting the table on every
   call (two statements on PostgreSQL; `lockRecords` did it for each catalog on every write). `load()` keeps the physical table in a

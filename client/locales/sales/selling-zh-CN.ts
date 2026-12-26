@@ -341,6 +341,7 @@ export const selling = {
       overController_manager:
         '超出信用额度 {{amount}}。您在销售模块有“管理”级别，仍可确认。',
       overController: '超出信用额度 {{amount}}。您是信用额度控制人，仍可确认。',
+      passed: '超出额度',
       using: '已使用',
       left: '剩余可欠',
       rows: {
@@ -354,19 +355,16 @@ export const selling = {
       overdue: '{{customer}} 有 {{count}} 张逾期发票，合计 {{amount}}。',
       overdueBack:
         '{{customer}} 有 {{count}} 张逾期发票，合计 {{amount}}。收回这笔款，订单即在额度内。',
-      controllerNamed_manager:
-        '销售模块“管理”级别的人员仍可确认：{{names}}。',
+      controllerNamed_manager: '销售模块“管理”级别的人员仍可确认：{{names}}。',
       controllerNamed: '担任信用额度控制角色的人仍可确认：{{names}}。',
       collect: '向 {{customer}} 收款',
       collectShort: '收款',
       limit: '额度',
       owed: '当前欠款',
       adds: '本订单新增',
-      controller_manager:
-        '您在销售模块有“管理”级别：仍可确认。',
+      controller_manager: '您在销售模块有“管理”级别：仍可确认。',
       controller: '您是信用额度控制人：仍可确认。',
-      askController_manager:
-        '需要销售模块“管理”级别的人员确认。',
+      askController_manager: '需要销售模块“管理”级别的人员确认。',
       askController: '请信用额度控制人确认此订单。',
     },
     quotation: {
@@ -514,8 +512,7 @@ export const selling = {
         noMailTitle: '系统还没有用于发信的邮箱',
         noMailText:
           '尚未设置公司邮箱，无法从这里发送。请下载 PDF 后用您自己的邮箱发送。',
-        noMailWhere:
-          '在系统设置的“通知”中的“发送渠道”里设置。',
+        noMailWhere: '在系统设置的“通知”中的“发送渠道”里设置。',
         offTitle: '邮件发送已关闭',
         offText: '请在系统设置的“通知”中开启。在此之前，请下载 PDF 发给客户。',
         replyYours: '客户的回复将发到您的邮箱',

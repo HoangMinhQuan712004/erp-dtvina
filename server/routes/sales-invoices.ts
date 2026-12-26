@@ -213,6 +213,7 @@ export const salesInvoiceRoutes: AppApiRouteContribution<Application> =
           return {
             notes: found.notes.filter((one) => mayNotes.has(one.id)),
             orders: found.orders.filter((one) => mayOrders.has(one.id)),
+            ...(found.stopped ? { stopped: found.stopped } : {}),
           };
         });
         return context.json({ data });

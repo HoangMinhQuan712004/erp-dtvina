@@ -46,7 +46,7 @@ function DocumentName({
   return (
     <RecordLink
       className='font-semibold text-primary'
-      to={linkTo(found.type, found.id, found.number)}
+      to={linkTo(found.type, found.id)}
     >
       {found.number ?? t('recordPage.log.unnumbered')}
     </RecordLink>
@@ -295,8 +295,7 @@ function Sentence({
               .join(' '),
           });
 
-  const hold =
-    action === 'record.transition' ? holdStep(activity) : undefined;
+  const hold = action === 'record.transition' ? holdStep(activity) : undefined;
   if (hold) return <span>{say(hold)}</span>;
   if (action === 'work.create') {
     // A row written before the names were kept only says that the next job was made.

@@ -8,7 +8,7 @@ import {
   ORDER_TAX_TABLES,
   type HeadTax,
 } from '../documents/source-taxes.js';
-import { billableLines } from './invoice-progress.js';
+import { billableOf } from './invoice-progress.js';
 import type { Row } from './shared.js';
 
 /**
@@ -55,22 +55,25 @@ export interface InvoiceSourceDocument {
 const NOTE_STATUSES = ['approved', 'active', 'completed'];
 const ORDER_STATUSES = ['approved', 'active'];
 
+/** The lines of every document given, by document, read and measured in one go. */
 async function linesOf(
   tx: DatabaseConnection,
   kind: 'deliveryNote' | 'salesOrder',
-  head: Row,
-): Promise<InvoiceSourceLine[]> {
+  heads: readonly Row[],
+): Promise<Map<string, InvoiceSourceLine[]>> {
+  const ids = heads.map((head) => String(head.id));
+  if (!ids.length) return new Map();
   const table =
     kind === 'deliveryNote' ? 'deliveryNoteItems' : 'salesOrderItems';
   const rows = await tx.query
     .selectFrom(table)
     .selectAll()
-    .where('documentId', '=', String(head.id))
+    .where('documentId', 'in', ids)
     .orderBy('sort')
     .orderBy('id')
     .execute<Row>();
   const left = new Map(
-    (await billableLines(tx, { kind, id: String(head.id) })).map((line) => [
+    (await billableOf(tx, kind, rows)).map((line) => [
       line.line,
       line.remaining,
     ]),
@@ -79,7 +82,7 @@ async function linesOf(
   const orderOf = (row: Row): string =>
     kind === 'deliveryNote'
       ? (text(row.againstSalesOrder) ?? '')
-      : String(head.id);
+      : String(row.documentId);
   const orderTax = await headTaxes(
     tx,
     ORDER_TAX_TABLES.sales,
@@ -87,18 +90,16 @@ async function linesOf(
   );
   const noteTax =
     kind === 'deliveryNote'
-      ? (
-          await headTaxes(
-            tx,
-            {
-              head: 'deliveryNotes',
-              items: 'deliveryNoteItems',
-              taxes: 'deliveryNoteTaxes',
-            },
-            [String(head.id)],
-          )
-        ).get(String(head.id))
-      : undefined;
+      ? await headTaxes(
+          tx,
+          {
+            head: 'deliveryNotes',
+            items: 'deliveryNoteItems',
+            taxes: 'deliveryNoteTaxes',
+          },
+          ids,
+        )
+      : new Map<string, HeadTax>();
   const orderTemplates =
     kind === 'deliveryNote'
       ? await lineTemplates(
@@ -107,32 +108,35 @@ async function linesOf(
           rows.flatMap((row) => text(row.soDetail) ?? []),
         )
       : new Map<string, string>();
-  return rows.flatMap((row) => {
+  const out = new Map<string, InvoiceSourceLine[]>();
+  for (const row of rows) {
     const remaining = left.get(String(row.id)) ?? 0;
-    if (!(remaining > 0)) return [];
-    return [
-      {
-        id: String(row.id),
-        itemCode: String(row.itemCode),
-        itemName: text(row.itemName) ?? '',
-        uom: text(row.uom) ?? '',
-        conversionFactor: numberOf(row.conversionFactor) || 1,
-        qty: remaining,
-        rate: numberOf(row.rate),
-        priceListRate: numberOf(row.priceListRate),
-        discountPercentage: numberOf(row.discountPercentage),
-        discountAmount: numberOf(row.discountAmount),
-        warehouse: text(row.warehouse),
-        itemTaxTemplate:
-          text(row.itemTaxTemplate) ??
-          orderTemplates.get(text(row.soDetail) ?? '') ??
-          null,
-        headTax: noteTax ?? orderTax.get(orderOf(row)) ?? null,
-        orderId: kind === 'deliveryNote' ? text(row.againstSalesOrder) : null,
-        orderLineId: kind === 'deliveryNote' ? text(row.soDetail) : null,
-      },
-    ];
-  });
+    if (!(remaining > 0)) continue;
+    const documentId = String(row.documentId);
+    const found = out.get(documentId) ?? [];
+    out.set(documentId, found);
+    found.push({
+      id: String(row.id),
+      itemCode: String(row.itemCode),
+      itemName: text(row.itemName) ?? '',
+      uom: text(row.uom) ?? '',
+      conversionFactor: numberOf(row.conversionFactor) || 1,
+      qty: remaining,
+      rate: numberOf(row.rate),
+      priceListRate: numberOf(row.priceListRate),
+      discountPercentage: numberOf(row.discountPercentage),
+      discountAmount: numberOf(row.discountAmount),
+      warehouse: text(row.warehouse),
+      itemTaxTemplate:
+        text(row.itemTaxTemplate) ??
+        orderTemplates.get(text(row.soDetail) ?? '') ??
+        null,
+      headTax: noteTax.get(documentId) ?? orderTax.get(orderOf(row)) ?? null,
+      orderId: kind === 'deliveryNote' ? text(row.againstSalesOrder) : null,
+      orderLineId: kind === 'deliveryNote' ? text(row.soDetail) : null,
+    });
+  }
+  return out;
 }
 
 /** The notes and the orders of one customer that still have something to bill; `only` narrows to one document. */
@@ -143,16 +147,30 @@ export async function invoiceSources(
 ): Promise<{
   readonly notes: InvoiceSourceDocument[];
   readonly orders: InvoiceSourceDocument[];
+  /** The order asked for is closed or on hold: only what it delivered is offered (#290). */
+  readonly stopped?: { readonly number: string; readonly status: string };
 }> {
+  const asked =
+    only?.kind === 'salesOrder'
+      ? await tx.query
+          .selectFrom('salesOrders')
+          .select(['number', 'status'])
+          .where('id', '=', only.id)
+          .executeTakeFirst<Row>()
+      : undefined;
+  const stopped =
+    asked && ['closed', 'paused'].includes(String(asked.status))
+      ? { number: text(asked.number) ?? '', status: String(asked.status) }
+      : undefined;
   const notes =
-    !only || only.kind === 'deliveryNote'
+    !only || only.kind === 'deliveryNote' || stopped
       ? await tx.query
           .selectFrom('deliveryNotes')
           .selectAll()
           .where('customer', '=', customer)
           .where('isReturn', '=', false)
           .where('status', 'in', NOTE_STATUSES)
-          .where('id', 'like', only ? only.id : '%')
+          .where('id', 'like', only && !stopped ? only.id : '%')
           .orderBy('postingDate')
           .limit(100)
           .execute<Row>()
@@ -169,10 +187,12 @@ export async function invoiceSources(
           .limit(100)
           .execute<Row>()
       : [];
-  const document = async (
+  const noteLines = await linesOf(tx, 'deliveryNote', notes);
+  const orderLines = await linesOf(tx, 'salesOrder', orders);
+  const document = (
     kind: 'deliveryNote' | 'salesOrder',
     head: Row,
-  ): Promise<InvoiceSourceDocument> => ({
+  ): InvoiceSourceDocument => ({
     kind,
     id: String(head.id),
     number: text(head.number) ?? String(head.id),
@@ -185,19 +205,27 @@ export async function invoiceSources(
     applyDiscountOn: text(head.applyDiscountOn),
     additionalDiscountPercentage: numberOf(head.additionalDiscountPercentage),
     discountAmount: numberOf(head.discountAmount),
-    lines: await linesOf(tx, kind, head),
+    lines:
+      (kind === 'deliveryNote' ? noteLines : orderLines).get(String(head.id)) ??
+      [],
   });
   const out = {
     notes: [] as InvoiceSourceDocument[],
     orders: [] as InvoiceSourceDocument[],
   };
   for (const head of notes) {
-    const one = await document('deliveryNote', head);
+    const found = document('deliveryNote', head);
+    const one = stopped
+      ? {
+          ...found,
+          lines: found.lines.filter((line) => line.orderId === only?.id),
+        }
+      : found;
     if (one.lines.length) out.notes.push(one);
   }
   for (const head of orders) {
-    const one = await document('salesOrder', head);
+    const one = document('salesOrder', head);
     if (one.lines.length) out.orders.push(one);
   }
-  return out;
+  return { ...out, ...(stopped ? { stopped } : {}) };
 }

@@ -294,7 +294,9 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
       'AssetRegister AssetDepreciationLedger AssetBalances BalanceSheet ProfitAndLoss CashFlow Ratios ReportRuns Tt99B01a Tt99B02a Tt99B03a Tt99B01b Tt99B02b Tt99B03b Tt133F01 AuditBooks AgingReceivable AgingPayable PartyLedger PartySummary ForeignPartyBook ForeignPaymentBook GrossNet Profitability DimensionBalance',
     ).concat(
       // The books of Mua hàng, Kho and Tài sản that are Kế toán's: they show only with it.
-      words('purchasingReportJournal stockBook stockSummary stockComparison stockItemVariantReport'),
+      words(
+        'purchasingReportJournal stockBook stockSummary stockComparison stockItemVariantReport',
+      ),
     ),
   },
   {
@@ -325,7 +327,13 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
         kind: 'tabs',
         key: 'reports',
         title: 'reportsUi.nav',
-        tabs: ['reportBuyingMoney', 'reportBuyingIncoming', 'reportBuyingRequests', 'reportBuyingUnbilled', 'reportBuyingPrices'],
+        tabs: [
+          'reportBuyingMoney',
+          'reportBuyingIncoming',
+          'reportBuyingRequests',
+          'reportBuyingUnbilled',
+          'reportBuyingPrices',
+        ],
       },
       group('setup', [
         page('generalBuyingSettings'),
@@ -335,8 +343,16 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
       ]),
     ],
     unlisted: [
-      { page: 'purchasingReportAnalysis', title: 'purchasingReports.analysis.title', under: 'reportBuyingMoney' },
-      { page: 'purchasingReportComparison', title: 'purchasingReports.quotationComparison.title', under: 'purchasingQuotations' },
+      {
+        page: 'purchasingReportAnalysis',
+        title: 'purchasingReports.analysis.title',
+        under: 'reportBuyingMoney',
+      },
+      {
+        page: 'purchasingReportComparison',
+        title: 'purchasingReports.quotationComparison.title',
+        under: 'purchasingQuotations',
+      },
     ],
   },
   {
@@ -380,7 +396,11 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
       ]),
     ],
     unlisted: [
-      { page: 'salesPartyLedger', title: 'accountingReports.partyLedger.title', under: 'reportSalesDebt' },
+      {
+        page: 'salesPartyLedger',
+        title: 'accountingReports.partyLedger.title',
+        under: 'reportSalesDebt',
+      },
     ],
   },
   {
@@ -402,7 +422,12 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
         kind: 'tabs',
         key: 'reports',
         title: 'reportsUi.nav',
-        tabs: ['reportStockSummary', 'reportStockLedger', 'reportStockLots', 'reportStockLow'],
+        tabs: [
+          'reportStockSummary',
+          'reportStockLedger',
+          'reportStockLots',
+          'reportStockLow',
+        ],
       },
       group('setup', [
         page('generalStockSettings'),
@@ -416,9 +441,21 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
       ]),
     ],
     unlisted: [
-      { page: 'stockTraceReport', title: 'k57b.trace.title', under: 'reportStockLots' },
-      { page: 'stockSerialLedgerReport', title: 'k57b.serialLedger.title', under: 'stockSerialNos' },
-      { page: 'stockQualityReport', title: 'stockQuality.report.title', under: 'stockQualityInspections' },
+      {
+        page: 'stockTraceReport',
+        title: 'k57b.trace.title',
+        under: 'reportStockLots',
+      },
+      {
+        page: 'stockSerialLedgerReport',
+        title: 'k57b.serialLedger.title',
+        under: 'stockSerialNos',
+      },
+      {
+        page: 'stockQualityReport',
+        title: 'stockQuality.report.title',
+        under: 'stockQualityInspections',
+      },
     ],
   },
   {
@@ -441,7 +478,12 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
         kind: 'tabs',
         key: 'reports',
         title: 'reportsUi.nav',
-        tabs: ['reportMfgOpen', 'reportMfgOutput', 'reportMfgMaterial', 'reportMfgMachine'],
+        tabs: [
+          'reportMfgOpen',
+          'reportMfgOutput',
+          'reportMfgMaterial',
+          'reportMfgMachine',
+        ],
       },
       group('setup', [
         page('generalManufacturingSettings'),
@@ -717,8 +759,44 @@ export function arrangeModules(
     // A line sets the groups' rows apart from the pages above them.
     const first = children.findIndex((child) => child.panel);
     if (first > 0) children[first] = { ...children[first], startGroup: true };
-    return [moduleItem(module, index.get(module.home), base, children)];
+    // Somebody who may open none of the subsystem's papers gets no "Tổng quan": it would have nothing to say. The
+    // entry then leads to the first page inside, and the home's address moves on to it (`useHomeAway`).
+    const overview =
+      home && !hasPapers(module, index)
+        ? menuRoute(base, module.home, module.title)
+        : home;
+    return [moduleItem(module, overview, base, children)];
   });
+}
+
+/** Pages that list what things are, not what was done. */
+const CATALOG_PAGES: ReadonlySet<string> = new Set([
+  'stockItems',
+  'stockBatches',
+  'stockSerialNos',
+  'stockWarehouses',
+  'salesCustomers',
+  'purchasingSuppliers',
+]);
+
+/** The groups and tab rows that hold no paper. */
+const NO_PAPERS: ReadonlySet<string> = new Set(['items', 'setup', 'reports']);
+
+/** Whether the viewer may open at least one list of papers of a subsystem; Kế toán keeps its overview as it was. */
+function hasPapers(module: ModuleDefinition, index: PageIndex): boolean {
+  if (module.key === 'accounting') return true;
+  const opens = (row: MenuRow): boolean =>
+    row.kind === 'tabs'
+      ? !NO_PAPERS.has(row.key) && row.tabs.some((name) => index.has(name))
+      : row.kind === 'page' &&
+        !row.guest &&
+        !CATALOG_PAGES.has(row.page) &&
+        index.has(row.page);
+  return module.column.some((entry) =>
+    entry.kind === 'group'
+      ? !NO_PAPERS.has(entry.key) && entry.rows.some(opens)
+      : opens(entry),
+  );
 }
 
 /**

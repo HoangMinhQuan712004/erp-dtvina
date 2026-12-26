@@ -88,6 +88,7 @@ export const salesCollect = {
   overdueDays: 'quá hạn {{count}} ngày',
   overdueDays_one: 'quá hạn {{count}} ngày',
   daysLeft: 'còn {{count}} ngày',
+  daysLeft_zero: 'hôm nay',
   daysLeft_one: 'còn {{count}} ngày',
   dueToday: 'hạn hôm nay',
   needOn: 'Giao {{date}}',

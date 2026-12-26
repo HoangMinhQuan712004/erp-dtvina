@@ -9,10 +9,7 @@ import type { FlowGraph } from '@erp2/approval-graph';
 
 import type { ApprovalService, PlanReport } from '../approval/service.js';
 import { describeSources } from '../assignment/describe.js';
-import type {
-  AssignmentService,
-  WorkItem,
-} from '../assignment/service.js';
+import type { AssignmentService, WorkItem } from '../assignment/service.js';
 import { documentsBelow, type ItemFacts } from '../assignment/steps.js';
 import { readReceivers, roleQueue } from '../assignment/receivers.js';
 import { AUDIT_TABLE } from '../audit/service.js';
@@ -200,9 +197,7 @@ async function downstream(
       );
       if (!measure || measure.left <= 0) continue;
     }
-    const receiver = receivers.find(
-      (item) => item.docType === step.targetType,
-    );
+    const receiver = receivers.find((item) => item.docType === step.targetType);
     // With no receiving role the step makes no work, so there is nothing to show.
     if (!receiver) continue;
     const unitId = roleQueue(receiver.roleKey);
@@ -224,8 +219,7 @@ async function downstream(
       },
       targetRule: 'fixed',
       mode: receiver.mode,
-      assignee:
-        receiver.mode === 'direct' ? person(receiver.assigneeId) : null,
+      assignee: receiver.mode === 'direct' ? person(receiver.assigneeId) : null,
       dispatchers: dispatchers.map((id) => person(id)),
       dispatchDueHours: step.dispatchDueHours,
       workDueHours: step.workDueHours,
@@ -446,6 +440,21 @@ export async function documentPath(
         if (definition.type === 'decimal' && /rate|amount|price/iu.test(field))
           secretLines.add(field);
   const work = await workOf(deps, caller, typeKey, id, items);
+  // An approved paper with no work yet names only the steps its goods give work to (#277: services get no receipt).
+  const goodsIds: string[] = [];
+  if (!items.length)
+    for (const table of type.lines)
+      if ('itemCode' in table.fields) {
+        const lines = await connection.query
+          .selectFrom(table.collection)
+          .select(['itemCode'])
+          .where('documentId', '=', id)
+          .execute<{ itemCode: string | null }>();
+        goodsIds.push(...lines.flatMap((line) => line.itemCode ?? []));
+      }
+  const goods = goodsIds.length
+    ? await deps.work.itemFacts(goodsIds)
+    : undefined;
   return {
     rounds: rounds.map((round) => {
       const note = notes.find((item) => item.runId === round.runId);
@@ -532,6 +541,7 @@ export async function documentPath(
           record ?? null,
           record?.status === 'draft' || record?.status === 'review' ? id : null,
           true,
+          goods,
         ),
   };
 }

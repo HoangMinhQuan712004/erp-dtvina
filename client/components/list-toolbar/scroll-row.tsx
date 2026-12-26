@@ -8,6 +8,9 @@ import {
   type ReactElement,
 } from 'react';
 import { cn } from 'cn';
+import { afterFonts } from '#lib/after-fonts';
+
+import { useMeasureAfterLayout } from '#hooks/use-measure-after-layout';
 
 /**
  * A row that scrolls sideways when its content is wider than the room, and says so: a soft fade at the edge that has
@@ -34,7 +37,7 @@ export function ScrollRow({
     );
   }, []);
   // The content can change without the box changing (a chip added), so it is measured after every render.
-  useEffect(measure);
+  useMeasureAfterLayout(ref, measure);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -46,7 +49,7 @@ export function ScrollRow({
     // The content widens without the box changing (a web font arrives, a label changes): the tabs are watched too, or an end that
     // hides a tab would show no fade (rule 35).
     for (const child of Array.from(el.children)) observer?.observe(child);
-    void document.fonts?.ready.then(measure);
+    afterFonts(measure);
     window.addEventListener('resize', measure);
     return () => {
       observer?.disconnect();

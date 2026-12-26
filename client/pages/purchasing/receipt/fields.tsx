@@ -62,6 +62,7 @@ import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import { useListData } from '#hooks/use-list-data';
+import { needsHeadWarehouse, useServiceItems } from '#hooks/use-services-only';
 import { TimeInput } from '#components/time-input';
 import { dayText } from '#lib/day-text';
 import { useFeatureOff } from '#lib/features';
@@ -244,6 +245,9 @@ export function ReceiptFields({
   const written = items.filter((row) => row.values.itemCode);
   const onlyMachines =
     showAsset && written.length > 0 && written.every(isAssetRow);
+  // The head warehouse is asked only while a line of goods names none of its own (#288).
+  const isService = useServiceItems(items.map((row) => row.values.itemCode));
+  const headRequired = !onlyMachines && needsHeadWarehouse(items, isService);
   const columnTitle = (name: string): string =>
     t(lineField(name)?.title ?? name);
 
@@ -1658,7 +1662,7 @@ export function ReceiptFields({
             ? cell('supplier', { required: true, onPick: pickSupplier })
             : null}
           {needsSupplier
-            ? cell('setWarehouse', { required: !onlyMachines })
+            ? cell('setWarehouse', { required: headRequired })
             : null}
           {deliveryNoteBox}
           {cell('deliveredBy')}
@@ -1925,7 +1929,11 @@ export function ReceiptFields({
         if (first) focusDocField(first.field, first.reveal);
       }}
       onDiscard={bar.onDiscard}
-      send={bar.send}
+      send={
+        bar.send
+          ? { ...bar.send, disabled: bar.send.disabled || !written.length }
+          : undefined
+      }
       busy={bar.busy}
       summary={
         lineCount > 0
@@ -1933,6 +1941,7 @@ export function ReceiptFields({
           : undefined
       }
       primary={{
+        disabled: !written.length,
         label: t('purchasingScreens.saveDraft'),
         shortcut: 'Ctrl S',
         onSelect: bar.onSave,
@@ -2179,10 +2188,10 @@ export function ReceiptFields({
                   'setWarehouse',
                   t('receiptShort.headWarehouse'),
                   headControl('setWarehouse', {
-                    required: !onlyMachines,
+                    required: headRequired,
                     onPick: pickHeadWarehouse,
                   }),
-                  { required: !onlyMachines },
+                  { required: headRequired },
                 )
               ) : warehouseFact ? (
                 <ShortFact label={t('receiptShort.headWarehouse')}>

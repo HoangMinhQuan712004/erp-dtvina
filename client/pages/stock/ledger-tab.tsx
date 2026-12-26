@@ -9,8 +9,11 @@ import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
 import { Skeleton } from '#components/ui/skeleton';
 import { useFeatureOff } from '#lib/features';
 
-import { type LedgerKind,
-  useStockLedgerRows, type LedgerRow } from './ledger-rows.js';
+import {
+  type LedgerKind,
+  useStockLedgerRows,
+  type LedgerRow,
+} from './ledger-rows.js';
 import { ShortLedger } from './ledger-short.js';
 import { formatAmount } from '../catalogs/form-model.js';
 
@@ -66,10 +69,7 @@ export function StockLedgerTab({
         const number = value(row.original);
         return (
           <span
-            className={cn(
-              'block text-right tabular-nums',
-              dim(row.original),
-            )}
+            className={cn('block text-right tabular-nums', dim(row.original))}
           >
             {options.sign && number > 0 ? `+${money(number)}` : money(number)}
           </span>
@@ -137,6 +137,17 @@ export function StockLedgerTab({
           ]
         : []),
       figure('actualQty', (row) => row.actualQty, { sign: true }),
+      {
+        id: 'uom',
+        accessorFn: (row) => row.uomName ?? '',
+        header: head('uom'),
+        meta: { label: head('uom'), fitWidth: 80, minWidth: 70 },
+        cell: ({ row }) => (
+          <span className={cn(dim(row.original))}>
+            {row.original.uomName ?? ''}
+          </span>
+        ),
+      },
       // A row of a batch shows the price of its batch (value over quantity); the pair's average that the ledger keeps is not what the batch costs.
       figure('valuationRate', (row) =>
         row.batchNo && row.actualQty
@@ -194,10 +205,8 @@ export function StockLedgerTab({
       ) : !ready ? (
         <Skeleton className='h-32 w-full' />
       ) : rows.length && short ? (
-        // The record view stretches this box to the foot of the drawer, as it does its other tables.
-        <div data-slot='view-main'>
-          <ShortLedger rows={rows} />
-        </div>
+        // The tab's own padding, as the other tables of the record have it.
+        <ShortLedger rows={rows} />
       ) : rows.length ? (
         <DataTable
           tableId='stock.voucher.ledger'

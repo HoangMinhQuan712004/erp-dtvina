@@ -86,7 +86,8 @@ function lateDays(kind: Kind, record: DocumentRecord, day: string): number {
       record.isSuperseded === true
       ? 0
       : daysPast(textOf(record.validTill), day);
-  return numberOf(record.progressDelivered) < 100 && record.skipDeliveryNote !== true
+  return numberOf(record.progressDelivered) < 100 &&
+    record.skipDeliveryNote !== true
     ? daysPast(textOf(record.deliveryDate), day)
     : 0;
 }
@@ -105,7 +106,9 @@ function Percent({
   return (
     <span className='flex w-full items-center gap-2'>
       {done > 0 ? <Progress value={done} late={late} label={label} /> : null}
-      <span className={cn('shrink-0 text-12 tabular-nums', done > 0 && 'ml-auto')}>
+      <span
+        className={cn('shrink-0 text-12 tabular-nums', done > 0 && 'ml-auto')}
+      >
         {`${shownPercent(done)}%`}
       </span>
     </span>
@@ -116,21 +119,32 @@ function Percent({
  * "Gửi khách" of a quotation (mock tg-4). A draft, one waiting for approval or sent back has nothing to send yet: blank,
  * not "Chưa gửi".
  */
-function QuotationMailState({ record }: { readonly record: DocumentRecord }): ReactElement | null {
+function QuotationMailState({
+  record,
+}: {
+  readonly record: DocumentRecord;
+}): ReactElement | null {
   const { t } = useTranslation();
   const word = (key: string, options?: Record<string, unknown>): string =>
     t(`sales.screens.quotation.mail.list.${key}`, options);
   const state = textOf(record.mailState) || 'none';
   const at = textOf(record.mailAt);
   if (state === 'none')
-    return ['approved', 'active', 'completed'].includes(textOf(record.status)) ? (
-      <span className='whitespace-nowrap text-muted-foreground'>{word('none')}</span>
+    return ['approved', 'active', 'completed'].includes(
+      textOf(record.status),
+    ) ? (
+      <span className='whitespace-nowrap text-muted-foreground'>
+        {word('none')}
+      </span>
     ) : null;
   const wrap = 'inline-flex items-center gap-1.5 whitespace-nowrap';
   if (state === 'replied')
     return (
       <span
-        className={cn(wrap, record.mailUnread === true && 'font-semibold text-primary')}
+        className={cn(
+          wrap,
+          record.mailUnread === true && 'font-semibold text-primary',
+        )}
       >
         <Reply aria-hidden className='size-[15px] shrink-0' />
         {word('replied')}
@@ -146,13 +160,19 @@ function QuotationMailState({ record }: { readonly record: DocumentRecord }): Re
   if (state === 'sending')
     return (
       <span className={wrap}>
-        <Loader2 aria-hidden className='size-[15px] shrink-0 animate-spin text-muted-foreground' />
+        <Loader2
+          aria-hidden
+          className='size-[15px] shrink-0 animate-spin text-muted-foreground'
+        />
         {word('sending')}
       </span>
     );
   return (
     <span className={wrap}>
-      <CircleCheck aria-hidden className='size-[15px] shrink-0 text-tone-green-foreground' />
+      <CircleCheck
+        aria-hidden
+        className='size-[15px] shrink-0 text-tone-green-foreground'
+      />
       {word('sent', { day: at ? mailShortDay(at) : '' })}
     </span>
   );
@@ -208,7 +228,10 @@ function deliveryColumns(
   context: DocumentListContext,
   label: (key: string) => string,
   recordHref: (record: DocumentRecord) => string,
-  customerName: (context: DocumentListContext, record: DocumentRecord) => string,
+  customerName: (
+    context: DocumentListContext,
+    record: DocumentRecord,
+  ) => string,
   shown: (record: DocumentRecord) => ReactElement,
   t: (key: string, options?: Record<string, unknown>) => string,
 ): ColumnDef<DocumentRecord>[] {
@@ -237,7 +260,12 @@ function deliveryColumns(
       accessorFn: (record) => record.customer,
       header: label('customer'),
       // It gives way first: the numbers at the end of the row are never cut (bug #155).
-      meta: { label: label('customer'), fitWidth: 260, minWidth: 150, wrap: true },
+      meta: {
+        label: label('customer'),
+        fitWidth: 260,
+        minWidth: 150,
+        wrap: true,
+      },
       // The name wraps whole when the other columns leave it less than one line (rule 22).
       cell: ({ row }) => (
         <span className='break-words whitespace-normal'>
@@ -282,7 +310,12 @@ function deliveryColumns(
       id: 'setWarehouse',
       accessorFn: (record) => record.setWarehouse,
       header: label('warehouse'),
-      meta: { label: label('warehouse'), fitWidth: 130, minWidth: 110, wrap: true },
+      meta: {
+        label: label('warehouse'),
+        fitWidth: 130,
+        minWidth: 110,
+        wrap: true,
+      },
       cell: ({ row }) => (
         <DeliveryWarehouses
           record={row.original}
@@ -301,7 +334,9 @@ function deliveryColumns(
       cell: ({ row }) =>
         textOf(row.original.salesOrder) ? (
           <RecordLink
-            to={{ pathname: `${ORDER_PATH}/${encodeURIComponent(textOf(row.original.salesOrder))}` }}
+            to={{
+              pathname: `${ORDER_PATH}/${encodeURIComponent(textOf(row.original.salesOrder))}`,
+            }}
             className='whitespace-nowrap tabular-nums text-primary'
           >
             {textOf(row.original.salesOrderNumber)}
@@ -386,9 +421,14 @@ function SellingListPage({ kind }: { readonly kind: Kind }): ReactElement {
         (field) => field.name === 'grandTotal',
       );
       if (kind === 'delivery')
-        return deliveryColumns(context, label, recordHref, customerName, (record) =>
-          shown(record),
-        t);
+        return deliveryColumns(
+          context,
+          label,
+          recordHref,
+          customerName,
+          (record) => shown(record),
+          t,
+        );
       return moneyByCustomer([
         {
           id: 'number',
@@ -398,7 +438,10 @@ function SellingListPage({ kind }: { readonly kind: Kind }): ReactElement {
           meta: { label: label('number'), fitWidth: 160, minWidth: 150 },
           cell: ({ row }) => (
             <RecordLink
-              to={{ pathname: recordHref(row.original), search: context.search }}
+              to={{
+                pathname: recordHref(row.original),
+                search: context.search,
+              }}
               className='font-medium tabular-nums'
             >
               {textOf(row.original.number)}
@@ -480,7 +523,10 @@ function SellingListPage({ kind }: { readonly kind: Kind }): ReactElement {
                 meta: { label: label('ordered'), fitWidth: 120, minWidth: 100 },
                 cell: ({ row }: { row: { original: DocumentRecord } }) =>
                   textOf(row.original.status) === 'draft' ? null : (
-                    <Percent value={row.original.progressOrdered} label={label('ordered')} />
+                    <Percent
+                      value={row.original.progressOrdered}
+                      label={label('ordered')}
+                    />
                   ),
               } satisfies ColumnDef<DocumentRecord>,
             ]
@@ -490,11 +536,21 @@ function SellingListPage({ kind }: { readonly kind: Kind }): ReactElement {
                 : [
                     {
                       id: 'progressDelivered',
-                      accessorFn: (record: DocumentRecord) => record.progressDelivered,
+                      accessorFn: (record: DocumentRecord) =>
+                        record.progressDelivered,
                       header: label('delivered'),
-                      meta: { label: label('delivered'), fitWidth: 120, minWidth: 100 },
+                      meta: {
+                        label: label('delivered'),
+                        fitWidth: 120,
+                        minWidth: 100,
+                      },
                       cell: ({ row }: { row: { original: DocumentRecord } }) =>
-                        textOf(row.original.status) === 'draft' ? null : (
+                        textOf(row.original.status) === 'draft' ? null : row
+                            .original.skipDeliveryNote === true ? (
+                          <span className='text-muted-foreground'>
+                            {t('shortForms.view.noDelivery')}
+                          </span>
+                        ) : (
                           <Percent
                             value={row.original.progressDelivered}
                             label={label('delivered')}
@@ -507,10 +563,17 @@ function SellingListPage({ kind }: { readonly kind: Kind }): ReactElement {
                 id: 'progressInvoiced',
                 accessorFn: (record: DocumentRecord) => record.progressInvoiced,
                 header: label('invoiced'),
-                meta: { label: label('invoiced'), fitWidth: 120, minWidth: 100 },
+                meta: {
+                  label: label('invoiced'),
+                  fitWidth: 120,
+                  minWidth: 100,
+                },
                 cell: ({ row }: { row: { original: DocumentRecord } }) =>
                   textOf(row.original.status) === 'draft' ? null : (
-                    <Percent value={row.original.progressInvoiced} label={label('invoiced')} />
+                    <Percent
+                      value={row.original.progressInvoiced}
+                      label={label('invoiced')}
+                    />
                   ),
               } satisfies ColumnDef<DocumentRecord>,
             ]),
@@ -539,7 +602,9 @@ function SellingListPage({ kind }: { readonly kind: Kind }): ReactElement {
   );
 
   const renderCard = useCallback(
-    (context: DocumentListContext): ReturnType<DocumentListView['renderCard']> =>
+    (
+      context: DocumentListContext,
+    ): ReturnType<DocumentListView['renderCard']> =>
       function drawCard(row, card) {
         const record = row.original;
         const late = lateDays(kind, record, day);
@@ -553,20 +618,22 @@ function SellingListPage({ kind }: { readonly kind: Kind }): ReactElement {
             className='relative flex flex-col gap-1.5 rounded-lg border border-border bg-card py-2 pr-1 pl-3 text-sm'
           >
             <div className='flex min-h-11 flex-wrap items-center gap-2'>
-              {card.select ? <span className='relative z-10 flex'>{card.select}</span> : null}
+              {card.select ? (
+                <span className='relative z-10 flex'>{card.select}</span>
+              ) : null}
               <RecordLink
                 to={{ pathname: recordHref(record), search: context.search }}
                 className='font-medium tabular-nums after:absolute after:inset-0 after:rounded-lg'
               >
                 {textOf(record.number)}
               </RecordLink>
-              <span className='ml-auto'>
-                {shown(record)}
-              </span>
+              <span className='ml-auto'>{shown(record)}</span>
               <span className='relative z-10'>{card.actions}</span>
             </div>
             <div className='flex items-start justify-between gap-x-3 pr-2'>
-              <span className='min-w-0 flex-1 break-words'>{customerName(context, record)}</span>
+              <span className='min-w-0 flex-1 break-words'>
+                {customerName(context, record)}
+              </span>
               {kind === 'delivery' ? (
                 record.netTotal !== undefined ? (
                   <span className='shrink-0 font-medium whitespace-nowrap tabular-nums'>
@@ -574,7 +641,9 @@ function SellingListPage({ kind }: { readonly kind: Kind }): ReactElement {
                   </span>
                 ) : null
               ) : record.grandTotal !== undefined ? (
-                <span className='shrink-0 font-medium whitespace-nowrap tabular-nums'>{total(record)}</span>
+                <span className='shrink-0 font-medium whitespace-nowrap tabular-nums'>
+                  {total(record)}
+                </span>
               ) : null}
             </div>
             <div
@@ -587,7 +656,9 @@ function SellingListPage({ kind }: { readonly kind: Kind }): ReactElement {
                 {t(`sales.screens.${kind}.list.dueOn`, {
                   date: dayText(textOf(record[dateKey])),
                 })}
-                {late > 0 ? `, ${t('sales.screens.late', { count: late })}` : ''}
+                {late > 0
+                  ? `, ${t('sales.screens.late', { count: late })}`
+                  : ''}
               </span>
               {kind === 'quotation' ? (
                 <span className='ml-auto text-foreground'>
@@ -596,7 +667,9 @@ function SellingListPage({ kind }: { readonly kind: Kind }): ReactElement {
               ) : null}
               {unbilledDays > 0 ? (
                 <span className='text-(--status-warning)'>
-                  {t('sales.screens.delivery.unbilled.short', { days: unbilledDays })}
+                  {t('sales.screens.delivery.unbilled.short', {
+                    days: unbilledDays,
+                  })}
                 </span>
               ) : null}
             </div>
@@ -612,7 +685,11 @@ function SellingListPage({ kind }: { readonly kind: Kind }): ReactElement {
   const useCount = (conditions: readonly unknown[]): number | undefined =>
     useListData<{ data: { total?: number } }>(
       `documents/${DELIVERY_KEY}/records?filter=${encodeURIComponent(JSON.stringify(conditions))}&limit=1`,
-      { active: kind === 'delivery', scopes: [`documents/${DELIVERY_KEY}`], remember: true },
+      {
+        active: kind === 'delivery',
+        scopes: [`documents/${DELIVERY_KEY}`],
+        remember: true,
+      },
     ).data?.data.total;
   const todayCount = useCount([{ field: 'postingDate', op: 'eq', value: day }]);
   const billCount = useCount([
@@ -628,7 +705,9 @@ function SellingListPage({ kind }: { readonly kind: Kind }): ReactElement {
             value: 'today',
             label: word('tabs.today'),
             count: todayCount,
-            conditions: [{ field: 'postingDate', op: 'eq' as const, value: day }],
+            conditions: [
+              { field: 'postingDate', op: 'eq' as const, value: day },
+            ],
           },
           {
             value: 'toBill',
@@ -644,83 +723,101 @@ function SellingListPage({ kind }: { readonly kind: Kind }): ReactElement {
           {
             value: 'draft',
             label: word('tabs.draft'),
-            conditions: [{ field: 'status', op: 'eq' as const, value: 'draft' }],
+            conditions: [
+              { field: 'status', op: 'eq' as const, value: 'draft' },
+            ],
           },
         ]
       : kind === 'quotation'
-      ? [
-          { value: 'all', label: word('tabs.all') },
-          {
-            value: 'open',
-            label: word('tabs.open'),
-            conditions: [
-              running,
-              { field: 'isLost', op: 'eq' as const, value: false },
-              { field: 'isExpired', op: 'eq' as const, value: false },
-              { field: 'isSuperseded', op: 'eq' as const, value: false },
-            ],
-          },
-          {
-            value: 'expiring',
-            label: word('tabs.expiring'),
-            conditions: [
-              running,
-              { field: 'isLost', op: 'eq' as const, value: false },
-              { field: 'isSuperseded', op: 'eq' as const, value: false },
-              { field: 'validTill', op: 'gte' as const, value: day },
-              {
-                field: 'validTill',
-                op: 'lte' as const,
-                value: new Date(Date.parse(`${day}T00:00:00Z`) + 3 * 86_400_000)
-                  .toISOString()
-                  .slice(0, 10),
-              },
-            ],
-          },
-          {
-            value: 'lost',
-            label: word('tabs.lost'),
-          },
-          {
-            value: 'draft',
-            label: word('tabs.draft'),
-            conditions: [{ field: 'status', op: 'eq' as const, value: 'draft' }],
-          },
-        ]
-      : [
-          { value: 'all', label: word('tabs.all') },
-          ...(noStock
-            ? []
-            : [
+        ? [
+            { value: 'all', label: word('tabs.all') },
+            {
+              value: 'open',
+              label: word('tabs.open'),
+              conditions: [
+                running,
+                { field: 'isLost', op: 'eq' as const, value: false },
+                { field: 'isExpired', op: 'eq' as const, value: false },
+                { field: 'isSuperseded', op: 'eq' as const, value: false },
+              ],
+            },
+            {
+              value: 'expiring',
+              label: word('tabs.expiring'),
+              conditions: [
+                running,
+                { field: 'isLost', op: 'eq' as const, value: false },
+                { field: 'isSuperseded', op: 'eq' as const, value: false },
+                { field: 'validTill', op: 'gte' as const, value: day },
                 {
-                  value: 'toDeliver',
-                  label: word('tabs.toDeliver'),
-                  conditions: [
-                    running,
-                    { field: 'progressDelivered', op: 'lt' as const, value: '100' },
-                    { field: 'skipDeliveryNote', op: 'eq' as const, value: false },
-                  ],
+                  field: 'validTill',
+                  op: 'lte' as const,
+                  value: new Date(
+                    Date.parse(`${day}T00:00:00Z`) + 3 * 86_400_000,
+                  )
+                    .toISOString()
+                    .slice(0, 10),
                 },
-              ]),
-          {
-            value: 'toBill',
-            label: word('tabs.toBill'),
-            conditions: [
-              running,
-              { field: 'progressInvoiced', op: 'lt' as const, value: '100' },
-            ],
-          },
-          {
-            value: 'paused',
-            label: word('tabs.paused'),
-            conditions: [{ field: 'status', op: 'eq' as const, value: 'paused' }],
-          },
-          {
-            value: 'draft',
-            label: word('tabs.draft'),
-            conditions: [{ field: 'status', op: 'eq' as const, value: 'draft' }],
-          },
-        ];
+              ],
+            },
+            {
+              value: 'lost',
+              label: word('tabs.lost'),
+            },
+            {
+              value: 'draft',
+              label: word('tabs.draft'),
+              conditions: [
+                { field: 'status', op: 'eq' as const, value: 'draft' },
+              ],
+            },
+          ]
+        : [
+            { value: 'all', label: word('tabs.all') },
+            ...(noStock
+              ? []
+              : [
+                  {
+                    value: 'toDeliver',
+                    label: word('tabs.toDeliver'),
+                    conditions: [
+                      running,
+                      {
+                        field: 'progressDelivered',
+                        op: 'lt' as const,
+                        value: '100',
+                      },
+                      {
+                        field: 'skipDeliveryNote',
+                        op: 'eq' as const,
+                        value: false,
+                      },
+                    ],
+                  },
+                ]),
+            {
+              value: 'toBill',
+              label: word('tabs.toBill'),
+              conditions: [
+                running,
+                { field: 'progressInvoiced', op: 'lt' as const, value: '100' },
+              ],
+            },
+            {
+              value: 'paused',
+              label: word('tabs.paused'),
+              conditions: [
+                { field: 'status', op: 'eq' as const, value: 'paused' },
+              ],
+            },
+            {
+              value: 'draft',
+              label: word('tabs.draft'),
+              conditions: [
+                { field: 'status', op: 'eq' as const, value: 'draft' },
+              ],
+            },
+          ];
 
   const view: DocumentListView = {
     tableId: `documents.${spec.key}`,
@@ -743,13 +840,21 @@ function SellingListPage({ kind }: { readonly kind: Kind }): ReactElement {
     searchPlaceholder: word('list.search'),
     defaultSorting:
       kind === 'delivery'
-        // Confirmed notes first (status "approved" sorts before "cancelled" and "draft"), those still waiting for their invoice (0%)
-        // before the partly and fully invoiced, the newest day first inside each: the ones of today then lead the ones waiting.
-        ? [{ id: 'status', desc: false }, { id: 'progressInvoiced', desc: false }, spec.sort]
+        ? // Confirmed notes first (status "approved" sorts before "cancelled" and "draft"), those still waiting for their invoice (0%)
+          // before the partly and fully invoiced, the newest day first inside each: the ones of today then lead the ones waiting.
+          [
+            { id: 'status', desc: false },
+            { id: 'progressInvoiced', desc: false },
+            spec.sort,
+          ]
         : [spec.sort],
     footnote:
       kind === 'delivery'
-        ? ({ shown, total }) => t('sales.screens.delivery.list.footnote', { shown, total: total ?? shown })
+        ? ({ shown, total }) =>
+            t('sales.screens.delivery.list.footnote', {
+              shown,
+              total: total ?? shown,
+            })
         : undefined,
     quickTabs: { label: t('listToolbar.tabsLabel'), tabs },
     hideByDefault: 'cancelled',
@@ -776,9 +881,13 @@ function SellingListPage({ kind }: { readonly kind: Kind }): ReactElement {
       ),
     // "Or lost, or past its last day" is the server's (`validity`); a tab's own conditions can only name fields of the filter.
     serverConditions: (conditions) => {
-      const tab = kind === 'quotation' ? new URLSearchParams(search).get('tab') : null;
-      const value = tab === 'open' ? 'current' : tab === 'lost' ? 'lapsed' : null;
-      return value ? [...conditions, { field: 'validity', op: 'eq' as const, value }] : conditions;
+      const tab =
+        kind === 'quotation' ? new URLSearchParams(search).get('tab') : null;
+      const value =
+        tab === 'open' ? 'current' : tab === 'lost' ? 'lapsed' : null;
+      return value
+        ? [...conditions, { field: 'validity', op: 'eq' as const, value }]
+        : conditions;
     },
     renderCard,
     emptyState: () => (
@@ -808,7 +917,9 @@ function SellingListPage({ kind }: { readonly kind: Kind }): ReactElement {
         description={
           context.q
             ? t('dataTable.noMatch.search', { q: context.q })
-            : t('catalogs.common.noMatchFilters', { count: context.conditions.length })
+            : t('catalogs.common.noMatchFilters', {
+                count: context.conditions.length,
+              })
         }
         actionLabel={t('dataTable.clearSearchAndFilters')}
         onClearFilters={context.clear}
@@ -842,8 +953,20 @@ function SellingListPage({ kind }: { readonly kind: Kind }): ReactElement {
               'transactionDate',
               dateKey,
               ...(kind === 'quotation'
-                ? ['progressOrdered', 'isLost', 'isExpired', 'isSuperseded', 'mailState', 'mailAt', 'mailUnread']
-                : ['progressDelivered', 'progressInvoiced', 'skipDeliveryNote']),
+                ? [
+                    'progressOrdered',
+                    'isLost',
+                    'isExpired',
+                    'isSuperseded',
+                    'mailState',
+                    'mailAt',
+                    'mailUnread',
+                  ]
+                : [
+                    'progressDelivered',
+                    'progressInvoiced',
+                    'skipDeliveryNote',
+                  ]),
               'grandTotal',
               'currency',
             ]

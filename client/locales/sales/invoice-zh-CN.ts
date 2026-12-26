@@ -58,6 +58,10 @@ export const invoice = {
       '随发票出库的发票不能选择已出库的发货单（{{list}}）。',
     SALES_DELIVERY_NOT_APPROVED:
       '发货单 {{number}} 未确认或已作废，暂不能开发票。',
+    SALES_ORDER_CLOSED_UNDELIVERED:
+      '订单 {{number}} 已关闭，未发货的货物不能开票。请先重新打开订单。',
+    SALES_ORDER_PAUSED_UNDELIVERED:
+      '订单 {{number}} 已暂停，未发货的货物不能开票。请先恢复订单。',
     SALES_DELIVERY_CLOSED: '发货单 {{number}} 已关闭，不能开发票。',
     SALES_DELIVERY_BILLED: '发货单 {{number}} 的行已被另一张发票开过。',
     SALES_OVER_INVOICED:
@@ -70,6 +74,10 @@ export const invoice = {
       makeFromOrder: '销售发票',
       makeFromNote: '销售发票',
       sources: {
+        stoppedClosed:
+          '订单 {{number}} 已关闭，未发货的货物不能开票。请先重新打开订单。',
+        stoppedPaused:
+          '订单 {{number}} 已暂停，未发货的货物不能开票。请先恢复订单。',
         take: '选取行来自',
         eyebrow: '销售发票',
         add: '添加行',
