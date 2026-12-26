@@ -79,6 +79,7 @@ export function EntryShortForm({
   const api = useApiClient();
   const record = useRecordReader();
   const items = useCatalogRows('item');
+  const warehouses = useCatalogRows('warehouse');
   const uoms = useCatalogRows('uom');
   const noStock = useFeatureOff('stock');
   const [lotsAsked, setLotsAsked] = useState(false);
@@ -93,10 +94,11 @@ export function EntryShortForm({
   const orderId = values.workOrderId ?? '';
   const figure = (value: number): string =>
     formatAmount(String(Math.round(value * 1000) / 1000), i18n.language);
-  const order = useListData<{ data: Row }>(
+  const orderRead = useListData<{ data: Row }>(
     `documents/workOrder/records/${encodeURIComponent(orderId)}`,
     { active: orderId !== '' },
-  ).data?.data;
+  );
+  const order = orderRead.data?.data;
   const itemId = values.itemId || textOf(order?.itemId);
   const unit = uoms.name(textOf(order?.uomId));
   const made = numberOf(values.fgCompletedQty);
@@ -108,6 +110,24 @@ export function EntryShortForm({
   const left = Math.max(planned - already, 0);
   const total = already + made;
   const lot = useBatchTracked([itemId]).has(itemId);
+  // Material already issued to the order lies in its workshop store: that is the one place to take it from, so the store is said and
+  // not chosen (taking it elsewhere counts it twice and leaves the issued part behind). An order nothing was issued to may take straight
+  // from any store, and a draft that already names another store keeps its box, to be put right.
+  const [workshop, setWorkshop] = useState('');
+  const issued = (
+    (order?.lines as Record<string, readonly Row[]> | undefined)?.items ?? []
+  ).some((row) => numberOf(row.transferredQty) > 0);
+  const elsewhere =
+    workshop !== '' &&
+    [
+      values.fromWarehouseId,
+      ...rows.map((row) => row.values.sourceWarehouseId),
+    ].some((store) => store && store !== workshop);
+  // Until the order is read the store is only said, so the box never changes into a text under the pointer.
+  const storeFixed =
+    Boolean(values.fromWarehouseId) &&
+    !elsewhere &&
+    (issued || (orderId !== '' && !order && !orderRead.error));
   const batchItems = useBatchTracked(
     rows.map((row) => row.values.itemId ?? ''),
   );
@@ -154,12 +174,15 @@ export function EntryShortForm({
     const stop = new AbortController();
     const timer = setTimeout(() => {
       void api
-        .request<{ data: { rows: readonly Row[]; lots?: IssuedLots } }>({
+        .request<{
+          data: { values?: Row; rows: readonly Row[]; lots?: IssuedLots };
+        }>({
           path: `manufacturing/workOrders/${encodeURIComponent(orderId)}/paperDefaults?kind=entry&qty=${made}`,
           signal: stop.signal,
         })
         .then((reply) => {
           const found = reply.data.rows;
+          setWorkshop(textOf(reply.data.values?.fromWarehouseId));
           const need: Record<string, number> = {};
           for (const row of found) {
             const id = textOf(row.itemId);
@@ -314,33 +337,37 @@ export function EntryShortForm({
         field={name}
         error={problems[name]}
       >
-        <DocControl
-          docType={type}
-          field={field}
-          id={fieldId(idPrefix, name)}
-          label={label}
-          value={values[name] ?? ''}
-          onChange={(next) =>
-            name === 'fromWarehouseId'
-              ? commit((held) =>
-                  followHeadWarehouse(
-                    held,
-                    'items',
-                    name,
-                    'sourceWarehouseId',
-                    next,
-                  ),
-                )
-              : set({ [name]: next })
-          }
-          head={values}
-          refs={refs}
-          invalid={Boolean(problems[name])}
-          clearable={false}
-          bare
-          clamp={2}
-          className='w-full min-w-0'
-        />
+        {name === 'fromWarehouseId' && storeFixed ? (
+          <span data-short-party-plain>{warehouses.name(values[name])}</span>
+        ) : (
+          <DocControl
+            docType={type}
+            field={field}
+            id={fieldId(idPrefix, name)}
+            label={label}
+            value={values[name] ?? ''}
+            onChange={(next) =>
+              name === 'fromWarehouseId'
+                ? commit((held) =>
+                    followHeadWarehouse(
+                      held,
+                      'items',
+                      name,
+                      'sourceWarehouseId',
+                      next,
+                    ),
+                  )
+                : set({ [name]: next })
+            }
+            head={values}
+            refs={refs}
+            invalid={Boolean(problems[name])}
+            clearable={false}
+            bare
+            clamp={2}
+            className='w-full min-w-0'
+          />
+        )}
       </WarehouseRow>
     ) : null;
   };
