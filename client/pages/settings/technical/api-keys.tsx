@@ -1,4 +1,4 @@
-import { midSentence } from '#lib/day-text';
+import { midSentence, slashed } from '#lib/day-text';
 import { copyText, useApiClient, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -82,10 +82,12 @@ function useLastUsed(): (iso: string) => string {
         }).format(date),
       });
     return t('technical.keys.v3.dayAgo', {
-      date: new Intl.DateTimeFormat(i18n.language, {
-        day: '2-digit',
-        month: '2-digit',
-      }).format(date),
+      date: slashed(
+        new Intl.DateTimeFormat(i18n.language, {
+          day: '2-digit',
+          month: '2-digit',
+        }).format(date),
+      ),
       ago: midSentence(agoText(iso, i18n.language)),
     });
   };

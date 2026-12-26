@@ -2,6 +2,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 
 import { numberOf, roundTo } from '../accounting/posting-math.js';
 import { dateText } from '../accounting/records.js';
+import { upWhole, wholeUnitsOf } from '../catalogs/uom.js';
 import { figuresOf, partsFor, usableParts } from '../stock/usable.js';
 import {
   defaultEntryRows,
@@ -56,6 +57,8 @@ function materialsOf(
         late: figures.late,
         lateDate: figures.lateDate,
         short: shortOf(pending, figures.usable),
+        // Still short when what is bought and on its way is left aside: the workshop does not have it yet.
+        bare: shortOf(pending, figures.usable - figures.incoming),
       };
     });
 }
@@ -133,6 +136,7 @@ export interface MaterialView {
   readonly late: number;
   readonly lateDate: string | null;
   readonly short: number;
+  readonly bare: number;
 }
 
 export async function overviewOf(
@@ -154,7 +158,15 @@ export async function overviewOf(
       )
     : null;
   const needBy = start ?? end ?? salesDay;
-  const materials = materialsOf(order, parts, needBy);
+  const needs = materialsOf(order, parts, needBy);
+  const whole = await wholeUnitsOf(
+    tx,
+    needs.map((row) => row.uomId),
+  );
+  const materials = needs.map((row) => ({
+    ...row,
+    short: upWhole(row.short, whole.has(row.uomId ?? '')),
+  }));
   const qty = numberOf(order.head.qty);
   const made = numberOf(order.head.producedQty);
   return {
@@ -320,6 +332,10 @@ async function paperRows(
   if (kind === 'consumption') {
     // What the order still holds in the workshop; an order that takes straight from the store, what it still needs.
     const direct = !!order.head.skipTransfer;
+    const whole = await wholeUnitsOf(
+      tx,
+      order.items.map((item) => text(item.stockUomId)),
+    );
     return {
       values: {
         workOrderId: orderId,
@@ -336,7 +352,7 @@ async function paperRows(
                   {
                     itemId: item.itemId,
                     itemName: item.itemName,
-                    qty: need,
+                    qty: upWhole(need, whole.has(String(item.stockUomId))),
                     uomId: item.stockUomId,
                     workOrderItemId: item.id,
                     sourceWarehouseId: text(item.sourceWarehouseId) ?? source,

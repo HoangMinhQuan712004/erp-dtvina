@@ -85,6 +85,13 @@ export interface StepRow {
   readonly warehouse?: string;
   /** What the store has of the row's item, in the row's unit. */
   readonly have?: number;
+  /** What is already asked for or on its way against the row's quantity, with the papers that say so. */
+  readonly supply?: readonly {
+    readonly kind: 'asked' | 'coming';
+    readonly qty: number;
+    /** `to` is absent for a paper the reader may not open. */
+    readonly papers: readonly { readonly number: string; readonly to?: string }[];
+  }[];
   /** The rows of a step that say which part of it they are in, under a line each. */
   readonly group?: string;
   /** Who the row's work is assigned to, when it is not the reader. */

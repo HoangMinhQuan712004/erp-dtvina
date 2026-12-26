@@ -334,6 +334,10 @@ export const messages = {
     owed: 'Còn nợ lại',
     reason: 'Lý do',
   },
+  supply: {
+    asked: 'Đã yêu cầu {{qty}} {{uom}}',
+    coming: 'Đang về {{qty}} {{uom}}',
+  },
   actions: {
     viewOrder: 'Xem lệnh',
     restock: 'Nhập lại kho',
@@ -347,6 +351,8 @@ export const messages = {
     request: 'Yêu cầu mua',
     start: 'Bắt đầu',
     carryOn: 'Làm tiếp',
+    openRequest: 'Mở yêu cầu',
+    openPurchase: 'Mở đơn mua',
     returnLeft: 'Trả nguyên liệu',
     order: 'Đặt đơn bán',
     deliver: 'Lập phiếu giao',

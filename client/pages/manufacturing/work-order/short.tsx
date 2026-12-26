@@ -4,6 +4,7 @@ import { ShoppingCart } from 'lucide-react';
 import { useEffect, type ReactElement, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 
+import { AmountInput } from '#components/amount-input';
 import { ChoiceCombobox } from '#components/choice-combobox';
 import {
   DocBar,
@@ -242,6 +243,7 @@ export function WorkOrderShortForm({
     ...row,
     id: `${index}-${row.itemId}`,
   }));
+  const materialCount = new Set(rows.map((row) => row.itemId)).size;
   const columns: DocLineColumn[] = [
     {
       key: 'item',
@@ -496,16 +498,14 @@ export function WorkOrderShortForm({
             error={problems.qty}
             unit={unit}
           >
-            <Input
+            <AmountInput
+              plain
+              data-slot='input'
               id={fieldId(idPrefix, 'qty')}
-              inputMode='decimal'
               aria-label={text('qty')}
               value={values.qty ?? ''}
               onFocus={(event) => event.currentTarget.select()}
-              onChange={(event) => {
-                const next = event.target.value.replace(',', '.');
-                if (/^\d*\.?\d*$/u.test(next)) set({ qty: next });
-              }}
+              onValue={(next) => set({ qty: String(next) })}
             />
           </ShortAmount>
           {noBom ? (
@@ -623,8 +623,8 @@ export function WorkOrderShortForm({
         title={text('materials')}
         count={
           shorts
-            ? text('kindsShort', { count: rows.length, short: shorts })
-            : text('kinds', { count: rows.length })
+            ? text('kindsShort', { count: materialCount, short: shorts })
+            : text('kinds', { count: materialCount })
         }
       >
         {mayBuy && buyable.size > 1 ? (

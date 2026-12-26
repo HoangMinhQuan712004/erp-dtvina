@@ -1,6 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { CircleAlert, CircleCheck, Clock, Info, TriangleAlert } from 'lucide-react';
-import type { ReactElement, ReactNode } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 
 import { useCatalogRows } from '../../stock/catalog-rows.js';
 import { useListData } from '#hooks/use-list-data';
@@ -37,28 +37,39 @@ interface Notices {
 const textOf = (value: unknown): string =>
   typeof value === 'string' ? value : '';
 
-function Box({
-  tone,
+/** One idea, one short line: its icon, what it says, and what stands behind "Xem". */
+function Line({
   icon,
   children,
+  detail,
   slot,
 }: {
-  readonly tone: 'info' | 'warning';
   readonly icon: ReactElement;
   readonly children: ReactNode;
+  readonly detail?: string;
   readonly slot: string;
 }): ReactElement {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
   return (
-    <div
-      data-slot={slot}
-      className={
-        tone === 'warning'
-          ? 'flex items-start gap-2 rounded-lg border border-(--status-warning)/30 bg-(--status-warning-background) px-3 py-2.5 text-13'
-          : 'flex items-start gap-2 rounded-lg border border-border bg-card px-3 py-2.5 text-13'
-      }
-    >
+    <div data-slot={slot} className='flex items-start gap-2'>
       {icon}
-      <div className='min-w-0 space-y-0.5'>{children}</div>
+      <div className='min-w-0'>
+        <p>
+          {children}
+          {detail ? (
+            <button
+              type='button'
+              aria-expanded={open}
+              className='relative ms-2 font-semibold text-primary underline-offset-4 hover:underline pointer-coarse:after:absolute pointer-coarse:after:-inset-3'
+              onClick={() => setOpen(!open)}
+            >
+              {t(`sales.screens.invoice.notices.${open ? 'less' : 'more'}`)}
+            </button>
+          ) : null}
+        </p>
+        {open ? <p className='text-muted-foreground'>{detail}</p> : null}
+      </div>
     </div>
   );
 }
@@ -95,90 +106,83 @@ export function InvoiceNotices({
     <Tag aria-hidden className={`mt-0.5 size-4 shrink-0 ${colour}`} />
   );
   return (
-    <div data-slot='invoice-notices' className='mb-3 grid gap-2'>
+    <div
+      data-slot='invoice-notices'
+      className={
+        data.warnings.length
+          ? 'mb-3 grid gap-1.5 rounded-lg border border-(--status-warning)/30 bg-(--status-warning-background) px-3 py-2 text-13'
+          : 'mb-3 grid gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-13'
+      }
+    >
       {data.undelivered ? (
-        <Box
+        <Line
           slot='invoice-undelivered'
-          tone='info'
           icon={icon(Info, 'text-primary')}
         >
-          <p>
-            {t('sales.screens.invoice.notices.undelivered', {
-              order: data.undelivered.order,
-              list: data.undelivered.lines
-                .map(
-                  (line) =>
-                    `${line.qty.toLocaleString('vi-VN')} ${uoms.name(line.uom) || line.uom} ${line.item}`,
-                )
-                .join(', '),
-              notes: data.notes.map((note) => note.number).join(', '),
-            })}
-          </p>
-        </Box>
+          {t('sales.screens.invoice.notices.undelivered', {
+            order: data.undelivered.order,
+            list: data.undelivered.lines
+              .map(
+                (line) =>
+                  `${line.qty.toLocaleString('vi-VN')} ${uoms.name(line.uom) || line.uom} ${line.item}`,
+              )
+              .join(', '),
+            notes: data.notes.map((note) => note.number).join(', '),
+          })}
+        </Line>
+      ) : null}
+      {moved.length ? (
+        <Line
+          slot='invoice-stock-not-moved'
+          icon={icon(TriangleAlert, 'text-(--status-warning)')}
+        >
+          <b>{t('sales.screens.invoice.notices.notMovedHead')}</b>{' '}
+          {t('sales.screens.invoice.notices.notMovedBody', {
+            items: [
+              ...new Set(moved.map((one) => textOf(one.metadata.item))),
+            ].join(', '),
+          })}
+        </Line>
       ) : null}
       {late.map((one) => {
         const number = textOf(one.metadata.number);
         const left = data.notes.find((note) => note.number === number)?.date;
         return (
-          <Box
-            key={`late-${textOf(one.metadata.number)}`}
+          <Line
+            key={`late-${number}`}
             slot='invoice-late'
-            tone='warning'
             icon={icon(Clock, 'text-(--status-warning)')}
+            detail={t('sales.screens.invoice.notices.lateBody', {
+              number,
+              left: left ? dayText(left) : '',
+              day: dayText(postingDate),
+            })}
           >
-            <p className='font-semibold'>
+            <b>
               {t('sales.screens.invoice.notices.lateHead', {
                 days: Number(one.metadata.days ?? 0),
               })}
-            </p>
-            <p>
-              {t('sales.screens.invoice.notices.lateBody', {
-                number,
-                left: left ? dayText(left) : '',
-                day: dayText(postingDate),
-              })}
-            </p>
-            <p>{t('sales.screens.invoice.notices.onlyWarning')}</p>
-          </Box>
+            </b>
+          </Line>
         );
       })}
-      {moved.length ? (
-        <Box
-          slot='invoice-stock-not-moved'
-          tone='warning'
-          icon={icon(TriangleAlert, 'text-(--status-warning)')}
-        >
-          <p className='font-semibold'>
-            {t('sales.screens.invoice.notices.notMovedHead')}
-          </p>
-          <p>
-            {t('sales.screens.invoice.notices.notMovedBody', {
-              items: [
-                ...new Set(moved.map((one) => textOf(one.metadata.item))),
-              ].join(', '),
-            })}
-          </p>
-          <p>{t('sales.screens.invoice.notices.onlyWarning')}</p>
-        </Box>
-      ) : null}
       {rate.length ? (
-        <Box
+        <Line
           slot='invoice-rate-changed'
-          tone='warning'
           icon={icon(TriangleAlert, 'text-(--status-warning)')}
         >
-          <p className='font-semibold'>
-            {t('sales.screens.invoice.notices.rateHead')}
-          </p>
-          <p>
-            {t('sales.screens.invoice.notices.rateBody', {
-              items: [
-                ...new Set(rate.map((one) => textOf(one.metadata.item))),
-              ].join(', '),
-            })}
-          </p>
-          <p>{t('sales.screens.invoice.notices.onlyWarning')}</p>
-        </Box>
+          <b>{t('sales.screens.invoice.notices.rateHead')}</b>{' '}
+          {t('sales.screens.invoice.notices.rateBody', {
+            items: [
+              ...new Set(rate.map((one) => textOf(one.metadata.item))),
+            ].join(', '),
+          })}
+        </Line>
+      ) : null}
+      {data.warnings.length ? (
+        <p className='ps-6 text-muted-foreground'>
+          {t('sales.screens.invoice.notices.onlyWarning')}
+        </p>
       ) : null}
     </div>
   );

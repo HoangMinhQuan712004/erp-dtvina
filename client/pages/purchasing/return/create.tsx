@@ -15,6 +15,7 @@ import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { CreateHead, PurchaseCreateDrawer } from '../create-drawer.js';
 import { ReturnPicker } from './picker.js';
 import { ReturnForm } from './form.js';
+import { NothingLeft } from './nothing-left.js';
 import {
   draftOfSource,
   INVOICE_PATH,
@@ -67,7 +68,53 @@ function PickSource(): ReactElement {
 
 /** Nothing can be returned from the document: why, and where to go instead. */
 function Blocked({ source }: { readonly source: ReturnSource }): ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const number = (value: number): string =>
+    new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 6 }).format(
+      value,
+    );
+  const receipt = source.type === 'purchaseReceipt';
+  const back = `${receipt ? '/purchasing/purchase-receipts' : INVOICE_PATH}/${encodeURIComponent(source.id)}`;
+  if (source.canCreate && source.reason === 'PURCHASING_RETURN_OVER')
+    return (
+      <PlainDrawer>
+        <NothingLeft
+          title={t(
+            receipt
+              ? 'shortForms.returnNothing.receipt'
+              : 'shortForms.returnNothing.invoice',
+            { number: source.number ?? '' },
+          )}
+          rows={source.lines.map((line) => {
+            const said = {
+              received: number(line.received),
+              uom: line.uomName ?? '',
+              warehouse: line.warehouseName ?? '',
+            };
+            return {
+              key: line.sourceLineId,
+              name: line.itemName ?? '',
+              why: t(
+                !(line.received > 0)
+                  ? 'shortForms.returnNothing.notReceived'
+                  : !((line.remaining ?? line.received) > 0)
+                    ? 'shortForms.returnNothing.allReturned'
+                    : line.warehouseName
+                      ? 'shortForms.returnNothing.noStock'
+                      : 'shortForms.returnNothing.noStockAnywhere',
+                said,
+              ),
+            };
+          })}
+          to={back}
+          back={t(
+            receipt
+              ? 'shortForms.returnNothing.backReceipt'
+              : 'shortForms.returnNothing.backInvoice',
+          )}
+        />
+      </PlainDrawer>
+    );
   return (
     <PlainDrawer>
       <Alert>

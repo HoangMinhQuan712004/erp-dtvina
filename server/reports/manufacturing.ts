@@ -20,6 +20,7 @@ import {
   type ReportQuery,
   type Row,
 } from './common.js';
+import { upWhole, wholeUnitsOf } from '../catalogs/uom.js';
 
 const OPEN = ['approved', 'active', 'paused'];
 const BOOKED = ['approved', 'active', 'completed'];
@@ -226,6 +227,11 @@ export async function mfgMaterial(ctx: ReportContext, query: ReportQuery): Promi
       .select('id', 'document_id', 'item_id', 'item_name', 'required_stock_qty', 'consumed_qty', 'rate'),
   );
   const items = await itemInfo(knex, lines.map((row) => row.item_id));
+  const counted = await byIds(unique(lines.map((row) => String(row.item_id))), (part) =>
+    knex('items').whereIn('id', part).select('id', 'uom'),
+  );
+  const whole = await wholeUnitsOf(ctx.connection, counted.map((row) => String(row.uom)));
+  const countedWhole = new Set(counted.filter((row) => whole.has(String(row.uom))).map((row) => String(row.id)));
   const byOrder = new Map(orders.map((row) => [String(row.doc), row]));
   // An order of several goods shares its materials out: each one is called for only by the goods that use it.
   const [shares, goods] = await Promise.all(
@@ -251,6 +257,11 @@ export async function mfgMaterial(ctx: ReportContext, query: ReportQuery): Promi
       3,
     );
     const actual = num(row.consumed_qty);
+    // A unit counted whole is used whole: 5 cartons against 4,8 is the standard, not 0,2 over.
+    const due =
+      countedWhole.has(String(row.item_id)) && actual > standard && actual <= upWhole(standard, true)
+        ? actual
+        : standard;
     return {
       ...itemFields(items, row.item_id, row.item_name),
       line: str(row.id),
@@ -259,9 +270,9 @@ export async function mfgMaterial(ctx: ReportContext, query: ReportQuery): Promi
       number: str(order.number),
       // One name to a line; the screen says "… và N mã nữa" for more.
       product: parts.length ? unique(parts.map(({ good }) => str(good.item_name))).join('\n') : str(order.item_name),
-      standard,
+      standard: due,
       actual,
-      diffAmount: money ? round((actual - standard) * num(row.rate), 0) : null,
+      diffAmount: money ? round((actual - due) * num(row.rate), 0) : null,
     };
   });
   return { rows: facts, span: current, before: null, today: ctx.today, can: { money, cost: money, create: false } };

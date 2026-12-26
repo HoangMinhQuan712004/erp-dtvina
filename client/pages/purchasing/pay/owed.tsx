@@ -16,6 +16,8 @@ export interface OwedRow {
   readonly overdue: number;
   readonly thisWeek: number;
   readonly debt: number;
+  /** Returns not paid back and money paid ahead, netted off `debt` in the list. */
+  readonly prepaid?: number;
   readonly note: { readonly kind: string; readonly days?: number } | null;
 }
 
@@ -59,7 +61,7 @@ export function OwedSuppliers({
         currency: row.currency,
         overdue: row.overdue,
         thisWeek: row.thisWeek,
-        debt: row.debt,
+        debt: row.debt - (row.prepaid ?? 0),
         days: row.note?.days,
       })}
       words={{

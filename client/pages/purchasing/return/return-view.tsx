@@ -48,9 +48,14 @@ const link = (path: string, id: string, text: string): ReactElement => (
 /** What is owed to the supplier in all, in the return's currency; nothing without the right to the debt reports. */
 function useSupplierDebt(view: ReturnView): number | undefined {
   const seesDebt = useSeesDebts();
-  return useListData<{
+  const row = useListData<{
     data: {
-      rows: readonly { supplier: string; currency: string; debt: number }[];
+      rows: readonly {
+        supplier: string;
+        currency: string;
+        debt: number;
+        prepaid?: number;
+      }[];
     };
   }>(
     `purchasing/payables?view=supplier&supplier=${encodeURIComponent(view.supplier)}`,
@@ -59,7 +64,9 @@ function useSupplierDebt(view: ReturnView): number | undefined {
     },
   ).data?.data.rows.find(
     (row) => row.supplier === view.supplier && row.currency === view.currency,
-  )?.debt;
+  );
+  // Net of the returns and the money paid ahead, as everywhere the debt is said.
+  return row ? row.debt - (row.prepaid ?? 0) : undefined;
 }
 
 export function ReturnViewLeft({

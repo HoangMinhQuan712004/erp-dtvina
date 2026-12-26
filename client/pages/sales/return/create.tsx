@@ -34,11 +34,13 @@ import {
   INVOICE_PATH,
   newReturnPath,
   onScreen,
+  numberOf,
   recordPath,
   returnBody,
   type ReturnSource,
   type ReturnType,
 } from './model.js';
+import { NothingLeft } from '../../purchasing/return/nothing-left.js';
 
 function PlainDrawer({
   children,
@@ -229,7 +231,42 @@ function PickStep(): ReactElement {
 
 /** Nothing can be returned from the document: why, and where to go instead. */
 function Blocked({ source }: { readonly source: ReturnSource }): ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const number = (value: unknown): string =>
+    new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 6 }).format(
+      numberOf(value),
+    );
+  if (source.canCreate && source.reason === 'SALES_RETURN_QTY_EXCEEDS') {
+    const note = source.type === 'deliveryNote';
+    return (
+      <PlainDrawer>
+        <NothingLeft
+          title={t(
+            note
+              ? 'shortForms.returnNothing.delivery'
+              : 'shortForms.returnNothing.invoice',
+            { number: source.number ?? '' },
+          )}
+          rows={source.lines.map((line) => ({
+            key: line.sourceLineId,
+            name: line.itemName ?? '',
+            why: t(
+              numberOf(line.delivered) > 0
+                ? 'shortForms.returnNothing.allBack'
+                : 'shortForms.returnNothing.notDelivered',
+              { returned: number(line.returned) },
+            ),
+          }))}
+          to={recordPath(source.type, source.id)}
+          back={t(
+            note
+              ? 'shortForms.returnNothing.backDelivery'
+              : 'shortForms.returnNothing.backInvoice',
+          )}
+        />
+      </PlainDrawer>
+    );
+  }
   return (
     <PlainDrawer>
       <Alert>

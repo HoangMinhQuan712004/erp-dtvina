@@ -183,6 +183,7 @@ export const errors = {
   PURCHASING_PAY_DISCOUNT_ACCOUNT: '未设置供应商现金折扣的入账位置。',
   PURCHASING_PAY_NOTHING: '没有可支付的款项。',
   PURCHASING_PAY_SOURCE: '请选择现金或银行账户。',
+  PURCHASING_PAY_OVER_total: '金额超过供应商应退还的数额。',
   PURCHASING_PAY_OVER: '支付金额超过 {{number}} 的未付金额。',
   PURCHASING_MR_NO_ITEMS: '申请没有明细行。',
   PURCHASING_MR_QTY: '{{item}}:数量必须大于 0。',

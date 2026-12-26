@@ -326,3 +326,27 @@ export async function checkItemUoms(
     'purchaseUom',
   );
 }
+
+/** Which of these units take whole numbers only (Cái, Bộ, Đôi). */
+export async function wholeUnitsOf(
+  tx: DatabaseConnection,
+  ids: readonly (string | null | undefined)[],
+): Promise<ReadonlySet<string>> {
+  const wanted = [...new Set(ids.filter((id): id is string => !!id))];
+  if (!wanted.length) return new Set();
+  const rows = await tx.query
+    .selectFrom('uoms')
+    .select(['id', 'wholeNumber'])
+    .where('id', 'in', wanted)
+    .execute<Row>();
+  return new Set(
+    rows.filter((row) => flag(row.wholeNumber)).map((row) => String(row.id)),
+  );
+}
+
+/**
+ * A figure to buy or to issue in a whole-number unit goes up to the next whole one (ERPNext `must_be_whole_number`). Sum the
+ * needs first and round once: 26,4 + 26,4 is 53, not 54.
+ */
+export const upWhole = (qty: number, whole: boolean): number =>
+  whole && qty > 0 ? Math.ceil(Math.round(qty * 1000) / 1000) : qty;

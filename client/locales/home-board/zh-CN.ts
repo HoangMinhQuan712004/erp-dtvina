@@ -322,6 +322,10 @@ export const messages = {
     owed: '待收回',
     reason: '原因',
   },
+  supply: {
+    asked: '已申请 {{qty}} {{uom}}',
+    coming: '在途 {{qty}} {{uom}}',
+  },
   actions: {
     viewOrder: '查看工单',
     restock: '重新入库',
@@ -335,6 +339,8 @@ export const messages = {
     request: '请购',
     start: '开始',
     carryOn: '继续做',
+    openRequest: '打开物料申请',
+    openPurchase: '打开采购订单',
     returnLeft: '退料',
     order: '下订单',
     deliver: '开交货单',

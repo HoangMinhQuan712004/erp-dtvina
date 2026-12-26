@@ -276,6 +276,20 @@ const viVN: AppServerResource = {
   },
   accounting: { notices: accountingNotices },
   manufacturingNotices: {
+    salesOrderChanged: {
+      cancel: {
+        title: '{{actor}} đã huỷ đơn bán {{order}}',
+        body: 'Lệnh sản xuất của bạn được đổi theo: {{orders}}.',
+      },
+      close: {
+        title: '{{actor}} đã đóng đơn bán {{order}}',
+        body: 'Lệnh sản xuất của bạn được đổi theo: {{orders}}.',
+      },
+      change: {
+        title: '{{actor}} đã đổi đơn bán {{order}}',
+        body: 'Lệnh sản xuất của bạn được đổi theo: {{orders}}.',
+      },
+    },
     machineStopped: {
       title: '{{machine}} đang ngừng',
       body: 'Vì: {{reason}}. Lệnh bị ảnh hưởng: {{orders}}.',

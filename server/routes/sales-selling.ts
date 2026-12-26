@@ -18,7 +18,7 @@ import {
 } from '@nocobase/app-server/router';
 import { driveManagerToken } from '@nocobase/app-server/drive';
 import { notificationServiceToken } from '@nocobase/app-plugin-notification/server';
-import { databaseManagerToken } from '@nocobase/db';
+import { type DatabaseConnection, databaseManagerToken } from '@nocobase/db';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
@@ -35,6 +35,11 @@ import { numberOf, precisionOf, roundTo } from '../accounting/posting-math.js';
 import { readSettings } from '../accounting/settings.js';
 import { auditServiceToken } from '../audit/service.js';
 import { documentRegistryToken } from '../documents/registry.js';
+import {
+  assertSeen,
+  SentMarkInput,
+  takeMark,
+} from '../documents/content-mark.js';
 import { documentServiceToken } from '../documents/service.js';
 import { DocumentError } from '../documents/values.js';
 import { featuresServiceToken } from '../features/service.js';
@@ -62,6 +67,8 @@ import {
   orderImpact,
   updateOrderWithWork,
 } from '../sales/order-work.js';
+import type { OrderWorkNotice } from '../sales/work-notify.js';
+import { noticeOutboxToken } from '../approval/outbox.js';
 import { salesDeps } from '../sales/deps.js';
 import { DELIVERY_NOTE, QUOTATION, SALES_ORDER } from '../sales/documents.js';
 import { sellableQuantities } from '../sales/availability.js';
@@ -179,6 +186,7 @@ const EndWithWork = z
     reason: z.string().trim().min(1).max(500),
     work: z.enum(['stop', 'keep']),
     requests: z.array(id).max(50).optional(),
+    mark: SentMarkInput.optional(),
   })
   .strict();
 
@@ -270,6 +278,20 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
           : undefined,
     };
     const closed = async () => sales.closed(database());
+    /** Writes the notices to work order owners with the change itself. */
+    const tellWorkOwners =
+      (tx: DatabaseConnection) =>
+      async (notices: OrderWorkNotice[]): Promise<void> => {
+        if (!notices.length || !app.container.has(noticeOutboxToken)) return;
+        await app.container
+          .resolve(noticeOutboxToken)
+          .write(
+            tx,
+            'salesOrderWork',
+            `salesWork:${notices[0].orderId}`,
+            notices,
+          );
+      };
     const mailer = () =>
       app.container.has(accountingMailerToken)
         ? app.container.resolve(accountingMailerToken)
@@ -1286,8 +1308,8 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
             receipt,
             `sales.order.updateItems:${orderId}`,
             body,
-            (tx) =>
-              updateOrderWithWork(
+            async (tx) => {
+              await updateOrderWithWork(
                 tx,
                 deps,
                 caller,
@@ -1295,7 +1317,11 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
                 body.lines,
                 rights,
                 body.work ?? {},
-              ),
+                tellWorkOwners(tx),
+              );
+              // A step pressed on a page read before these new lines is refused (#283).
+              await takeMark(tx, SALES_ORDER, orderId, caller.userId, undefined);
+            },
             () => assertMayCorrect(deps, caller, SALES_ORDER, orderId),
           );
           return deps.documents().get(caller, SALES_ORDER, orderId);
@@ -1364,8 +1390,16 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
             receipt,
             `sales.order.endWithWork:${orderId}`,
             body,
-            (tx) =>
-              endOrderWithWork(
+            async (tx) => {
+              if (body.mark)
+                await assertSeen(
+                  tx,
+                  SALES_ORDER,
+                  orderId,
+                  caller.userId,
+                  body.mark,
+                );
+              return endOrderWithWork(
                 tx,
                 deps,
                 caller,
@@ -1374,7 +1408,9 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
                 body.reason,
                 body.work,
                 body.requests ?? [],
-              ),
+                tellWorkOwners(tx),
+              );
+            },
             () => assertMayCorrect(deps, caller, SALES_ORDER, orderId),
           );
           return deps.documents().get(caller, SALES_ORDER, orderId);

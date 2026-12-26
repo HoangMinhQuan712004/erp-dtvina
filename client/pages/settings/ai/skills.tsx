@@ -1,4 +1,5 @@
 import { useToaster } from '@nocobase/app-client';
+import { slashed } from '#lib/day-text';
 import { useAgentsApi } from '@nocobase/app-plugin-agents/client/kit';
 import { useSetting } from '@nocobase/app-plugin-agents/client/chat';
 import {
@@ -31,10 +32,12 @@ function shortDay(iso: string, locale: string): string {
   const at = new Date(iso);
   return Number.isNaN(at.getTime())
     ? ''
-    : new Intl.DateTimeFormat(locale, {
-        day: '2-digit',
-        month: '2-digit',
-      }).format(at);
+    : slashed(
+        new Intl.DateTimeFormat(locale, {
+          day: '2-digit',
+          month: '2-digit',
+        }).format(at),
+      );
 }
 
 /**

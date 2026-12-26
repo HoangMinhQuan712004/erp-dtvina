@@ -99,7 +99,9 @@ export function ApprovalDecisionBar({
   // One decision at a time, under one operation key that a retry of the same click reuses (submission.md). The bar
   // is mounted per task (`key={task.taskId}` where it is placed), so a lost answer on one task never holds back another.
   const submission = useSubmission();
-  const busy = submission.submitting;
+  // Once a decision is taken the buttons stay locked until the task is read again: a second press would only be refused.
+  const [answered, setAnswered] = useState(false);
+  const busy = submission.submitting || answered;
   const [rejecting, setRejecting] = useState(false);
   const [people, setPeople] = useState<PeopleAction | null>(null);
   const [confirming, setConfirming] = useState<CommentAction | null>(null);
@@ -136,6 +138,8 @@ export function ApprovalDecisionBar({
       );
       // Another entry point holds the lock.
       if (!sent) return false;
+      if (action === 'approve' || action === 'reject' || action === 'answer')
+        setAnswered(true);
       toaster.show({ type: 'success', title: t(done) });
       setComment('');
       announceDecision(queryClient, task.type);
@@ -167,8 +171,7 @@ export function ApprovalDecisionBar({
       setComment('');
       return;
     }
-    if (compact && !(direct && action !== 'disagree'))
-      setConfirming(action);
+    if (compact && !(direct && action !== 'disagree')) setConfirming(action);
     else void send(...COMMENT_ACTIONS[action](trimmed));
   }
   return (

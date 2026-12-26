@@ -68,9 +68,8 @@ import {
 } from '../process/declaration.js';
 import { SYSTEM_TRANSITIONS } from '../process/lifecycle.js';
 import {
+  assertSeen,
   contentMarkOf,
-  lastSaveOf,
-  takeMark,
   type SentMark,
 } from './content-mark.js';
 import { normalizeSearch, searchTextOf, searchWords } from './search.js';
@@ -4727,14 +4726,7 @@ export class DocumentService {
       transactionUnder(this.database.connection(), call, async (tx) => {
         const before = await this.forAction(tx, scopes, type, id, 'update');
         // Before anything is written: somebody else's save since the form read the record refuses this one.
-        if (!(await takeMark(tx, type.key, id, caller.userId, mark)))
-          throw new DocumentError(
-            'RECORD_MODIFIED',
-            'The record was saved by somebody else meanwhile; reload it.',
-            undefined,
-            undefined,
-            await lastSaveOf(tx, type.key, id),
-          );
+        await assertSeen(tx, type.key, id, caller.userId, mark);
         await this.assertMoneySide(
           type,
           caller,
@@ -5219,6 +5211,7 @@ export class DocumentService {
           await this.removeDocument(tx, type, id, before);
         }
         await this.audit()?.record(tx, {
+          ...(sourceChange() ? { reason: sourceChange() } : {}),
           category: 'data',
           action: 'record.delete',
           objectType: type.key,
@@ -5365,6 +5358,7 @@ export class DocumentService {
     reason: string,
     /** The caller's key, or the call of `transition('cancel')`, whose operation it joins. */
     receipt?: OperationReceipt | ReceiptCall,
+    mark?: SentMark,
   ): Promise<void> {
     const type = this.type(typeKey);
     if (type.kind !== 'document')
@@ -5386,6 +5380,7 @@ export class DocumentService {
     await this.guarded(() =>
       transactionUnder(this.database.connection(), call, async (tx) => {
         const before = await this.forAction(tx, scopes, type, id, 'cancel');
+        if (mark) await assertSeen(tx, type.key, id, caller.userId, mark);
         const key = docKey(type.key, id);
         // What is below first: a document in progress has something effective below, and that is the reason to give
         // (process.md, "Huỷ, Đóng, Xoá": "Huỷ ... với điều kiện chưa có chứng từ phía dưới nào còn hiệu lực").
@@ -6047,6 +6042,8 @@ export class DocumentService {
       readonly reason?: string;
       readonly expectVersion?: number;
       readonly requestId?: string;
+      /** The form's mark of what the person has on screen (#283); left out, nothing is compared. */
+      readonly mark?: SentMark;
     } = {},
     receipt?: OperationReceipt,
   ): Promise<DocumentStep> {
@@ -6080,7 +6077,14 @@ export class DocumentService {
     });
     if (transition === 'cancel') {
       // Cancel writes under this operation; its answer is the step the document is at now, first time or replay.
-      await this.cancel(caller, typeKey, id, options.reason ?? '', call);
+      await this.cancel(
+        caller,
+        typeKey,
+        id,
+        options.reason ?? '',
+        call,
+        options.mark,
+      );
       return this.stepOf(type, id);
     }
     const prior = await replayReceipt<DocumentStep>(
@@ -6129,6 +6133,8 @@ export class DocumentService {
     const requestId = options.requestId ?? call?.receipt.key;
     const fire = () =>
       transactionUnder(this.database.connection(), call, async (tx) => {
+        if (options.mark && transition !== 'withdraw')
+          await assertSeen(tx, type.key, id, caller.userId, options.mark);
         // What a type does before the step that approves it (`useBeforeApproval`), in this transaction.
         if (transition === 'submit' && (target ?? 'approved') === 'approved')
           await this.join(tx, async () => {

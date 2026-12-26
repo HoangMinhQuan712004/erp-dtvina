@@ -3,6 +3,7 @@
  * `mau-that/xem-tra-tien`): which invoices it paid and what each still owes, and the returns taken off. A draft opens the
  * entry form.
  */
+import { owedNote } from '#components/short-form/owed-note';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -140,6 +141,7 @@ export function PayViewMain({
   const { t, i18n } = useTranslation();
   const money = useMoney(detail.currency, companyCurrency);
   const debt = useMoney(detail.debtCurrency, companyCurrency);
+  const netted = owedNote(t, detail, debt);
   const number = (value: number): string =>
     new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }).format(
       value,
@@ -298,9 +300,18 @@ export function PayViewMain({
             value: `−${number(taken)}`,
           },
           // Today's debt; said only when it is not what the table above already leaves.
-          Math.round((detail.owed - leftShown) * 100) !== 0 && {
+          (Boolean(netted) || Math.round((detail.owed - leftShown) * 100) !== 0) && {
             key: 'owed',
-            label: t('shortForms.view.owesNow'),
+            label: netted ? (
+              <>
+                {t('shortForms.view.owesNow')}
+                <span data-slot='owed-netted' className='block text-12 text-muted-foreground'>
+                  {netted}
+                </span>
+              </>
+            ) : (
+              t('shortForms.view.owesNow')
+            ),
             value: debt(detail.owed),
           },
         ]}

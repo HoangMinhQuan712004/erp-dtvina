@@ -250,6 +250,7 @@ export const docRoad = {
   sentAt: '{{time}} 提交',
   times: '第 {{count}} 次',
   approvedAt: '{{time}} 通过',
+  justApproved: '刚刚批准',
   waiting: '待审批',
   returned: '已退回',
   skipped: '已跳过',

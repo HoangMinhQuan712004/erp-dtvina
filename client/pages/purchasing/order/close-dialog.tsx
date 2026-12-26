@@ -2,6 +2,7 @@ import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type ReactElement } from 'react';
 
+import { shownMark } from '#lib/content-mark';
 import { DocDialog, DocField } from '#components/document-form';
 import { recordPath } from '#components/record-page/model';
 import { Textarea } from '#components/ui/textarea';
@@ -82,6 +83,7 @@ export function CloseOrderDialog({
     const json = {
       reason: reason.trim(),
       ...(version === undefined ? {} : { expectVersion: version }),
+      mark: shownMark(ORDER_KEY, recordId),
     };
     setBusy(true);
     try {

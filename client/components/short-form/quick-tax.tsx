@@ -48,6 +48,32 @@ function afterTitle(note: HTMLElement | null): void {
   note.style.transform = `translateY(${((text.top + text.bottom - own.top - own.bottom) / 2) * scale}px)`;
 }
 
+/** The whole sentence back, or the short one: `afterTitle` measures the words that show. */
+function say(note: HTMLElement | null, short: boolean): void {
+  const long = note?.querySelector<HTMLElement>('[data-long]');
+  const brief = note?.querySelector<HTMLElement>('[data-brief]');
+  if (long) long.hidden = short;
+  if (brief) brief.hidden = !short;
+}
+
+/** A sentence that would run over a box of the card, or out of it, is said shorter (#274). */
+function fit(note: HTMLElement | null): void {
+  const card = note?.closest('[data-short-total]');
+  if (!note || !card) return;
+  const own = note.getBoundingClientRect?.();
+  if (!own?.width) return;
+  let right = card.getBoundingClientRect().right - 8;
+  // "Được khấu trừ" and "Lấy số máy" stand at the right of the same line.
+  for (const other of card.querySelectorAll(
+    '[data-slot="short-tax"] > label, [data-slot="tax-machine"]',
+  )) {
+    const box = other.getBoundingClientRect();
+    if (box.width && box.top < own.bottom && box.bottom > own.top)
+      right = Math.min(right, box.left - 8);
+  }
+  if (own.right > right) say(note, true);
+}
+
 /** The one level every line carries, or '' when they differ or none has its own. */
 function commonOf(found: readonly (readonly [string, string])[]): string {
   const first = found[0]?.[1] ?? '';
@@ -205,16 +231,25 @@ export function QuickTax({
         <span
           data-slot='tax-changed'
           // A new callback each render, so it measures again once the phone's choosing sheet is gone.
-          ref={(node) => afterTitle(node)}
+          ref={(node) => {
+            say(node, false);
+            afterTitle(node);
+            fit(node);
+          }}
           role='status'
           // Above the box, out of the flow: the box and the figure stay where they are, and a strip 56px high would cut
           // off anything hung below the box (#213).
           className='absolute bottom-full left-0 flex items-center gap-2 pb-0.5 text-13 leading-4 font-normal whitespace-nowrap text-muted-foreground'
         >
-          {t('shortForms.frame.taxChanged', {
-            count: shown.count,
-            name: shown.name,
-          })}
+          <span data-long>
+            {t('shortForms.frame.taxChanged', {
+              count: shown.count,
+              name: shown.name,
+            })}
+          </span>
+          <span data-brief hidden>
+            {t('shortForms.frame.taxChangedShort', { count: shown.count })}
+          </span>
           <Button
             type='button'
             variant='link'

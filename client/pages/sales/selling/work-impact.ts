@@ -16,7 +16,12 @@ export interface WorkOrderImpact {
   readonly status: string;
   readonly owner: { readonly id: string; readonly name: string } | null;
   readonly qty: number;
+  /** Received into the finished goods warehouse. */
   readonly made: number;
+  /** Passed an operation, not received yet. */
+  readonly wip?: { readonly qty: number; readonly step: number };
+  /** Materials are on the shop floor. */
+  readonly issued?: boolean;
   readonly floor: number;
   readonly allowed: boolean;
   /** It makes other goods too. */
@@ -35,6 +40,7 @@ export interface OrderImpact {
     readonly id: string;
     readonly number: string | null;
     readonly draft: boolean;
+  readonly locked?: boolean;
     readonly rows: readonly {
       readonly itemName: string;
       readonly uom: string;

@@ -15,6 +15,7 @@ import {
 import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 
+import { savedLineTax } from '#lib/line-tax';
 import { documentDiscount } from '#components/short-form/document-discount';
 import { DocLines, type DocLineColumn } from '#components/document-form';
 import type { RecordPageContextValue } from '#components/record-page/context';
@@ -426,6 +427,18 @@ export function SellingViewMain({
   const workOrders = related.filter(
     (item) => item.type === 'workOrder' && item.status !== 'cancelled',
   );
+  // What an order counts of its work orders never passes what it sells: the rest is made for stock (#273).
+  const sold = (line: Line): number =>
+    numberOf(line.stockQty) || numberOf(line.qty);
+  const workWanted = (line: Line): number =>
+    Math.min(numberOf(line.workOrderQty), sold(line));
+  const workMade = (line: Line): number =>
+    Math.min(numberOf(line.producedQty), sold(line));
+  const spareOf = (brought: number, spare: number): string =>
+    t('shortForms.view.workSpare', {
+      brought: number(brought),
+      spare: number(spare),
+    });
   // The order is made in the workshop once a work order was raised for it.
   const making =
     kind === 'order' && !manufacturingOff && lines.some((line) => numberOf(line.workOrderQty) > 0);
@@ -555,8 +568,14 @@ export function SellingViewMain({
     });
   if (making || (kind === 'order' && !manufacturingOff && waited)) {
     const held = Object.values(waiting).flat();
-    const wanted = lines.reduce((sum, line) => sum + numberOf(line.workOrderQty), 0);
-    const made = lines.reduce((sum, line) => sum + numberOf(line.producedQty), 0);
+    const brought = lines.reduce((sum, line) => sum + numberOf(line.workOrderQty), 0);
+    const wanted = lines.reduce((sum, line) => sum + workWanted(line), 0);
+    const made = lines.reduce((sum, line) => sum + workMade(line), 0);
+    const spare = lines.reduce(
+      (sum, line) => sum + numberOf(line.workOrderQty) - workWanted(line),
+      0,
+    );
+    const spareWords = spare > 1e-9 ? spareOf(brought, spare) : undefined;
     const percent = share(made, wanted);
     steps.push({
       key: 'production',
@@ -572,12 +591,13 @@ export function SellingViewMain({
               tone: 'plain',
             }
           : undefined,
-      title: number(made),
+      title: <span title={spareWords}>{number(made)}</span>,
       aside: !making
         ? waitingWords(held)
         : made < wanted
           ? t('shortForms.view.rest', { amount: number(wanted - made) })
           : undefined,
+      hint: spareWords,
       percent,
       tone: percent >= 100 ? 'done' : percent > 0 ? 'part' : 'none',
     });
@@ -680,6 +700,17 @@ export function SellingViewMain({
   // stand only when a line or the document has one, as on the buying side.
   const discounted = lines.some((line) => numberOf(line.discountPercentage) > 0);
   const taxed = tax !== noTax || lines.some((line) => textOf(line.itemTaxTemplate));
+  // A line that shows its tax by name ("Không chịu thuế GTGT") needs the wide column (#282).
+  const wordedTax = lines.some(
+    (line, index) =>
+      textOf(line.itemTaxTemplate) !== '' &&
+      savedLineTax(
+        page.bundle.record,
+        index,
+        refName(page, 'itemTaxTemplate', line.itemTaxTemplate),
+        true,
+      ).rate === null,
+  );
   const columns: DocLineColumn[] = [
     { key: 'item', header: t('sales.screens.item'), role: 'name' },
     ...(lots ? [figure('lot', t('shortForms.view.lot'), 'text', 'var(--col-lot,116px)')] : []),
@@ -707,7 +738,7 @@ export function SellingViewMain({
                   ? [figure('discount', t('shortForms.view.discount'), 'percent', 'var(--col-discount,52px)')]
                   : []),
                 ...(taxed
-                  ? [figure('tax', t('shortForms.view.tax'), 'text', 'var(--col-tax-view,66px)')]
+                  ? [figure('tax', t('shortForms.view.tax'), 'text', wordedTax ? 'var(--col-tax-view,136px)' : 'var(--col-tax-view,66px)')]
                   : []),
               ]),
           figure('amount', t(back ? 'shortForms.view.refund' : 'sales.screens.amount'), 'amount', 'var(--col-amount,112px)'),
@@ -824,7 +855,7 @@ export function SellingViewMain({
         );
       }
       case 'made': {
-        const wanted = numberOf(line.workOrderQty);
+        const wanted = workWanted(line);
         if (wanted <= 0) {
           const held = waiting[textOf(line.id)];
           if (held)
@@ -839,9 +870,15 @@ export function SellingViewMain({
             </span>
           );
         }
-        const made = numberOf(line.producedQty);
+        const made = workMade(line);
+        const spare = numberOf(line.workOrderQty) - wanted;
         return (
           <ViewDone
+            hint={
+              spare > 1e-9
+                ? spareOf(numberOf(line.workOrderQty), spare)
+                : undefined
+            }
             done={number(made)}
             left={
               made >= wanted
@@ -867,8 +904,18 @@ export function SellingViewMain({
         );
       case 'discount':
         return numberOf(line.discountPercentage) > 0 ? number(line.discountPercentage) : '';
-      case 'tax':
-        return shortTaxName(refName(page, 'itemTaxTemplate', line.itemTaxTemplate)) || tax;
+      case 'tax': {
+        const name = refName(page, 'itemTaxTemplate', line.itemTaxTemplate);
+        const { rate } = savedLineTax(
+          page.bundle.record,
+          lines.indexOf(line),
+          name,
+          textOf(line.itemTaxTemplate) !== '',
+        );
+        return rate === null
+          ? shortTaxName(name) || tax
+          : `${number(rate)}%`;
+      }
       case 'amount':
         return number(back ? Math.abs(numberOf(line.amount)) : line.amount);
       case 'workOrder':

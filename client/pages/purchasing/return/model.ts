@@ -60,6 +60,8 @@ export interface SourceLine {
   readonly returnable: number;
   readonly onHand: number | null;
   readonly orderShort: number | null;
+  /** Arrived and not yet returned, whatever the stock holds. */
+  readonly remaining?: number;
   /** A line of an invoice: the receipt the goods came in with. */
   readonly receiptId?: string | null;
   readonly receiptNumber?: string | null;
@@ -108,6 +110,8 @@ export interface Preview {
     readonly goods: number;
     readonly tax: number;
     readonly taxLater: number;
+    /** The tax a new supplier bill would take, also while the other way is chosen. */
+    readonly taxIfLater: number;
     readonly takenOff: number;
     readonly left: number;
     readonly owedBack: number;

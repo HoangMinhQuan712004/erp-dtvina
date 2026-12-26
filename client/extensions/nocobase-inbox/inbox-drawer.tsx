@@ -35,6 +35,9 @@ export interface InboxDrawerProps {
   readonly onDelete: (row: InboxRow) => void;
   /** Whether a decision on the next task exists to move to. */
   readonly canGoNext: boolean;
+  /** Once the task is decided: on to the next one, or away. */
+  readonly onNext: () => void;
+  readonly onClose: () => void;
 }
 
 /**
@@ -71,6 +74,8 @@ export function DrawerBody({
   approved,
   onApprove,
   canGoNext,
+  onNext,
+  onClose,
   onRead,
   onDelete,
 }: Omit<InboxDrawerProps, 'closeTo'>): ReactElement {
@@ -119,6 +124,8 @@ export function DrawerBody({
       approved={approved}
       onApprove={onApprove}
       canGoNext={canGoNext}
+      onNext={onNext}
+      onClose={onClose}
       onRead={onRead}
       onDelete={onDelete}
       bar={bar}

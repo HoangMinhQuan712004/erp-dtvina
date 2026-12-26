@@ -439,7 +439,7 @@ export function SupplierViewLeft({
       {data ? (
         <PartyDebtCard
           label={t('shortForms.purchaseView.toPay')}
-          value={number(owed?.debt ?? 0)}
+          value={number(owed ? owed.debt - owed.prepaid : 0)}
           unit={t('purchasingScreens.currency')}
         >
           {owed ? (

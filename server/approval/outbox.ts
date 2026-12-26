@@ -29,6 +29,7 @@ export type NoticeSource =
   | 'pushReminder'
   | 'reorder'
   | 'machineStopped'
+  | 'salesOrderWork'
   | 'customerReply';
 
 /** Notices per row: a job of 200 people takes a few seconds and keeps one failure small. */

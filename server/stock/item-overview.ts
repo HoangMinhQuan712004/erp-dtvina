@@ -5,6 +5,7 @@ import type { Knex } from 'knex';
 
 import { numberOf, roundTo } from '../accounting/posting-math.js';
 import { dateText } from '../accounting/records.js';
+import { upWhole, wholeUnitsOf } from '../catalogs/uom.js';
 import { projectedOf, projectedParts } from '../purchasing/projected.js';
 import { reorderNeed } from '../purchasing/reorder-need.js';
 import type { ItemPanel } from './panels.js';
@@ -69,6 +70,10 @@ export async function itemOverview(
     .orderBy('sort')
     .select('warehouse', 'warehouse_group', 'reorder_level', 'reorder_qty', 'max_level');
   const parts = reorders.length ? await projectedParts(connection) : [];
+  const stockUom = String(
+    (await knex('items').where('id', item).first('uom'))?.uom ?? '',
+  );
+  const whole = (await wholeUnitsOf(connection, [stockUom])).has(stockUom);
   const projected = projectedOf(parts);
   const coming = new Map<string, number>();
   for (const part of parts)
@@ -139,7 +144,7 @@ export async function itemOverview(
       level: limits.level,
       // A row from before the maximum tops up by its quantity: its bar ends at minimum plus that.
       max: limits.max > 0 ? limits.max : roundTo(limits.level + limits.qty, 9),
-      need: reorderNeed(limits, expected),
+      need: upWhole(reorderNeed(limits, expected), whole),
       incoming: Math.max(0, roundTo(incoming, 9)),
     });
   }

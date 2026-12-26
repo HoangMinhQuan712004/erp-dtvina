@@ -148,7 +148,8 @@ export function BatchCell({
                     unit,
                   }),
               side:
-                option.unitCost === null
+                // A lot of an item not priced lot by lot carries no price of its own: nothing is written, never "0".
+                !option.unitCost
                   ? undefined
                   : t('stockScreens.entry.batch.unitCost', {
                       cost: money.format(option.unitCost),
@@ -190,7 +191,7 @@ export function BatchCell({
       <datalist id={listId}>
         {shown.map((option) => (
           <option key={option.batchNo} value={option.batchNo}>
-            {option.unitCost === null
+            {!option.unitCost
               ? `${quantity.format(option.qty)} ${unit}`.trim()
               : t('stockScreens.entry.batch.optionPlain', {
                   qty: quantity.format(option.qty),

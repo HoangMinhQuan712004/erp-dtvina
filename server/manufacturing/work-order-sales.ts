@@ -3,6 +3,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 import { AccountingError } from '../accounting/errors.js';
 import { numberOf, roundTo } from '../accounting/posting-math.js';
 import { dateText, flag, text } from '../accounting/records.js';
+import { upWhole, wholeUnitsOf } from '../catalogs/uom.js';
 import { figuresOf, partsFor, usableParts } from '../stock/usable.js';
 import type { DocumentCaller, DocumentService } from '../documents/service.js';
 import { MATERIAL_REQUEST } from '../purchasing/request-types.js';
@@ -296,19 +297,26 @@ export async function makeRawMaterialRequest(
     }
   }
   const parts = await usableParts(tx, [...need.keys()]);
+  const whole = await wholeUnitsOf(
+    tx,
+    [...need.values()].map((row) => row.uomId),
+  );
   const rows = [...need.values()]
     .map((row) => ({
       ...row,
       // No day cut-off: what is already ordered is not asked for again, however late it comes.
-      missing: shortOf(
-        row.qty,
-        figuresOf(
-          partsFor(parts, {
-            item: row.itemId,
-            warehouse: null,
-            exclude: workOrders,
-          }),
-        ).usable,
+      missing: upWhole(
+        shortOf(
+          row.qty,
+          figuresOf(
+            partsFor(parts, {
+              item: row.itemId,
+              warehouse: null,
+              exclude: workOrders,
+            }),
+          ).usable,
+        ),
+        whole.has(row.uomId),
       ),
     }))
     .filter((row) => row.missing > 0);

@@ -351,10 +351,25 @@ export async function refreshSalesOrderLines(
 ): Promise<void> {
   const ids = [...new Set(lineIds.filter(Boolean))];
   const work = await workOfLines(tx, ids, SUBMITTED_ORDER);
+  if (!work.size) return;
+  const sold = new Map(
+    (
+      await tx.query
+        .selectFrom('salesOrderItems')
+        .select(['id', 'stockQty'])
+        .where('id', 'in', ids)
+        .execute<Row>()
+    ).map((row) => [String(row.id), numberOf(row.stockQty)]),
+  );
   for (const [id, line] of work)
     await tx.query
       .updateTable('salesOrderItems')
-      .set({ workOrderQty: line.asked, producedQty: line.made })
+      // What the order counts as made never passes what it asks; the rest is for stock (#273). `workOrderQty` stays
+      // what the work orders bring, which planning reads.
+      .set({
+        workOrderQty: line.asked,
+        producedQty: Math.min(line.made, sold.get(id) ?? line.made),
+      })
       .where('id', '=', id)
       .execute();
 }

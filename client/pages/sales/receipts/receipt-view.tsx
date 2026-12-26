@@ -3,6 +3,7 @@
  * invoices it paid and what each still owes. A draft opens the entry form.
  * A refund has the same frame: the returns paid back take the place of the invoices.
  */
+import { owedNote } from '#components/short-form/owed-note';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -127,6 +128,7 @@ export function ReceiptViewMain({
   const { t, i18n } = useTranslation();
   const money = useMoney(detail.currency, companyCurrency);
   const debt = useMoney(detail.debtCurrency, companyCurrency);
+  const netted = owedNote(t, detail, debt);
   const number = (value: number): string =>
     new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }).format(value);
   const refund = detail.kind === 'refund';
@@ -242,15 +244,29 @@ export function ReceiptViewMain({
             label: t('shortForms.view.lessReturns'),
             value: `−${number(taken)}`,
           },
-          // Today's debt; said only when it is not what the table above already leaves.
-          Math.round(
-            (detail.owed -
-              rows.reduce(
-                (sum, row) => sum + (Number.isFinite(row.left) ? row.left : 0),
-                0,
-              )) *
-              100,
-          ) !== 0 && { key: 'owed', label: t('shortForms.view.customerOwesNow'), value: debt(detail.owed) },
+          // Today's debt; said when it is not what the table above already leaves, or it has things netted off.
+          (Boolean(netted) ||
+            Math.round(
+              (detail.owed -
+                rows.reduce(
+                  (sum, row) => sum + (Number.isFinite(row.left) ? row.left : 0),
+                  0,
+                )) *
+                100,
+            ) !== 0) && {
+            key: 'owed',
+            label: netted ? (
+              <>
+                {t('shortForms.view.customerOwesNow')}
+                <span data-slot='owed-netted' className='block text-12 text-muted-foreground'>
+                  {netted}
+                </span>
+              </>
+            ) : (
+              t('shortForms.view.customerOwesNow')
+            ),
+            value: debt(detail.owed),
+          },
         ]}
         total={{
           key: 'amount',

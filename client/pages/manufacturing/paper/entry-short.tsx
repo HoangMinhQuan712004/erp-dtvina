@@ -14,6 +14,7 @@ import {
   type ReactNode,
 } from 'react';
 
+import { AmountInput } from '#components/amount-input';
 import { DatePicker } from '#components/date-picker';
 import {
   DocBar,
@@ -286,20 +287,17 @@ export function EntryShortForm({
         {text(kind)}
       </span>
       <span>
-        <input
+        <AmountInput
+          plain
           id={fieldId(
             idPrefix,
             kind === 'good' ? 'fgCompletedQty' : 'processLossQty',
           )}
-          inputMode='decimal'
           aria-label={text(kind)}
-          value={value ? String(value) : ''}
+          value={value || ''}
           placeholder='0'
           onFocus={(event) => event.currentTarget.select()}
-          onChange={(event) => {
-            const next = event.target.value.replace(',', '.');
-            if (/^\d*\.?\d*$/u.test(next)) write(Number(next));
-          }}
+          onValue={(next) => write(typeof next === 'number' ? next : 0)}
         />
         <b>{unit}</b>
       </span>
@@ -375,7 +373,6 @@ export function EntryShortForm({
       required: true,
     },
     { key: 'uom', header: text('uom'), role: 'text', width: SHORT_WIDTH.uom },
-    { key: 'standard', header: text('versus'), role: 'text', width: '15rem' },
     ...(batchItems.size
       ? [
           {
@@ -386,6 +383,7 @@ export function EntryShortForm({
           },
         ]
       : []),
+    { key: 'standard', header: text('versus'), role: 'text', width: '18rem' },
   ];
   const cell = (row: LineDraft, column: DocLineColumn): ReactNode => {
     const index = rows.findIndex((held) => held.key === row.key);
@@ -472,10 +470,14 @@ export function EntryShortForm({
         return (
           <span data-mfg-after data-short={gap > 0 || undefined}>
             <span className='flex justify-between gap-2'>
-              <span className='text-muted-foreground'>
+              {/* One line each: what does not fit is cut and said in full under the pointer. */}
+              <span
+                className='truncate text-muted-foreground'
+                title={text('standard', { qty: figure(need) })}
+              >
                 {text('standard', { qty: figure(need) })}
               </span>
-              <b>
+              <b className='shrink-0 whitespace-nowrap'>
                 {gap > 0
                   ? text('more', { qty: figure(gap) })
                   : gap < 0
@@ -632,7 +634,10 @@ export function EntryShortForm({
         ) : null
       }
     >
-      <div data-mfg-outputs>
+      <div
+        data-mfg-outputs
+        data-long={Math.max(good, spoiled) >= 10000 || undefined}
+      >
         {amount('good', good, (next) =>
           set({ fgCompletedQty: String(next + spoiled) }),
         )}

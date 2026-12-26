@@ -1,3 +1,4 @@
+import { owedNote } from '#components/short-form/owed-note';
 import { freeOf } from '#components/pending-note';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type ReactElement, type ReactNode } from 'react';
@@ -529,7 +530,11 @@ export function PayEditForm({
           className='pointer-coarse:min-h-11'
           onClick={() => {
             for (const one of dueNow)
-              data.tick('invoices', one.id, String(freeOf(one.outstanding, one)));
+              data.tick(
+                'invoices',
+                one.id,
+                String(freeOf(one.outstanding, one)),
+              );
           }}
         >
           {first.overdueDays > 0
@@ -845,11 +850,19 @@ export function PayEditForm({
   );
 
   if (short) {
-    const owedNow = invoiceRows.reduce((sum, row) => sum + row.figure, 0);
+    const balance = open?.balance?.[currency];
+    const owedNow = Math.max(0, balance?.owed ?? 0);
+    const netted = balance ? owedNote(t, balance, debt) : '';
+    // What the money typed settles (with the discount), which may pass the net debt while returns are left unticked.
+    const rate = toNumber(form.exchangeRate) || 1;
     const paidNow =
-      owed !== undefined && remaining !== undefined
-        ? Math.max(0, owed - remaining)
-        : 0;
+      toNumber(form.amount) > 0
+        ? Math.round(
+            (toNumber(form.amount) / rate + toNumber(form.discount)) * 100,
+          ) / 100
+        : owed !== undefined && remaining !== undefined
+          ? Math.max(0, owed - remaining)
+          : 0;
     // Money on the voucher that no invoice and no order carries: it is shown, so the foot adds up to what is paid.
     const loose =
       !invoiceIds.length && !orderIds.length ? toNumber(form.amount) : 0;
@@ -896,6 +909,19 @@ export function PayEditForm({
         </div>
       );
     const offsets = deducts && (credits.length > 0 || advances.length > 0);
+    // Money paid beyond the net debt: said so, never as "nothing left to pay". Money for orders is meant.
+    const over =
+      !loose && invoiceIds.length && owed !== undefined
+        ? Math.max(0, Math.round((paidNow - orderSum - owed) * 100) / 100)
+        : 0;
+    const unticked = credits.reduce(
+      (sum, one) =>
+        sum +
+        Math.max(0, one.amount - toNumber(form.credits[one.invoiceId] ?? '')),
+      0,
+    );
+    const paidAhead = advances.reduce((sum, one) => sum + one.amount, 0);
+    const warn = { color: 'var(--status-warning)' };
     return (
       <ShortForm
         slot='pay-edit'
@@ -912,8 +938,13 @@ export function PayEditForm({
               name={detail?.supplier.name || party?.name || ''}
               control={supplierPicker}
               sub={
-                owedNow
-                  ? t('shortForms.pay.owing', { amount: debt(owedNow) })
+                owedNow || netted
+                  ? [
+                      t('shortForms.pay.owing', { amount: debt(owedNow) }),
+                      netted,
+                    ]
+                      .filter(Boolean)
+                      .join(', ')
                   : undefined
               }
               error={problems.supplier}
@@ -1046,6 +1077,21 @@ export function PayEditForm({
         {offsets ? (
           <section data-slot='pay-deduct' className='grid flex-none gap-2'>
             <h3 className='text-15 font-bold'>{t('shortForms.pay.deduct')}</h3>
+            {over > 0 && (unticked > 0 || paidAhead > 0) ? (
+              <p
+                data-slot='pay-over-hint'
+                className='text-13 font-medium'
+                style={warn}
+              >
+                {unticked > 0
+                  ? t('shortForms.view.uncreditedSupplier', {
+                      amount: debt(unticked),
+                    })
+                  : t('shortForms.view.aheadUnusedSupplier', {
+                      amount: debt(paidAhead),
+                    })}
+              </p>
+            ) : null}
             <div className='grid gap-3 @min-[64rem]/doc:grid-cols-2'>
               {credits.length ? (
                 <div
@@ -1203,7 +1249,7 @@ export function PayEditForm({
           middle={
             !loose &&
             owed !== undefined &&
-            owed > 0 &&
+            (owed > 0 || over > 0) &&
             remaining !== undefined ? (
               <>
                 <span data-short-total-label data-row='owed'>
@@ -1220,8 +1266,8 @@ export function PayEditForm({
                     <span
                       className='block h-full'
                       style={{
-                        width: `${Math.min(100, (paidNow / owed) * 100)}%`,
-                        background: 'var(--status-success)',
+                        width: `${over > 0 ? 100 : Math.min(100, (paidNow / owed) * 100)}%`,
+                        background: `var(--status-${over > 0 ? 'warning' : 'success'})`,
                       }}
                     />
                   </span>
@@ -1230,17 +1276,25 @@ export function PayEditForm({
             ) : undefined
           }
           total={
-            remaining !== undefined
+            over > 0
               ? {
-                  key: 'remaining',
-                  label: t('shortForms.pay.remaining'),
-                  value: money(remaining),
+                  key: 'over',
+                  label: (
+                    <span style={warn}>{t('shortForms.view.overPaid')}</span>
+                  ),
+                  value: <span style={warn}>{money(over)}</span>,
                 }
-              : {
-                  key: 'amount',
-                  label: t('purchasingPay.payAmount'),
-                  value: sourceMoney(toNumber(form.amount)),
-                }
+              : remaining !== undefined
+                ? {
+                    key: 'remaining',
+                    label: t('shortForms.pay.remaining'),
+                    value: money(remaining),
+                  }
+                : {
+                    key: 'amount',
+                    label: t('purchasingPay.payAmount'),
+                    value: sourceMoney(toNumber(form.amount)),
+                  }
           }
         />
       </ShortForm>

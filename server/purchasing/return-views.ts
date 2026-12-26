@@ -463,6 +463,9 @@ export async function returnPreview(
             goods,
             tax: input.type === 'purchaseInvoice' ? tax : 0,
             taxLater,
+            // What a new supplier bill would take, whichever way is chosen now.
+            taxIfLater:
+              input.type === 'purchaseInvoice' && !input.billNo ? claimed : 0,
             takenOff: roundTo(Math.min(now, Math.max(owed, 0)), places),
             left: roundTo(Math.max(owed - now, 0), places),
             owedBack: roundTo(Math.max(now - Math.max(owed, 0), 0), places),

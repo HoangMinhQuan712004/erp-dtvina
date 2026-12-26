@@ -132,7 +132,12 @@ export async function invoiceNotices(
     ...new Set(rows.flatMap((row) => text(row.salesOrder) ?? [])),
   ];
   let undelivered: InvoiceNotices['undelivered'] = null;
-  if (noteIds.length && orderIds.length) {
+  // Said only of an invoice that bills delivered goods alone: with a row no note names, "not delivered" would contradict it.
+  if (
+    noteIds.length &&
+    orderIds.length &&
+    rows.every((row) => text(row.deliveryNote))
+  ) {
     const orders = await tx.query
       .selectFrom('salesOrders')
       .select(['id', 'number'])

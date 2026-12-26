@@ -172,13 +172,19 @@ export const salesReceivableRoutes: AppApiRouteContribution<Application> =
         });
         const places = precisionOf(company.defaultCurrency);
         const owing = query.owing;
+        // Who owes keeps all of what is theirs, so that their total is net of returns and money held.
+        const debtors = new Set(
+          view.entries
+            .filter((entry) => entry.kind === 'debt')
+            .map((entry) => `${entry.customer}|${entry.currency}`),
+        );
         const shown = owing
           ? {
               ...view,
               entries: view.entries.filter((entry) =>
                 owing === 'refund'
                   ? entry.kind === 'return'
-                  : entry.kind === 'debt',
+                  : debtors.has(`${entry.customer}|${entry.currency}`),
               ),
             }
           : view;

@@ -2,6 +2,7 @@
 
 import type { DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
+import { upWhole, wholeUnitsOf } from '../catalogs/uom.js';
 
 import { readStockContext } from '../stock/context.js';
 import type { StockEntryDraft, StockVoucher } from '../stock/ledger.js';
@@ -382,6 +383,11 @@ export async function pendingTransferRows(
           .map((item) => String(item.itemId)),
         text(order.head.wipWarehouseId),
       );
+  // 4,8 cartons still needed are filled in as 5: the unit takes whole numbers only.
+  const whole = await wholeUnitsOf(
+    tx,
+    order.items.map((item) => text(item.stockUomId)),
+  );
   for (const item of order.items) {
     if (item.includeItemInManufacturing === false) continue;
     const pending = roundTo(
@@ -392,7 +398,7 @@ export async function pendingTransferRows(
     out.push({
       itemId: item.itemId,
       itemName: item.itemName,
-      qty: pending,
+      qty: upWhole(pending, whole.has(String(item.stockUomId))),
       uomId: item.stockUomId,
       workOrderItemId: item.id,
       sourceWarehouseId:

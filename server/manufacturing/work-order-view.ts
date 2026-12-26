@@ -1,5 +1,6 @@
 import type { DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
+import { upWhole, wholeUnitsOf } from '../catalogs/uom.js';
 
 import { dateText } from '../accounting/records.js';
 
@@ -95,6 +96,10 @@ export async function previewWorkOrder(
   const parts = await usableParts(tx, [
     ...new Set(built.items.map((row) => String(row.itemId))),
   ]);
+  const whole = await wholeUnitsOf(
+    tx,
+    built.items.map((row) => text(row.stockUomId)),
+  );
   const own = new Set(input.workOrderId ? [input.workOrderId] : []);
   const load = await stationLoad(
     tx,
@@ -132,7 +137,10 @@ export async function previewWorkOrder(
         onHand: figures.onHand,
         usable: figures.usable,
         figures,
-        short: shortOf(need, figures.usable),
+        short: upWhole(
+          shortOf(need, figures.usable),
+          whole.has(String(row.stockUomId)),
+        ),
       };
     }),
     operations: built.operations.map((row) => ({

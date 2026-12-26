@@ -91,7 +91,9 @@ export const invoice = {
         lateBody:
           '发货单 {{number}} 于 {{left}} 发货，发票日期为 {{day}}。第254/2026号议定第9条第1款：销售货物的发票在货物所有权或使用权转移给买方时开具，不论是否已收款。',
         notMovedHead: '货物尚未出库。',
-        notMovedBody: '发票不出库，也没有发货单：{{items}}。',
+        notMovedBody: '没有发货单：{{items}}。',
+        more: '查看',
+        less: '收起',
         rateHead: '单价与订单不同。',
         rateBody: '{{items}} 的单价与销售订单不同。',
         onlyWarning: '这只是警告，仍可确认。',

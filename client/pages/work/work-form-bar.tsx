@@ -2,6 +2,7 @@
  * Over the foot of a form opened from a work item (mockup dv-q17): who made the source, who passed it, who gave the
  * work, who is doing it and where it goes then. "Trả lại việc" (`WorkReturnButton`) stands in the form's foot.
  */
+import { slashed } from '#lib/day-text';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Undo2 } from 'lucide-react';
@@ -50,10 +51,12 @@ function Bar({ item }: { readonly item: WorkItem }): ReactElement {
   const { road } = useDocumentRoad(item.source.type, item.source.id, true);
   const day = (at: string | null): string =>
     at
-      ? new Date(at).toLocaleDateString(i18n.language, {
-          day: '2-digit',
-          month: '2-digit',
-        })
+      ? slashed(
+          new Date(at).toLocaleDateString(i18n.language, {
+            day: '2-digit',
+            month: '2-digit',
+          }),
+        )
       : '';
   const time = (at: string | null): string =>
     at

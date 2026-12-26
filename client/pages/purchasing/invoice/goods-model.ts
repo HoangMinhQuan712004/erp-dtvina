@@ -43,6 +43,8 @@ export interface InvoiceGoods {
     readonly handling: Handling;
     readonly payable?: number;
   }[];
+  /** The deductible tax of a confirmed invoice and how much of it cash payments took away. */
+  readonly vatLost?: { readonly vat: number; readonly lost: number };
   readonly cashLoss?: {
     readonly lostVat: number;
     readonly disallowed: number;

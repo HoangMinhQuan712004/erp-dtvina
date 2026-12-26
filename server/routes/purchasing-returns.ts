@@ -588,6 +588,7 @@ export const purchasingReturnRoutes: AppApiRouteContribution<Application> =
               'PURCHASING_PAY_OVER',
               'More than the supplier owes back.',
               'amount',
+              { context: 'total' },
             );
           return runReceipt(database(), call, (tx) =>
             documents().join(tx, async () => {

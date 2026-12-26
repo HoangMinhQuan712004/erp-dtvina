@@ -1,3 +1,5 @@
+import { slashed } from '#lib/day-text';
+
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
 const day = (date: Date) =>
@@ -26,7 +28,7 @@ export function stamp(
       ? {}
       : { year: 'numeric' as const }),
   }).format(date);
-  return t('recordPage.when.date', { date: short, time });
+  return t('recordPage.when.date', { date: slashed(short), time });
 }
 
 /** 92 seconds read "1:32". */

@@ -53,7 +53,12 @@ export function ReturnMade({
   const note = page.bundle.related.descendants.find(
     (item) => item.type === 'deliveryNote' && !item.forbidden && item.id,
   );
-  const items = (record.lines as Record<string, unknown[]> | undefined)?.items ?? [];
+  // Counted on the note itself: the credit note may also return what no note ever took out (#276).
+  const taken = useListData<{
+    data: { lines?: { items?: unknown[] } };
+  }>(`documents/deliveryNote/records/${encodeURIComponent(note?.id ?? '')}`, {
+    active: Boolean(note?.id),
+  }).data?.data.lines?.items;
   const number = (value: unknown): string =>
     new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }).format(
       Math.abs(numberOf(value)),
@@ -70,7 +75,11 @@ export function ReturnMade({
             to={`/sales/delivery-notes/${encodeURIComponent(note.id)}`}
             number={note.number ?? ''}
             note={t('shortForms.view.returnNoteMade')}
-            figure={t('shortForms.view.itemCount', { count: items.length })}
+            figure={
+              taken
+                ? t('shortForms.view.itemCount', { count: taken.length })
+                : null
+            }
           />
         ) : null}
         {source ? (

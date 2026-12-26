@@ -620,6 +620,13 @@ function InboxContent({
     void queryClient.invalidateQueries({ queryKey: WORK_QUERY });
   }, [queryClient]);
 
+  // By the selection, not the listed task: the row drops its task once the decision has gone, the drawer stays on it.
+  const decidedHere = (row: InboxRow): boolean => {
+    if (row.selection.kind !== 'task') return false;
+    const id = row.selection.id;
+    return deferred.waiting.has(id) || deferred.sent.has(id);
+  };
+
   const approveFromDrawer = (
     comment: string,
     andNext: boolean,
@@ -649,6 +656,18 @@ function InboxContent({
       if (next) open(next, true);
       else void navigate(closeDrawerTo(), { replace: true });
     }
+  };
+
+  /** The next task still to decide, for a drawer whose own task is decided. */
+  const openNextTask = (): void => {
+    if (!selectedRow) return;
+    const at = visible.findIndex((row) => row.key === selectedRow.key);
+    const next =
+      visible.slice(at + 1).find((row) => approvable(row)) ??
+      visible
+        .filter((row) => row.key !== selectedRow.key && approvable(row))
+        .at(-1);
+    if (next) open(next, true);
   };
 
   const position = selectedRow
@@ -998,8 +1017,7 @@ function InboxContent({
               className='pointer-coarse:min-h-11'
               onClick={() => {
                 act(selectedRow, 'delete');
-                if (!step(1))
-                  void navigate(closeDrawerTo(), { replace: true });
+                if (!step(1)) void navigate(closeDrawerTo(), { replace: true });
               }}
             >
               <Trash2Icon />
@@ -1217,7 +1235,9 @@ function InboxContent({
                     checked={overdue}
                     onCheckedChange={(on) => setFilter({ overdue: on })}
                   >
-                    <span className='flex-1'>{t('inboxPage.chips.overdue')}</span>
+                    <span className='flex-1'>
+                      {t('inboxPage.chips.overdue')}
+                    </span>
                     <span className='tabular-nums text-muted-foreground'>
                       {counted.overdue || ''}
                     </span>
@@ -1256,69 +1276,69 @@ function InboxContent({
   );
 
   const searchBox = (
-          <SearchBox
-            key={searchReset}
-            initial={settled}
-            narrow={wide || phone}
-            settled={settled}
-            inputRef={searchRef}
-            onSettled={setSettled}
-          />
+    <SearchBox
+      key={searchReset}
+      initial={settled}
+      narrow={wide || phone}
+      settled={settled}
+      inputRef={searchRef}
+      onSettled={setSettled}
+    />
   );
 
   const topBlock = (
     <>
       {phone ? null : (
-      <header className='flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-2 pb-1 md:px-6 md:pt-3 md:pb-3'>
-        <h1 className='font-heading text-20 font-semibold tracking-tight max-md:sr-only'>
-          {t('inboxPage.title')}
-        </h1>
-        {todoCount !== undefined && todoCount > 0 ? (
-          <span
-            data-testid='inbox-todo-label'
-            className='inline-flex h-[1.375rem] items-center gap-1.5 rounded-full bg-tone-amber-surface max-md:mr-auto px-2.5 text-xs font-semibold whitespace-nowrap text-tone-amber-foreground tabular-nums'
-          >
-            <span className='max-md:hidden'>
-              {t('inboxPage.todoLabel', { count: todoCount })}
+        <header className='flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-2 pb-1 md:px-6 md:pt-3 md:pb-3'>
+          <h1 className='font-heading text-20 font-semibold tracking-tight max-md:sr-only'>
+            {t('inboxPage.title')}
+          </h1>
+          {todoCount !== undefined && todoCount > 0 ? (
+            <span
+              data-testid='inbox-todo-label'
+              className='inline-flex h-[1.375rem] items-center gap-1.5 rounded-full bg-tone-amber-surface max-md:mr-auto px-2.5 text-xs font-semibold whitespace-nowrap text-tone-amber-foreground tabular-nums'
+            >
+              <span className='max-md:hidden'>
+                {t('inboxPage.todoLabel', { count: todoCount })}
+              </span>
+              <span className='md:hidden'>
+                {t('inboxPage.todoShort', { count: todoCount })}
+              </span>
             </span>
-            <span className='md:hidden'>
-              {t('inboxPage.todoShort', { count: todoCount })}
+          ) : todoCount === 0 ? (
+            <span
+              data-testid='inbox-todo-label'
+              className='text-sm text-muted-foreground max-md:min-w-0 max-md:flex-1 max-md:basis-0 max-md:truncate'
+            >
+              {t('inboxPage.todoNone')}
             </span>
-          </span>
-        ) : todoCount === 0 ? (
-          <span
-            data-testid='inbox-todo-label'
-            className='text-sm text-muted-foreground max-md:min-w-0 max-md:flex-1 max-md:basis-0 max-md:truncate'
+          ) : null}
+          {data.refreshing && data.loaded ? (
+            <Spinner
+              className='size-4 text-muted-foreground'
+              aria-label={t('inboxPage.loading')}
+            />
+          ) : null}
+          <div
+            className={cn(
+              'ml-auto flex min-w-0 items-center gap-2 max-md:contents',
+              wide && 'w-full',
+            )}
           >
-            {t('inboxPage.todoNone')}
-          </span>
-        ) : null}
-        {data.refreshing && data.loaded ? (
-          <Spinner
-            className='size-4 text-muted-foreground'
-            aria-label={t('inboxPage.loading')}
-          />
-        ) : null}
-        <div
-          className={cn(
-            'ml-auto flex min-w-0 items-center gap-2 max-md:contents',
-            wide && 'w-full',
-          )}
-        >
-          {searchBox}
-          <Button
-            variant='outline'
-            className='pointer-coarse:min-h-11 max-md:size-11 max-md:px-0'
-            disabled={actions.pending || unreadShown.length === 0}
-            aria-label={t('inboxPage.readAll')}
-            onClick={() => void readAll()}
-          >
-            <CheckCheckIcon data-icon='inline-start' />
-            <span className='max-md:sr-only'>{t('inboxPage.readAll')}</span>
-          </Button>
-          {moreMenu}
-        </div>
-      </header>
+            {searchBox}
+            <Button
+              variant='outline'
+              className='pointer-coarse:min-h-11 max-md:size-11 max-md:px-0'
+              disabled={actions.pending || unreadShown.length === 0}
+              aria-label={t('inboxPage.readAll')}
+              onClick={() => void readAll()}
+            >
+              <CheckCheckIcon data-icon='inline-start' />
+              <span className='max-md:sr-only'>{t('inboxPage.readAll')}</span>
+            </Button>
+            {moreMenu}
+          </div>
+        </header>
       )}
 
       {checkedRows.length > 0 ? (
@@ -1718,11 +1738,11 @@ function InboxContent({
               total={visible.length}
               onStep={(by) => step(by)}
               approved={
-                selectedRow?.task
-                  ? deferred.waiting.has(selectedRow.task.taskId)
-                  : false
+                selectedRow ? decidedHere(selectedRow) : false
               }
               onApprove={approveFromDrawer}
+              onNext={openNextTask}
+              onClose={() => void navigate(closeDrawerTo(), { replace: true })}
               canGoNext={
                 selectedRow
                   ? visible.some(
@@ -1787,11 +1807,11 @@ function InboxContent({
           total={visible.length}
           onStep={(by) => step(by)}
           approved={
-            selectedRow.task
-              ? deferred.waiting.has(selectedRow.task.taskId)
-              : false
+            decidedHere(selectedRow)
           }
           onApprove={approveFromDrawer}
+          onNext={openNextTask}
+          onClose={() => void navigate(closeDrawerTo(), { replace: true })}
           canGoNext={visible.some(
             (row) => row.key !== selectedRow.key && approvable(row),
           )}

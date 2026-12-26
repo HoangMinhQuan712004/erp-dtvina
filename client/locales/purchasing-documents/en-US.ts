@@ -204,6 +204,7 @@ export const errors = {
     'Where a settlement discount is recorded is not set.',
   PURCHASING_PAY_NOTHING: 'There is nothing to pay.',
   PURCHASING_PAY_SOURCE: 'Choose cash or a bank account.',
+  PURCHASING_PAY_OVER_total: 'The amount is more than the supplier owes back.',
   PURCHASING_PAY_OVER:
     'The payment is more than what is still owed on {{number}}.',
   PURCHASING_MR_NO_ITEMS: 'The request has no item line.',

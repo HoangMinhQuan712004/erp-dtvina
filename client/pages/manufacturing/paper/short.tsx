@@ -368,12 +368,17 @@ export function PaperShortForm({
     return (
       <span data-mfg-after data-short={over || undefined}>
         <span className='flex justify-between gap-2'>
-          <span className='text-muted-foreground'>
+          <span
+            className='truncate text-muted-foreground'
+            title={text(isReturn || consumption ? 'held' : 'stock', {
+              qty: figure(have),
+            })}
+          >
             {text(isReturn || consumption ? 'held' : 'stock', {
               qty: figure(have),
             })}
           </span>
-          <b>
+          <b className='shrink-0 whitespace-nowrap'>
             {over
               ? text('lack', { qty: figure(qty - have) })
               : text('left', { qty: figure(have - qty) })}
@@ -389,6 +394,19 @@ export function PaperShortForm({
       </span>
     );
   };
+
+  // A material split over two batches is one material: every count is of materials, not of lines.
+  const materialCount = (list: readonly LineDraft[]): number =>
+    new Set(list.map((row) => row.values.itemId)).size;
+  const namedCount = materialCount(named);
+  const unpicked = named.filter((row) => !picked.includes(row));
+  const pickedCount = namedCount - materialCount(unpicked);
+
+  const lotColumn =
+    !phone &&
+    rows.some(
+      (row) => row.values.itemId && batchItems.has(row.values.itemId),
+    );
 
   const columns: DocLineColumn[] = [
     ...(tickless
@@ -417,7 +435,7 @@ export function PaperShortForm({
             key: 'used',
             header: text(isReturn ? 'usedOfIssued' : 'byStandard'),
             role: 'text' as const,
-            width: '15rem',
+            width: '18rem',
           },
         ]
       : []),
@@ -439,7 +457,8 @@ export function PaperShortForm({
       required: true,
     },
     { key: 'uom', header: text('uom'), role: 'text', width: SHORT_WIDTH.uom },
-    ...(consumption && !isReturn
+    // A batch is its own column wherever there is a table; only the phone's card keeps it under the name.
+    ...(lotColumn
       ? [
           {
             key: 'lot',
@@ -456,7 +475,7 @@ export function PaperShortForm({
             key: 'after',
             header: text('after'),
             role: 'text' as const,
-            width: '14.5rem',
+            width: '18rem',
           },
         ]),
   ];
@@ -469,12 +488,14 @@ export function PaperShortForm({
     return (
       <span
         data-doc-field={`lot-${row.key}`}
-        className={`flex min-w-0 flex-col text-12 text-muted-foreground [&_[aria-invalid=true]_span]:text-destructive ${consumption && !isReturn ? '' : 'pl-12'}`}
+        className={`flex w-full min-w-0 flex-col text-12 [&_[aria-invalid=true]_span]:text-destructive ${phone ? 'pl-12' : ''}`}
       >
         <span className='flex min-w-0 items-center gap-2'>
-          {consumption && !isReturn ? null : (
-            <span className='w-4 shrink-0'>{text('lot')}</span>
-          )}
+          {phone ? (
+            <span className='w-4 shrink-0 text-muted-foreground'>
+              {text('lot')}
+            </span>
+          ) : null}
           <BatchCell
             id={`${id}-lot`}
             itemCode={row.values.itemId}
@@ -558,7 +579,7 @@ export function PaperShortForm({
                   />
                 ) : null}
               </ShortItem>
-              {consumption && !isReturn ? null : lotPicker(row, id)}
+              {phone ? lotPicker(row, id) : null}
             </span>
           </span>
         );
@@ -571,12 +592,17 @@ export function PaperShortForm({
         return (
           <span data-mfg-after>
             <span className='flex justify-between gap-2'>
-              <span className='text-muted-foreground'>
+              <span
+                className='truncate text-muted-foreground'
+                title={text(isReturn ? 'issuedQty' : 'standardQty', {
+                  qty: figure(whole),
+                })}
+              >
                 {text(isReturn ? 'issuedQty' : 'standardQty', {
                   qty: figure(whole),
                 })}
               </span>
-              <span>
+              <span className='shrink-0 whitespace-nowrap'>
                 {text(isReturn ? 'usedQty' : 'writtenQty', {
                   qty: figure(done),
                 })}
@@ -812,17 +838,17 @@ export function PaperShortForm({
         <ShortToolbar
           title={text(isReturn ? 'surplusTitle' : 'useTitle')}
           count={
-            isReturn ? text('surplusCount', { count: named.length }) : undefined
+            isReturn ? text('surplusCount', { count: namedCount }) : undefined
           }
         />
       ) : (
         <ShortToolbar
-          title={text('picked', { done: picked.length, count: named.length })}
+          title={text('picked', { done: pickedCount, count: namedCount })}
           tabs={
             <span data-mfg-progress aria-hidden>
               <i
                 style={{
-                  width: `${named.length ? (picked.length / named.length) * 100 : 0}%`,
+                  width: `${namedCount ? (pickedCount / namedCount) * 100 : 0}%`,
                 }}
               />
             </span>

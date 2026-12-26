@@ -92,6 +92,7 @@ export function DeferredApprovalsProvider({
   const toaster = useToaster();
   const queryClient = useQueryClient();
   const [waiting, setWaiting] = useState<ReadonlySet<string>>(new Set());
+  const [sent, setSent] = useState<ReadonlySet<string>>(new Set());
   const groups = useRef(new Map<string, Group>());
   const failedRef = useRef(onFailed);
   useEffect(() => {
@@ -145,6 +146,13 @@ export function DeferredApprovalsProvider({
           }
         }),
       );
+      setSent((current) => {
+        const refused = new Set(failed.map((failure) => failure.taskId));
+        const next = new Set(current);
+        for (const item of group.items)
+          if (!refused.has(item.taskId)) next.add(item.taskId);
+        return next;
+      });
       release(group.items.map((item) => item.taskId));
       // An approval also sends work on and moves the number on "Công việc".
       if (!keepalive) announceDecision(queryClient);
@@ -266,10 +274,11 @@ export function DeferredApprovalsProvider({
   const value = useMemo<DeferredApi>(
     () => ({
       waiting,
+      sent,
       defer,
       onFailed: (ids) => failedRef.current?.(ids),
     }),
-    [waiting, defer],
+    [waiting, sent, defer],
   );
   return (
     <DeferredContext.Provider value={value}>

@@ -14,7 +14,11 @@ import { makeWorkOrders } from '../manufacturing/work-order-sales.js';
 import { PRODUCTS } from '../manufacturing/work-order-products.js';
 import { refreshSalesOrderLine } from '../manufacturing/work-order-steps.js';
 import { docKey } from '../documents/registry.js';
-import { asSourceChange, sourceChange } from '../documents/system-write.js';
+import {
+  asSourceChange,
+  asSystemWrite,
+  sourceChange,
+} from '../documents/system-write.js';
 import { lockEntries } from '../process/progress.js';
 import { MATERIAL_REQUEST } from '../purchasing/request-types.js';
 import {
@@ -33,6 +37,7 @@ import {
   unlink,
 } from './order-work-products.js';
 import type { Row } from './shared.js';
+import type { OrderStep, OrderWorkNotice } from './work-notify.js';
 
 const WORK_ORDER = 'workOrder';
 const JOB_CARD = 'jobCard';
@@ -58,9 +63,11 @@ export interface WorkOrderImpact {
   readonly status: string;
   readonly qty: number;
   readonly made: number;
+  readonly wip?: { readonly qty: number; readonly step: number };
+  readonly issued: boolean;
   /** The least the order can be lowered to: what is made or already reported on a job card. */
   readonly floor: number;
-  /** The caller may lower, stop or cancel it. */
+  /** The change may be made to it: whoever may change the order may stop or lower it (#271). */
   readonly allowed: boolean;
   /** It makes other goods too, so "stop" takes only this good off it. */
   readonly shared: boolean;
@@ -79,6 +86,8 @@ export interface RequestImpact {
   readonly number: string | null;
   /** Only a draft is lowered here; a confirmed one is only named. */
   readonly draft: boolean;
+  /** A draft the caller may not change or delete: named, not touched. */
+  readonly locked?: boolean;
   readonly rows: readonly {
     readonly itemName: string;
     readonly uom: string;
@@ -170,22 +179,40 @@ async function floorOf(tx: DatabaseConnection, head: Row): Promise<number> {
 }
 
 /**
- * What "đã làm" says: the pieces through the last operation, or those already in the warehouse when more. For a line of an
- * order of several items, no more than that line asks.
+ * What the dialog of a change says of a work order (#284). `made`: the pieces already in the finished goods warehouse.
+ * `wip`: pieces an operation passed that are not received yet, at the furthest such operation. `issued`: materials are on the
+ * shop floor. For a line of an order of several items, no more than that line asks.
  */
-async function madeOf(tx: DatabaseConnection, head: Row): Promise<number> {
+async function progressOf(
+  tx: DatabaseConnection,
+  head: Row,
+): Promise<Pick<WorkOrderImpact, 'made' | 'wip' | 'issued'>> {
   const productId = text(head.productId);
+  const asked = productId ? numberOf(head.qty) : Infinity;
+  const made = Math.min(numberOf(head.producedQty), asked);
   let query = tx.query
     .selectFrom('workOrderOperations')
     .select(['completedQty'])
-    .where('documentId', '=', String(head.id));
+    .where('documentId', '=', String(head.id))
+    .orderBy('sort')
+    .orderBy('sequence');
   if (productId) query = query.where('workOrderProductId', '=', productId);
   const operations = await query.execute<Row>();
-  const through = operations.length
-    ? Math.min(...operations.map((row) => numberOf(row.completedQty)))
-    : 0;
-  const made = Math.max(numberOf(head.producedQty), through);
-  return productId ? Math.min(made, numberOf(head.qty)) : made;
+  let wip: WorkOrderImpact['wip'];
+  operations.forEach((row, index) => {
+    const qty = roundTo(
+      Math.min(numberOf(row.completedQty), asked) - made,
+      9,
+    );
+    if (qty > 0) wip = { qty, step: index + 1 };
+  });
+  const issued = await tx.query
+    .selectFrom('workOrderItems')
+    .select(['id'])
+    .where('documentId', '=', String(head.id))
+    .where('transferredQty', '>', 0)
+    .executeTakeFirst<Row>();
+  return { made, wip, issued: Boolean(issued) };
 }
 
 /**
@@ -401,6 +428,13 @@ async function requestsOf(
   return out;
 }
 
+/**
+ * Lowering or stopping the work orders of an order follows the right on the order (the route and the order's own step
+ * check it): the server writes them on the person's behalf.
+ */
+const following = <T>(work: () => Promise<T>): Promise<T> =>
+  asSystemWrite([WORK_ORDER, JOB_CARD], work);
+
 async function may(
   deps: CommandDeps,
   caller: DocumentCaller,
@@ -481,14 +515,13 @@ export async function orderImpact(
         owner: owner ? { id: owner, name: names.get(owner) ?? '' } : null,
         status: String(order.status),
         qty: numberOf(order.qty),
-        made: await madeOf(tx, order),
+        ...(await progressOf(tx, order)),
         floor: await floorOf(tx, order),
-        allowed: await may(
-          deps,
-          caller,
-          String(order.id),
-          String(order.status),
-        ),
+        // More pieces make a new work order under the caller's own right.
+        allowed:
+          !input ||
+          change.to < change.from ||
+          (await may(deps, caller, String(order.id), String(order.status))),
         shared: (await sizeOf(tx, String(order.id))).products > 1,
       });
     }
@@ -501,8 +534,84 @@ export async function orderImpact(
   );
   return {
     lines,
-    requests: requests.map(({ writes: _writes, ...rest }) => rest),
+    requests: await Promise.all(
+      requests.map(async ({ writes: _writes, ...rest }) =>
+        rest.draft && !(await mayRequest(deps, caller, rest.id))
+          ? { ...rest, draft: false, locked: true }
+          : rest,
+      ),
+    ),
   };
+}
+
+/** Deleting or lowering a draft material request stays the person's own right. */
+async function mayRequest(
+  deps: CommandDeps,
+  caller: DocumentCaller,
+  id: string,
+): Promise<boolean> {
+  const type = deps.registry.get(MATERIAL_REQUEST);
+  if (!type) return false;
+  return (
+    (await deps.documents().canAct(caller, type, id, 'update')) &&
+    (await deps.documents().canAct(caller, type, id, 'delete'))
+  );
+}
+
+/**
+ * The owners the screen's own comment cannot reach (the caller does not see the work order, or it was a draft now
+ * removed) get a notice, one a person.
+ */
+async function noticesFor(
+  tx: DatabaseConnection,
+  deps: CommandDeps,
+  caller: DocumentCaller,
+  orderId: string,
+  step: OrderStep,
+  orders: readonly Row[],
+  touched: readonly string[],
+): Promise<OrderWorkNotice[]> {
+  const byOwner = new Map<string, { id: string; number: string }[]>();
+  for (const id of new Set(touched)) {
+    const order = orders.find((row) => String(row.id) === id);
+    const owner = text(order?.ownerId);
+    if (!owner || owner === caller.userId) continue;
+    const there = await tx.query
+      .selectFrom('workOrders')
+      .select(['id'])
+      .where('id', '=', id)
+      .executeTakeFirst<Row>();
+    if (there && (await deps.documents().canView(caller, WORK_ORDER, id)))
+      continue;
+    const list = byOwner.get(owner) ?? [];
+    list.push({ id: there ? id : '', number: text(order?.number) ?? '' });
+    byOwner.set(owner, list);
+  }
+  if (!byOwner.size) return [];
+  const head = await tx.query
+    .selectFrom('salesOrders')
+    .select(['number'])
+    .where('id', '=', orderId)
+    .executeTakeFirst<Row>();
+  const actor = await tx.query
+    .selectFrom('user')
+    .select(['name'])
+    .where('id', '=', caller.userId)
+    .executeTakeFirst<Row>();
+  const at = Date.now();
+  return [...byOwner].map(([userId, list]) => ({
+    key: `orderWork:${orderId}:${at}:${userId}`,
+    userId,
+    orderId,
+    step,
+    order: text(head?.number) ?? '',
+    actor: text(actor?.name) ?? '',
+    orders: list.map((one) => one.number).join(', '),
+    path:
+      list.length === 1 && list[0].id
+        ? `/manufacturing/work-orders/${list[0].id}`
+        : '/manufacturing/work-orders',
+  }));
 }
 
 /** The draft job cards share what the confirmed ones leave; one with nothing left goes. `rows`: only those operation rows. */
@@ -569,11 +678,14 @@ async function sendBack(
 ): Promise<Row> {
   if (row.status !== 'review') return row;
   await assertMay(deps, caller, row);
-  await deps.engine().approvalGate().sendBack?.(tx, {
-    type: WORK_ORDER,
-    id: String(row.id),
-    actorId: caller.userId,
-  });
+  await deps
+    .engine()
+    .approvalGate()
+    .sendBack?.(tx, {
+      type: WORK_ORDER,
+      id: String(row.id),
+      actorId: caller.userId,
+    });
   const head = await headOf(tx, String(row.id));
   return { ...row, status: head.status };
 }
@@ -782,50 +894,52 @@ async function applyLines(
     }
     // The newest work order gives way first.
     let excess = roundTo(brought - change.to, 9);
-    for (const found of [...mine].reverse()) {
-      if (action === 'reduce' && !(excess > EPSILON)) break;
-      const id = String(found.id);
-      await lockEntries(tx, [docKey(WORK_ORDER, id)]);
-      const order = found.productId ? await fresh(tx, found) : found;
-      const qty = numberOf(order.qty);
-      const floor = await floorOf(tx, order);
-      const target =
-        action === 'stop' ? 0 : Math.max(roundTo(qty - excess, 9), floor);
-      if (target >= qty - EPSILON && action !== 'stop') continue;
-      excess = roundTo(excess - (qty - target), 9);
-      if (order.productId) {
-        const size = await sizeOf(tx, id);
-        // Nothing else on the work order: it stops as a whole, as an order of one item does.
-        if (
-          (action === 'stop' || !(target > EPSILON)) &&
-          size.products === 1 &&
-          size.linkIds.length === 1
-        )
-          await stopWhole(tx, deps, caller, id, reason);
-        else
-          await lowerProduct(
-            tx,
-            deps,
-            caller,
-            await sendBack(tx, deps, caller, order),
-            action === 'stop' ? 0 : target,
-          );
+    await following(async () => {
+      for (const found of [...mine].reverse()) {
+        if (action === 'reduce' && !(excess > EPSILON)) break;
+        const id = String(found.id);
+        await lockEntries(tx, [docKey(WORK_ORDER, id)]);
+        const order = found.productId ? await fresh(tx, found) : found;
+        const qty = numberOf(order.qty);
+        const floor = await floorOf(tx, order);
+        const target =
+          action === 'stop' ? 0 : Math.max(roundTo(qty - excess, 9), floor);
+        if (target >= qty - EPSILON && action !== 'stop') continue;
+        excess = roundTo(excess - (qty - target), 9);
+        if (order.productId) {
+          const size = await sizeOf(tx, id);
+          // Nothing else on the work order: it stops as a whole, as an order of one item does.
+          if (
+            (action === 'stop' || !(target > EPSILON)) &&
+            size.products === 1 &&
+            size.linkIds.length === 1
+          )
+            await stopWhole(tx, deps, caller, id, reason);
+          else
+            await lowerProduct(
+              tx,
+              deps,
+              caller,
+              await sendBack(tx, deps, caller, order),
+              action === 'stop' ? 0 : target,
+            );
+          touched.push(id);
+          continue;
+        }
+        if (!(target > EPSILON)) await stop(tx, deps, caller, order, reason);
+        else if (action === 'stop') await stop(tx, deps, caller, order, reason);
+        else if ([...UNCONFIRMED, 'review'].includes(String(order.status))) {
+          await sendBack(tx, deps, caller, order);
+          await deps
+            .documents()
+            .update(caller, WORK_ORDER, id, { qty: target });
+        } else {
+          await assertMay(deps, caller, order);
+          await lower(tx, deps, caller, order, target);
+        }
         touched.push(id);
-        continue;
       }
-      if (!(target > EPSILON)) await stop(tx, deps, caller, order, reason);
-      else if (action === 'stop') await stop(tx, deps, caller, order, reason);
-      else if ([...UNCONFIRMED, 'review'].includes(String(order.status))) {
-        await sendBack(tx, deps, caller, order);
-        await deps
-          .documents()
-          .update(caller, WORK_ORDER, id, { qty: target });
-      } else {
-        await assertMay(deps, caller, order);
-        await lower(tx, deps, caller, order, target);
-      }
-      touched.push(id);
-    }
+    });
   }
   return touched;
 }
@@ -847,6 +961,7 @@ async function lowerRequests(
     const gone = request.writes.filter((row) => !(row.stockQty > EPSILON));
     // The person's own right to delete or change the request.
     if (gone.length === total.length) {
+      if (!(await mayRequest(deps, caller, request.id))) continue;
       await deps.documents().remove(caller, MATERIAL_REQUEST, request.id);
       continue;
     }
@@ -883,6 +998,7 @@ export async function updateOrderWithWork(
   input: readonly OrderLineInput[],
   rights: SalesRights,
   choice: WorkChoice,
+  tell?: (notices: OrderWorkNotice[]) => Promise<void>,
 ): Promise<string[]> {
   const changes = await changesOf(tx, orderId, input);
   const orders = await liveOrders(
@@ -930,10 +1046,14 @@ export async function updateOrderWithWork(
     .select(['number'])
     .where('id', '=', orderId)
     .executeTakeFirst<Row>();
-  const why = `Đơn bán ${text(head?.number) ?? ''} đổi số lượng`;
+  const why = `Đơn bán ${text(head?.number) ?? ''} ${changes.some((change) => !(change.to > EPSILON)) ? 'bỏ mặt hàng' : 'đổi số lượng'}`;
   return deps.documents().join(tx, async () => {
     const touched = await asSourceChange(why, () =>
+      // Making new work orders ("add") stays under the caller's own rights.
       applyLines(tx, deps, caller, orderId, changes, choice, why),
+    );
+    await tell?.(
+      await noticesFor(tx, deps, caller, orderId, 'change', orders, touched),
     );
     await lowerRequests(tx, deps, caller, requests, choice.requests ?? []);
     for (const change of changes)
@@ -955,6 +1075,7 @@ export async function endOrderWithWork(
   reason: string,
   work: 'stop' | 'keep',
   chosenRequests: readonly string[],
+  tell?: (notices: OrderWorkNotice[]) => Promise<void>,
 ): Promise<string[]> {
   await lockEntries(tx, [docKey(SALES_ORDER, orderId)]);
   const changes = await changesOf(tx, orderId, null);
@@ -965,6 +1086,27 @@ export async function endOrderWithWork(
   const requests = chosenRequests.length
     ? await requestsOf(tx, orderId, null)
     : [];
+  const sales = await tx.query
+    .selectFrom('salesOrders')
+    .select(['number'])
+    .where('id', '=', orderId)
+    .executeTakeFirst<Row>();
+  // What the work order's log says: which order, and why.
+  const why = `Đơn bán ${text(sales?.number) ?? ''} ${step === 'cancel' ? 'bị huỷ' : 'bị đóng'}: ${reason}`;
+  /** A work order that lets go of its sales order says so in its log. */
+  const released = async (id: string, order: Row): Promise<void> => {
+    await deps.audit()?.record(tx, {
+      reason: why,
+      category: 'data',
+      action: 'record.update',
+      objectType: WORK_ORDER,
+      objectId: id,
+      objectLabel: text(order.number) ?? undefined,
+      changes: {
+        fields: { salesOrderId: { from: orderId, to: null } },
+      },
+    });
+  };
   const end = async (): Promise<string[]> => {
     const touched: string[] = [];
     for (const [id, mine] of new Map(
@@ -984,13 +1126,14 @@ export async function endOrderWithWork(
             id,
             mine.map((row) => String(row.linkId)),
           );
+          await released(id, order);
         }
         // Everything on the work order is for this sales order: it stops as a whole. Else only this order's goods.
         else if (
           size.linkIds.length === mine.length &&
           size.products <= new Set(mine.map((row) => row.productId)).size
         )
-          await stopWhole(tx, deps, caller, id, reason);
+          await stopWhole(tx, deps, caller, id, why);
         else
           for (const row of mine)
             await lowerProduct(
@@ -1000,7 +1143,7 @@ export async function endOrderWithWork(
               await sendBack(tx, deps, caller, await fresh(tx, row)),
               0,
             );
-      } else if (work === 'stop') await stop(tx, deps, caller, order, reason);
+      } else if (work === 'stop') await stop(tx, deps, caller, order, why);
       else {
         // Running on for stock: the order lets go of it.
         await assertMay(deps, caller, order);
@@ -1013,6 +1156,7 @@ export async function endOrderWithWork(
           })
           .where('id', '=', id)
           .execute();
+        await released(id, order);
       }
       touched.push(id);
     }
@@ -1022,10 +1166,20 @@ export async function endOrderWithWork(
     return touched;
   };
   return deps.documents().join(tx, async () => {
-    const touched = await asSourceChange(reason, end);
+    // Who may not take this step of the order writes nothing to its work orders.
+    const type = deps.registry.get(SALES_ORDER);
+    if (!type || !(await deps.documents().canAct(caller, type, orderId, step)))
+      throw new DocumentError(
+        'ACTION_DENIED',
+        `You may not ${step} this order.`,
+      );
+    const touched = await asSourceChange(why, () => following(end));
     await deps
       .documents()
       .transition(caller, SALES_ORDER, orderId, step, { reason });
+    await tell?.(
+      await noticesFor(tx, deps, caller, orderId, step, orders, touched),
+    );
     return touched;
   });
 }

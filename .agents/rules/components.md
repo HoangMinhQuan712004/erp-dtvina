@@ -2091,6 +2091,7 @@ việc, giữa chừng nút không được sáng lại. Ô thuế ở dải t�
 - Khối nằm trong thân hộp cuộn được phải `shrink-0`, nếu không nó co lại và nút bên dưới đè lên dòng cuối.
 - Ô số sửa được trong bảng phải có khung ô nhập, không để trơ như chữ; số, đơn vị và tên căn giữa cùng một dòng (bảng `mode="view"` canh theo baseline nên phải canh lại).
 - Điện thoại: con số bấm được nằm trong câu thì viết liền trong dòng phụ, nới vùng bấm bằng `after:` chứ không đặt `min-h-11` làm nó rớt dòng.
+- Bảng dòng hàng: mọi ô trong một dòng cao bằng nhau (nền, vạch kẻ chạy hết chiều cao, kể cả ô số thứ tự và ô xoá), chữ và số nằm giữa dòng. Trên máy tính, Lô là một cột riêng, không chèn dưới tên hàng; điện thoại mới để trong thẻ. Thanh tiến độ bằng 0 thì để trống, không tô nhạt cả thanh (chủ dự án, 26/12/2026).
 
 ## Tách, gộp, chọn là việc người dùng quyết (25/12/2026)
 

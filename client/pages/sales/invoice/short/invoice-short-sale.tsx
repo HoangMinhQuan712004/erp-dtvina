@@ -1190,7 +1190,13 @@ export function InvoiceShortSale(props: InvoiceShortSaleProps): ReactElement {
     >
       <ShortToolbar
         title={t(
-          notes.length ? 'salesShort.deliveryDone' : 'salesShort.orderItems',
+          // "Hàng đã giao" only when every row came off a delivery note (#275).
+          notes.length &&
+            items.every(
+              (row) => !row.values.itemCode || row.values.deliveryNote,
+            )
+            ? 'salesShort.deliveryDone'
+            : 'salesShort.orderItems',
         )}
         count={[
           t('shortForms.frame.items', { count: filled }),

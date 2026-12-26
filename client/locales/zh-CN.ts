@@ -146,6 +146,7 @@ const zhCN: AppResource = {
     title: '{{name}}于 {{time}} 修改了此单据',
     somebody: '他人',
     text: '您输入的内容尚未保存。查看新版本将丢弃这些内容；如需先复制，请点“取消”。',
+    textUntyped: '查看新版本后请再点一次。',
     stay: '取消',
     load: '查看新版本',
   },

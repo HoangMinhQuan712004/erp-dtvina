@@ -10,6 +10,7 @@ import type { Knex } from 'knex';
 import { roundTo } from '../accounting/posting-math.js';
 import { AccountingError } from '../accounting/errors.js';
 import { DocumentError } from '../documents/values.js';
+import { upWhole, wholeUnitsOf } from '../catalogs/uom.js';
 import { dateText } from '../accounting/records.js';
 import type { DocumentCaller, DocumentService } from '../documents/service.js';
 import { MATERIAL_REQUEST } from '../purchasing/request-types.js';
@@ -112,17 +113,24 @@ export async function toBuyOf(
     ...new Set([...need.values()].map((row) => row.itemId)),
   ]);
   const own = new Set([orderId]);
+  const whole = await wholeUnitsOf(
+    tx,
+    [...need.values()].map((row) => row.uomId),
+  );
   const out: ToBuy[] = [];
   for (const row of need.values()) {
-    const short = shortOf(
-      row.need,
-      figuresOf(
-        partsFor(parts, {
-          item: row.itemId,
-          warehouse: row.warehouseId,
-          exclude: own,
-        }),
-      ).usable,
+    const short = upWhole(
+      shortOf(
+        row.need,
+        figuresOf(
+          partsFor(parts, {
+            item: row.itemId,
+            warehouse: row.warehouseId,
+            exclude: own,
+          }),
+        ).usable,
+      ),
+      whole.has(row.uomId),
     );
     const open = asked.get(row.itemId) ?? 0;
     const covered = Math.min(short, open);

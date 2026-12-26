@@ -94,6 +94,10 @@ export interface Allocation {
 }
 
 export interface PayOpen {
+  /** By currency: what is owed with returns and money ahead netted off. */
+  readonly balance?: Readonly<
+    Record<string, { owed: number; returned: number; advanced: number }>
+  >;
   readonly asOf: string;
   readonly weekEnd: string;
   readonly currency: string;
@@ -122,6 +126,8 @@ export interface PayPreview {
   readonly ahead: number;
   readonly total: number;
   readonly owed: number;
+  readonly returned?: number;
+  readonly advanced?: number;
   readonly remaining: number;
   readonly count: number;
   readonly of: number;
@@ -193,6 +199,8 @@ export interface PaymentDetail {
   /** A draft also lists the returns still owed, ticked or not. */
   readonly credits: readonly Credit[];
   readonly owed: number;
+  readonly returned?: number;
+  readonly advanced?: number;
   readonly remaining: number;
   readonly count: number;
   readonly of: number;
