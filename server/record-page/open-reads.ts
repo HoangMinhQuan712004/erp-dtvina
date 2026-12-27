@@ -160,6 +160,7 @@ export function openPaths(
       paths.push(`purchasing/invoices/${unit}/goods`);
       if (typed) {
         paths.push(
+          'purchasing/formSettings',
           'accounting/controls',
           'settings/stock',
           'purchasing/invoices/paymentSources',
@@ -195,6 +196,7 @@ export function openPaths(
         if (typed || status === 'review')
           paths.push(`sales/creditStatus?customer=${customer}&exclude=${unit}`);
       }
+      // The form of a draft: its choice lists, its taxes, what the list asks for each line and what may still be sold.
       break;
     case 'workOrder':
       paths.push(`manufacturing/workOrders/${unit}/overview`);

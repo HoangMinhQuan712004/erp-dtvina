@@ -12,6 +12,8 @@
 import type { DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
 
+import type { BoardModule } from './readers.js';
+
 const LIFETIME_MS = 5 * 60_000;
 const LIMIT = 500;
 
@@ -70,6 +72,145 @@ export async function keptAnswer<T>(
   // A failure is not kept.
   value.catch(() => {
     if (kept.get(key)?.value === value) kept.delete(key);
+  });
+  return value;
+}
+
+/**
+ * The audit types whose records each module's board never reads: after writes of those alone, the module's part of the
+ * home page is not worked out again. A type left out of a list only costs that module one more sum; a type in a list it
+ * does read would show an old figure, so a board that starts reading one takes it out here
+ * (`tests/server/home-board-parts.test.ts`).
+ */
+export const NOT_READ: Readonly<Record<BoardModule, readonly string[]>> = {
+  sales: [
+    'jobCard',
+    'materialRequest',
+    'purchaseOrder',
+    'purchaseInvoice',
+    'bom',
+    'operation',
+    'workstation',
+    'routing',
+    'asset',
+    'assetMovement',
+    'location',
+  ],
+  purchasing: [
+    'jobCard',
+    'quotation',
+    'bom',
+    'operation',
+    'workstation',
+    'routing',
+    'asset',
+    'assetMovement',
+    'location',
+    'manufactureEntry',
+    'manufactureTransfer',
+    'deliveryNote',
+    'salesInvoice',
+  ],
+  stock: [
+    'jobCard',
+    'quotation',
+    'paymentEntry',
+    'purchaseInvoice',
+    'asset',
+    'assetMovement',
+    'location',
+    'operation',
+    'workstation',
+    'routing',
+  ],
+  manufacturing: [
+    'quotation',
+    'paymentEntry',
+    'salesInvoice',
+    'purchaseInvoice',
+    'asset',
+    'assetMovement',
+    'location',
+  ],
+  assets: [
+    'quotation',
+    'salesOrder',
+    'deliveryNote',
+    'salesInvoice',
+    'jobCard',
+    'workOrder',
+    'bom',
+    'manufactureEntry',
+    'manufactureTransfer',
+    'stockEntry',
+    'stockReconciliation',
+    'materialRequest',
+    'purchaseOrder',
+    'paymentEntry',
+  ],
+};
+
+/** What a write of a record leaves in the stamp: its audit row, its work items and its revision. */
+const OF_A_RECORD = new Set(['a', 'e', 'f', 'i']);
+
+const parts = new Map<
+  string,
+  { stamp: string; readonly at: number; readonly value: Promise<unknown> }
+>();
+
+/** Whether everything written since `before` is a record of a type this module does not read. */
+async function unread(
+  connection: DatabaseConnection,
+  before: string,
+  now: string,
+  module: BoardModule,
+): Promise<boolean> {
+  const was = JSON.parse(before) as Record<string, unknown>;
+  const is = JSON.parse(now) as Record<string, unknown>;
+  if (
+    !was.a ||
+    Object.keys(is).some(
+      (name) => !OF_A_RECORD.has(name) && is[name] !== was[name],
+    )
+  )
+    return false;
+  const knex = await connection.client<Knex>();
+  const written = (await knex('audit_events')
+    .distinct('module')
+    .where('category', 'data')
+    .andWhere('occurred_at', '>', was.a as string)) as {
+    module: string | null;
+  }[];
+  const skip = new Set(NOT_READ[module].map((type) => `doc.${type}`));
+  return (
+    written.length > 0 && written.every((row) => skip.has(row.module ?? ''))
+  );
+}
+
+/** One module's part of a person's home page, kept until something that module reads changes. */
+export async function keptPart<T>(
+  connection: DatabaseConnection,
+  stamp: string,
+  key: string,
+  module: BoardModule,
+  compute: () => Promise<T>,
+): Promise<T> {
+  const found = parts.get(key);
+  if (
+    found &&
+    Date.now() - found.at < LIFETIME_MS &&
+    (found.stamp === stamp ||
+      (await unread(connection, found.stamp, stamp, module)))
+  ) {
+    found.stamp = stamp;
+    return found.value as Promise<T>;
+  }
+  const value = compute();
+  parts.delete(key);
+  parts.set(key, { stamp, at: Date.now(), value });
+  if (parts.size > LIMIT) parts.delete(parts.keys().next().value!);
+  value.catch(() => {
+    if (parts.get(key)?.value === value) parts.delete(key);
   });
   return value;
 }

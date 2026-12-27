@@ -36,7 +36,7 @@ import { useDocumentCan, useRouteCan } from './document-view-access.js';
 import { isSwitchableRoute } from './feature-routes.js';
 import { KeptDrawers } from './kept-drawers.js';
 import { PageRouteScope } from './page-route-scope.js';
-import { loadRouteModule } from './route-modules.js';
+import { loadedRouteModule, loadRouteModule } from './route-modules.js';
 
 export interface ClientRouteProps {
   readonly route: AppClientRegisteredRoute;
@@ -72,8 +72,10 @@ export function ClientRoute({ route }: ClientRouteProps): ReactElement {
   // what is off; the read runs beside the permission check, so it adds no wait after it.
   const features = useFeatures();
   const unknown = features.status !== 'ready' && isSwitchableRoute(route);
-  const [componentModule, setComponentModule] =
-    useState<AppClientRouteComponentModule>();
+  const [ready] = useState(() => loadedRouteModule(componentLoader!));
+  const [componentModule, setComponentModule] = useState<
+    AppClientRouteComponentModule | undefined
+  >(ready);
   const [loadError, setLoadError] = useState<unknown>();
   const [attempt, setAttempt] = useState(0);
   const [renderFailed, setRenderFailed] = useState(false);
@@ -83,7 +85,7 @@ export function ClientRoute({ route }: ClientRouteProps): ReactElement {
         attempt: number;
       }
     | undefined
-  >(undefined);
+  >(ready ? { loader: componentLoader, attempt: 0 } : undefined);
 
   // Application change (docs/design/perf-server.md, "Đợt 4"): the page's module is requested while the permission
   // snapshot is still on its way, not after it arrived. The snapshot waits for the realtime subscription, so loading the

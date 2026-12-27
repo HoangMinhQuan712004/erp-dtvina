@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from 'react';
 import { flushSync } from 'react-dom';
 
 /** How long typing may pause before the form is told. Short enough that a total never looks stale, long enough to skip keys. */
@@ -26,9 +32,12 @@ export function useBufferedCommit<Value>(
   onChange: (value: Value) => void,
 ): BufferedCommit<Value> {
   const latestRef = useRef(onChange);
+  /** The value told in a transition the form has not drawn yet. */
+  const drawingRef = useRef<{ value: Value } | null>(null);
   // After each draw, so the timer calls the handler of the newest render and a render never writes a ref.
   useLayoutEffect(() => {
     latestRef.current = onChange;
+    drawingRef.current = null;
   });
   const heldRef = useRef<{ value: Value } | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -37,7 +46,18 @@ export function useBufferedCommit<Value>(
     clearTimeout(timerRef.current);
     const pending = heldRef.current;
     heldRef.current = null;
-    if (pending) latestRef.current(pending.value);
+    // Told again at once when the form has not finished drawing it, so whoever reads the form next (Save) has it.
+    const told = pending ?? drawingRef.current;
+    drawingRef.current = null;
+    if (told) latestRef.current(told.value);
+  }, []);
+  // The pause after typing: the form draws in a transition, a slice at a time, so no key waits for it.
+  const later = useCallback(() => {
+    const pending = heldRef.current;
+    heldRef.current = null;
+    if (!pending) return;
+    drawingRef.current = pending;
+    startTransition(() => latestRef.current(pending.value));
   }, []);
   const flushNow = useCallback(() => {
     // The one place a synchronous draw is wanted: Ctrl S is read by a listener outside the box, which must see the new form.
@@ -48,14 +68,15 @@ export function useBufferedCommit<Value>(
     (value: Value) => {
       heldRef.current = { value };
       clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(flush, BUFFERED_COMMIT_MS);
+      timerRef.current = setTimeout(later, BUFFERED_COMMIT_MS);
     },
-    [flush],
+    [later],
   );
   useEffect(
     () => () => {
       clearTimeout(timerRef.current);
       heldRef.current = null;
+      drawingRef.current = null;
     },
     [],
   );

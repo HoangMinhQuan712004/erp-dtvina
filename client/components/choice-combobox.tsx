@@ -1,11 +1,13 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { XIcon } from 'lucide-react';
+import { ChevronDownIcon, XIcon } from 'lucide-react';
 import {
   useMemo,
   useState,
   type ComponentProps,
   type ReactElement,
   type ReactNode,
+  useLayoutEffect,
+  useRef,
 } from 'react';
 
 import { Button } from '#components/ui/button';
@@ -115,6 +117,28 @@ export function ChoiceCombobox({
   readonly onChange: (value: string) => void;
 }): ReactElement {
   const { t } = useTranslation();
+  // Until it is first asked for, the box is its button alone: a form holds dozens of these, and building the list's
+  // machinery for each was most of the form (.agents/rules/performance.md). A press or an opening key builds it and
+  // opens it in the same touch.
+  const [built, setBuilt] = useState(defaultOpen ?? false);
+  const [open, setOpen] = useState(defaultOpen ?? false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [typed, setTyped] = useState('');
+  const wanted = useRef(false);
+  const build = (text: string): void => {
+    wanted.current = true;
+    setTyped(text);
+    setQuery(text);
+    setBuilt(true);
+  };
+  useLayoutEffect(() => {
+    if (!built || !wanted.current) return;
+    wanted.current = false;
+    // The button was replaced: focus first, so closing the list comes back here.
+    trigger.current?.focus();
+    setOpen(true);
+    onOpenChange?.(true);
+  }, [built, onOpenChange]);
   const [query, setQuery] = useState('');
   const shown = useMemo<readonly ChoiceGroup[]>(
     () => groups ?? [{ value: 'all', label: '', items: options ?? [] }],
@@ -131,13 +155,84 @@ export function ChoiceCombobox({
       : text
         ? t('catalogs.common.chooseNone', { q: text })
         : t('catalogs.common.chooseEmpty');
-  const box = (
+  const boxClass = cn(
+    // The look of `SelectTrigger`, so a box keeps its place and size beside the short selects.
+    'flex h-auto w-full min-w-0 items-center justify-between gap-1.5 rounded-lg border border-input bg-transparent py-1 pr-2 pl-2.5 text-left text-sm transition-colors outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:bg-input/30 dark:hover:bg-input/50 pointer-coarse:min-h-11 [&_svg]:shrink-0',
+    size === 'sm' ? 'min-h-7' : 'min-h-8',
+    className,
+    triggerProps?.className,
+  );
+  const boxProps = {
+    type: 'button' as const,
+    id,
+    'aria-label': label,
+    'aria-invalid': invalid || undefined,
+    'aria-describedby': describedBy,
+    'data-slot': 'select-trigger',
+    'data-size': size,
+    'data-choice-combobox': '',
+    ...triggerProps,
+    className: boxClass,
+  };
+  const words = (
+    <>
+      {prefix}
+      {selected?.icon}
+      <span
+        data-slot='select-value'
+        className={cn(
+          'min-w-0 flex-1 break-words',
+          !selected && !display && 'text-muted-foreground',
+        )}
+      >
+        {display ??
+          selected?.label ??
+          placeholder ??
+          t('catalogs.common.choosePlaceholder')}
+      </span>
+    </>
+  );
+  const box = !built ? (
+    <button
+      {...boxProps}
+      className={cn("[&_svg:not([class*='size-'])]:size-4", boxClass)}
+      ref={trigger}
+      role='combobox'
+      aria-expanded={false}
+      aria-haspopup='listbox'
+      tabIndex={0}
+      disabled={disabled}
+      data-placeholder={selected ? undefined : ''}
+      onClick={(event) => {
+        triggerProps?.onClick?.(event);
+        if (!event.defaultPrevented) build('');
+      }}
+      onKeyDown={(event) => {
+        triggerProps?.onKeyDown?.(event);
+        if (event.defaultPrevented) return;
+        const letter =
+          event.key.length === 1 &&
+          event.key !== ' ' &&
+          !event.ctrlKey &&
+          !event.metaKey &&
+          !event.altKey;
+        if (!letter && event.key !== 'ArrowDown' && event.key !== 'ArrowUp')
+          return;
+        event.preventDefault();
+        build(letter ? event.key : '');
+      }}
+    >
+      {words}
+      <ChevronDownIcon className='pointer-events-none size-4 text-muted-foreground' />
+    </button>
+  ) : (
     <Combobox
       items={shown as ChoiceGroup[]}
       value={selected}
       disabled={disabled}
       autoHighlight
-      defaultOpen={defaultOpen}
+      open={open}
+      defaultInputValue={typed}
       onValueChange={(next: ChoiceOption | null) => onChange(next?.value ?? '')}
       itemToStringLabel={(item: ChoiceOption) => item.label}
       isItemEqualToValue={(a: ChoiceOption, b: ChoiceOption) =>
@@ -160,43 +255,14 @@ export function ChoiceCombobox({
         )
           setQuery(next);
       }}
-      onOpenChange={(open: boolean) => {
-        if (!open) setQuery('');
-        onOpenChange?.(open);
+      onOpenChange={(next: boolean) => {
+        setOpen(next);
+        if (!next) setQuery('');
+        onOpenChange?.(next);
       }}
     >
-      <ComboboxTrigger
-        type='button'
-        id={id}
-        aria-label={label}
-        aria-invalid={invalid || undefined}
-        aria-describedby={describedBy}
-        data-slot='select-trigger'
-        data-size={size}
-        data-choice-combobox=''
-        {...triggerProps}
-        className={cn(
-          // The look of `SelectTrigger`, so a box keeps its place and size beside the short selects.
-          'flex h-auto w-full min-w-0 items-center justify-between gap-1.5 rounded-lg border border-input bg-transparent py-1 pr-2 pl-2.5 text-left text-sm transition-colors outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:bg-input/30 dark:hover:bg-input/50 pointer-coarse:min-h-11 [&_svg]:shrink-0',
-          size === 'sm' ? 'min-h-7' : 'min-h-8',
-          className,
-          triggerProps?.className,
-        )}
-      >
-        {prefix}
-        {selected?.icon}
-        <span
-          data-slot='select-value'
-          className={cn(
-            'min-w-0 flex-1 break-words',
-            !selected && !display && 'text-muted-foreground',
-          )}
-        >
-          {display ??
-            selected?.label ??
-            placeholder ??
-            t('catalogs.common.choosePlaceholder')}
-        </span>
+      <ComboboxTrigger {...boxProps} ref={trigger}>
+        {words}
       </ComboboxTrigger>
       <ComboboxContent
         className={cn(

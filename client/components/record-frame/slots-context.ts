@@ -34,6 +34,16 @@ export function useRecordSlots(): RecordSlotNodes | null {
 }
 
 /**
+ * Whether a record page with slots is around, for who only asks that. The nodes themselves arrive one commit after the
+ * page, and a form that listened to them was drawn a second time for it.
+ */
+export const OnRecordPageContext = createContext(false);
+
+export function useOnRecordPage(): boolean {
+  return useContext(OnRecordPageContext);
+}
+
+/**
  * "Người" (created by, last edited by, owner, assigned) for a document frame the page does not own the column of: the frame
  * draws it at the foot of its own right column, so the bar stays the last thing on the screen (wave 2c; before, the page drew it
  * after the frame and the bar stood in the middle of the screen with "Người" under it).

@@ -4,7 +4,12 @@
  * form types positive quantities while the record keeps them the way a return is stored.
  */
 import { useApiClient, useSubmission } from '@nocobase/app-client';
-import { useCallback, useState, type ReactElement } from 'react';
+import {
+  useCallback,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 
 import type { RecordPageContextValue } from '#components/record-page/context';
 import { FRAME_FILL_FLUSH } from '#components/document-form/frame-fill';
@@ -15,10 +20,7 @@ import { useListData } from '#hooks/use-list-data';
 import { settleSubmission } from '#hooks/use-submissions';
 import { useFeatureOff } from '#lib/features';
 
-import {
-  invalidForm,
-  type useFormProblems,
-} from '../../catalogs/errors.js';
+import { invalidForm, type useFormProblems } from '../../catalogs/errors.js';
 
 import { textOf, type CatalogDraft } from '../../catalogs/form-model.js';
 import { editedCells } from '../../purchasing/model.js';
@@ -50,14 +52,11 @@ export interface ReturnDraftEdit {
   readonly save: () => Promise<void>;
   readonly discard: () => void;
   /** The server's refusals of the confirm step, put at their cells. */
-  readonly showError: (
-    page: RecordPageContextValue,
-    error: unknown,
-  ) => boolean;
+  readonly showError: (page: RecordPageContextValue, error: unknown) => boolean;
   readonly tab: (
     page: RecordPageContextValue,
     send?: {
-      readonly label: string;
+      readonly label: ReactNode;
       readonly onSelect: () => void;
       readonly disabled?: boolean;
     },

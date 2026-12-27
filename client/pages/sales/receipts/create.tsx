@@ -12,6 +12,7 @@ import { RouteDrawer } from '#components/route-drawer';
 import { useFeatureOff } from '#lib/features';
 import { Alert, AlertTitle } from '#components/ui/alert';
 import { AMEND_PARAM } from '#hooks/use-amend-draft';
+import { useAfterPaint } from '#hooks/use-after-paint';
 import { useOneRun } from '#hooks/use-one-run';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { prefetchRemembered, useListData } from '#hooks/use-list-data';
@@ -344,6 +345,8 @@ function CreateDrawer({ preset }: { readonly preset: Preset }): ReactElement {
     submitRef.current = submit;
   });
 
+  // The panel and its head first, the body in the frame after (.agents/rules/performance.md).
+  const painted = useAfterPaint();
   return (
     <RouteDrawer
       title={t('salesCollect.newTitle')}
@@ -372,43 +375,45 @@ function CreateDrawer({ preset }: { readonly preset: Preset }): ReactElement {
           disabled={busy}
           className='@container/overlay flex min-h-0 min-w-0 flex-1 flex-col'
         >
-          <PayFields
-            standalone
-            form={form}
-            data={data}
-            onChange={(next) => {
-              setForm(next);
-              setProblems({});
-            }}
-            companyCurrency={companyCurrency}
-            problems={problems}
-            errors={Object.entries(problems).map(([field, label]) => ({
-              field,
-              label,
-            }))}
-            idPrefix='pay-new'
-            bar={{
-              edited,
-              busy,
-              onSave: () => void submit(true),
-              send: {
-                label: t(
-                  form.mode === 'refund'
-                    ? 'salesCollect.confirmRefund'
-                    : noMoney
-                      ? 'salesCollect.confirmOffset'
-                      : 'salesCollect.confirm',
-                ),
-                onSelect: () => void submit(false),
-                only: noMoney,
-              },
-              onDiscard: () => {
-                setForm(base);
+          {painted ? (
+            <PayFields
+              standalone
+              form={form}
+              data={data}
+              onChange={(next) => {
+                setForm(next);
                 setProblems({});
-                setFailure(undefined);
-              },
-            }}
-          />
+              }}
+              companyCurrency={companyCurrency}
+              problems={problems}
+              errors={Object.entries(problems).map(([field, label]) => ({
+                field,
+                label,
+              }))}
+              idPrefix='pay-new'
+              bar={{
+                edited,
+                busy,
+                onSave: () => void submit(true),
+                send: {
+                  label: t(
+                    form.mode === 'refund'
+                      ? 'salesCollect.confirmRefund'
+                      : noMoney
+                        ? 'salesCollect.confirmOffset'
+                        : 'salesCollect.confirm',
+                  ),
+                  onSelect: () => void submit(false),
+                  only: noMoney,
+                },
+                onDiscard: () => {
+                  setForm(base);
+                  setProblems({});
+                  setFailure(undefined);
+                },
+              }}
+            />
+          ) : null}
         </fieldset>
       </div>
     </RouteDrawer>

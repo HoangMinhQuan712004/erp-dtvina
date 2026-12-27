@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import type { LineDraft } from '../../catalogs/form-model.js';
 import { numberOf } from '../../purchasing/model.js';
+import { peekRead } from '#lib/read-ahead';
 
 export interface LineStock {
   /** What may still be sold, in the line's unit. */
@@ -10,6 +11,16 @@ export interface LineStock {
   /** What this line and the ones above it take beyond that, in the line's unit; 0 when there is enough. */
   readonly short: number;
 }
+
+const queryOf = (
+  place: string,
+  items: string,
+  exclude: string | undefined,
+): Record<string, string> => ({
+  items,
+  ...(place ? { warehouse: place } : {}),
+  ...(exclude ? { exclude } : {}),
+});
 
 /**
  * Stock by line (`GET /api/sales/availability`, one read per warehouse on the order). A line whose item keeps no stock has
@@ -35,9 +46,20 @@ export function useLineStock(
       .sort()
       .join(';');
   }, [rows, headWarehouse]);
-  const [read, setRead] = useState<ReadonlyMap<string, number | null>>(
-    new Map(),
-  );
+  // What came with the order's page is there at the first draw (`#lib/read-ahead`).
+  const [read, setRead] = useState<ReadonlyMap<string, number | null>>(() => {
+    const early = new Map<string, number | null>();
+    for (const part of active && wanted ? wanted.split(';') : []) {
+      const [place = '', items = ''] = part.split(':');
+      const data = peekRead<{ data: Record<string, number> }>(
+        `sales/availability?${new URLSearchParams(queryOf(place, items, exclude)).toString()}`,
+      )?.data.data;
+      if (!data) continue;
+      for (const item of items.split(','))
+        early.set(`${place}:${item}`, data[item] ?? null);
+    }
+    return early;
+  });
   useEffect(() => {
     if (!active || !wanted) return;
     let live = true;
@@ -46,27 +68,25 @@ export function useLineStock(
       void api
         .request<{ data: Record<string, number> }>({
           path: 'sales/availability',
-          query: {
-            items,
-            ...(place ? { warehouse: place } : {}),
-            ...(exclude ? { exclude } : {}),
-          },
+          query: queryOf(place, items, exclude),
         })
         .then(({ data }) => {
           if (!live) return;
-          setRead(
-            (held) =>
-              new Map([
-                ...held,
-                // An item that keeps no stock is left out of the answer.
-                ...items
-                  .split(',')
-                  .map((item): [string, number | null] => [
-                    `${place}:${item}`,
-                    data[item] ?? null,
-                  ]),
-              ]),
-          );
+          setRead((held) => {
+            // An item that keeps no stock is left out of the answer.
+            const found = items
+              .split(',')
+              .map((item): [string, number | null] => [
+                `${place}:${item}`,
+                data[item] ?? null,
+              ]);
+            // The same figures keep the map, so nothing is drawn again for them.
+            return found.every(
+              ([key, value]) => held.has(key) && held.get(key) === value,
+            )
+              ? held
+              : new Map([...held, ...found]);
+          });
         })
         .catch(() => undefined);
     }

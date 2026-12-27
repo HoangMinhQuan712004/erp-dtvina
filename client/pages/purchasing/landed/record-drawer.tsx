@@ -24,6 +24,7 @@ import {
   type RecordPageBundle,
 } from '#components/record-page/model';
 import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
+import { useRecordRead } from '#components/record-page/record-page';
 import { Skeleton } from '#components/ui/skeleton';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useIsMobile } from '#hooks/use-mobile';
@@ -168,17 +169,6 @@ function InfoTab({
   );
 }
 
-function BundleReport({
-  bundle,
-  onBundle,
-}: {
-  readonly bundle: RecordPageBundle;
-  readonly onBundle: (bundle: RecordPageBundle) => void;
-}): null {
-  useEffect(() => onBundle(bundle), [bundle, onBundle]);
-  return null;
-}
-
 /** "Chứng từ" of a voucher: the receipts and invoices it shares into and the invoices its charges came from. */
 function LandedLinksTab({
   bundle,
@@ -243,7 +233,9 @@ function LandedRecord({ id }: { readonly id: string }): ReactElement {
   const problems = useFormProblems(description);
   const submission = useSubmission();
   const [edits, setEdits] = useState<Edits>();
-  const [bundle, setBundle] = useState<RecordPageBundle>();
+  // One read with the page under it, so the record is known in the same render and nothing draws twice.
+  const recordRead = useRecordRead(LANDED_KEY, id);
+  const bundle = recordRead.data?.data;
   const pageRef = useRef<RecordPageContextValue>(undefined);
   const status = textOf(bundle?.record.status);
   // Without the "Giá" group the stock and ledger tabs would show nothing but zeros and amounts: they stay away.
@@ -345,6 +337,7 @@ function LandedRecord({ id }: { readonly id: string }): ReactElement {
       key={id}
       type={LANDED_KEY}
       recordId={id}
+      read={recordRead}
       width={DRAWER_WIDTH.invoice}
       propertyColumn
       saveInHeader={false}
@@ -358,17 +351,11 @@ function LandedRecord({ id }: { readonly id: string }): ReactElement {
       typeLabel='purchasingLanded.kind'
       badges={(current) => (
         <>
-          <BundleReport bundle={current} onBundle={setBundle} />
           <LandedChip status={textOf(current.record.status)} />
         </>
       )}
       singleStatus={() => true}
-      blocks={[
-        'quickActions',
-        'approval',
-        'assignments',
-        'owner',
-      ]}
+      blocks={['quickActions', 'approval', 'assignments', 'owner']}
       comments
       createItems={() => []}
       copyable={false}
@@ -440,9 +427,7 @@ function LandedRecord({ id }: { readonly id: string }): ReactElement {
         {
           value: 'links',
           label: t('purchasingScreens.links.tab'),
-          count: bundle
-            ? viewableCount(bundle) + countOf(bundle)
-            : undefined,
+          count: bundle ? viewableCount(bundle) + countOf(bundle) : undefined,
           content: (page) => <LandedLinksTab bundle={page.bundle} />,
         },
       ]}

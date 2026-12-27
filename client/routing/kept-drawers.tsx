@@ -77,6 +77,15 @@ export function KeptDrawers({ children }: PropsWithChildren): ReactElement {
   const outlet = route.outlet;
   const first = pathname.slice(own.length + 1).split('/')[0] ?? '';
   const record = outlet && UUID.test(first) ? first : null;
+  // The screen under a record or a new form stands still: it keeps the address it had when it was last on top, so
+  // opening, ‹ › and closing do not draw it again (.agents/rules/performance.md). What is opened reads the live one.
+  // A child that is a tab or a sub-page of this page is not covering it and keeps following the address.
+  const covering = Boolean(outlet) && (first === 'new' || UUID.test(first));
+  // oxlint-disable-next-line react/hook-use-state
+  const [under] = useState(() => new Map([['at', location]]));
+  // Closing by going back gives the same entry in a new object: the page keeps the one it has and draws nothing.
+  if (!covering && under.get('at')?.location.key !== location.location.key)
+    under.set('at', location);
 
   // One store for the life of the list, never replaced.
   // oxlint-disable-next-line react/hook-use-state
@@ -143,6 +152,13 @@ export function KeptDrawers({ children }: PropsWithChildren): ReactElement {
     });
   }
 
+  const open = outlet ? (
+    <LocationContext.Provider value={location}>
+      {outlet}
+    </LocationContext.Provider>
+  ) : (
+    outlet
+  );
   const shown = state.slots.length ? (
     <>
       {state.slots.map((slot) => (
@@ -154,10 +170,10 @@ export function KeptDrawers({ children }: PropsWithChildren): ReactElement {
           again={slot.again ?? false}
         />
       ))}
-      {state.active === null ? outlet : null}
+      {state.active === null ? open : null}
     </>
   ) : (
-    outlet
+    open
   );
   // A list that never kept a drawer is given exactly what it was given before.
   const value = useMemo(
@@ -166,7 +182,11 @@ export function KeptDrawers({ children }: PropsWithChildren): ReactElement {
     [route, state, location],
   );
   return (
-    <RouteContext.Provider value={value}>{children}</RouteContext.Provider>
+    <RouteContext.Provider value={value}>
+      <LocationContext.Provider value={under.get('at') ?? location}>
+        {children}
+      </LocationContext.Provider>
+    </RouteContext.Provider>
   );
 }
 

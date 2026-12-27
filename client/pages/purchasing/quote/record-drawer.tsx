@@ -31,7 +31,7 @@ import {
   type QuotationViewData,
 } from './model.js';
 import { useDocumentEdits, useMake } from './record-hooks.js';
-import { BundleReport, Locked } from './record-shared.js';
+import { Locked } from './record-shared.js';
 import { QuotationChip } from './status.js';
 
 /** Why a confirmed quotation cannot be ordered, when that is worth saying. */
@@ -159,19 +159,9 @@ function QuotationRecord({ id }: { readonly id: string }): ReactElement {
           `${QUOTATION_PATH}/${encodeURIComponent(other)}${search}`
         }
         title={(current) => textOf(current.record.number)}
-        badges={(current) => (
-          <>
-            <BundleReport bundle={current} onBundle={held.setBundle} />
-            {view ? <QuotationChip stage={view.stage} /> : null}
-          </>
-        )}
+        badges={() => <>{view ? <QuotationChip stage={view.stage} /> : null}</>}
         singleStatus={() => true}
-        blocks={[
-          'quickActions',
-          'approval',
-          'assignments',
-          'owner',
-        ]}
+        blocks={['quickActions', 'approval', 'assignments', 'owner']}
         comments
         createItems={() => []}
         fieldLabel={(name) => {

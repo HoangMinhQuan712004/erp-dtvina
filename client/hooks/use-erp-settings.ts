@@ -7,11 +7,7 @@ import { useEffect, useState } from 'react';
  * its name, the digits of an amount.
  */
 export type SettingGroup =
-  | 'system'
-  | 'selling'
-  | 'buying'
-  | 'stock'
-  | 'manufacturing';
+  'system' | 'selling' | 'buying' | 'stock' | 'manufacturing';
 export type SettingsValues = Readonly<
   Record<string, string | number | boolean | null>
 >;
@@ -19,7 +15,7 @@ export type SettingsValues = Readonly<
 const TTL = 30_000;
 const cache = new Map<
   SettingGroup,
-  { at: number; promise: Promise<SettingsValues> }
+  { at: number; promise: Promise<SettingsValues>; value?: SettingsValues }
 >();
 
 /** Forget what was read (a settings page saved). */
@@ -34,21 +30,33 @@ export function readErpSettings(
 ): Promise<SettingsValues> {
   const held = cache.get(group);
   if (held && Date.now() - held.at < TTL) return held.promise;
-  const promise = api
-    .request<{ data: SettingsValues }>({ path: `settings/${group}` })
-    .then(({ data }) => data)
-    .catch(() => {
-      cache.delete(group);
-      return {};
-    });
-  cache.set(group, { at: Date.now(), promise });
-  return promise;
+  const entry: NonNullable<ReturnType<typeof cache.get>> = {
+    at: Date.now(),
+    value: held?.value,
+    promise: api
+      .request<{ data: SettingsValues }>({ path: `settings/${group}` })
+      .then(({ data }) => {
+        // An answer equal to the one already read keeps its identity, so nothing is drawn again for it.
+        if (JSON.stringify(entry.value) !== JSON.stringify(data))
+          entry.value = data;
+        return entry.value as SettingsValues;
+      })
+      .catch(() => {
+        cache.delete(group);
+        return {};
+      }),
+  };
+  cache.set(group, entry);
+  return entry.promise;
 }
 
 /** The values of one group, `undefined` until they are read. */
-export function useErpSettings(group: SettingGroup): SettingsValues | undefined {
+export function useErpSettings(
+  group: SettingGroup,
+): SettingsValues | undefined {
   const api = useApiClient();
-  const [value, setValue] = useState<SettingsValues>();
+  // What was read before is there at the first pass.
+  const [value, setValue] = useState(() => cache.get(group)?.value);
   useEffect(() => {
     let live = true;
     void readErpSettings(api, group).then((found) => {
@@ -74,7 +82,10 @@ export function hidesCode(config: {
 }
 
 const MANUAL_TTL = 30_000;
-const manualCache = new Map<string, { at: number; promise: Promise<boolean> }>();
+const manualCache = new Map<
+  string,
+  { at: number; promise: Promise<boolean> }
+>();
 
 /** Forget what was read of "Cho nhập tay" (the numbering page changed it). */
 export function forgetManualNumber(): void {

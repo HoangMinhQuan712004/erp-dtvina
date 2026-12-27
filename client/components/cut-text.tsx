@@ -4,17 +4,14 @@ import {
   useRef,
   useState,
   type ElementType,
+  type FocusEvent as ReactFocusEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
 import { cn } from 'cn';
 
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent } from '#components/ui/tooltip';
 
 /**
  * Text on up to two lines (record layout, wave 1a: a name or a description wraps, it is not cut while there is room),
@@ -70,61 +67,73 @@ export function CutText({
     [],
   );
   return (
-    <Tooltip
-      open={open}
-      onOpenChange={(next) => {
-        // A mouse asks to open it on hover; a cell that is not cut has nothing more to say.
-        if (next && !isCut()) return;
-        setOpen(next);
-      }}
-    >
-      <TooltipTrigger
-        render={
-          <Tag
-            ref={ref}
-            data-slot='cut-text'
-            data-cut-text={text}
-            className={cn(
-              'min-w-0 [-webkit-touch-callout:none]',
-              lines === 1
-                ? 'block truncate'
-                : 'line-clamp-2 break-words whitespace-normal',
-              className,
-            )}
-            onPointerDown={(event: ReactPointerEvent) => {
-              if (event.pointerType === 'mouse') return;
-              start.current = { x: event.clientX, y: event.clientY };
-              clearTimeout(hold.current);
-              hold.current = setTimeout(() => {
-                if (!isCut()) return;
-                setOpen(true);
-                clearTimeout(stay.current);
-                stay.current = setTimeout(() => setOpen(false), STAYS_MS);
-              }, LONG_PRESS_MS);
-            }}
-            onPointerMove={(event: ReactPointerEvent) => {
-              const from = start.current;
-              if (
-                from &&
-                Math.hypot(event.clientX - from.x, event.clientY - from.y) >
-                  MOVE_SLOP
-              )
-                release();
-            }}
-            onPointerUp={release}
-            onPointerCancel={release}
-            onContextMenu={(event: ReactMouseEvent) => {
-              // The long press of a finger would open the phone's own menu over the tooltip.
-              if (start.current !== null || open) event.preventDefault();
-            }}
-          />
-        }
+    <>
+      <Tag
+        ref={ref}
+        data-slot='cut-text'
+        data-cut-text={text}
+        className={cn(
+          'min-w-0 [-webkit-touch-callout:none]',
+          lines === 1
+            ? 'block truncate'
+            : 'line-clamp-2 break-words whitespace-normal',
+          className,
+        )}
+        // A mouse asks by hovering; a cell that is not cut has nothing more to say.
+        onPointerEnter={(event: ReactPointerEvent) => {
+          if (event.pointerType === 'mouse' && isCut()) setOpen(true);
+        }}
+        onPointerLeave={(event: ReactPointerEvent) => {
+          if (event.pointerType === 'mouse') setOpen(false);
+        }}
+        onFocus={(event: ReactFocusEvent<HTMLElement>) => {
+          if (event.target.matches(':focus-visible') && isCut()) setOpen(true);
+        }}
+        onBlur={() => setOpen(false)}
+        onPointerDown={(event: ReactPointerEvent) => {
+          if (event.pointerType === 'mouse') {
+            setOpen(false);
+            return;
+          }
+          start.current = { x: event.clientX, y: event.clientY };
+          clearTimeout(hold.current);
+          hold.current = setTimeout(() => {
+            if (!isCut()) return;
+            setOpen(true);
+            clearTimeout(stay.current);
+            stay.current = setTimeout(() => setOpen(false), STAYS_MS);
+          }, LONG_PRESS_MS);
+        }}
+        onPointerMove={(event: ReactPointerEvent) => {
+          const from = start.current;
+          if (
+            from &&
+            Math.hypot(event.clientX - from.x, event.clientY - from.y) >
+              MOVE_SLOP
+          )
+            release();
+        }}
+        onPointerUp={release}
+        onPointerCancel={release}
+        onContextMenu={(event: ReactMouseEvent) => {
+          // The long press of a finger would open the phone's own menu over the tooltip.
+          if (start.current !== null || open) event.preventDefault();
+        }}
       >
         {children ?? text}
-      </TooltipTrigger>
-      <TooltipContent side='top' className='max-w-80 break-words'>
-        {text}
-      </TooltipContent>
-    </Tooltip>
+      </Tag>
+      {/* Built only while it is shown, and placed at the text itself: a ledger or a form holds many of these. */}
+      {open ? (
+        <Tooltip open onOpenChange={setOpen}>
+          <TooltipContent
+            anchor={ref}
+            side='top'
+            className='max-w-80 break-words'
+          >
+            {text}
+          </TooltipContent>
+        </Tooltip>
+      ) : null}
+    </>
   );
 }

@@ -24,7 +24,8 @@ export function useOwnerImpact(
   useEffect(() => {
     if (!hasLinkedDocuments(type) || !ids.length) return;
     const controller = new AbortController();
-    const timer = window.setTimeout(() => {
+    void Promise.resolve().then(() => {
+      if (controller.signal.aborted) return;
       api
         .request<{ data: OwnerImpact }>({
           path: `documents/${type}/ownerImpact`,
@@ -37,9 +38,8 @@ export function useOwnerImpact(
           // No count: the box is left out, and the transfer still moves the records.
           if (!controller.signal.aborted) setImpact(undefined);
         });
-    }, 120);
+    });
     return () => {
-      window.clearTimeout(timer);
       controller.abort();
     };
     // `ids` is read through `key`: a new array of the same ids asks nothing.

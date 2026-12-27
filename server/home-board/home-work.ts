@@ -145,12 +145,19 @@ export async function homeWork(
   currency: string,
   /** The modules the person has a place for in the menu; left out: all that are on. */
   only?: readonly string[],
+  /** Keeps each module's read until something it reads changes (`kept-answer.ts`); left out: read now. */
+  part: <T>(module: BoardModule, read: () => Promise<T>) => Promise<T> = (
+    _,
+    read,
+  ) => read(),
 ): Promise<HomeWork> {
   const open = HOME_MODULES.filter(
     ({ key, feature }) => !closed.has(feature) && (!only || only.includes(key)),
   );
   const reads = (
-    await Promise.all(open.map(({ key }) => readModule(context, key)))
+    await Promise.all(
+      open.map(({ key }) => part(key, () => readModule(context, key))),
+    )
   ).filter((read): read is Read => read !== null);
   const merged = mergeLate(reads);
   // Rows a module holds back (more than it was read for) cannot be told apart from the ones in other modules: they count

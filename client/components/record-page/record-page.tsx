@@ -83,6 +83,7 @@ import { IconTile } from '#components/icon-tile';
 import { RecordTabStrip } from '#components/record-frame/tab-strip';
 import {
   RecordPeopleContext,
+  OnRecordPageContext,
   RecordSlotsContext,
   RecordSummaryContext,
   type RecordSlotNodes,
@@ -129,6 +130,7 @@ import { usePageLeave } from '../../routing/route-leave-boundary.js';
 import { routeKey } from '../../routing/route-navigation.js';
 import { RefusalWords } from './refusal-words.js';
 import { useLinkTo } from './use-link-to.js';
+import { useLatest } from '#hooks/use-latest';
 import {
   RecordPageContext,
   type RecordBlock,
@@ -158,7 +160,10 @@ import { recordCode, recordName } from './record-label.js';
 import { RecordComments } from './record-comments.js';
 import { RecordSideColumn, RecordSummaryFold } from './record-side.js';
 import { DocBar } from '#components/document-form/doc-bar';
-import { DraftFootContext } from '#components/document-form/draft-foot';
+import {
+  DraftFootContext,
+  useFootPress,
+} from '#components/document-form/draft-foot';
 import { sideHasContent } from './side-content.js';
 import { StatusPath } from './status-path.js';
 import { SummaryLine } from './summary-line.js';
@@ -211,14 +216,46 @@ const TabBody = memo(
     page,
   }: {
     readonly render: (page: RecordPageContextValue) => ReactNode;
+    readonly deps?: readonly unknown[];
     readonly page: RecordPageContextValue;
   }): ReactNode {
     return render(page);
   },
   (before, after) =>
-    before.render === after.render &&
+    (before.deps && after.deps
+      ? before.deps.length === after.deps.length &&
+        before.deps.every((dep, at) => Object.is(dep, after.deps?.[at]))
+      : before.render === after.render) &&
     SEEN_BY_TABS.every((key) => Object.is(before.page[key], after.page[key])),
 );
+
+const KeptRoadTab = memo(RoadTab);
+
+/**
+ * The log and the comments read nothing of the form: typing in it draws neither again. The first page they are given is
+ * a new object on every draw of the page, the answer in it is not.
+ */
+function sameFeedTab<
+  P extends {
+    readonly first: {
+      readonly data?: unknown;
+      readonly loading: boolean;
+      readonly error?: unknown;
+    };
+  },
+>(before: Readonly<P>, after: Readonly<P>): boolean {
+  const names = Object.keys(after) as (keyof P)[];
+  return names.every((name) =>
+    name === 'first'
+      ? before.first.data === after.first.data &&
+        before.first.loading === after.first.loading &&
+        before.first.error === after.first.error
+      : Object.is(before[name], after[name]),
+  );
+}
+
+const KeptLogTab = memo(RecordLogTab, sameFeedTab);
+const KeptComments = memo(RecordComments, sameFeedTab);
 
 /** The page width from which the side column stands beside the content (64rem, as every record frame: rule 34 of record-layout.md; it was 48rem, which left a 560px body beside the column in a 1024 drawer). */
 const WIDE_PX = 1024;
@@ -234,6 +271,12 @@ export interface RecordTab {
   /** A tab with nothing to show is left out (record-page.md, "Hàng tab"). */
   readonly hidden?: boolean;
   readonly content: ReactNode | ((page: RecordPageContextValue) => ReactNode);
+  /**
+   * Everything `content` takes from the screen that declares the tab. With it, the tab is drawn again only when one of
+   * these (or what it sees of the page) changes, not each time that screen draws: a form is then drawn once
+   * (.agents/rules/performance.md, "A form is drawn once"). A value left out of the list stays old on screen.
+   */
+  readonly deps?: readonly unknown[];
 }
 
 /** An entry of the "…" menu, added by the type before Xoá. */
@@ -377,6 +420,11 @@ export interface RecordPageProps {
   readonly foot?: (page: RecordPageContextValue) => ReactNode;
   /** A read of the screen's own that answers the record page's bundle and more, in place of `GET …/page`. */
   readonly bundleFrom?: string;
+  /**
+   * The page's read, made by the screen around it with `useRecordRead`, so the screen has the record in the same render
+   * as the page and never draws it a second time to learn it.
+   */
+  readonly read?: RecordRead;
   /** The phone's "Tóm tắt" block above the page; off while the page is a form, where the boxes already say it (R4-4). */
   readonly summaryFold?: boolean;
   /** Rows a type puts first in the "Người" group (`RecordPeopleGroup` `lead`), given the record's page. */
@@ -485,6 +533,13 @@ function useCreateLinks(): (type: string) => string | undefined {
  * height of the scroller the page sits in (the shell's `main`), so the column fits under the header and scrolls on
  * its own. Also reports whether the page is wide enough for the side column.
  */
+/**
+ * What the last record measured for each window width, so the next one is drawn at its width at the first pass instead
+ * of once narrow and then again (.agents/rules/performance.md). Before anything was measured a wide window is guessed
+ * wide; the observer corrects a wrong guess.
+ */
+const measured = new Map<string, { wide: boolean; wideFrame: boolean }>();
+
 function usePageFrame(sideFromPx: number): {
   readonly attachRoot: (node: HTMLDivElement | null) => void;
   readonly attachSticky: (node: HTMLDivElement | null) => void;
@@ -501,8 +556,17 @@ function usePageFrame(sideFromPx: number): {
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const [sticky, setSticky] = useState<HTMLDivElement | null>(null);
   const [strip, setStrip] = useState<HTMLDivElement | null>(null);
-  const [wide, setWide] = useState(false);
-  const [wideFrame, setWideFrame] = useState(false);
+  // oxlint-disable-next-line react/hook-use-state
+  const [kept] = useState(() => {
+    const key = `${sideFromPx}:${window.innerWidth}`;
+    // Without an observer nothing would correct a remembered or guessed width (the tests' DOM).
+    if (typeof ResizeObserver === 'undefined')
+      return { key, wide: false, wideFrame: false };
+    const guess = window.innerWidth >= 1280;
+    return { key, ...(measured.get(key) ?? { wide: guess, wideFrame: guess }) };
+  });
+  const [wide, setWide] = useState(kept.wide);
+  const [wideFrame, setWideFrame] = useState(kept.wideFrame);
   const [narrowHead, setNarrowHead] = useState(false);
   const [bar, setBar] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {
@@ -550,6 +614,12 @@ function usePageFrame(sideFromPx: number): {
             const rem =
               parseFloat(getComputedStyle(document.documentElement).fontSize) ||
               16;
+            // A hidden (kept) record measures 0 and says nothing about the next one.
+            if (width)
+              measured.set(kept.key, {
+                wide: width >= sideFromPx,
+                wideFrame: width >= 64 * rem,
+              });
             setWide(width >= sideFromPx);
             setWideFrame(width >= 64 * rem);
             // 42rem, not 36: a tablet's drawer (about 40rem) with ‹ › beside "…" and × leaves the number and its status
@@ -563,7 +633,7 @@ function usePageFrame(sideFromPx: number): {
     if (sticky) observer.observe(sticky);
     if (strip) observer.observe(strip);
     return () => observer.disconnect();
-  }, [root, sticky, strip, bar, sideFromPx]);
+  }, [root, sticky, strip, bar, sideFromPx, kept]);
   return {
     attachRoot: setRoot,
     attachSticky: setSticky,
@@ -661,7 +731,8 @@ const MENU_STEPS: Readonly<Record<string, { required: boolean }>> = {
   close: { required: true },
 };
 
-function LoadingPage(): ReactElement {
+/** `held`: the record is already in hand and only waits for the next frame, so no grey blocks flash under the head. */
+function LoadingPage({ held }: { readonly held: boolean }): ReactElement {
   const { pathname } = useLocation();
   // What the list row said, shown at once while the record is read.
   const preview = recordPreview(pathname);
@@ -684,14 +755,18 @@ function LoadingPage(): ReactElement {
                 ))}
               </p>
             </div>
-          ) : (
+          ) : held ? null : (
             <Skeleton className='h-10 w-72 max-w-full' />
           )}
         </div>
         {drawerHead?.end}
       </div>
-      <Skeleton className='h-9 w-full' />
-      <Skeleton className='h-48 w-full' />
+      {held ? null : (
+        <>
+          <Skeleton className='h-9 w-full' />
+          <Skeleton className='h-48 w-full' />
+        </>
+      )}
     </div>
   );
 }
@@ -749,6 +824,26 @@ function ErrorPage({
   );
 }
 
+type RecordBundleAnswer = {
+  data: RecordPageBundle;
+  paper?: Readonly<Record<string, readonly { id: string }[]>>;
+};
+
+// eslint-disable-next-line react-refresh/only-export-components -- the page and the hook that reads for it are one thing
+export function useRecordRead(
+  type: string,
+  recordId: string,
+  from?: string,
+  active = true,
+) {
+  return useListData<RecordBundleAnswer>(from ?? bundlePath(type, recordId), {
+    keepPreviousData: true,
+    active,
+  });
+}
+
+export type RecordRead = ReturnType<typeof useRecordRead>;
+
 /**
  * The shared page of one record (docs/design/record-page.md): a sticky header with the status and the actions, the
  * type's tabs (the open one in `detailTab` of the URL) and the Nhật ký tab after them, the 320px side column, and Bình
@@ -759,12 +854,8 @@ function ErrorPage({
  */
 export function RecordPage(props: RecordPageProps): ReactElement {
   const { type, recordId, list, presentation = 'page' } = props;
-  const bundle = useListData<{
-    data: RecordPageBundle;
-    paper?: Readonly<Record<string, readonly { id: string }[]>>;
-  }>(props.bundleFrom ?? bundlePath(type, recordId), {
-    keepPreviousData: true,
-  });
+  const own = useRecordRead(type, recordId, props.bundleFrom, !props.read);
+  const bundle = props.read ?? own;
   // A record opens with one read (performance.md, "Opening a record in one round"): the comments and the activity wait
   // for their tabs, their counts come with the bundle.
   const [params] = useSearchParams();
@@ -812,7 +903,7 @@ export function RecordPage(props: RecordPageProps): ReactElement {
   );
   if (bundle.error && !data)
     return <ErrorPage error={bundle.error} retry={bundle.reload} list={list} />;
-  if (!data || !painted) return <LoadingPage />;
+  if (!data || !painted) return <LoadingPage held={Boolean(data)} />;
   return (
     <PaperRowsContext.Provider value={bundle.data?.paper}>
       <LoadedRecordPage
@@ -1066,6 +1157,7 @@ function LoadedRecordPage({
     setFootBars((count) => count + 1);
     return () => setFootBars((count) => count - 1);
   }, []);
+  const afterPress = useFootPress(footNode);
   const attachPage = useCallback(
     (node: HTMLDivElement | null) => {
       attachRoot(node);
@@ -1145,7 +1237,7 @@ function LoadedRecordPage({
           ? {
               value: ROAD_TAB,
               label: t('docRoad.tab'),
-              content: <RoadTab road={road} type={type} />,
+              content: <KeptRoadTab road={road} type={type} />,
             }
           : null,
       ),
@@ -1184,10 +1276,11 @@ function LoadedRecordPage({
       (searchParams.has('comment') ? COMMENTS_TAB : null),
     tabs,
   );
-  // Beside a column of its own, a tab's body (and what it reads) is drawn once the tab has been opened, then kept.
+  // A tab's body (and what it reads) is drawn once the tab has been opened, then kept, so what is half typed stays.
+  // The first tab holds the form that the page's own save and send go through: it is drawn from the start.
   const [visited, setVisited] = useState<ReadonlySet<string>>(new Set());
-  if (leftColumn && !visited.has(activeTab))
-    setVisited(new Set([...visited, activeTab]));
+  if (!visited.has(activeTab)) setVisited(new Set([...visited, activeTab]));
+  const firstTab = leftColumn ? undefined : tabs[0]?.value;
   const failedTabs = useMemo(
     () => tabsWithErrors(tabs, errors),
     [tabs, errors],
@@ -1347,22 +1440,28 @@ function LoadedRecordPage({
 
   const record = data.record;
   const title = titleOf ? titleOf(data) : defaultTitle(record);
+  // Stable, as every name in `SEEN_BY_TABS` that is a function: a new one at each draw drew the whole form again.
+  const latestLabel = useLatest(givenFieldLabel);
   const fieldLabel = useCallback(
     (field: string) =>
-      givenFieldLabel?.(field) ??
+      latestLabel()?.(field) ??
       (COMMON_FIELDS.has(field) ? t(`documents.columns.${field}`) : field),
-    [givenFieldLabel, t],
+    [latestLabel, t],
   );
+  const latestSave = useLatest(save);
   const saveNow = useCallback(async () => {
-    await save();
-  }, [save]);
+    await latestSave()();
+  }, [latestSave]);
+  // The screens write the list in place, so it is a new one at each draw of theirs.
+  const blockKey = blocks?.join(' ');
+  const heldBlocks = useMemo(() => blocks, [blockKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const context: RecordPageContextValue = {
     bundle: data,
     title,
     summary: summaryOf?.(data) ?? [],
     badges: badgesOf?.(data),
     singleStatus: singleStatusOf?.(data) ?? false,
-    blocks,
+    blocks: heldBlocks,
     quickActions: quickActionsOf?.(data) ?? [],
     editable,
     errors,
@@ -1655,6 +1754,7 @@ function LoadedRecordPage({
         dirty: Boolean(dirty),
         send: footSend,
         register: registerBar,
+        afterPress,
       }
     : null;
 
@@ -2485,488 +2585,492 @@ function LoadedRecordPage({
   return (
     <RecordSummaryContext.Provider value={setBandSummary}>
       <RecordSlotsContext.Provider value={slotted ? slots : null}>
-        <RecordPeopleContext.Provider
-          value={documentFrame && !slotted && pane ? people : null}
-        >
-          <ViewSlotsContext.Provider value={viewSlots}>
-            <RecordPageContext.Provider value={context}>
-              <DraftFootContext.Provider value={draftContext}>
-                <div
-                  ref={attachPage}
-                  data-record-draft={draftFoot || undefined}
-                  data-slot='record-page'
-                  data-short-form={shortView ? 'view' : undefined}
-                  data-wide={wide || undefined}
-                  data-frame={documentFrame ? 'document' : undefined}
-                  data-property-column={slotted || undefined}
-                  // Laid out by its own width (drawer.md, "Chứng từ và danh mục" item 2): in a narrow drawer on a wide screen the
-                  // header is the phone's, and dragging the drawer wider brings back the desktop one.
-                  className='@container/record min-h-full'
-                >
-                  <LineMarksContext.Provider value={marks}>
-                    <Tabs
-                      value={activeTab}
-                      onValueChange={(value) => showTab(String(value))}
-                      // The bar stands at the pane's foot on every screen (wave 2c): the tabs are at least as tall as the scrolling
-                      // pane and the bar takes the leftover room (`mt-auto`), so a short record does not leave it mid-screen.
-                      // `gap-0`: the head, the band, the strip, the body and the bar are separate children now, and the tabs' own
-                      // `gap-2` would add 8px at each join (the band alone was 16px taller).
-                      className={
-                        slotted || foot || leftColumn
-                          ? 'min-h-[var(--record-viewport-height,100dvh)] gap-0'
-                          : 'gap-0'
-                      }
-                    >
-                      {/* Tall body (record-layout.md rule 38): the whole record scrolls as one page. Only the head row and the tab strip
+        <OnRecordPageContext.Provider value={slotted}>
+          <RecordPeopleContext.Provider
+            value={documentFrame && !slotted && pane ? people : null}
+          >
+            <ViewSlotsContext.Provider value={viewSlots}>
+              <RecordPageContext.Provider value={context}>
+                <DraftFootContext.Provider value={draftContext}>
+                  <div
+                    ref={attachPage}
+                    data-record-draft={draftFoot || undefined}
+                    data-slot='record-page'
+                    data-short-form={shortView ? 'view' : undefined}
+                    data-wide={wide || undefined}
+                    data-frame={documentFrame ? 'document' : undefined}
+                    data-property-column={slotted || undefined}
+                    // Laid out by its own width (drawer.md, "Chứng từ và danh mục" item 2): in a narrow drawer on a wide screen the
+                    // header is the phone's, and dragging the drawer wider brings back the desktop one.
+                    className='@container/record min-h-full'
+                  >
+                    <LineMarksContext.Provider value={marks}>
+                      <Tabs
+                        value={activeTab}
+                        onValueChange={(value) => showTab(String(value))}
+                        // The bar stands at the pane's foot on every screen (wave 2c): the tabs are at least as tall as the scrolling
+                        // pane and the bar takes the leftover room (`mt-auto`), so a short record does not leave it mid-screen.
+                        // `gap-0`: the head, the band, the strip, the body and the bar are separate children now, and the tabs' own
+                        // `gap-2` would add 8px at each join (the band alone was 16px taller).
+                        className={
+                          slotted || foot || leftColumn
+                            ? 'min-h-[var(--record-viewport-height,100dvh)] gap-0'
+                            : 'gap-0'
+                        }
+                      >
+                        {/* Tall body (record-layout.md rule 38): the whole record scrolls as one page. Only the head row and the tab strip
                   stay (`sticky`, the strip under the head); the band above the tabs, the summary groups (narrow) and every
                   other part scroll away and come back at the top. */}
-                      <div
-                        ref={attachSticky}
-                        data-slot='record-sticky'
-                        className='sticky top-0 z-20 bg-background'
-                      >
-                        {header}
-                      </div>
-                      {slotted && wideFrame ? (
                         <div
-                          ref={setAboveNode}
-                          data-slot='record-above'
-                          className={slotBox}
-                        />
-                      ) : null}
-                      {slotted && !wideFrame ? (
-                        <>
+                          ref={attachSticky}
+                          data-slot='record-sticky'
+                          className='sticky top-0 z-20 bg-background'
+                        >
+                          {header}
+                        </div>
+                        {slotted && wideFrame ? (
                           <div
                             ref={setAboveNode}
                             data-slot='record-above'
                             className={slotBox}
                           />
-                          <div
-                            ref={setSummaryNode}
-                            data-slot='record-summary'
-                            className={cn(slotBox, 'py-3')}
-                          />
-                        </>
-                      ) : null}
-                      <div
-                        data-short-columns={shortView || undefined}
-                        className={
-                          // `doc` here: the frame's table and "Thông tin khác" styles read the width of the whole view.
-                          shortView
-                            ? '@container/doc'
-                            : leftColumn
-                              ? 'grid flex-1 content-start @min-[48rem]/record:grid-cols-[20rem_minmax(0,1fr)] @min-[48rem]/record:content-stretch @min-[64rem]/record:grid-cols-[23.25rem_minmax(0,1fr)]'
-                              : 'contents'
-                        }
-                      >
-                        {leftColumn ? (
-                          <aside
-                            data-slot='record-left'
-                            data-short-left={shortView || undefined}
-                            className={
-                              shortView
-                                ? undefined
-                                : 'min-w-0 border-b bg-muted/40 p-4 @min-[48rem]/record:border-r @min-[48rem]/record:border-b-0 @min-[64rem]/record:p-5'
-                            }
-                          >
-                            {leftColumn(context)}
-                          </aside>
                         ) : null}
-                        {viewPhone ? (
-                          <div ref={setViewSteps} data-view-steps />
+                        {slotted && !wideFrame ? (
+                          <>
+                            <div
+                              ref={setAboveNode}
+                              data-slot='record-above'
+                              className={slotBox}
+                            />
+                            <div
+                              ref={setSummaryNode}
+                              data-slot='record-summary'
+                              className={cn(slotBox, 'py-3')}
+                            />
+                          </>
                         ) : null}
                         <div
-                          data-short-right={shortView || undefined}
+                          data-short-columns={shortView || undefined}
                           className={
+                            // `doc` here: the frame's table and "Thông tin khác" styles read the width of the whole view.
                             shortView
-                              ? undefined
+                              ? '@container/doc'
                               : leftColumn
-                                ? 'min-w-0'
+                                ? 'grid flex-1 content-start @min-[48rem]/record:grid-cols-[20rem_minmax(0,1fr)] @min-[48rem]/record:content-stretch @min-[64rem]/record:grid-cols-[23.25rem_minmax(0,1fr)]'
                                 : 'contents'
                           }
                         >
+                          {leftColumn ? (
+                            <aside
+                              data-slot='record-left'
+                              data-short-left={shortView || undefined}
+                              className={
+                                shortView
+                                  ? undefined
+                                  : 'min-w-0 border-b bg-muted/40 p-4 @min-[48rem]/record:border-r @min-[48rem]/record:border-b-0 @min-[64rem]/record:p-5'
+                              }
+                            >
+                              {leftColumn(context)}
+                            </aside>
+                          ) : null}
+                          {viewPhone ? (
+                            <div ref={setViewSteps} data-view-steps />
+                          ) : null}
                           <div
-                            ref={attachStrip}
-                            data-slot='record-strip'
-                            className={cn(
-                              'sticky top-(--record-head-height,0px) z-20 bg-background',
-                              leftColumn &&
-                                '@min-[48rem]/record:px-2 @min-[48rem]/record:pt-2 [&_[data-slot=tabs-trigger]]:font-semibold [&_[data-slot=tabs-trigger]]:after:bg-primary! [&_[role=tab]]:text-[15px] [&_[role=tablist]]:gap-4 @min-[64rem]/record:[&_[role=tablist]]:gap-7',
-                            )}
+                            data-short-right={shortView || undefined}
+                            className={
+                              shortView
+                                ? undefined
+                                : leftColumn
+                                  ? 'min-w-0'
+                                  : 'contents'
+                            }
                           >
-                            {strip}
-                          </div>
-                          {/* Two columns side by side (the side column, or the property column from 64rem): this body is as tall as the
+                            <div
+                              ref={attachStrip}
+                              data-slot='record-strip'
+                              className={cn(
+                                'sticky top-(--record-head-height,0px) z-20 bg-background',
+                                leftColumn &&
+                                  '@min-[48rem]/record:px-2 @min-[48rem]/record:pt-2 [&_[data-slot=tabs-trigger]]:font-semibold [&_[data-slot=tabs-trigger]]:after:bg-primary! [&_[role=tab]]:text-[15px] [&_[role=tablist]]:gap-4 @min-[64rem]/record:[&_[role=tablist]]:gap-7',
+                              )}
+                            >
+                              {strip}
+                            </div>
+                            {/* Two columns side by side (the side column, or the property column from 64rem): this body is as tall as the
               room under the sticky head and above the bar, and each column scrolls on its own, so the head, the tabs and
               the bar stay (docs "Hai cột cuộn riêng", components.md). A landscape phone (under 35rem tall) and one column
               stay one scroll, as before. */}
-                          <div
-                            data-slot='record-body'
-                            className={cn(
-                              'grid',
-                              // 288px while the page is 48-60rem wide, 320px from 60rem (record-side.md).
-                              columns &&
-                                'grid-cols-[minmax(0,1fr)_18rem] @min-[60rem]/record:grid-cols-[minmax(0,1fr)_20rem] @min-[80rem]/record:grid-cols-[minmax(0,1fr)_22rem]',
-                              // The body is as tall as its content, at least the room under the sticky head and above the bar; the page scrolls
-                              // it (rule 38). The columns beside it are `sticky` and scroll on their own (rule 10).
-                              (wide || (documentFrame && !slotted)) &&
-                                'min-h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px))]',
-                              slotted &&
-                                '@min-[64rem]/record:[&:not(:has([data-slot=record-summary]:not(:empty),[data-slot=record-properties]:not(:empty)))]:grid-cols-[minmax(0,1fr)] @min-[64rem]/record:grid-cols-[minmax(0,1fr)_20rem] @min-[80rem]/record:grid-cols-[minmax(0,1fr)_22rem] @min-[64rem]/record:min-h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-var(--record-bar-height,0px))]',
-                              // A short draft's line table takes the whole width; the column beside it moves under it (chủ dự án 2026-12-22).
-                              slotted &&
-                                '[&:has([data-line-columns])]:content-start [&:has([data-line-columns])]:grid-cols-[minmax(0,1fr)]!',
-                            )}
-                          >
                             <div
-                              data-slot='record-main'
+                              data-slot='record-body'
                               className={cn(
-                                'grid min-w-0 content-start',
-                                documentFrame
-                                  ? 'gap-4'
-                                  : 'gap-6 p-4 @xl/record:p-6',
-                                // A document frame's body is a column of the strips and the tab: the frame's tab takes what they leave. It no
-                                // longer scrolls on its own: the page does (rule 38).
-                                documentFrame &&
-                                  '@min-[64rem]/record:flex @min-[64rem]/record:flex-col',
+                                'grid',
+                                // 288px while the page is 48-60rem wide, 320px from 60rem (record-side.md).
+                                columns &&
+                                  'grid-cols-[minmax(0,1fr)_18rem] @min-[60rem]/record:grid-cols-[minmax(0,1fr)_20rem] @min-[80rem]/record:grid-cols-[minmax(0,1fr)_22rem]',
+                                // The body is as tall as its content, at least the room under the sticky head and above the bar; the page scrolls
+                                // it (rule 38). The columns beside it are `sticky` and scroll on their own (rule 10).
+                                (wide || (documentFrame && !slotted)) &&
+                                  'min-h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px))]',
+                                slotted &&
+                                  '@min-[64rem]/record:[&:not(:has([data-slot=record-summary]:not(:empty),[data-slot=record-properties]:not(:empty)))]:grid-cols-[minmax(0,1fr)] @min-[64rem]/record:grid-cols-[minmax(0,1fr)_20rem] @min-[80rem]/record:grid-cols-[minmax(0,1fr)_22rem] @min-[64rem]/record:min-h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-var(--record-bar-height,0px))]',
+                                // A short draft's line table takes the whole width; the column beside it moves under it (chủ dự án 2026-12-22).
+                                slotted &&
+                                  '[&:has([data-line-columns])]:content-start [&:has([data-line-columns])]:grid-cols-[minmax(0,1fr)]!',
                               )}
                             >
-                              {handed &&
-                              unplaced &&
-                              (data.record as Record<string, unknown>)
-                                .status === 'draft' ? (
-                                <div
-                                  className={
-                                    documentFrame
-                                      ? 'px-4 pt-4 @xl/record:px-6'
-                                      : 'contents'
-                                  }
-                                >
-                                  <RefusedStrip
-                                    kind={handed.kind}
-                                    message={handed.message}
-                                  />
-                                </div>
-                              ) : null}
-                              {taskDetail && !(phone && !viewPhone) ? (
-                                <div className='px-4 pt-4 empty:hidden @xl/record:px-6'>
-                                  <DecideRefusedStrip
-                                    taskId={taskDetail.taskId}
-                                  />
-                                </div>
-                              ) : null}
-                              {data.type.queuesInBackground ? (
-                                // `show_submission_queue_banner`: the strip of a submit or cancel that waits in the queue or failed.
-                                // A document's frame draws its own gutters, so the strip takes the frame's own (it was flush with the drawer's edges).
-                                <div
-                                  className={
-                                    documentFrame
-                                      ? 'px-4 pt-4 empty:hidden @xl/record:px-6'
-                                      : 'contents'
-                                  }
-                                >
-                                  <SubmissionQueueBanner
-                                    type={type}
-                                    recordId={recordId}
-                                    onEnded={changed}
-                                  />
-                                </div>
-                              ) : null}
-                              {isDocument &&
-                              !editable &&
-                              data.permissions.update &&
-                              status === 'review' ? (
-                                <p
-                                  data-slot='record-read-only'
-                                  className='flex items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-sm text-muted-foreground'
-                                >
-                                  <Lock
-                                    className='size-4 shrink-0'
-                                    aria-hidden
-                                  />
-                                  {t('recordPage.readOnlyReview')}
-                                </p>
-                              ) : null}
-                              {taskDetail && phone && !viewPhone ? (
-                                // On a phone the decision is a bar at the bottom, where the thumb reaches it.
-                                <ApprovalDecisionBar
-                                  key={taskDetail.taskId}
-                                  task={taskDetail}
-                                  sticky
-                                  onDecided={changed}
-                                />
-                              ) : null}
-                              {road && activeTab === tabs[0]?.value ? (
-                                <div className='grid gap-3 px-4 pt-4 empty:hidden @xl/record:px-6'>
-                                  <RoadStrip road={road} />
-                                  <ReturnedBanner
-                                    road={road}
-                                    type={type}
-                                    recordId={recordId}
-                                  />
-                                </div>
-                              ) : null}
-                              {tabs.map((tab) => (
-                                <TabsContent
-                                  key={tab.value}
-                                  value={tab.value}
-                                  keepMounted
-                                  className={cn(
-                                    'min-w-0',
-                                    // The tab that holds the document frame fills the body under the strips (the frame bounds its columns by it).
-                                    documentFrame &&
-                                      !slotted &&
-                                      '@min-[64rem]/record:[&:has([data-slot=document-frame])]:min-h-0 @min-[64rem]/record:[&:has([data-slot=document-frame])]:flex-1 [@media(max-height:35rem)]:@min-[64rem]/record:[&:has([data-slot=document-frame])]:flex-none',
-                                    // The frame pads its own tab; every other tab of a document (Bút toán, Thanh toán, Nhật ký, a table of
-                                    // related records) has the page's padding, the same edge as the head and the tab strip (owner, 2026-12-06:
-                                    // the Bút toán table stuck to the drawer's left edge).
-                                    documentFrame &&
-                                      '[&:not(:has([data-slot=document-frame]))]:p-4 @xl/record:[&:not(:has([data-slot=document-frame]))]:p-6',
-                                  )}
-                                >
-                                  {leftColumn &&
-                                  !visited.has(tab.value) &&
-                                  tab.value !== activeTab ? null : tab.value ===
-                                    LOG_TAB ? (
-                                    <RecordLogTab
+                              <div
+                                data-slot='record-main'
+                                className={cn(
+                                  'grid min-w-0 content-start',
+                                  documentFrame
+                                    ? 'gap-4'
+                                    : 'gap-6 p-4 @xl/record:p-6',
+                                  // A document frame's body is a column of the strips and the tab: the frame's tab takes what they leave. It no
+                                  // longer scrolls on its own: the page does (rule 38).
+                                  documentFrame &&
+                                    '@min-[64rem]/record:flex @min-[64rem]/record:flex-col',
+                                )}
+                              >
+                                {handed &&
+                                unplaced &&
+                                (data.record as Record<string, unknown>)
+                                  .status === 'draft' ? (
+                                  <div
+                                    className={
+                                      documentFrame
+                                        ? 'px-4 pt-4 @xl/record:px-6'
+                                        : 'contents'
+                                    }
+                                  >
+                                    <RefusedStrip
+                                      kind={handed.kind}
+                                      message={handed.message}
+                                    />
+                                  </div>
+                                ) : null}
+                                {taskDetail && !(phone && !viewPhone) ? (
+                                  <div className='px-4 pt-4 empty:hidden @xl/record:px-6'>
+                                    <DecideRefusedStrip
+                                      taskId={taskDetail.taskId}
+                                    />
+                                  </div>
+                                ) : null}
+                                {data.type.queuesInBackground ? (
+                                  // `show_submission_queue_banner`: the strip of a submit or cancel that waits in the queue or failed.
+                                  // A document's frame draws its own gutters, so the strip takes the frame's own (it was flush with the drawer's edges).
+                                  <div
+                                    className={
+                                      documentFrame
+                                        ? 'px-4 pt-4 empty:hidden @xl/record:px-6'
+                                        : 'contents'
+                                    }
+                                  >
+                                    <SubmissionQueueBanner
                                       type={type}
                                       recordId={recordId}
-                                      first={activity}
-                                      refreshKey={refreshKey}
-                                      open={activeTab === LOG_TAB}
+                                      onEnded={changed}
                                     />
-                                  ) : tab.value === COMMENTS_TAB ? (
-                                    <RecordComments
-                                      open={activeTab === COMMENTS_TAB}
+                                  </div>
+                                ) : null}
+                                {isDocument &&
+                                !editable &&
+                                data.permissions.update &&
+                                status === 'review' ? (
+                                  <p
+                                    data-slot='record-read-only'
+                                    className='flex items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-sm text-muted-foreground'
+                                  >
+                                    <Lock
+                                      className='size-4 shrink-0'
+                                      aria-hidden
+                                    />
+                                    {t('recordPage.readOnlyReview')}
+                                  </p>
+                                ) : null}
+                                {taskDetail && phone && !viewPhone ? (
+                                  // On a phone the decision is a bar at the bottom, where the thumb reaches it.
+                                  <ApprovalDecisionBar
+                                    key={taskDetail.taskId}
+                                    task={taskDetail}
+                                    sticky
+                                    onDecided={changed}
+                                  />
+                                ) : null}
+                                {road && activeTab === tabs[0]?.value ? (
+                                  <div className='grid gap-3 px-4 pt-4 empty:hidden @xl/record:px-6'>
+                                    <RoadStrip road={road} />
+                                    <ReturnedBanner
+                                      road={road}
                                       type={type}
                                       recordId={recordId}
-                                      canComment={data.permissions.comment}
-                                      first={feed}
-                                      onTotal={setCommentTotal}
                                     />
-                                  ) : typeof tab.content === 'function' ? (
-                                    <TabBody
-                                      render={tab.content}
-                                      page={context}
-                                    />
-                                  ) : (
-                                    tab.content
-                                  )}
-                                </TabsContent>
-                              ))}
-                              {/* One column: the tab's body comes first and the property column (the summary fold) closes the page under it (rule 34 of record-layout.md). */}
-                              {!columns &&
-                              hasSide &&
-                              !documentFrame &&
-                              summaryFold ? (
-                                <RecordSummaryFold
-                                  footer={
-                                    sideColumn === undefined
-                                      ? people
-                                      : undefined
-                                  }
-                                />
+                                  </div>
+                                ) : null}
+                                {tabs.map((tab) => (
+                                  <TabsContent
+                                    key={tab.value}
+                                    value={tab.value}
+                                    keepMounted
+                                    className={cn(
+                                      'min-w-0',
+                                      // The tab that holds the document frame fills the body under the strips (the frame bounds its columns by it).
+                                      documentFrame &&
+                                        !slotted &&
+                                        '@min-[64rem]/record:[&:has([data-slot=document-frame])]:min-h-0 @min-[64rem]/record:[&:has([data-slot=document-frame])]:flex-1 [@media(max-height:35rem)]:@min-[64rem]/record:[&:has([data-slot=document-frame])]:flex-none',
+                                      // The frame pads its own tab; every other tab of a document (Bút toán, Thanh toán, Nhật ký, a table of
+                                      // related records) has the page's padding, the same edge as the head and the tab strip (owner, 2026-12-06:
+                                      // the Bút toán table stuck to the drawer's left edge).
+                                      documentFrame &&
+                                        '[&:not(:has([data-slot=document-frame]))]:p-4 @xl/record:[&:not(:has([data-slot=document-frame]))]:p-6',
+                                    )}
+                                  >
+                                    {!visited.has(tab.value) &&
+                                    tab.value !== activeTab &&
+                                    tab.value !==
+                                      firstTab ? null : tab.value ===
+                                      LOG_TAB ? (
+                                      <KeptLogTab
+                                        type={type}
+                                        recordId={recordId}
+                                        first={activity}
+                                        refreshKey={refreshKey}
+                                        open={activeTab === LOG_TAB}
+                                      />
+                                    ) : tab.value === COMMENTS_TAB ? (
+                                      <KeptComments
+                                        open={activeTab === COMMENTS_TAB}
+                                        type={type}
+                                        recordId={recordId}
+                                        canComment={data.permissions.comment}
+                                        first={feed}
+                                        onTotal={setCommentTotal}
+                                      />
+                                    ) : typeof tab.content === 'function' ? (
+                                      <TabBody
+                                        render={tab.content}
+                                        deps={tab.deps}
+                                        page={context}
+                                      />
+                                    ) : (
+                                      tab.content
+                                    )}
+                                  </TabsContent>
+                                ))}
+                                {/* One column: the tab's body comes first and the property column (the summary fold) closes the page under it (rule 34 of record-layout.md). */}
+                                {!columns &&
+                                hasSide &&
+                                !documentFrame &&
+                                summaryFold ? (
+                                  <RecordSummaryFold
+                                    footer={
+                                      sideColumn === undefined
+                                        ? people
+                                        : undefined
+                                    }
+                                  />
+                                ) : null}
+                                {/* No side column (rule 27): "Người" is the last group of the body, on the record's own tabs only. */}
+                                {!documentFrame &&
+                                !hasSide &&
+                                sideColumn === undefined &&
+                                pane &&
+                                people ? (
+                                  <div
+                                    data-slot='record-people-foot'
+                                    className='border-t pt-2'
+                                  >
+                                    {people}
+                                  </div>
+                                ) : null}
+                                {/* Under 64rem the rest of the property column closes the body, then the "Người" group. */}
+                                {slotted && !wideFrame && pane ? (
+                                  <div
+                                    ref={setPropertiesNode}
+                                    data-slot='record-properties'
+                                    className={cn(slotBox, 'pb-2')}
+                                  />
+                                ) : null}
+                                {slotted && !wideFrame && pane && people ? (
+                                  <div className='border-t px-4 @xl/record:px-6'>
+                                    {people}
+                                  </div>
+                                ) : null}
+                                {/* A document frame the page does not own the column of has no side column either: "Người" closes its tab. */}
+                                {/* (wave 2c) now drawn by the frame itself, at the foot of its right column, through `RecordPeopleContext`. */}
+                              </div>
+                              {columns ? (
+                                <RecordSideColumn footer={people} />
                               ) : null}
-                              {/* No side column (rule 27): "Người" is the last group of the body, on the record's own tabs only. */}
-                              {!documentFrame &&
-                              !hasSide &&
-                              sideColumn === undefined &&
-                              pane &&
-                              people ? (
-                                <div
-                                  data-slot='record-people-foot'
-                                  className='border-t pt-2'
+                              {/* Rule 27: a record with no group beside "Người" has no empty column; the CSS hides it while its slots are empty. */}
+                              {slotted && wideFrame ? (
+                                <aside
+                                  data-slot='record-property-column'
+                                  aria-label={t('doc.scrollSide')}
+                                  className='@container/doc sticky top-(--record-sticky-height,0px) h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-var(--record-bar-height,0px))] self-start overflow-y-auto border-l px-4 py-2 [@media(max-height:35rem)]:static [@media(max-height:35rem)]:h-auto [&:not(:has([data-slot=record-summary]:not(:empty),[data-slot=record-properties]:not(:empty)))]:hidden [[data-slot=record-body]:has([data-line-columns])_&]:static! [[data-slot=record-body]:has([data-line-columns])_&]:h-auto! [[data-slot=record-body]:has([data-line-columns])_&]:w-full [[data-slot=record-body]:has([data-line-columns])_&]:max-w-[26rem] [[data-slot=record-body]:has([data-line-columns])_&]:justify-self-end [[data-slot=record-body]:has([data-line-columns])_&]:border-l-0 [[data-slot=record-body]:has([data-line-columns])_&]:pr-6'
                                 >
+                                  <div
+                                    ref={setSummaryNode}
+                                    data-slot='record-summary'
+                                  />
+                                  <div
+                                    ref={setPropertiesNode}
+                                    data-slot='record-properties'
+                                  />
                                   {people}
-                                </div>
+                                </aside>
                               ) : null}
-                              {/* Under 64rem the rest of the property column closes the body, then the "Người" group. */}
-                              {slotted && !wideFrame && pane ? (
-                                <div
-                                  ref={setPropertiesNode}
-                                  data-slot='record-properties'
-                                  className={cn(slotBox, 'pb-2')}
-                                />
-                              ) : null}
-                              {slotted && !wideFrame && pane && people ? (
-                                <div className='border-t px-4 @xl/record:px-6'>
-                                  {people}
-                                </div>
-                              ) : null}
-                              {/* A document frame the page does not own the column of has no side column either: "Người" closes its tab. */}
-                              {/* (wave 2c) now drawn by the frame itself, at the foot of its right column, through `RecordPeopleContext`. */}
                             </div>
-                            {columns ? (
-                              <RecordSideColumn footer={people} />
-                            ) : null}
-                            {/* Rule 27: a record with no group beside "Người" has no empty column; the CSS hides it while its slots are empty. */}
-                            {slotted && wideFrame ? (
-                              <aside
-                                data-slot='record-property-column'
-                                aria-label={t('doc.scrollSide')}
-                                className='@container/doc sticky top-(--record-sticky-height,0px) h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-var(--record-bar-height,0px))] self-start overflow-y-auto border-l px-4 py-2 [@media(max-height:35rem)]:static [@media(max-height:35rem)]:h-auto [&:not(:has([data-slot=record-summary]:not(:empty),[data-slot=record-properties]:not(:empty)))]:hidden [[data-slot=record-body]:has([data-line-columns])_&]:static! [[data-slot=record-body]:has([data-line-columns])_&]:h-auto! [[data-slot=record-body]:has([data-line-columns])_&]:w-full [[data-slot=record-body]:has([data-line-columns])_&]:max-w-[26rem] [[data-slot=record-body]:has([data-line-columns])_&]:justify-self-end [[data-slot=record-body]:has([data-line-columns])_&]:border-l-0 [[data-slot=record-body]:has([data-line-columns])_&]:pr-6'
-                              >
-                                <div
-                                  ref={setSummaryNode}
-                                  data-slot='record-summary'
-                                />
-                                <div
-                                  ref={setPropertiesNode}
-                                  data-slot='record-properties'
-                                />
-                                {people}
-                              </aside>
-                            ) : null}
                           </div>
                         </div>
-                      </div>
-                      {draftFoot ? (
-                        <div
-                          data-slot='record-draft-foot'
-                          ref={setFootNode}
-                          className='@container/doc sticky bottom-0 z-20 mt-auto'
-                        >
-                          {footBars === 0 && (footSend || saveInHeader) ? (
-                            <DraftFootContext.Provider value={null}>
-                              <DocBar
-                                shortcuts={false}
-                                sendInline
-                                send={footSend}
-                                onDiscard={undefined}
-                                primary={{
-                                  label: t('recordPage.saveDraft'),
-                                  shortcut: 'Ctrl S',
-                                  disabled: !dirty,
-                                  onSelect: () => void save(),
-                                }}
-                              />
-                            </DraftFootContext.Provider>
-                          ) : null}
-                        </div>
-                      ) : null}
-                      {foot ? (
-                        <div
-                          data-slot='record-foot'
-                          className='@container/doc sticky bottom-0 z-10 mt-auto empty:hidden'
-                        >
-                          {foot(context)}
-                        </div>
-                      ) : null}
-                      {viewPhone ? (
-                        <div data-view-foot>
-                          <div ref={setViewTotal} data-view-foot-total />
-                          <div data-view-foot-buttons ref={setViewButtons}>
-                            {creates.length && !waiting ? (
-                              <DropdownMenu>
-                                <DropdownMenuTrigger
-                                  render={<Button variant='outline' />}
-                                >
-                                  <Plus aria-hidden />
-                                  {t('recordPage.create')}
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent
-                                  align='start'
-                                  className='w-auto min-w-44'
-                                >
-                                  {creates.map((item) => (
-                                    <DropdownMenuItem
-                                      key={item.key}
-                                      {...(item.to
-                                        ? { render: <Link to={item.to} /> }
-                                        : { onClick: item.onSelect })}
-                                    >
-                                      {item.label}
-                                    </DropdownMenuItem>
-                                  ))}
-                                </DropdownMenuContent>
-                              </DropdownMenu>
+                        {draftFoot ? (
+                          <div
+                            data-slot='record-draft-foot'
+                            ref={setFootNode}
+                            className='@container/doc sticky bottom-0 z-20 mt-auto'
+                          >
+                            {footBars === 0 && (footSend || saveInHeader) ? (
+                              <DraftFootContext.Provider value={null}>
+                                <DocBar
+                                  shortcuts={false}
+                                  sendInline
+                                  send={footSend}
+                                  onDiscard={undefined}
+                                  primary={{
+                                    label: t('recordPage.saveDraft'),
+                                    shortcut: 'Ctrl S',
+                                    disabled: !dirty,
+                                    onSelect: () => void save(),
+                                  }}
+                                />
+                              </DraftFootContext.Provider>
                             ) : null}
-                            {footPrint ? (
-                              <Button
-                                type='button'
-                                variant={
-                                  stateNode || primary || waiting
-                                    ? 'outline'
-                                    : 'default'
-                                }
-                                data-slot='record-print-button'
-                                onClick={startPrint}
-                              >
-                                <Printer aria-hidden />
-                                {headerPrintLabel ?? t('print.button')}
-                              </Button>
-                            ) : null}
-                            {stateNode}
-                            {primary}
                           </div>
-                        </div>
-                      ) : null}
-                      {slotted ? (
-                        <div
-                          ref={attachBarNode}
-                          data-slot='record-bar'
-                          className='@container/doc sticky bottom-0 z-10 mt-auto empty:hidden'
-                        />
-                      ) : null}
-                    </Tabs>
-                  </LineMarksContext.Provider>
-                </div>
-                {leave.dialog}
-                {/* Frappe's "Permanently Cancel <number>?" (form.js:1340): no reason, no notes; one sentence says what happens, and the
+                        ) : null}
+                        {foot ? (
+                          <div
+                            data-slot='record-foot'
+                            className='@container/doc sticky bottom-0 z-10 mt-auto empty:hidden'
+                          >
+                            {foot(context)}
+                          </div>
+                        ) : null}
+                        {viewPhone ? (
+                          <div data-view-foot>
+                            <div ref={setViewTotal} data-view-foot-total />
+                            <div data-view-foot-buttons ref={setViewButtons}>
+                              {creates.length && !waiting ? (
+                                <DropdownMenu>
+                                  <DropdownMenuTrigger
+                                    render={<Button variant='outline' />}
+                                  >
+                                    <Plus aria-hidden />
+                                    {t('recordPage.create')}
+                                  </DropdownMenuTrigger>
+                                  <DropdownMenuContent
+                                    align='start'
+                                    className='w-auto min-w-44'
+                                  >
+                                    {creates.map((item) => (
+                                      <DropdownMenuItem
+                                        key={item.key}
+                                        {...(item.to
+                                          ? { render: <Link to={item.to} /> }
+                                          : { onClick: item.onSelect })}
+                                      >
+                                        {item.label}
+                                      </DropdownMenuItem>
+                                    ))}
+                                  </DropdownMenuContent>
+                                </DropdownMenu>
+                              ) : null}
+                              {footPrint ? (
+                                <Button
+                                  type='button'
+                                  variant={
+                                    stateNode || primary || waiting
+                                      ? 'outline'
+                                      : 'default'
+                                  }
+                                  data-slot='record-print-button'
+                                  onClick={startPrint}
+                                >
+                                  <Printer aria-hidden />
+                                  {headerPrintLabel ?? t('print.button')}
+                                </Button>
+                              ) : null}
+                              {stateNode}
+                              {primary}
+                            </div>
+                          </div>
+                        ) : null}
+                        {slotted ? (
+                          <div
+                            ref={attachBarNode}
+                            data-slot='record-bar'
+                            className='@container/doc sticky bottom-0 z-10 mt-auto empty:hidden'
+                          />
+                        ) : null}
+                      </Tabs>
+                    </LineMarksContext.Provider>
+                  </div>
+                  {leave.dialog}
+                  {/* Frappe's "Permanently Cancel <number>?" (form.js:1340): no reason, no notes; one sentence says what happens, and the
                 two buttons are told apart. */}
-                <ConfirmDialog
-                  open={step?.name === 'cancel'}
-                  onClose={() => {
-                    if (stepBusy) return;
-                    setCancelRefused(undefined);
-                    setStep(null);
-                  }}
-                  title={t('recordPage.cancelTitle', {
-                    title: defaultTitle(record),
-                  })}
-                  // Once refused, "the paper turns into Đã huỷ" is no longer true.
-                  description={
-                    cancelRefused ? null : t('recordPage.cancelDescription')
-                  }
-                  cancelLabel={t('recordPage.cancelKeep')}
-                  confirmLabel={t('recordPage.cancelConfirm')}
-                  busy={stepBusy}
-                  disabled={Boolean(cancelRefused)}
-                  error={
-                    cancelRefused ? (
-                      <Alert variant='destructive'>
-                        <AlertTitle>
-                          <RefusalWords {...cancelRefused} />
-                        </AlertTitle>
-                      </Alert>
-                    ) : null
-                  }
-                  onConfirm={() => void runStep('cancel', '')}
-                />
-                <ReasonDialog
-                  key={step?.name ?? 'none'}
-                  step={step?.name === 'cancel' ? null : step}
-                  busy={stepBusy}
-                  onCancel={() => setStep(null)}
-                  onConfirm={(reason) =>
-                    step && void runStep(step.name, reason)
-                  }
-                />
-                <ConfirmDialog
-                  open={confirmDelete}
-                  onClose={() => !deleting && setConfirmDelete(false)}
-                  title={t('recordPage.deleteTitle', {
-                    title: defaultTitle(record),
-                  })}
-                  description={t('recordPage.deleteDescription')}
-                  confirmLabel={t('docs.actions.delete')}
-                  busy={deleting}
-                  onConfirm={() => void remove()}
-                />
-              </DraftFootContext.Provider>
-            </RecordPageContext.Provider>
-          </ViewSlotsContext.Provider>
-        </RecordPeopleContext.Provider>
+                  <ConfirmDialog
+                    open={step?.name === 'cancel'}
+                    onClose={() => {
+                      if (stepBusy) return;
+                      setCancelRefused(undefined);
+                      setStep(null);
+                    }}
+                    title={t('recordPage.cancelTitle', {
+                      title: defaultTitle(record),
+                    })}
+                    // Once refused, "the paper turns into Đã huỷ" is no longer true.
+                    description={
+                      cancelRefused ? null : t('recordPage.cancelDescription')
+                    }
+                    cancelLabel={t('recordPage.cancelKeep')}
+                    confirmLabel={t('recordPage.cancelConfirm')}
+                    busy={stepBusy}
+                    disabled={Boolean(cancelRefused)}
+                    error={
+                      cancelRefused ? (
+                        <Alert variant='destructive'>
+                          <AlertTitle>
+                            <RefusalWords {...cancelRefused} />
+                          </AlertTitle>
+                        </Alert>
+                      ) : null
+                    }
+                    onConfirm={() => void runStep('cancel', '')}
+                  />
+                  <ReasonDialog
+                    key={step?.name ?? 'none'}
+                    step={step?.name === 'cancel' ? null : step}
+                    busy={stepBusy}
+                    onCancel={() => setStep(null)}
+                    onConfirm={(reason) =>
+                      step && void runStep(step.name, reason)
+                    }
+                  />
+                  <ConfirmDialog
+                    open={confirmDelete}
+                    onClose={() => !deleting && setConfirmDelete(false)}
+                    title={t('recordPage.deleteTitle', {
+                      title: defaultTitle(record),
+                    })}
+                    description={t('recordPage.deleteDescription')}
+                    confirmLabel={t('docs.actions.delete')}
+                    busy={deleting}
+                    onConfirm={() => void remove()}
+                  />
+                </DraftFootContext.Provider>
+              </RecordPageContext.Provider>
+            </ViewSlotsContext.Provider>
+          </RecordPeopleContext.Provider>
+        </OnRecordPageContext.Provider>
       </RecordSlotsContext.Provider>
     </RecordSummaryContext.Provider>
   );

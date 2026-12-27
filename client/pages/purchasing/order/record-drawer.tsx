@@ -1,5 +1,6 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { draftPath, useDraftPapers } from '#hooks/use-draft-papers';
+import { useStableGate } from '#hooks/use-stable-gate';
 import { useMoneySide } from '../../../hooks/use-money-side.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
@@ -29,6 +30,7 @@ import {
   type RecordPageBundle,
 } from '#components/record-page/model';
 import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
+import { useRecordRead } from '#components/record-page/record-page';
 import type { RecordStep } from '#components/record-page/record-page';
 import { Skeleton } from '#components/ui/skeleton';
 import {
@@ -335,17 +337,6 @@ function InfoTab({
   );
 }
 
-function BundleReport({
-  bundle,
-  onBundle,
-}: {
-  readonly bundle: RecordPageBundle;
-  readonly onBundle: (bundle: RecordPageBundle) => void;
-}): null {
-  useEffect(() => onBundle(bundle), [bundle, onBundle]);
-  return null;
-}
-
 function OrderRecord({ id }: { readonly id: string }): ReactElement {
   const returnsOf = useReturnsOf(id);
   const { t } = useTranslation();
@@ -382,7 +373,9 @@ function OrderRecord({ id }: { readonly id: string }): ReactElement {
   const defaults = usePurchaseDefaults();
   const uoms = useCatalogRows('uom');
   const [edits, setEdits] = useState<Edits>();
-  const [bundle, setBundle] = useState<RecordPageBundle>();
+  // One read with the page under it, so the record is known in the same render and nothing draws twice.
+  const recordRead = useRecordRead(ORDER_KEY, id);
+  const bundle = recordRead.data?.data;
   const [closing, setClosing] = useState(false);
   const [updating, setUpdating] = useState(false);
   const pageRef = useRef<RecordPageContextValue>(undefined);
@@ -500,7 +493,7 @@ function OrderRecord({ id }: { readonly id: string }): ReactElement {
   }, [api, description, edits, id, problems, shortEntry, submission]);
 
   /** "Xác nhận": the draft is saved first; a refusal is shown at its cell. */
-  const gate: SubmitGate = {
+  const gate = useStableGate({
     before: (go) => {
       void (async () => {
         if (dirty) {
@@ -526,7 +519,7 @@ function OrderRecord({ id }: { readonly id: string }): ReactElement {
       page.replaceErrors(shown);
       return true;
     },
-  };
+  });
 
   const record = bundle?.record;
   const storedLines = (
@@ -555,6 +548,7 @@ function OrderRecord({ id }: { readonly id: string }): ReactElement {
       <DocumentRecordDrawer
         type={ORDER_KEY}
         recordId={id}
+        read={recordRead}
         width={DRAWER_WIDTH.invoice}
         propertyColumn
         saveInHeader={false}
@@ -567,7 +561,6 @@ function OrderRecord({ id }: { readonly id: string }): ReactElement {
         title={(current) => textOf(current.record.number)}
         badges={(current) => (
           <>
-            <BundleReport bundle={current} onBundle={setBundle} />
             <ShownChip shown={orderShown(current.record)} />
           </>
         )}
@@ -629,6 +622,7 @@ function OrderRecord({ id }: { readonly id: string }): ReactElement {
                 : []),
               'lines',
             ],
+            deps: [viewing, description, edits, gate, id],
             content: (page) => {
               pageRef.current = page;
               if (viewing) return <PurchaseViewMain kind='order' page={page} />;

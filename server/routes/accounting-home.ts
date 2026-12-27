@@ -53,7 +53,8 @@ import { userDirectoryToken } from '../users/directory.js';
 import { callerOf } from './documents.js';
 import { featuresServiceToken } from '../features/service.js';
 import { HOME_MODULES, homeWork } from '../home-board/home-work.js';
-import { keptAnswer } from '../home-board/kept-answer.js';
+import { homeStamp, keptAnswer, keptPart } from '../home-board/kept-answer.js';
+import type { BoardModule } from '../home-board/readers.js';
 import { requestTelemetryStore } from '../telemetry/request-store.js';
 import { readCompany } from '../accounting/company.js';
 
@@ -75,6 +76,20 @@ async function keptForPerson<T>(
     `${userId}|${companyToday()}|${asked}`,
     compute,
   );
+}
+/** Keeps each module's part of `homeWork`, so a write of one kind works out only the modules that read it. */
+async function partsForPerson(
+  app: Application,
+  userId: string,
+): Promise<
+  (<T>(module: BoardModule, read: () => Promise<T>) => Promise<T>) | undefined
+> {
+  if (requestTelemetryStore.getStore()?.caller?.()?.apiKey) return undefined;
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  const stamp = await homeStamp(connection);
+  const day = companyToday();
+  return (module, read) =>
+    keptPart(connection, stamp, `${userId}|${day}|${module}`, module, read);
 }
 const errors = {
   '401': apiErrorResponse(401),
@@ -733,6 +748,7 @@ export const accountingHomeRoutes: AppApiRouteContribution<Application> =
                   )
                 ).defaultCurrency,
                 modules?.split(','),
+                await partsForPerson(app, callerOf(context).userId),
               ),
           ),
         });

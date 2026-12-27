@@ -21,6 +21,15 @@ const loads = new WeakMap<
   { attempt: number; promise: Promise<AppClientRouteComponentModule> }
 >();
 
+/** Modules already here: a screen opened again is drawn with its page in the first pass, with no empty frame. */
+const resolved = new WeakMap<RouteLoader, AppClientRouteComponentModule>();
+
+export function loadedRouteModule(
+  loader: RouteLoader,
+): AppClientRouteComponentModule | undefined {
+  return resolved.get(loader);
+}
+
 export function loadRouteModule(
   loader: RouteLoader,
   attempt = 0,
@@ -30,7 +39,10 @@ export function loadRouteModule(
     return known.promise;
   const promise = loader();
   // A module nobody is allowed to see is never awaited; its failure is not an unhandled rejection.
-  promise.catch(() => undefined);
+  promise.then(
+    (module) => resolved.set(loader, module),
+    () => undefined,
+  );
   loads.set(loader, { attempt, promise });
   return promise;
 }

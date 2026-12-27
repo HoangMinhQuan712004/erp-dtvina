@@ -98,7 +98,7 @@ export interface WorkOrderFieldsProps {
     readonly onDiscard?: () => void;
     readonly pageSaves?: boolean;
     readonly send?: {
-      readonly label: string;
+      readonly label: ReactNode;
       readonly disabled?: boolean;
       readonly onSelect: () => void;
     };

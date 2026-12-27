@@ -28,9 +28,9 @@ import {
   fieldErrorsOf,
   recordPath,
   withoutRecordTab,
-  type RecordPageBundle,
 } from '#components/record-page/model';
 import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
+import { useRecordRead } from '#components/record-page/record-page';
 import { StatusBadge } from '#components/status-badge';
 import { Skeleton } from '#components/ui/skeleton';
 import { announceDataChange } from '#hooks/use-data-changes';
@@ -258,7 +258,9 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
   const problems = useFormProblems(description);
   const submission = useSubmission();
   const [edits, setEdits] = useState<Edits>();
-  const [bundle, setBundle] = useState<RecordPageBundle>();
+  // One read with the page under it, so the record is known in the same render and nothing draws twice.
+  const recordRead = useRecordRead(JOURNAL_KEY, id);
+  const bundle = recordRead.data?.data;
   const pageRef = useRef<RecordPageContextValue>(undefined);
   const repeat = useRepeatMenu('journalEntry', () => pageRef.current?.reload());
   const dirty =
@@ -385,6 +387,7 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
       <DocumentRecordDrawer
         type={JOURNAL_KEY}
         recordId={id}
+        read={recordRead}
         width={DRAWER_WIDTH.invoice}
         // The frame owns the head, the required row, the property column and the bar (record-layout.md rule 34), as on an invoice.
         propertyColumn
@@ -407,7 +410,6 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
         title={({ record }) => textOf(record.number) || textOf(record.title)}
         badges={(current) => (
           <>
-            <BundleReport bundle={current} onBundle={setBundle} />
             <AccountingDocumentBadges
               type={JOURNAL_KEY}
               recordId={id}
@@ -528,18 +530,6 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
       />
     </>
   );
-}
-
-/** Hands the record the page read to the drawer, which lives above the page. */
-function BundleReport({
-  bundle,
-  onBundle,
-}: {
-  readonly bundle: RecordPageBundle;
-  readonly onBundle: (bundle: RecordPageBundle) => void;
-}): null {
-  useEffect(() => onBundle(bundle), [bundle, onBundle]);
-  return null;
 }
 
 /** A journal entry's drawer over its list: the shared record page with the entries tab and the posting question. */

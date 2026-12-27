@@ -1,3 +1,4 @@
+import { useEverOpen } from '#hooks/use-ever-open';
 import {
   NavigationGuardContext,
   useNavigationGuard,
@@ -224,6 +225,7 @@ function DiscardGuard({
     promptRef.current = null;
     setAsking(false);
   };
+  if (!useEverOpen(asking)) return <></>;
   return (
     <AlertDialog
       open={asking}

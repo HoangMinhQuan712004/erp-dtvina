@@ -21,12 +21,9 @@ import type { DocMetaItem } from '#components/document-form';
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
 import type { RecordPageContextValue } from '#components/record-page/context';
-import {
-  recordPath,
-  withoutRecordTab,
-  type RecordPageBundle,
-} from '#components/record-page/model';
+import { recordPath, withoutRecordTab } from '#components/record-page/model';
 import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
+import { useRecordRead } from '#components/record-page/record-page';
 import { Skeleton } from '#components/ui/skeleton';
 import type { SubmitGate } from '#components/approval/submit-actions';
 import { announceDataChange } from '#hooks/use-data-changes';
@@ -208,7 +205,9 @@ function CountRecord({ id }: { readonly id: string }): ReactElement {
   const problems = useFormProblems(description);
   const submission = useSubmission();
   const [edits, setEdits] = useState<Edits>();
-  const [bundle, setBundle] = useState<RecordPageBundle>();
+  // One read with the page under it, so the record is known in the same render and nothing draws twice.
+  const recordRead = useRecordRead(COUNT_KEY, id);
+  const bundle = recordRead.data?.data;
   const pageRef = useRef<RecordPageContextValue>(undefined);
   const dirty =
     description !== undefined &&
@@ -389,6 +388,7 @@ function CountRecord({ id }: { readonly id: string }): ReactElement {
     <DocumentRecordDrawer
       type={COUNT_KEY}
       recordId={id}
+      read={recordRead}
       width={DRAWER_WIDTH.invoice}
       propertyColumn
       saveInHeader={false}
@@ -407,7 +407,6 @@ function CountRecord({ id }: { readonly id: string }): ReactElement {
       title={({ record }) => textOf(record.number)}
       badges={(current) => (
         <>
-          <BundleReport bundle={current} onBundle={setBundle} />
           {viewing && booked(current.record) ? (
             <StatusBadge size='sm' tone='success'>
               {t('stockShort.view.booked')}
@@ -543,17 +542,6 @@ function CountRecord({ id }: { readonly id: string }): ReactElement {
 const booked = (record: Readonly<Record<string, unknown>>): boolean =>
   textOf(record.status) === 'approved' &&
   textOf(record.purpose) !== 'openingStock';
-
-function BundleReport({
-  bundle,
-  onBundle,
-}: {
-  readonly bundle: RecordPageBundle;
-  readonly onBundle: (bundle: RecordPageBundle) => void;
-}): null {
-  useEffect(() => onBundle(bundle), [bundle, onBundle]);
-  return null;
-}
 
 /** A stock count's drawer over its list: the counting table, the stock ledger and the entries. */
 export function CountRecordPage(): ReactElement {

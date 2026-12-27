@@ -9,6 +9,9 @@ import {
   type KeyboardEvent,
   type ReactElement,
   type ReactNode,
+  cloneElement,
+  Fragment,
+  useLayoutEffect,
 } from 'react';
 import { cn } from 'cn';
 import { foldSearchText } from '#lib/search-text';
@@ -202,6 +205,9 @@ export function CatalogPicker({
   const api = useApiClient();
   const phone = useMediaQuery(PICKER_PHONE_QUERY);
   const [open, setOpen] = useState(defaultOpen);
+  const [built, setBuilt] = useState(defaultOpen);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const wanted = useRef(false);
   const [search, setSearch] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [found, setFound] = useState<Found>();
@@ -214,6 +220,14 @@ export function CatalogPicker({
   const [createError, setCreateError] = useState<string>();
   // The list closes by itself when a row is chosen; while a creation may still fail it must stay open.
   const keepOpenRef = useRef(false);
+
+  useLayoutEffect(() => {
+    if (!built || !wanted.current) return;
+    wanted.current = false;
+    // The button was replaced: focus first, so closing the list comes back here.
+    trigger.current?.focus();
+    setOpen(true);
+  }, [built]);
 
   useEffect(() => {
     if (!open) return;
@@ -488,8 +502,16 @@ export function CatalogPicker({
       setOpen(true);
     },
   } as const;
+  // Until it is first asked for, the box is its button alone: a form holds dozens of these, and building the list's
+  // machinery for each was most of the form (.agents/rules/performance.md). A press or a typed letter builds it and
+  // opens it in the same touch.
+  const build = (): void => {
+    wanted.current = true;
+    setBuilt(true);
+  };
   const triggerButton = (
     <Button
+      ref={trigger}
       type='button'
       variant='outline'
       // ui-audit: a bare box in a line table grows with the name it shows.
@@ -739,7 +761,47 @@ export function CatalogPicker({
 
   return (
     <div className={cn('relative flex min-w-0 items-center', className)}>
-      {phone ? (
+      {!built ? (
+        // oxlint-disable-next-line react/no-clone-element -- the caller's own button stands in until the list is built
+        cloneElement(triggerButton, {
+          ...triggerProps,
+          role: 'combobox',
+          tabIndex: 0,
+          'aria-expanded': false,
+          'aria-haspopup': 'dialog',
+          'data-placeholder': value === null ? '' : undefined,
+          'data-list-empty': '',
+          className: phone
+            ? (triggerButton.props as { className?: string }).className
+            : cn(
+                "[&_svg:not([class*='size-'])]:size-4",
+                (triggerButton.props as { className?: string }).className,
+              ),
+          onClick: build,
+          onKeyDown: (event: KeyboardEvent) => {
+            if (hasClear && event.key === 'Delete') {
+              event.preventDefault();
+              onChange(null);
+              return;
+            }
+            const letter =
+              event.key.length === 1 &&
+              event.key !== ' ' &&
+              !event.ctrlKey &&
+              !event.metaKey &&
+              !event.altKey;
+            if (!letter && event.key !== 'ArrowDown' && event.key !== 'ArrowUp')
+              return;
+            event.preventDefault();
+            if (letter) setSearch(event.key);
+            build();
+          },
+          children: [
+            <Fragment key='shown'>{shown}</Fragment>,
+            <Fragment key='chevron'>{chevron}</Fragment>,
+          ],
+        } as never)
+      ) : phone ? (
         <Sheet open={open} onOpenChange={change}>
           {/* The combobox role keeps the field's neutral frame: the theme draws other labelled outline buttons blue. */}
           <SheetTrigger

@@ -13,6 +13,7 @@ import { RouteTreeProvider } from './route-context.js';
 import { withSettingsShell } from './settings-shell.js';
 import { filterRouteTree, matchRouteTree } from './route-navigation.js';
 import { useCreateWarmup } from './create-warmup.js';
+import { useFrequentScreens } from './frequent-screens.js';
 import { useRecordWarmup } from './record-warmup.js';
 import { prefetchRouteModules, useLinkPrefetch } from './route-modules.js';
 import { renderRouteTree } from './route-tree.js';
@@ -159,7 +160,11 @@ function AppRoutes({ clientRoutes }: AppRouterProps): ReactElement {
 
   return (
     <>
-      <RouteWarmups routes={routeGroups.required} signedIn={signedIn} />
+      <RouteWarmups
+        routes={routeGroups.required}
+        signedIn={signedIn}
+        userId={userId}
+      />
       <Routes>
         <Route
           element={
@@ -220,9 +225,11 @@ function AppRoutes({ clientRoutes }: AppRouterProps): ReactElement {
 function RouteWarmups({
   routes,
   signedIn,
+  userId,
 }: {
   readonly routes: readonly AppClientRegisteredRoute[];
   readonly signedIn: boolean;
+  readonly userId: string | undefined;
 }): null {
   const { pathname } = useLocation();
   useEffect(() => {
@@ -231,5 +238,6 @@ function RouteWarmups({
   useLinkPrefetch(routes, signedIn);
   useCreateWarmup(routes, pathname, signedIn);
   useRecordWarmup(routes, pathname, signedIn);
+  useFrequentScreens(routes, pathname, userId);
   return null;
 }

@@ -1,5 +1,6 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { refusalData } from '#lib/refusal-metadata';
+import { useStableGate } from '#hooks/use-stable-gate';
 import { useMoneySide } from '../../../hooks/use-money-side.js';
 import { invoiceWord } from '#components/accounting-document/invoice-words';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import {
   useCallback,
+  useMemo,
   useEffect,
   useRef,
   useState,
@@ -55,9 +57,9 @@ import {
   isStatus,
   recordPath,
   withoutRecordTab,
-  type RecordPageBundle,
 } from '#components/record-page/model';
 import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
+import { useRecordRead } from '#components/record-page/record-page';
 import { PropertyRow } from '#components/record-page/side-section';
 import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
@@ -112,7 +114,10 @@ import {
   relatedDocuments,
 } from '../../purchasing/model.js';
 import { usesShortSale } from '../../sales/invoice/short/model.js';
-import { InvoiceViewLeft, InvoiceViewMain } from '../../sales/invoice/invoice-view.js';
+import {
+  InvoiceViewLeft,
+  InvoiceViewMain,
+} from '../../sales/invoice/invoice-view.js';
 import {
   PurchaseViewLeft,
   PurchaseViewMain,
@@ -294,8 +299,7 @@ function InfoTab({
               // A short invoice sends itself from the bar at every width: its head holds no button.
               (kind.key === 'purchase'
                 ? phone || (shortEntry && usesShortInvoice(draft.values))
-                : shortEntry && usesShortSale(draft.values)) &&
-              step?.canSubmit
+                : shortEntry && usesShortSale(draft.values)) && step?.canSubmit
                 ? {
                     label: step.label,
                     disabled: step.busy,
@@ -488,18 +492,6 @@ function HoldDialog({
   );
 }
 
-/** Hands the record the page read to the drawer, which lives above the page. */
-function BundleReport({
-  bundle,
-  onBundle,
-}: {
-  readonly bundle: RecordPageBundle;
-  readonly onBundle: (bundle: RecordPageBundle) => void;
-}): null {
-  useEffect(() => onBundle(bundle), [bundle, onBundle]);
-  return null;
-}
-
 function InvoiceRecord({
   kind,
   id,
@@ -550,9 +542,22 @@ function InvoiceRecord({
   const [unreconciling, setUnreconciling] = useState(false);
   const goods = useInvoiceGoods(kind.key === 'purchase' ? id : undefined);
   const [edits, setEdits] = useState<Edits>();
-  // The box of the "Thanh toán" tab the form draws the payment schedule and the advances into (their state stays in the first tab).
-  const [paymentsNode, setPaymentsNode] = useState<HTMLElement | null>(null);
-  const [bundle, setBundle] = useState<RecordPageBundle>();
+  // What the form draws the payment schedule and the advances into (their state stays in the first tab). The "Thanh toán"
+  // tab's box takes this holder when it mounts: the box itself, set as state, drew the whole form a second time.
+  const paymentsNode = useMemo<HTMLElement>(() => {
+    const holder = document.createElement('div');
+    holder.style.display = 'contents';
+    return holder;
+  }, []);
+  const holdPayments = useCallback(
+    (box: HTMLDivElement | null) => {
+      box?.appendChild(paymentsNode);
+    },
+    [paymentsNode],
+  );
+  // One read with the page under it, so the record is known in the same render and nothing draws twice.
+  const recordRead = useRecordRead(kind.type, id);
+  const bundle = recordRead.data?.data;
   const pageRef = useRef<RecordPageContextValue>(undefined);
   const dirty =
     description !== undefined &&
@@ -689,7 +694,7 @@ function InvoiceRecord({
   const unsaved = returned.active ? returned.dirty : dirty;
   const saveNow = returned.active ? returned.save : save;
 
-  const gate: SubmitGate = {
+  const gate = useStableGate({
     before: (go, ask) =>
       (async () => {
         if (unsaved) {
@@ -715,7 +720,7 @@ function InvoiceRecord({
         ? returned.showError(page, error)
         : showErrors(error);
     },
-  };
+  });
 
   const creditText = useCreditText();
 
@@ -791,7 +796,8 @@ function InvoiceRecord({
     } catch (error) {
       settleSubmission(submission, error);
       const reason = (error as { reason?: string } | null)?.reason;
-      return t(`docs.errors.${reason}`, { ...refusalData(error),
+      return t(`docs.errors.${reason}`, {
+        ...refusalData(error),
         defaultValue: t('accountingInvoice.hold.failed'),
       });
     }
@@ -823,6 +829,7 @@ function InvoiceRecord({
       <DocumentRecordDrawer
         type={kind.type}
         recordId={id}
+        read={recordRead}
         width={DRAWER_WIDTH.invoice}
         // The frame owns the head, the required row, the property column and the bar (record-layout.md rule 34): one column under
         // 64rem of the drawer's width, two from there, so no `sideFromPx`.
@@ -877,7 +884,6 @@ function InvoiceRecord({
         title={({ record }) => textOf(record.number) || textOf(record.title)}
         badges={(current) => (
           <>
-            <BundleReport bundle={current} onBundle={setBundle} />
             {/* The chips follow one rule for every accounting document (`AccountingDocumentBadges`). */}
             <AccountingDocumentBadges
               type={kind.type}
@@ -893,10 +899,7 @@ function InvoiceRecord({
               !isDraft &&
               current.record.status !== 'approved' &&
               isStatus(current.record.status) ? (
-                <StatusBadge
-                  status={current.record.status}
-                  size='sm'
-                >
+                <StatusBadge status={current.record.status} size='sm'>
                   {t(`docs.statuses.${current.record.status}`)}
                 </StatusBadge>
               ) : null}
@@ -976,6 +979,23 @@ function InvoiceRecord({
                 : []),
               'lines',
             ],
+            // A draft return is drawn from state of this screen: it follows every draw.
+            deps: returned.active
+              ? undefined
+              : [
+                  viewing,
+                  kind,
+                  description,
+                  edits,
+                  gate,
+                  paymentsNode,
+                  // What the strip above the form says.
+                  JSON.stringify(creditWarnings),
+                  Boolean(refused),
+                  heldRecord?.onHold === true
+                    ? `${textOf(heldRecord.releaseDate)} ${textOf(heldRecord.holdComment)}`
+                    : '',
+                ],
             content: (page) => {
               pageRef.current = page;
               if (viewing)
@@ -1019,14 +1039,13 @@ function InvoiceRecord({
             content: (page) => (
               <InvoicePaymentsTab
                 sale={kind.key === 'sales'}
-                setSlot={setPaymentsNode}
+                setSlot={holdPayments}
                 payments={paymentsOf(page.bundle.related.descendants)}
                 invoiceId={String(page.bundle.record.id ?? '')}
                 advances={
                   (
                     page.bundle.record.lines as
-                      | Record<string, Record<string, unknown>[]>
-                      | undefined
+                      Record<string, Record<string, unknown>[]> | undefined
                   )?.advances ?? []
                 }
                 linkTo={booksOff ? undefined : page.linkTo}
@@ -1260,7 +1279,9 @@ function InvoiceRecord({
                 <Button
                   variant='outline'
                   className='pointer-coarse:min-h-11'
-                  onClick={() => void navigate(newSalesReturnPath('salesInvoice', id))}
+                  onClick={() =>
+                    void navigate(newSalesReturnPath('salesInvoice', id))
+                  }
                 >
                   <Undo2 aria-hidden />
                   {t('shortForms.view.makeReturn')}

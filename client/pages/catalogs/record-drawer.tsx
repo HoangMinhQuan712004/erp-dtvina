@@ -32,6 +32,7 @@ import {
   type RecordPageBundle,
 } from '#components/record-page/model';
 import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
+import { useRecordRead } from '#components/record-page/record-page';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { Kbd } from '#components/ui/kbd';
@@ -560,7 +561,9 @@ function CatalogRecord({
   const canOrder = useDocumentCan('salesOrder', 'create').can && !sellingOff;
   const canCollect = useDocumentCan('paymentEntry', 'create').can;
   const useSummary = CATALOG_PARTS[type]?.useSummary ?? noSummary;
-  const [bundle, setBundle] = useState<RecordPageBundle>();
+  // One read with the page under it, so the record is known in the same render and nothing draws twice.
+  const recordRead = useRecordRead(type, id);
+  const bundle = recordRead.data?.data;
   const useSideFields = CATALOG_PARTS[type]?.useSideFields ?? noSideFields;
   const sideFields = useSideFields(bundle);
   const formConfig = sideFields.length
@@ -715,6 +718,7 @@ function CatalogRecord({
       <DocumentRecordDrawer
         type={type}
         recordId={id}
+        read={recordRead}
         width={
           partyHome || stockHome
             ? DRAWER_WIDTH.shortLines
@@ -766,7 +770,6 @@ function CatalogRecord({
         }
         badges={(current) => (
           <>
-            <BundleReport bundle={current} onBundle={setBundle} />
             {stateBadge(current)}
             {current.record.active === false ? null : head.badge}
             {(lotHome ||
@@ -1330,18 +1333,6 @@ function CatalogRecord({
       {actions.dialog}
     </>
   );
-}
-
-/** Hands the record the page read to the summary hook, which lives above the page. */
-function BundleReport({
-  bundle,
-  onBundle,
-}: {
-  readonly bundle: RecordPageBundle;
-  readonly onBundle: (bundle: RecordPageBundle) => void;
-}): null {
-  useEffect(() => onBundle(bundle), [bundle, onBundle]);
-  return null;
 }
 
 /** The record's drawer of one catalog under one module: the shared record page over the list. */

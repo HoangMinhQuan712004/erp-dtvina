@@ -1,5 +1,6 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { draftPath, useDraftPapers } from '#hooks/use-draft-papers';
+import { useStableGate } from '#hooks/use-stable-gate';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   ClipboardList,
@@ -36,6 +37,7 @@ import {
 } from '#components/record-page/model';
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
 import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
+import { useRecordRead } from '#components/record-page/record-page';
 import type {
   RecordCreateItem,
   RecordStep,
@@ -534,17 +536,6 @@ function InfoTab({
   );
 }
 
-function BundleReport({
-  bundle,
-  onBundle,
-}: {
-  readonly bundle: RecordPageBundle;
-  readonly onBundle: (bundle: RecordPageBundle) => void;
-}): null {
-  useEffect(() => onBundle(bundle), [bundle, onBundle]);
-  return null;
-}
-
 function SellingRecord({
   kind,
   id,
@@ -573,7 +564,9 @@ function SellingRecord({
   const defaults = useSalesDefaults();
   const uoms = useCatalogRows('uom');
   const [edits, setEdits] = useState<Edits>();
-  const [bundle, setBundle] = useState<RecordPageBundle>();
+  // One read with the page under it, so the record is known in the same render and nothing draws twice.
+  const recordRead = useRecordRead(spec.key, id);
+  const bundle = recordRead.data?.data;
   const [closing, setClosing] = useState(false);
   const [ending, setEnding] = useState<'cancel' | 'close'>();
   const [updating, setUpdating] = useState(false);
@@ -788,7 +781,7 @@ function SellingRecord({
   const saveNow = returned.active ? returned.save : save;
 
   /** "Xác nhận": the draft is saved first; a refusal is shown at its cell. */
-  const gate: SubmitGate = {
+  const gate = useStableGate({
     before: (go) => {
       void (async () => {
         if (unsaved) {
@@ -816,7 +809,7 @@ function SellingRecord({
       return true;
     },
     ...(over ? { warningLabel: t('sales.screens.order.confirmAnyway') } : {}),
-  };
+  });
 
   const storedLines = (
     (record?.lines as Record<string, Record<string, unknown>[]> | undefined)
@@ -873,6 +866,7 @@ function SellingRecord({
       <DocumentRecordDrawer
         type={spec.key}
         recordId={id}
+        read={recordRead}
         width={DRAWER_WIDTH.invoice}
         propertyColumn={!viewing}
         {...(viewing
@@ -903,7 +897,6 @@ function SellingRecord({
         title={(current) => textOf(current.record.number)}
         badges={(current) => (
           <>
-            <BundleReport bundle={current} onBundle={setBundle} />
             <SellingChip
               kind={kind}
               shown={
@@ -1025,6 +1018,10 @@ function SellingRecord({
                 : []),
               'lines',
             ],
+            // A draft return is drawn from state of this screen: it follows every draw.
+            deps: returned.active
+              ? undefined
+              : [viewing, kind, description, edits, gate, id, openMail],
             content: (page) => {
               pageRef.current = page;
               if (viewing) return <SellingViewMain kind={kind} page={page} />;

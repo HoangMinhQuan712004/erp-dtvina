@@ -145,7 +145,7 @@ export interface OrderFieldsProps {
     readonly pageSaves?: boolean;
     /** On a phone a draft's send step stands in the bar beside "Lưu nháp". */
     readonly send?: {
-      readonly label: string;
+      readonly label: ReactNode;
       readonly onSelect: () => void;
       readonly disabled?: boolean;
     };

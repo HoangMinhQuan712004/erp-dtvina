@@ -154,6 +154,9 @@ function startRead<T>(
   return mine.promise as Promise<T>;
 }
 
+/** `GET documents/:type`, the type's description. */
+const DESCRIPTION = /^documents\/[^/?]+$/u;
+
 /** What a view reading a record shows once a confirmed write removed it. */
 function removedError(path: string): ApiClientError {
   return new ApiClientError('The record no longer exists.', {
@@ -210,8 +213,10 @@ export function useListData<T>(
     active = true,
     scopes,
     merge,
-    remember = false,
+    remember: asked = false,
   } = typeof options === 'boolean' ? { keepPreviousData: options } : options;
+  // What a kind of paper is made of is read on every opening of it; seen before, it stands in the first pass.
+  const remember = asked || DESCRIPTION.test(path);
   const api = useApiClient();
   const [revision, setRevision] = useState(0);
   const key = useMemo(
@@ -219,6 +224,8 @@ export function useListData<T>(
     [path, revision, active],
   );
   const generationRef = useRef(0);
+  /** Whether a view has asked `loading`: only then is an answer equal to the one shown worth a draw. */
+  const watchesLoadingRef = useRef(false);
   const controllerRef = useRef<AbortController | undefined>(undefined);
   const [result, setResult] = useState<{
     path: string;
@@ -234,6 +241,12 @@ export function useListData<T>(
       data: early?.data ?? (remember ? recall<T>(api, path) : undefined),
     };
   });
+  // A view that starts asking later (a right known only now) takes what came with the record's page while it draws,
+  // so the answer of its read changes nothing.
+  if (active && result.data === undefined && result.error === undefined) {
+    const early = result.path === path ? peekRead<T>(path) : undefined;
+    if (early?.current) setResult({ path, key, data: early.data });
+  }
   useEffect(() => {
     if (!active || isGone(path)) return;
     const request = new AbortController();
@@ -254,7 +267,7 @@ export function useListData<T>(
             // The same answer for the same question keeps the same object, so nothing is drawn again for it: what
             // came with a record's page is read once more here, and on a form each such draw was 100 ms.
             return old.path === path &&
-              old.key === key &&
+              (old.key === key || !watchesLoadingRef.current) &&
               old.data === next &&
               old.error === undefined
               ? old
@@ -343,7 +356,10 @@ export function useListData<T>(
             : remember
               ? recall<T>(api, path)
               : undefined)),
-    loading: !active || result.path !== path || result.key !== key,
+    get loading() {
+      watchesLoadingRef.current = true;
+      return !active || result.path !== path || result.key !== key;
+    },
     error: result.path === path ? result.error : undefined,
     revision,
     reload,

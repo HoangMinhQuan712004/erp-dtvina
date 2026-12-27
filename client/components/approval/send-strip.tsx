@@ -1,9 +1,10 @@
 /**
  * The strip under an entry form: who must approve, and who gets the work afterwards (#206, mockups dd-1 to dd-4).
  * An approver and a receiver must never be read as one another, so they stand on two differently drawn lines; a paper
- * nobody approves says so first and offers nothing to open. Asked 400 ms after the typing stops; the last answer stays
- * while the next is read, so nothing jumps.
+ * nobody approves says so first and offers nothing to open. The last answer stays while the next is read, so nothing
+ * jumps.
  */
+import { useEverOpen } from '#hooks/use-ever-open';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   ArrowRight,
@@ -27,6 +28,7 @@ import {
   useSyncExternalStore,
   type ReactElement,
   type ReactNode,
+  type Ref,
 } from 'react';
 
 import { PersonAvatar } from '#components/person-avatar';
@@ -97,11 +99,13 @@ const lowerFirst = (word: string, language: string): string =>
 export function SendStrip({
   preview,
   send,
+  boxRef,
 }: {
+  readonly boxRef?: Ref<HTMLDivElement>;
   readonly preview: SendPreview;
   /** The form's own send button, repeated at the foot of the phone's sheet (dv-q12). */
   readonly send?: {
-    readonly label: string;
+    readonly label: ReactNode;
     readonly disabled?: boolean;
     readonly onSelect: () => void;
   };
@@ -109,6 +113,7 @@ export function SendStrip({
   const { t, i18n } = useTranslation();
   const language = i18n.language;
   const [shown, setShown] = useState(false);
+  const built = useEverOpen(shown);
   const phone = useIsMobile();
   const keyboard = useKeyboardUp();
   const { branchName } = useBranchNames(preview.type, preview.approval?.graph);
@@ -259,6 +264,7 @@ export function SendStrip({
     ) : null;
     return (
       <div
+        ref={boxRef}
         data-slot='send-strip'
         className={cn(frame, 'flex flex-wrap items-center gap-x-3 gap-y-1')}
       >
@@ -341,7 +347,11 @@ export function SendStrip({
 
   if (phone)
     return (
-      <div data-slot='send-strip' className={cn(frame, 'flex flex-col gap-1')}>
+      <div
+        ref={boxRef}
+        data-slot='send-strip'
+        className={cn(frame, 'flex flex-col gap-1')}
+      >
         <div className='flex items-center justify-between gap-3'>
           {askWord}
           {seeLevels}
@@ -362,47 +372,50 @@ export function SendStrip({
             </p>
           ))
         )}
-        <Sheet open={shown} onOpenChange={setShown}>
-          <SheetContent
-            side='bottom'
-            className='max-h-[85dvh] overflow-y-auto rounded-t-2xl'
-          >
-            <SheetHeader className='pt-5 pr-14'>
-              <SheetTitle className='text-[19px] leading-7 font-semibold tracking-tight'>
-                {title}
-              </SheetTitle>
-            </SheetHeader>
-            <div
-              className={cn(
-                'px-4',
-                !send && 'pb-[max(1rem,env(safe-area-inset-bottom))]',
-              )}
+        {built ? (
+          <Sheet open={shown} onOpenChange={setShown}>
+            <SheetContent
+              side='bottom'
+              className='max-h-[85dvh] overflow-y-auto rounded-t-2xl'
             >
-              {body}
-            </div>
-            {send ? (
-              <div className='px-4 pb-[max(1rem,env(safe-area-inset-bottom))]'>
-                <Button
-                  type='button'
-                  className='min-h-12 w-full'
-                  disabled={send.disabled}
-                  onClick={() => {
-                    setShown(false);
-                    send.onSelect();
-                  }}
-                >
-                  <Send data-icon='inline-start' />
-                  {send.label}
-                </Button>
+              <SheetHeader className='pt-5 pr-14'>
+                <SheetTitle className='text-[19px] leading-7 font-semibold tracking-tight'>
+                  {title}
+                </SheetTitle>
+              </SheetHeader>
+              <div
+                className={cn(
+                  'px-4',
+                  !send && 'pb-[max(1rem,env(safe-area-inset-bottom))]',
+                )}
+              >
+                {body}
               </div>
-            ) : null}
-          </SheetContent>
-        </Sheet>
+              {send ? (
+                <div className='px-4 pb-[max(1rem,env(safe-area-inset-bottom))]'>
+                  <Button
+                    type='button'
+                    className='min-h-12 w-full'
+                    disabled={send.disabled}
+                    onClick={() => {
+                      setShown(false);
+                      send.onSelect();
+                    }}
+                  >
+                    <Send data-icon='inline-start' />
+                    {send.label}
+                  </Button>
+                </div>
+              ) : null}
+            </SheetContent>
+          </Sheet>
+        ) : null}
       </div>
     );
 
   return (
     <div
+      ref={boxRef}
       data-slot='send-strip'
       className={cn(frame, 'flex items-center gap-4')}
     >
@@ -430,14 +443,16 @@ export function SendStrip({
         {afterLine}
       </div>
       {seeLevels}
-      <Dialog open={shown} onOpenChange={setShown}>
-        <DialogContent className='max-h-[90dvh] overflow-y-auto sm:max-w-[620px]'>
-          <DialogHeader>
-            <DialogTitle>{title}</DialogTitle>
-          </DialogHeader>
-          {body}
-        </DialogContent>
-      </Dialog>
+      {built ? (
+        <Dialog open={shown} onOpenChange={setShown}>
+          <DialogContent className='max-h-[90dvh] overflow-y-auto sm:max-w-[620px]'>
+            <DialogHeader>
+              <DialogTitle>{title}</DialogTitle>
+            </DialogHeader>
+            {body}
+          </DialogContent>
+        </Dialog>
+      ) : null}
     </div>
   );
 }

@@ -19,14 +19,15 @@ import {
 import { WorkHeldContext } from '#components/draft-papers';
 import {
   approverOf,
-  firstApproverOf,
+  createSendStore,
   goodsOf,
   sendWording,
   SendEstimateContext,
+  useSend,
   useSendPreview,
 } from '#components/approval/send-preview';
+import { LiveSendStrip, SendName } from '#components/approval/send-live';
 import { handRefused } from '#components/approval/send-refused';
-import { SendStrip } from '#components/approval/send-strip';
 import { AboveBarContext } from '#components/short-form/above-bar';
 
 import { WorkFormBar } from '../work/work-form-bar.js';
@@ -47,6 +48,7 @@ import { Alert, AlertTitle } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 import { AMEND_PARAM, useAmendDraft } from '#hooks/use-amend-draft';
+import { useAfterPaint } from '#hooks/use-after-paint';
 import { useOneRun } from '#hooks/use-one-run';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useIsMobile } from '#hooks/use-mobile';
@@ -78,7 +80,7 @@ export interface CreateFormProps {
     readonly onDiscard: () => void;
     /** On a phone, "Xác nhận" of the new document stands in the bar. */
     readonly send?: {
-      readonly label: string;
+      readonly label: ReactNode;
       readonly onSelect: () => void;
       readonly disabled?: boolean;
     };
@@ -308,18 +310,13 @@ export function PurchaseCreateDrawer({
       : undefined;
   const base = opened && filled(opened);
   const draft = typed ?? base;
-  // "Gửi đi sẽ qua ai": asked again when a header value or what the lines add up to changes.
-  const [estimate, setEstimate] = useState<Readonly<Record<string, number>>>();
+  // "Gửi đi sẽ qua ai": asked again when a header value or what the lines add up to changes. The totals and the
+  // answer live in a store that only the strip and the send buttons listen to, so neither draws the form again.
+  const [road] = useState(createSendStore);
   const header = useMemo(() => {
     if (description?.submitLabel !== 'submit' || !draft) return undefined;
-    return { ...createBody(description, draft).values, ...estimate };
-  }, [description, draft, estimate]);
-  const preview = useSendPreview(
-    typeKey,
-    header,
-    header && draft ? goodsOf(draft) : undefined,
-  );
-  const approver = firstApproverOf(preview);
+    return createBody(description, draft).values;
+  }, [description, draft]);
   // The work of the source is someone else's (#309): said and locked as the form opens. A page that locks by itself
   // says it by itself.
   const fromSource = sourceKeyOf(params);
@@ -338,18 +335,16 @@ export function PurchaseCreateDrawer({
   const held = useSourceWork(typeKey, fromSource, asked);
   const shut = Boolean(locked || held.shut);
   const said = notice ?? held.notice;
-  // A page's own words stand ("Trả hàng"); the general send words, its own or ours, follow the road these values take.
-  const generic =
-    confirm?.label === t('approval.submit.submit') ||
-    confirm?.label === t('approval.submit.confirm');
-  const sendName =
-    confirm && !(generic && preview)
-      ? approver
-        ? t('docRoad.sendTo', { name: approver })
-        : undefined
-      : sendWording(t, description?.submitLabel, preview).label;
   const edited = draft && base ? editedCells(base, draft) : 0;
   const dirty = typed !== undefined && edited > 0;
+  useSendPreview(
+    road,
+    typeKey,
+    header,
+    header && draft ? goodsOf(draft) : undefined,
+    dirty,
+  );
+  const blocked = useSend(road, (from) => Boolean(from.preview()?.blocked));
   const leave = usePageLeave(dirty && !busy, busy, () => setTyped(undefined), {
     save: async () => {
       await submitRef.current();
@@ -488,9 +483,14 @@ export function PurchaseCreateDrawer({
     }
   }
 
+  // The panel and its head first, the body in the frame after (.agents/rules/performance.md).
+  const painted = useAfterPaint();
+  const sendRef = useRef<() => void>(() => undefined);
   useEffect(() => {
     submitRef.current = () => submit();
+    sendRef.current = () => void submit(true);
   });
+  const [sendNow] = useState(() => () => sendRef.current());
 
   // With a button of the page in the head, "Xác nhận" stands in the foot.
   const sendInBar = Boolean(
@@ -528,15 +528,17 @@ export function PurchaseCreateDrawer({
               <Button
                 type='button'
                 className='pointer-coarse:min-h-11'
-                disabled={
-                  busy || shut || sendAction.disabled || preview?.blocked
-                }
+                disabled={busy || shut || sendAction.disabled || blocked}
                 onClick={() => void submit(true)}
               >
                 <Send data-icon='inline-start' />
-                {preview?.blocked
-                  ? t('docRoad.cannotSend')
-                  : (sendName ?? sendAction.label)}
+                <SendName
+                  store={road}
+                  confirm={confirm}
+                  submitLabel={description?.submitLabel}
+                  fallback={sendAction.label}
+                  refused
+                />
               </Button>
             ) : null
           }
@@ -570,27 +572,25 @@ export function PurchaseCreateDrawer({
           // reach the drawer's foot without the screen-height rule that made an empty form scroll (document-form.tsx).
           className='contents'
         >
-          {description && draft ? (
+          {description && draft && !painted ? null : description && draft ? (
             <WorkHeldContext.Provider value={Boolean(held.notice)}>
-              <SendEstimateContext.Provider value={setEstimate}>
+              <SendEstimateContext.Provider value={road.setEstimate}>
                 <AboveBarContext.Provider
                   value={
                     params.get('workItem') ? (
                       <WorkFormBar itemId={params.get('workItem')!} />
-                    ) : preview ? (
-                      <SendStrip
-                        preview={preview}
+                    ) : header ? (
+                      <LiveSendStrip
+                        store={road}
+                        type={typeKey}
+                        confirm={confirm}
+                        submitLabel={description.submitLabel}
+                        fallback={sendAction?.label ?? ''}
                         send={
                           sendAction && !headAction
                             ? {
-                                label: preview.blocked
-                                  ? t('docRoad.cannotSend')
-                                  : (sendName ?? sendAction.label),
-                                disabled:
-                                  busy ||
-                                  sendAction.disabled ||
-                                  preview.blocked,
-                                onSelect: () => void submit(true),
+                                disabled: busy || sendAction.disabled,
+                                onSelect: sendNow,
                               }
                             : undefined
                         }
@@ -620,8 +620,15 @@ export function PurchaseCreateDrawer({
                       send:
                         sendInBar && sendAction
                           ? {
-                              label: sendName ?? sendAction.label,
-                              disabled: sendAction.disabled || preview?.blocked,
+                              label: (
+                                <SendName
+                                  store={road}
+                                  confirm={confirm}
+                                  submitLabel={description.submitLabel}
+                                  fallback={sendAction.label}
+                                />
+                              ),
+                              disabled: sendAction.disabled || blocked,
                               onSelect: () => void submit(true),
                             }
                           : undefined,

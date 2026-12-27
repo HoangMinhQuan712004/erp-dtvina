@@ -11,6 +11,7 @@ import {
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { useDraftWording } from '#hooks/use-draft-wording';
+import { useAfterPaint } from '#hooks/use-after-paint';
 import { useOneRun } from '#hooks/use-one-run';
 import { AmendNote } from '#components/amend-note';
 import type { DocumentTypeDescription } from '#components/document-list';
@@ -161,7 +162,8 @@ function CreateForm({
         if (!live) return;
         const reason = (error as { reason?: string } | null)?.reason;
         setReceiveFailure(
-          t(`docs.errors.${reason}`, { ...refusalData(error),
+          t(`docs.errors.${reason}`, {
+            ...refusalData(error),
             defaultValue: t('stockScreens.entry.receiveFailed'),
           }),
         );
@@ -271,7 +273,8 @@ function CreateForm({
         }
       : held;
 
-  const submit = (sendOn = false): Promise<void> => once.run(() => make(sendOn));
+  const submit = (sendOn = false): Promise<void> =>
+    once.run(() => make(sendOn));
 
   async function make(sendOn: boolean): Promise<void> {
     if (!description || !draft || busy) return;
@@ -337,7 +340,8 @@ function CreateForm({
         setFailure(
           isPendingSubmission(error)
             ? t(PENDING_SUBMISSION_MESSAGE)
-            : t(`docs.errors.${reason}`, { ...refusalData(error),
+            : t(`docs.errors.${reason}`, {
+                ...refusalData(error),
                 defaultValue: t('stockScreens.entry.createFailed'),
               }),
         );
@@ -390,6 +394,8 @@ function CreateForm({
     : receiveId
       ? t('stockScreens.entry.receiveTitle')
       : t('stockScreens.entry.newTitle');
+  // The panel and its head first, the body in the frame after (.agents/rules/performance.md).
+  const painted = useAfterPaint();
   return (
     <RouteDrawer
       title={title}
@@ -460,7 +466,7 @@ function CreateForm({
               : '@container/overlay flex min-h-0 min-w-0 flex-1 flex-col'
           }
         >
-          {description && draft ? (
+          {description && draft && !painted ? null : description && draft ? (
             <EntryFields
               description={description}
               draft={draft}

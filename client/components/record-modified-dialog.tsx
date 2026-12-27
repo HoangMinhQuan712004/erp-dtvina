@@ -1,3 +1,4 @@
+import { useEverOpen } from '#hooks/use-ever-open';
 import { useTranslation } from '@nocobase/i18n/client';
 import { slashed } from '#lib/day-text';
 import { useSyncExternalStore, type ReactElement } from 'react';
@@ -38,6 +39,7 @@ export function RecordModifiedDialog(): ReactElement {
     modifiedStore.read,
   );
   const time = found?.at ? clockOf(new Date(found.at), i18n.language) : '';
+  if (!useEverOpen(found !== undefined)) return <></>;
   return (
     <AlertDialog
       open={found !== undefined}
@@ -55,7 +57,9 @@ export function RecordModifiedDialog(): ReactElement {
           </AlertDialogTitle>
           <AlertDialogDescription>
             {t(
-              found?.typed ? 'recordModified.text' : 'recordModified.textUntyped',
+              found?.typed
+                ? 'recordModified.text'
+                : 'recordModified.textUntyped',
             )}
           </AlertDialogDescription>
         </AlertDialogHeader>
