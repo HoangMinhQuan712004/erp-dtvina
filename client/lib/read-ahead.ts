@@ -47,7 +47,7 @@ const READING_POST =
  * its way, they wait for it instead of being made twice.
  */
 const WITH_PAGE =
-  /^(?:work\/route\/[^/]+\/|manufacturing\/workOrders\/|sales\/orders\/|stock\/delays\/salesOrders\/)([^/?]+)(?:\/(?:overview|viewFigures)|\?v=0)?/u;
+  /^(?:work\/route\/[^/]+\/|manufacturing\/workOrders\/|sales\/orders\/|stock\/delays\/salesOrders\/|purchasing\/invoices\/(?=[^/?]+\/goods$))([^/?]+)(?:\/(?:overview|viewFigures|goods)|\?v=0)?/u;
 
 /** The statuses whose form is typed into: nothing old is put in its boxes. */
 const TYPED_IN = new Set(['draft', 'returned']);

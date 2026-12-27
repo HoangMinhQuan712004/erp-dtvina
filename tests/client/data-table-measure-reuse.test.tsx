@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DataTable } from '../../client/components/data-table/index.js';
 import { clearTableSettingsCache } from '../../client/hooks/use-table-settings.js';
+import { forgetAnswers } from '../../client/lib/remembered-answers.js';
 import enUS from '../../client/locales/en-US.js';
 import viVN from '../../client/locales/vi-VN.js';
 
@@ -45,6 +46,8 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   clearTableSettingsCache();
+  // A table remembers what it measured (kept-measure.ts): each case starts as a table never shown.
+  forgetAnswers();
 });
 
 async function measurePasses(
@@ -119,5 +122,12 @@ describe('DataTable column measure', () => {
       expect(screen.queryByRole('columnheader', { name: /Loại/ })).toBeNull(),
     );
     expect(passes).toBe(1);
+  });
+
+  it('lays no row out when the table is shown again in the same place', async () => {
+    await measurePasses(1200);
+    vi.restoreAllMocks();
+    document.body.replaceChildren();
+    expect(await measurePasses(1200)).toBe(0);
   });
 });
