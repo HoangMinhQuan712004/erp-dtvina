@@ -27,9 +27,9 @@ import {
   fieldErrorsOf,
   recordPath,
   withoutRecordTab,
-  type RecordPageBundle,
 } from '#components/record-page/model';
 import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
+import { useRecordRead } from '#components/record-page/record-page';
 import { Skeleton } from '#components/ui/skeleton';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
@@ -188,18 +188,6 @@ function InfoTab({
   );
 }
 
-/** Hands the record the page read to the drawer, which lives above the page. */
-function BundleReport({
-  bundle,
-  onBundle,
-}: {
-  readonly bundle: RecordPageBundle;
-  readonly onBundle: (bundle: RecordPageBundle) => void;
-}): null {
-  useEffect(() => onBundle(bundle), [bundle, onBundle]);
-  return null;
-}
-
 function PaymentRecord({ id }: { readonly id: string }): ReactElement {
   const { t, i18n } = useTranslation();
   const api = useApiClient();
@@ -221,7 +209,9 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
     action: 'unreconcile',
   }).can;
   const [edits, setEdits] = useState<Edits>();
-  const [bundle, setBundle] = useState<RecordPageBundle>();
+  // One read with the page under it, so the record is known in the same render and nothing draws twice.
+  const recordRead = useRecordRead(PAYMENT_TYPE, id);
+  const bundle = recordRead.data?.data;
   const pageRef = useRef<RecordPageContextValue>(undefined);
   const repeat = useRepeatMenu('paymentEntry', () => pageRef.current?.reload());
   const dirty =
@@ -354,6 +344,7 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
       <DocumentRecordDrawer
         type={PAYMENT_TYPE}
         recordId={id}
+        read={recordRead}
         width={DRAWER_WIDTH.invoice}
         // The frame owns the head, the required row, the property column and the bar (record-layout.md rule 34), as an invoice does.
         propertyColumn
@@ -378,7 +369,6 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
         title={({ record }) => textOf(record.number) || textOf(record.title)}
         badges={(current) => (
           <>
-            <BundleReport bundle={current} onBundle={setBundle} />
             <span
               data-slot='kind-chip'
               className='text-xs font-semibold whitespace-nowrap text-muted-foreground'

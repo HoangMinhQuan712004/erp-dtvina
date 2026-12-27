@@ -10,6 +10,7 @@ import { recordPath, withoutRecordTab } from '#components/record-page/model';
 import type { RecordPageContextValue } from '#components/record-page/context';
 import type { RecordPageBundle } from '#components/record-page/model';
 import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
+import { useRecordRead } from '#components/record-page/record-page';
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
 import { Skeleton } from '#components/ui/skeleton';
 import { announceDataChange } from '#hooks/use-data-changes';
@@ -207,7 +208,9 @@ function ScreenRecord({
   const short = useFeatureOff('fullEntry');
   const assetsOff = useFeatureOff('fixedAssets');
   const typeWord = (short && config.shortTitleKey) || config.titleKey;
-  const [bundle, setBundle] = useState<RecordPageBundle>();
+  // One read with the page under it, so the record is known in the same render and nothing draws twice.
+  const recordRead = useRecordRead(config.key, id);
+  const bundle = recordRead.data?.data;
   const status = textOf(bundle?.record.status);
   // A record that is no longer a draft opens on its view.
   const view =
@@ -270,6 +273,7 @@ function ScreenRecord({
     <DocumentRecordDrawer
       type={config.key}
       recordId={id}
+      read={recordRead}
       width={DRAWER_WIDTH.invoice}
       // The frame owns the band above the tabs, the property column and the bar (record-layout.md rules 27, 34, 37).
       propertyColumn
@@ -293,7 +297,6 @@ function ScreenRecord({
               {t('stockUi.item.inUse')}
             </StatusBadge>
           ) : null}
-          <BundleReport bundle={current} onBundle={setBundle} />
         </>
       )}
       // "Đang dùng" says it: no second "Đã xác nhận".
@@ -418,17 +421,6 @@ function ScreenRecord({
         : {})}
     />
   );
-}
-
-function BundleReport({
-  bundle,
-  onBundle,
-}: {
-  readonly bundle: RecordPageBundle;
-  readonly onBundle: (bundle: RecordPageBundle) => void;
-}): null {
-  useEffect(() => onBundle(bundle), [bundle, onBundle]);
-  return null;
 }
 
 /** A B12 record's drawer over its list: the screen's fields in one tab, and the page's own approval, cancel and Nhật ký. */

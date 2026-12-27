@@ -40,7 +40,6 @@ import {
   type RfqView,
 } from './model.js';
 import { useDocumentEdits, useMake } from './record-hooks.js';
-import { BundleReport } from './record-shared.js';
 import { RfqFields } from './rfq-fields.js';
 import { QuotationChip, RfqChip } from './status.js';
 
@@ -318,19 +317,9 @@ function RfqRecord({ id }: { readonly id: string }): ReactElement {
           `${RFQ_PATH}/${encodeURIComponent(other)}${search}`
         }
         title={(current) => textOf(current.record.number)}
-        badges={(current) => (
-          <>
-            <BundleReport bundle={current} onBundle={held.setBundle} />
-            {view ? <RfqChip stage={view.stage} /> : null}
-          </>
-        )}
+        badges={() => <>{view ? <RfqChip stage={view.stage} /> : null}</>}
         singleStatus={() => true}
-        blocks={[
-          'quickActions',
-          'approval',
-          'assignments',
-          'owner',
-        ]}
+        blocks={['quickActions', 'approval', 'assignments', 'owner']}
         comments
         createItems={() => []}
         fieldLabel={(name) => {

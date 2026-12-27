@@ -19,12 +19,9 @@ import { useNavigate, useParams } from 'react-router';
 import type { DocumentTypeDescription } from '#components/document-list';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
 import type { RecordPageContextValue } from '#components/record-page/context';
-import {
-  recordPath,
-  withoutRecordTab,
-  type RecordPageBundle,
-} from '#components/record-page/model';
+import { recordPath, withoutRecordTab } from '#components/record-page/model';
 import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
+import { useRecordRead } from '#components/record-page/record-page';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 import {
@@ -113,17 +110,6 @@ function momentOf(value: string): { date: string; time: string } {
     date: `${two(at.getDate())}/${two(at.getMonth() + 1)}/${at.getFullYear()}`,
     time: `${two(at.getHours())}:${two(at.getMinutes())}`,
   };
-}
-
-function BundleReport({
-  bundle,
-  onBundle,
-}: {
-  readonly bundle: RecordPageBundle;
-  readonly onBundle: (bundle: RecordPageBundle) => void;
-}): null {
-  useEffect(() => onBundle(bundle), [bundle, onBundle]);
-  return null;
 }
 
 function InfoTab({
@@ -294,7 +280,9 @@ function RequestRecord({ id }: { readonly id: string }): ReactElement {
   const canSupply = useDocumentCan(ORDER_KEY, 'create').can;
   const rfqPath = useRoutePaths(RFQ_ROUTE).get(RFQ_ROUTE[0]);
   const [edits, setEdits] = useState<Edits>();
-  const [bundle, setBundle] = useState<RecordPageBundle>();
+  // One read with the page under it, so the record is known in the same render and nothing draws twice.
+  const recordRead = useRecordRead(REQUEST_KEY, id);
+  const bundle = recordRead.data?.data;
   const [working, setWorking] = useState(false);
   const pageRef = useRef<RecordPageContextValue>(undefined);
   const read = useListData<{ data: RequestView }>(requestViewPath(id), {
@@ -445,6 +433,7 @@ function RequestRecord({ id }: { readonly id: string }): ReactElement {
     <DocumentRecordDrawer
       type={REQUEST_KEY}
       recordId={id}
+      read={recordRead}
       width={shortEntry ? DRAWER_WIDTH.shortLines : DRAWER_WIDTH.invoice}
       propertyColumn={!viewing}
       saveInHeader={false}
@@ -457,7 +446,6 @@ function RequestRecord({ id }: { readonly id: string }): ReactElement {
       title={(current) => textOf(current.record.number)}
       badges={(current) => (
         <>
-          <BundleReport bundle={current} onBundle={setBundle} />
           <RequestChip
             stage={stageOf(current.record)}
             purpose={view?.purpose ?? textOf(current.record.purpose)}
@@ -491,11 +479,14 @@ function RequestRecord({ id }: { readonly id: string }): ReactElement {
       tabs={[
         {
           value: 'info',
-          label: viewing || shortEntry
-            ? t('shortForms.purchaseView.needed')
-            : t('purchasingScreens.request.lines'),
+          label:
+            viewing || shortEntry
+              ? t('shortForms.purchaseView.needed')
+              : t('purchasingScreens.request.lines'),
           count:
-            typedLines(viewing ? undefined : edits?.draft.lines.items) ?? view?.lines.length ?? undefined,
+            typedLines(viewing ? undefined : edits?.draft.lines.items) ??
+            view?.lines.length ??
+            undefined,
           fields: [
             ...(description
               ? formFields(description).map((field) => field.name)

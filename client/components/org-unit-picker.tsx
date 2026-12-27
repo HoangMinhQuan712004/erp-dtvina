@@ -102,31 +102,34 @@ export function OrgUnitPicker({
   useEffect(() => {
     if (!open) return;
     const controller = new AbortController();
-    const timer = setTimeout(() => {
-      void api
-        .request<{ data: OrgUnitOption[]; meta?: { total?: number } }>({
-          path: 'org/unitOptions',
-          query: {
-            ...(search.trim() ? { search: search.trim() } : {}),
-            ...(includeArchived ? { includeArchived: 'true' } : {}),
-            ...(excludeSubtreeOf ? { excludeSubtreeOf } : {}),
-          },
-          signal: controller.signal,
-        })
-        .then(
-          (response) => {
-            setFailed(false);
-            setResult({
-              query: search,
-              items: response.data,
-              total: response.meta?.total ?? response.data.length,
-            });
-          },
-          () => {
-            if (!controller.signal.aborted) setFailed(true);
-          },
-        );
-    }, SEARCH_DELAY_MS);
+    const timer = setTimeout(
+      () => {
+        void api
+          .request<{ data: OrgUnitOption[]; meta?: { total?: number } }>({
+            path: 'org/unitOptions',
+            query: {
+              ...(search.trim() ? { search: search.trim() } : {}),
+              ...(includeArchived ? { includeArchived: 'true' } : {}),
+              ...(excludeSubtreeOf ? { excludeSubtreeOf } : {}),
+            },
+            signal: controller.signal,
+          })
+          .then(
+            (response) => {
+              setFailed(false);
+              setResult({
+                query: search,
+                items: response.data,
+                total: response.meta?.total ?? response.data.length,
+              });
+            },
+            () => {
+              if (!controller.signal.aborted) setFailed(true);
+            },
+          );
+      },
+      search ? SEARCH_DELAY_MS : 0,
+    );
     return () => {
       clearTimeout(timer);
       controller.abort();

@@ -9,11 +9,9 @@ import { useNavigate } from 'react-router';
 
 import type { SubmitGate } from '#components/approval/submit-actions';
 import type { DocumentTypeDescription } from '#components/document-list';
+import { useRecordRead } from '#components/record-page/record-page';
 import type { RecordPageContextValue } from '#components/record-page/context';
-import {
-  recordPath,
-  type RecordPageBundle,
-} from '#components/record-page/model';
+import { recordPath } from '#components/record-page/model';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
 import { settleSubmission } from '#hooks/use-submissions';
@@ -45,7 +43,9 @@ export function useDocumentEdits(typeKey: string, id: string) {
   const problems = useFormProblems(description);
   const submission = useSubmission();
   const [edits, setEdits] = useState<Edits>();
-  const [bundle, setBundle] = useState<RecordPageBundle>();
+  // One read with the page under it, so the record is known in the same render and nothing draws twice.
+  const recordRead = useRecordRead(typeKey, id);
+  const bundle = recordRead.data?.data;
   const pageRef = useRef<RecordPageContextValue>(undefined);
   const seePage = useCallback((page: RecordPageContextValue) => {
     pageRef.current = page;
@@ -155,11 +155,11 @@ export function useDocumentEdits(typeKey: string, id: string) {
   return {
     description,
     bundle,
-    setBundle,
     seePage,
     draftFor,
     /** What `RecordPage` takes about the held draft. */
     page: {
+      read: recordRead,
       submitGate: gate,
       dirtyCount:
         description && edits ? editedCells(edits.base, edits.draft) : 0,

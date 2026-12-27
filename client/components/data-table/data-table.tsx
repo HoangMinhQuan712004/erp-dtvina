@@ -120,6 +120,7 @@ import {
   type KeptTable,
   type KeptWidths,
 } from './kept-measure.js';
+import { useKeptScroll } from './kept-scroll.js';
 import { useRowWindow, WINDOW_AFTER_ROWS } from './row-window.js';
 import { sampleRows } from './sample-rows.js';
 import {
@@ -1452,6 +1453,7 @@ export function DataTable<TData, TValue = unknown>({
   }, [showRows]);
   // The toolbar and the column heads stay in view while the page scrolls (sticky-head.ts, styles.css).
   const rootRef = useRef<HTMLDivElement>(null);
+  useKeptScroll(rootRef, tableId);
   useStickyHead(
     rootRef,
     `${emptyBlock}-${cards ? 'cards' : 'rows'}-${hasToolbar}`,

@@ -1,3 +1,4 @@
+import { useEverOpen } from '#hooks/use-ever-open';
 import {
   closestCenter,
   DndContext,
@@ -160,7 +161,14 @@ function ColumnRow({
  * with a drag handle that the keyboard moves too (Space, arrows, Space), show or hide, width, pin; then "Reset to
  * default" and "Update". Nothing changes until Update.
  */
-export function ColumnSettingsDialog({
+export function ColumnSettingsDialog(
+  props: Parameters<typeof ColumnSettingsPanel>[0],
+): ReactElement | null {
+  // Not built before it is first asked for: every table and every block of lines holds one.
+  return useEverOpen(props.open) ? <ColumnSettingsPanel {...props} /> : null;
+}
+
+function ColumnSettingsPanel({
   open,
   onOpenChange,
   resolved,
@@ -195,7 +203,7 @@ export function ColumnSettingsDialog({
   const shownOf = (id: string): number | undefined =>
     measured[id] === undefined
       ? undefined
-      : Math.min(MAX_COLUMN_WIDTH, Math.max(MIN_COLUMN_WIDTH, measured[id])) ;
+      : Math.min(MAX_COLUMN_WIDTH, Math.max(MIN_COLUMN_WIDTH, measured[id]));
   const initial = (): Draft => ({
     order: resolved.order,
     hidden: resolved.hidden,

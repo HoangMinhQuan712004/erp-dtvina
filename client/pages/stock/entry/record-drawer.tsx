@@ -16,12 +16,9 @@ import type { DocMetaItem } from '#components/document-form';
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
 import type { RecordPageContextValue } from '#components/record-page/context';
-import {
-  recordPath,
-  withoutRecordTab,
-  type RecordPageBundle,
-} from '#components/record-page/model';
+import { recordPath, withoutRecordTab } from '#components/record-page/model';
 import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
+import { useRecordRead } from '#components/record-page/record-page';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
@@ -281,7 +278,9 @@ function EntryRecord({ id }: { readonly id: string }): ReactElement {
   const submission = useSubmission();
   const create = useDocumentCan(ENTRY_KEY, 'create').can;
   const [edits, setEdits] = useState<Edits>();
-  const [bundle, setBundle] = useState<RecordPageBundle>();
+  // One read with the page under it, so the record is known in the same render and nothing draws twice.
+  const recordRead = useRecordRead(ENTRY_KEY, id);
+  const bundle = recordRead.data?.data;
   const pageRef = useRef<RecordPageContextValue>(undefined);
   const dirty =
     description !== undefined &&
@@ -392,12 +391,15 @@ function EntryRecord({ id }: { readonly id: string }): ReactElement {
     <DocumentRecordDrawer
       type={ENTRY_KEY}
       recordId={id}
+      read={recordRead}
       width={DRAWER_WIDTH.invoice}
       propertyColumn
       saveInHeader={false}
       purpose={({ record }) =>
         // The short view says the note among its facts: not a second time under the number.
-        !short && textOf(record.status) !== 'draft' && textOf(record.remarks) ? (
+        !short &&
+        textOf(record.status) !== 'draft' &&
+        textOf(record.remarks) ? (
           <CutText text={textOf(record.remarks)} lines={1} />
         ) : (
           ''
@@ -412,7 +414,6 @@ function EntryRecord({ id }: { readonly id: string }): ReactElement {
       title={({ record }) => textOf(record.number)}
       badges={(current) => (
         <>
-          <BundleReport bundle={current} onBundle={setBundle} />
           {textOf(current.record.status) === 'approved' &&
           textOf(current.record.transitStatus) ? (
             <TransitChip
@@ -630,17 +631,6 @@ const clockNow = (): string =>
     minute: '2-digit',
     hour12: false,
   });
-
-function BundleReport({
-  bundle,
-  onBundle,
-}: {
-  readonly bundle: RecordPageBundle;
-  readonly onBundle: (bundle: RecordPageBundle) => void;
-}): null {
-  useEffect(() => onBundle(bundle), [bundle, onBundle]);
-  return null;
-}
 
 /** A stock entry's drawer over its list: the shared record page with the lines, the stock ledger, the entries and the links. */
 export function EntryRecordPage(): ReactElement {

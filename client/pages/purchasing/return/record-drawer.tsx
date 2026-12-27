@@ -24,6 +24,7 @@ import {
   type RecordPageBundle,
 } from '#components/record-page/model';
 import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
+import { useRecordRead } from '#components/record-page/record-page';
 import { Skeleton } from '#components/ui/skeleton';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
@@ -180,17 +181,6 @@ function InfoTab({
   );
 }
 
-function BundleReport({
-  bundle,
-  onBundle,
-}: {
-  readonly bundle: RecordPageBundle;
-  readonly onBundle: (bundle: RecordPageBundle) => void;
-}): null {
-  useEffect(() => onBundle(bundle), [bundle, onBundle]);
-  return null;
-}
-
 /** "Chứng từ" of a return: what it was made from and the orders the goods were bought on. */
 function ReturnLinksTab({
   bundle,
@@ -239,7 +229,9 @@ function ReturnRecord({
   const problems = useFormProblems(description);
   const submission = useSubmission();
   const [edits, setEdits] = useState<Edits>();
-  const [bundle, setBundle] = useState<RecordPageBundle>();
+  // One read with the page under it, so the record is known in the same render and nothing draws twice.
+  const recordRead = useRecordRead(type, id);
+  const bundle = recordRead.data?.data;
   const [dialog, setDialog] = useState<'adjustment' | 'refund'>();
   const [closing, setClosing] = useState<Named>();
   const pageRef = useRef<RecordPageContextValue>(undefined);
@@ -350,6 +342,7 @@ function ReturnRecord({
         key={`${type}-${id}`}
         type={type}
         recordId={id}
+        read={recordRead}
         width={shortEntry ? DRAWER_WIDTH.shortLines : DRAWER_WIDTH.invoice}
         propertyColumn={!viewing}
         saveInHeader={false}
@@ -365,7 +358,6 @@ function ReturnRecord({
         }
         badges={(current) => (
           <>
-            <BundleReport bundle={current} onBundle={setBundle} />
             <ReturnChip
               status={
                 view?.status ?? statusOfRecord(textOf(current.record.status))
@@ -388,9 +380,10 @@ function ReturnRecord({
         tabs={[
           {
             value: 'info',
-            label: viewing || shortEntry
-              ? t('shortForms.view.goodsBack')
-              : t('purchasingScreens.lines'),
+            label:
+              viewing || shortEntry
+                ? t('shortForms.view.goodsBack')
+                : t('purchasingScreens.lines'),
             count,
             fields: [
               'postingDate',

@@ -1,3 +1,4 @@
+import { useEverOpen } from '#hooks/use-ever-open';
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { useTranslation } from '@nocobase/i18n/client';
 import { XIcon } from 'lucide-react';
@@ -90,6 +91,9 @@ export function FormDialog({
     else onClose();
   }, [busy, dirty, onClose]);
   const value = useMemo(() => ({ requestClose }), [requestClose]);
+  const built = useEverOpen(open);
+  const askBuilt = useEverOpen(asking);
+  if (!built) return <></>;
   return (
     <OverlayCloseContext.Provider value={value}>
       <Dialog
@@ -135,31 +139,33 @@ export function FormDialog({
           </DialogPrimitive.Popup>
         </DialogPortal>
       </Dialog>
-      <AlertDialog open={asking} onOpenChange={setAsking}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t('routeOverlay.discardTitle')}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('routeOverlay.discardDescription')}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>
-              {t('routeOverlay.keepEditing')}
-            </AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                setAsking(false);
-                onClose();
-              }}
-            >
-              {t('routeOverlay.discard')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {askBuilt ? (
+        <AlertDialog open={asking} onOpenChange={setAsking}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                {t('routeOverlay.discardTitle')}
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                {t('routeOverlay.discardDescription')}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>
+                {t('routeOverlay.keepEditing')}
+              </AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => {
+                  setAsking(false);
+                  onClose();
+                }}
+              >
+                {t('routeOverlay.discard')}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      ) : null}
     </OverlayCloseContext.Provider>
   );
 }

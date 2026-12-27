@@ -79,7 +79,7 @@ export interface ReturnBar {
   readonly onDiscard: () => void;
   readonly pageSaves?: boolean;
   readonly send?: {
-    readonly label: string;
+    readonly label: ReactNode;
     readonly onSelect: () => void;
     readonly disabled?: boolean;
   };
@@ -132,7 +132,9 @@ export function SalesReturnForm({
   const cameFrom = (row: LineDraft): string | undefined => {
     const { noteNumber, noteDate } = sourceOf(row);
     return noteNumber
-      ? [noteNumber, noteDate ? dayText(noteDate) : ''].filter(Boolean).join(', ')
+      ? [noteNumber, noteDate ? dayText(noteDate) : '']
+          .filter(Boolean)
+          .join(', ')
       : undefined;
   };
   const cameWith = (row: LineDraft): ReactNode =>

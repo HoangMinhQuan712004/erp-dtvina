@@ -274,18 +274,21 @@ function RefPicker({
   useEffect(() => {
     if (!open) return;
     let live = true;
-    const timer = setTimeout(() => {
-      void api
-        .request<{ data: RefOption[] }>({
-          path: `${source}?search=${encodeURIComponent(text)}`,
-        })
-        .then((reply) => {
-          if (!live) return;
-          learn(reply.data);
-          setFound(reply.data);
-        })
-        .catch(() => undefined);
-    }, 200);
+    const timer = setTimeout(
+      () => {
+        void api
+          .request<{ data: RefOption[] }>({
+            path: `${source}?search=${encodeURIComponent(text)}`,
+          })
+          .then((reply) => {
+            if (!live) return;
+            learn(reply.data);
+            setFound(reply.data);
+          })
+          .catch(() => undefined);
+      },
+      text ? 200 : 0,
+    );
     return () => {
       live = false;
       clearTimeout(timer);

@@ -128,7 +128,7 @@ export interface PayFieldsProps {
     readonly onSave: () => void;
     /** "Xác nhận thu": sends the voucher from the foot; left out where the page's head does. */
     readonly send?: {
-      readonly label: string;
+      readonly label: ReactNode;
       readonly onSelect: () => void;
       /** No money comes in: the only thing to do is take the returns off, and there is no draft of that. */
       readonly only?: boolean;

@@ -1,5 +1,5 @@
 import { useApiClient } from '@nocobase/app-client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 
 import type { CatalogDraft } from '../../catalogs/form-model.js';
 import { returnBody, typedRows, type ReturnSource } from './model.js';
@@ -35,24 +35,30 @@ export function useReturnFigures(
   const [read, setRead] = useState<{ of: string; figures?: ReturnFigures }>({
     of: '',
   });
+  // The first question of a form goes at once; only what is typed after it waits.
+  const asked = useRef(false);
   useEffect(() => {
     if (!wanted) return;
-    const timer = setTimeout(() => {
-      void api
-        .request<{ data: Partial<ReturnFigures> }>({
-          path: 'sales/returns/preview',
-          method: 'POST',
-          json: JSON.parse(wanted) as Record<string, unknown>,
-        })
-        .then(({ data }) =>
-          setRead({
-            of: wanted,
-            figures:
-              data.total === undefined ? undefined : (data as ReturnFigures),
-          }),
-        )
-        .catch(() => setRead({ of: wanted }));
-    }, WAIT_MS);
+    const timer = setTimeout(
+      () => {
+        asked.current = true;
+        void api
+          .request<{ data: Partial<ReturnFigures> }>({
+            path: 'sales/returns/preview',
+            method: 'POST',
+            json: JSON.parse(wanted) as Record<string, unknown>,
+          })
+          .then(({ data }) =>
+            setRead({
+              of: wanted,
+              figures:
+                data.total === undefined ? undefined : (data as ReturnFigures),
+            }),
+          )
+          .catch(() => setRead({ of: wanted }));
+      },
+      asked.current ? WAIT_MS : 0,
+    );
     return () => clearTimeout(timer);
   }, [api, wanted]);
   return read.of === wanted ? read.figures : undefined;

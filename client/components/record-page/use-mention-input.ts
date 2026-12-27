@@ -28,25 +28,28 @@ function useMentionOptions(
   useEffect(() => {
     if (query === null) return;
     const controller = new AbortController();
-    const timer = setTimeout(() => {
-      void api
-        .request<{ data: { people: PersonRef[]; hiddenMatches: boolean } }>({
-          path: `${recordPath(type, recordId)}/mentionOptions`,
-          query: query ? { search: query } : {},
-          signal: controller.signal,
-        })
-        .then(
-          (response) =>
-            setFound({
-              people: response.data.people.slice(0, 8),
-              hidden: response.data.hiddenMatches === true,
-            }),
-          () => {
-            if (!controller.signal.aborted)
-              setFound({ people: [], hidden: false });
-          },
-        );
-    }, SEARCH_DELAY_MS);
+    const timer = setTimeout(
+      () => {
+        void api
+          .request<{ data: { people: PersonRef[]; hiddenMatches: boolean } }>({
+            path: `${recordPath(type, recordId)}/mentionOptions`,
+            query: query ? { search: query } : {},
+            signal: controller.signal,
+          })
+          .then(
+            (response) =>
+              setFound({
+                people: response.data.people.slice(0, 8),
+                hidden: response.data.hiddenMatches === true,
+              }),
+            () => {
+              if (!controller.signal.aborted)
+                setFound({ people: [], hidden: false });
+            },
+          );
+      },
+      query ? SEARCH_DELAY_MS : 0,
+    );
     return () => {
       clearTimeout(timer);
       controller.abort();

@@ -5,6 +5,7 @@ import { useHref } from 'react-router';
 
 import { DOCUMENT_TYPE_ROUTES } from '#lib/document-links';
 import { prefetchRecordPage } from '#lib/read-ahead';
+import { whenQuiet } from '#lib/when-quiet';
 
 import { loadRouteModule } from './route-modules.js';
 import { matchRouteTree } from './route-navigation.js';
@@ -104,17 +105,11 @@ export function useRecordWarmup(
 
   useEffect(() => {
     if (!enabled) return;
-    const run = () => {
+    return whenQuiet(() => {
       const last = matchRouteTree(routes, pathname)?.at(-1)?.route;
       for (const child of last?.children ?? [])
         if (TYPES.has(child.name ?? '') && child.componentLoader)
           void loadRouteModule(child.componentLoader);
-    };
-    if (typeof window.requestIdleCallback === 'function') {
-      const handle = window.requestIdleCallback(run, { timeout: 2000 });
-      return () => window.cancelIdleCallback(handle);
-    }
-    const timer = window.setTimeout(run, 500);
-    return () => window.clearTimeout(timer);
+    });
   }, [routes, pathname, enabled]);
 }

@@ -20,12 +20,9 @@ import { Link, useParams } from 'react-router';
 import type { DocumentTypeDescription } from '#components/document-list';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
 import type { RecordPageContextValue } from '#components/record-page/context';
-import {
-  recordPath,
-  withoutRecordTab,
-  type RecordPageBundle,
-} from '#components/record-page/model';
+import { recordPath, withoutRecordTab } from '#components/record-page/model';
 import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
+import { useRecordRead } from '#components/record-page/record-page';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
@@ -70,17 +67,6 @@ interface Edits {
   readonly stamp: string;
   readonly base: CatalogDraft;
   readonly draft: CatalogDraft;
-}
-
-function BundleReport({
-  bundle,
-  onBundle,
-}: {
-  readonly bundle: RecordPageBundle;
-  readonly onBundle: (bundle: RecordPageBundle) => void;
-}): null {
-  useEffect(() => onBundle(bundle), [bundle, onBundle]);
-  return null;
 }
 
 /** The two counts of the "Dùng" block, from the work orders made on this BOM; nothing when the person may not see them. */
@@ -231,7 +217,9 @@ function BomRecord({ id }: { readonly id: string }): ReactElement {
   const submission = useSubmission();
   const change = useSubmission();
   const [edits, setEdits] = useState<Edits>();
-  const [bundle, setBundle] = useState<RecordPageBundle>();
+  // One read with the page under it, so the record is known in the same render and nothing draws twice.
+  const recordRead = useRecordRead(BOM_KEY, id);
+  const bundle = recordRead.data?.data;
   const pageRef = useRef<RecordPageContextValue>(undefined);
   const dirty =
     description !== undefined &&
@@ -347,6 +335,7 @@ function BomRecord({ id }: { readonly id: string }): ReactElement {
     <DocumentRecordDrawer
       type={BOM_KEY}
       recordId={id}
+      read={recordRead}
       width={DRAWER_WIDTH.invoice}
       propertyColumn={!viewing}
       {...(viewing
@@ -372,7 +361,6 @@ function BomRecord({ id }: { readonly id: string }): ReactElement {
       title={(current) => textOf(current.record.number)}
       badges={(current) => (
         <>
-          <BundleReport bundle={current} onBundle={setBundle} />
           <BomChip stage={stageOf(current.record)} />
           {current.record.isDefault === true &&
           stageOf(current.record) === 'active' ? (

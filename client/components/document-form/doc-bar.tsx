@@ -27,7 +27,7 @@ import { DraftFootContext } from './draft-foot.js';
 
 export interface DocBarMenuItem {
   readonly key: string;
-  readonly label: string;
+  readonly label: ReactNode;
   /** Written after the label on a screen with a keyboard ("Ctrl Shift S"). */
   readonly shortcut?: string;
   readonly onSelect: () => void;
@@ -97,7 +97,7 @@ interface DocBarProps {
   readonly onDiscard?: () => void;
   readonly discardLabel?: string;
   readonly primary: {
-    readonly label: string;
+    readonly label: ReactNode;
     readonly onSelect: () => void;
     readonly shortcut?: string;
     readonly disabled?: boolean;
@@ -109,7 +109,7 @@ interface DocBarProps {
    * buttons side by side, without the summary and "Bỏ thay đổi".
    */
   readonly send?: {
-    readonly label: string;
+    readonly label: ReactNode;
     readonly onSelect: () => void;
     readonly disabled?: boolean;
     /** `outline`: sending is allowed but not what the screen recommends (cash that loses a deduction). */
@@ -150,12 +150,24 @@ export function DocBar(props: DocBarProps): ReactElement {
   const [inside, setInside] = useState(false);
   const root = foot?.root;
   const register = foot?.register;
+  const afterPress = foot?.afterPress;
+  // Waiting for a press to end (`useFootPress`): the page's bar still stands, so this one draws nothing yet.
+  const [waiting, setWaiting] = useState(false);
   useLayoutEffect(() => {
-    if (!root || !register || !anchor.current || !root.contains(anchor.current))
-      return;
-    setInside(true);
-    return register();
-  }, [root, register]);
+    if (!root || !register || !afterPress) return;
+    if (!anchor.current || !root.contains(anchor.current)) return;
+    let leave: (() => void) | undefined;
+    setWaiting(true);
+    const cancel = afterPress(() => {
+      setInside(true);
+      setWaiting(false);
+      leave = register();
+    });
+    return () => {
+      cancel();
+      leave?.();
+    };
+  }, [root, register, afterPress]);
   // With changes, the page's own step stands: it saves first, then sends (a form's send cannot).
   const own = foot?.dirty && foot.send ? undefined : props.send;
   const step =
@@ -195,7 +207,7 @@ export function DocBar(props: DocBarProps): ReactElement {
           />,
           foot.node,
         )
-      ) : (
+      ) : waiting ? null : (
         <Bar {...props} send={props.send && guarded(props.send)} />
       )}
     </>

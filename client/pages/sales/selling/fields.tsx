@@ -90,7 +90,7 @@ import {
 } from './config.js';
 import { useSendRefused } from '#components/approval/send-refused';
 import { FRAME_FILL_FLUSH } from '#components/document-form/frame-fill';
-import { useRecordSlots } from '#components/record-frame/slots-context';
+import { useOnRecordPage } from '#components/record-frame/slots-context';
 import { useAvailability } from './availability.js';
 import { CreditOverBox, CreditUsage } from './credit-box.js';
 import { unbilledOf, type CreditStatus } from './credit-status.js';
@@ -159,7 +159,7 @@ export interface SellingFieldsProps {
     readonly onDiscard?: () => void;
     readonly pageSaves?: boolean;
     readonly send?: {
-      readonly label: string;
+      readonly label: ReactNode;
       readonly onSelect: () => void;
       readonly disabled?: boolean;
     };
@@ -2516,7 +2516,7 @@ export function SellingFields({
     />
   ) : undefined;
 
-  const onPage = useRecordSlots() !== null;
+  const onPage = useOnRecordPage();
   if (framed) {
     const widths: Readonly<Record<string, string>> = {
       qty: SHORT_WIDTH.qty,

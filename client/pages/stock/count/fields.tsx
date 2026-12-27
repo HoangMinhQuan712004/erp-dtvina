@@ -106,7 +106,10 @@ export interface CountFieldsProps {
     readonly edited: number;
     readonly onDiscard?: () => void;
     readonly pageSaves?: boolean;
-    readonly send?: { readonly label: string; readonly onSelect: () => void };
+    readonly send?: {
+      readonly label: ReactNode;
+      readonly onSelect: () => void;
+    };
   };
   readonly facts?: readonly DocMetaItem[];
   readonly cancelledNote?: ReactNode;

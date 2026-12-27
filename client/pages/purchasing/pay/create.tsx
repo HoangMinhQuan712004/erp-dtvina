@@ -12,6 +12,7 @@ import { HeadTile } from '#components/head-tile';
 import { RouteDrawer } from '#components/route-drawer';
 import { Alert, AlertTitle } from '#components/ui/alert';
 import { AMEND_PARAM } from '#hooks/use-amend-draft';
+import { useAfterPaint } from '#hooks/use-after-paint';
 import { useOneRun } from '#hooks/use-one-run';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { prefetchRemembered, useListData } from '#hooks/use-list-data';
@@ -317,6 +318,8 @@ function CreateDrawer({ preset }: { readonly preset: Preset }): ReactElement {
     submitRef.current = submit;
   });
 
+  // The panel and its head first, the body in the frame after (.agents/rules/performance.md).
+  const painted = useAfterPaint();
   return (
     <RouteDrawer
       title={t('purchasingPay.newTitle')}
@@ -342,39 +345,41 @@ function CreateDrawer({ preset }: { readonly preset: Preset }): ReactElement {
         ) : null}
         {/* `contents`: a fieldset gives its children no height to fill, so the form is a child of the column itself. */}
         <fieldset ref={rootRef} disabled={busy} className='contents'>
-          <PayEditForm
-            form={form}
-            data={data}
-            onChange={(next) => {
-              setForm(next);
-              setProblems({});
-            }}
-            companyCurrency={companyCurrency}
-            problems={problems}
-            errors={Object.entries(problems).map(([field, label]) => ({
-              field,
-              label,
-            }))}
-            idPrefix='pay-new'
-            bar={{
-              busy,
-              onSave: () => void submit(true),
-              onDiscard: () => {
-                setForm(base);
+          {painted ? (
+            <PayEditForm
+              form={form}
+              data={data}
+              onChange={(next) => {
+                setForm(next);
                 setProblems({});
-                setFailure(undefined);
-              },
-              send: {
-                label: t(
-                  cashLoses
-                    ? 'purchasingPay.payCashAnyway'
-                    : 'purchasingPay.confirm',
-                ),
-                weak: cashLoses,
-                onSelect: () => void submit(false),
-              },
-            }}
-          />
+              }}
+              companyCurrency={companyCurrency}
+              problems={problems}
+              errors={Object.entries(problems).map(([field, label]) => ({
+                field,
+                label,
+              }))}
+              idPrefix='pay-new'
+              bar={{
+                busy,
+                onSave: () => void submit(true),
+                onDiscard: () => {
+                  setForm(base);
+                  setProblems({});
+                  setFailure(undefined);
+                },
+                send: {
+                  label: t(
+                    cashLoses
+                      ? 'purchasingPay.payCashAnyway'
+                      : 'purchasingPay.confirm',
+                  ),
+                  weak: cashLoses,
+                  onSelect: () => void submit(false),
+                },
+              }}
+            />
+          ) : null}
         </fieldset>
       </div>
     </RouteDrawer>

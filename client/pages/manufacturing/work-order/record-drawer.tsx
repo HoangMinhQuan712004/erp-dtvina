@@ -21,6 +21,7 @@ import {
   type RecordPageBundle,
 } from '#components/record-page/model';
 import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
+import { useRecordRead } from '#components/record-page/record-page';
 import { Skeleton } from '#components/ui/skeleton';
 import {
   useSubmitStep,
@@ -86,17 +87,6 @@ interface Edits {
   readonly stamp: string;
   readonly base: CatalogDraft;
   readonly draft: CatalogDraft;
-}
-
-function BundleReport({
-  bundle,
-  onBundle,
-}: {
-  readonly bundle: RecordPageBundle;
-  readonly onBundle: (bundle: RecordPageBundle) => void;
-}): null {
-  useEffect(() => onBundle(bundle), [bundle, onBundle]);
-  return null;
 }
 
 function WorkOrderTab({
@@ -251,7 +241,9 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
   // On a phone "Ghi sản lượng" stands at the foot, for the operation to write on now.
   const [reporting, setReporting] = useState<FlowStep>();
   const [edits, setEdits] = useState<Edits>();
-  const [bundle, setBundle] = useState<RecordPageBundle>();
+  // One read with the page under it, so the record is known in the same render and nothing draws twice.
+  const recordRead = useRecordRead(WORK_ORDER_KEY, id);
+  const bundle = recordRead.data?.data;
   const short = useFeatureOff('fullEntry');
   const phone = useIsMobile();
   // Who may write a bill of materials runs the workshop ("Quản lý"); anyone else opens the order on a phone to work it.
@@ -475,6 +467,7 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
     <DocumentRecordDrawer
       type={WORK_ORDER_KEY}
       recordId={id}
+      read={recordRead}
       width={DRAWER_WIDTH.invoice}
       bareTabs={atWork}
       propertyColumn={!viewing}
@@ -560,7 +553,6 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
       title={(current) => textOf(current.record.number)}
       badges={(current) => (
         <>
-          <BundleReport bundle={current} onBundle={setBundle} />
           <WorkOrderChip
             id={textOf(current.record.id)}
             status={

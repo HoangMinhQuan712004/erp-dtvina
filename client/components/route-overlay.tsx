@@ -261,6 +261,39 @@ function InlineCloseButton(): ReactElement {
  * and one focus trap, and the same close path and focus return as a standalone overlay. A hosted page renders its
  * `RouteDialog` or `RouteDrawer` unconditionally, as its root.
  */
+function sameConfig(
+  held: DrawerHostConfig | null,
+  next: DrawerHostConfig | null,
+): boolean {
+  if (!held || !next) return held === next;
+  const names = Object.keys(next) as (keyof DrawerHostConfig)[];
+  return (
+    names.length === Object.keys(held).length &&
+    names.every((name) => sameValue(held[name], next[name]))
+  );
+}
+
+/** Text, functions and objects by identity; a `closeTo` object by what it says. */
+function sameValue(held: unknown, next: unknown): boolean {
+  if (Object.is(held, next)) return true;
+  if (
+    typeof held !== 'object' ||
+    typeof next !== 'object' ||
+    !held ||
+    !next ||
+    '$$typeof' in held ||
+    Object.getPrototypeOf(held) !== Object.prototype
+  )
+    return false;
+  const a = held as Record<string, unknown>;
+  const b = next as Record<string, unknown>;
+  const names = Object.keys(b);
+  return (
+    names.length === Object.keys(a).length &&
+    names.every((name) => Object.is(a[name], b[name]))
+  );
+}
+
 export function RouteOverlayHost({
   drawer = false,
   title,
@@ -271,8 +304,12 @@ export function RouteOverlayHost({
   children,
 }: RouteOverlayHostProps): ReactElement {
   const [config, setConfig] = useState<DrawerHostConfig | null>(null);
+  // A page configures after every draw of its own; a configuration that says the same is not drawn again.
   const host = useMemo<RouteOverlayHostValue>(
-    () => ({ configure: setConfig }),
+    () => ({
+      configure: (next) =>
+        setConfig((held) => (sameConfig(held, next) ? held : next)),
+    }),
     [],
   );
   const page = ready ? config : null;

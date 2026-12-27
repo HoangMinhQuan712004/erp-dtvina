@@ -43,11 +43,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '#components/ui/popover';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+import { Tooltip, TooltipContent } from '#components/ui/tooltip';
 
 import {
   DropdownMenu,
@@ -509,6 +505,8 @@ interface RowSlotProps {
   readonly render: () => ReactNode;
 }
 
+const pinMeasured = new Map<string, Readonly<Record<string, number>>>();
+
 /**
  * The editable lines of a document (docs/design/accounting-ui.md, "Bảng dòng sửa tại chỗ"). One CSS grid for every row,
  * so the figure columns are as wide as their widest figure and never cut a digit; hairline column rules; no EmptyState:
@@ -709,7 +707,12 @@ export function DocLines<Row extends DocLineRow>({
       if (frame) cancelAnimationFrame(frame);
     };
   }, [cards]);
-  const [pinLeft, setPinLeft] = useState<Readonly<Record<string, number>>>({});
+  // The offsets last measured for these columns at this window width, so a saved paper is drawn with its pinned column
+  // in place at the first pass instead of being drawn again after the measure (.agents/rules/performance.md).
+  const pinMemory = `${settingsId}|${pinnedKey}|${window.innerWidth}`;
+  const [pinLeft, setPinLeft] = useState<Readonly<Record<string, number>>>(
+    () => pinMeasured.get(pinMemory) ?? {},
+  );
   // The measure lays the whole form out on the spot, so it runs when the columns or their set widths change and not on every
   // render (`columns` is a new array each time); afterwards the observer tells when a cell's width changed.
   const columnKeys = columns.map((column) => column.key).join('\u0000');
@@ -730,6 +733,8 @@ export function DocLines<Row extends DocLineRow>({
         next[key] = at;
         at += heads[index + 1]?.offsetWidth ?? 0;
       });
+      // A hidden (kept) table measures 0 and says nothing about the next one.
+      if (root.clientWidth) pinMeasured.set(pinMemory, next);
       setPinLeft((held) =>
         JSON.stringify(held) === JSON.stringify(next) ? held : next,
       );
@@ -741,7 +746,7 @@ export function DocLines<Row extends DocLineRow>({
     for (const cell of root.querySelectorAll('[data-doc-sizer]'))
       watcher.observe(cell);
     return () => watcher.disconnect();
-  }, [hasPinned, pinnedKey, columnKeys, widthKey]);
+  }, [hasPinned, pinnedKey, columnKeys, widthKey, pinMemory]);
   const widthOf = (column: DocLineColumn): string | undefined => {
     const px = dragWidths[column.key] ?? arranged.widths[column.key];
     return px === undefined ? undefined : `${px}px`;
@@ -2756,31 +2761,46 @@ function IconAction({
   readonly onClick: () => void;
   readonly children: ReactNode;
 }): ReactElement {
+  // The tooltip is built while it is asked for, at the button itself: every line holds three of these.
+  const [tip, setTip] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            type='button'
-            variant='ghost'
-            size='icon-sm'
-            aria-label={`${label} ${suffix}`}
-            aria-expanded={expanded}
-            data-doc-expander={expander ? '' : undefined}
-            className={cn(
-              'size-7 shrink-0 text-muted-foreground pointer-coarse:size-11',
-              className,
-            )}
-            onClick={onClick}
-          />
-        }
+    <>
+      <Button
+        ref={button}
+        type='button'
+        variant='ghost'
+        size='icon-sm'
+        aria-label={`${label} ${suffix}`}
+        aria-expanded={expanded}
+        data-doc-expander={expander ? '' : undefined}
+        className={cn(
+          'size-7 shrink-0 text-muted-foreground pointer-coarse:size-11',
+          className,
+        )}
+        onPointerEnter={(event) => {
+          if (event.pointerType === 'mouse') setTip(true);
+        }}
+        onPointerLeave={() => setTip(false)}
+        onFocus={(event) => {
+          if (event.currentTarget.matches(':focus-visible')) setTip(true);
+        }}
+        onBlur={() => setTip(false)}
+        onClick={() => {
+          setTip(false);
+          onClick();
+        }}
       >
         {children}
-      </TooltipTrigger>
-      <TooltipContent>
-        {label} ({shortcut})
-      </TooltipContent>
-    </Tooltip>
+      </Button>
+      {tip ? (
+        <Tooltip open onOpenChange={setTip}>
+          <TooltipContent anchor={button}>
+            {label} ({shortcut})
+          </TooltipContent>
+        </Tooltip>
+      ) : null}
+    </>
   );
 }
 

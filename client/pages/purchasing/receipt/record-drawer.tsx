@@ -17,12 +17,9 @@ import type { DocumentTypeDescription } from '#components/document-list';
 import type { DocMetaItem } from '#components/document-form';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
 import type { RecordPageContextValue } from '#components/record-page/context';
-import {
-  recordPath,
-  withoutRecordTab,
-  type RecordPageBundle,
-} from '#components/record-page/model';
+import { recordPath, withoutRecordTab } from '#components/record-page/model';
 import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
+import { useRecordRead } from '#components/record-page/record-page';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 import {
@@ -336,17 +333,6 @@ function DeskStrip({
   );
 }
 
-function BundleReport({
-  bundle,
-  onBundle,
-}: {
-  readonly bundle: RecordPageBundle;
-  readonly onBundle: (bundle: RecordPageBundle) => void;
-}): null {
-  useEffect(() => onBundle(bundle), [bundle, onBundle]);
-  return null;
-}
-
 function ReceiptRecord({ id }: { readonly id: string }): ReactElement {
   const shortEntry = useFeatureOff('fullEntry');
   const returnsOf = useReturnsOf(id);
@@ -369,7 +355,9 @@ function ReceiptRecord({ id }: { readonly id: string }): ReactElement {
   const submission = useSubmission();
   const uoms = useCatalogRows('uom');
   const [edits, setEdits] = useState<Edits>();
-  const [bundle, setBundle] = useState<RecordPageBundle>();
+  // One read with the page under it, so the record is known in the same render and nothing draws twice.
+  const recordRead = useRecordRead(RECEIPT_KEY, id);
+  const bundle = recordRead.data?.data;
   // A person without the price group gets no grandTotal and the books refuse them: no Bút toán tab then.
   const unpriced = bundle ? bundle.record.grandTotal === undefined : false;
   const [returning, setReturning] = useState(false);
@@ -501,6 +489,7 @@ function ReceiptRecord({ id }: { readonly id: string }): ReactElement {
       <DocumentRecordDrawer
         type={RECEIPT_KEY}
         recordId={id}
+        read={recordRead}
         width={DRAWER_WIDTH.invoice}
         propertyColumn
         saveInHeader={false}
@@ -513,7 +502,6 @@ function ReceiptRecord({ id }: { readonly id: string }): ReactElement {
         title={(current) => textOf(current.record.number)}
         badges={(current) => (
           <>
-            <BundleReport bundle={current} onBundle={setBundle} />
             <ShownChip shown={receiptShown(current.record)} />
           </>
         )}

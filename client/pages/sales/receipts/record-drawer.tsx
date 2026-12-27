@@ -9,11 +9,9 @@ import { LedgerTab } from '#components/accounting-document/ledger-tab';
 import type { SubmitGate } from '#components/approval/submit-actions';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
 import type { RecordPageContextValue } from '#components/record-page/context';
-import {
-  withoutRecordTab,
-  type RecordPageBundle,
-} from '#components/record-page/model';
+import { withoutRecordTab } from '#components/record-page/model';
 import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
+import { useRecordRead } from '#components/record-page/record-page';
 import { Skeleton } from '#components/ui/skeleton';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
@@ -110,17 +108,6 @@ function DraftTab({
   );
 }
 
-function BundleReport({
-  bundle,
-  onBundle,
-}: {
-  readonly bundle: RecordPageBundle;
-  readonly onBundle: (bundle: RecordPageBundle) => void;
-}): null {
-  useEffect(() => onBundle(bundle), [bundle, onBundle]);
-  return null;
-}
-
 function PaymentRecord({ id }: { readonly id: string }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -131,7 +118,9 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
   const short = useFeatureOff('fullEntry');
   const { companyCurrency } = useSalesDefaults();
   const listTo = `${PAYMENT_PATH}${withoutRecordTab(search)}`;
-  const [bundle, setBundle] = useState<RecordPageBundle>();
+  // One read with the page under it, so the record is known in the same render and nothing draws twice.
+  const recordRead = useRecordRead(PAYMENT_ENTRY, id);
+  const bundle = recordRead.data?.data;
   const status = textOf(bundle?.record.status);
   const stamp = textOf(bundle?.record.updatedAt);
   const read = useListData<{ data: PaymentDetail }>(
@@ -158,7 +147,8 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
     edits && (edits.stamp === stamp || !stamp) ? edits.form : undefined;
   const stored = detail ? formOfDetail(detail, companyCurrency) : undefined;
   // A project of short forms opens a confirmed receipt or refund on its view.
-  const viewing = short && Boolean(detail) && Boolean(status) && status !== 'draft';
+  const viewing =
+    short && Boolean(detail) && Boolean(status) && status !== 'draft';
   const dirty = Boolean(
     form && stored && JSON.stringify(form) !== JSON.stringify(stored),
   );
@@ -273,6 +263,7 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
     <DocumentRecordDrawer
       type={PAYMENT_ENTRY}
       recordId={id}
+      read={recordRead}
       width={short ? DRAWER_WIDTH.shortLines : DRAWER_WIDTH.invoice}
       propertyColumn={!viewing}
       {...(viewing
@@ -280,7 +271,12 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
             shortView: true,
             sideColumn: false,
             leftColumn: () =>
-              detail ? <ReceiptViewLeft detail={detail} companyCurrency={companyCurrency} /> : null,
+              detail ? (
+                <ReceiptViewLeft
+                  detail={detail}
+                  companyCurrency={companyCurrency}
+                />
+              ) : null,
           }
         : {})}
       saveInHeader={false}
@@ -299,17 +295,14 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
       title={(current) => textOf(current.record.number)}
       badges={(current) => (
         <>
-          <BundleReport bundle={current} onBundle={setBundle} />
-          <PayChip status={textOf(current.record.status)} refund={detail?.kind === 'refund'} />
+          <PayChip
+            status={textOf(current.record.status)}
+            refund={detail?.kind === 'refund'}
+          />
         </>
       )}
       singleStatus={() => true}
-      blocks={[
-        'quickActions',
-        'approval',
-        'assignments',
-        'owner',
-      ]}
+      blocks={['quickActions', 'approval', 'assignments', 'owner']}
       comments
       createItems={() => []}
       tabs={[
@@ -328,7 +321,12 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
           content: (page) => {
             if (!detail) return <Skeleton className='h-40 w-full' />;
             if (viewing)
-              return <ReceiptViewMain detail={detail} companyCurrency={companyCurrency} />;
+              return (
+                <ReceiptViewMain
+                  detail={detail}
+                  companyCurrency={companyCurrency}
+                />
+              );
             return page.editable &&
               textOf(page.bundle.record.status) === 'draft' ? (
               <DraftTab

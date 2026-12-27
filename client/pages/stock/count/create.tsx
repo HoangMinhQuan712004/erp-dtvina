@@ -11,6 +11,7 @@ import {
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { useDraftWording } from '#hooks/use-draft-wording';
+import { useAfterPaint } from '#hooks/use-after-paint';
 import { useOneRun } from '#hooks/use-one-run';
 import { AmendNote } from '#components/amend-note';
 import type { DocumentTypeDescription } from '#components/document-list';
@@ -310,6 +311,8 @@ function CreateForm({
         })}
       </div>
     ) : null;
+  // The panel and its head first, the body in the frame after (.agents/rules/performance.md).
+  const painted = useAfterPaint();
   return (
     <RouteDrawer
       title={title}
@@ -360,7 +363,7 @@ function CreateForm({
               : '@container/overlay flex min-h-0 min-w-0 flex-1 flex-col'
           }
         >
-          {description && draft ? (
+          {description && draft && !painted ? null : description && draft ? (
             <CountFields
               description={description}
               draft={draft}

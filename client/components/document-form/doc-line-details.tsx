@@ -1,3 +1,4 @@
+import { useEverOpen } from '#hooks/use-ever-open';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   ChevronDown,
@@ -290,6 +291,7 @@ export function DocDetailsHost(
   const { t } = useTranslation();
   const { plan, onClose, onDiscard, returnTo } = props;
   const [asking, setAsking] = useState(false);
+  const askBuilt = useEverOpen(asking);
   const bottom = !useScreenMin(640);
   const update = useContext(DocDetailUpdateContext);
 
@@ -305,7 +307,7 @@ export function DocDetailsHost(
     returnTo?.();
   };
 
-  const ask = (
+  const ask = !askBuilt ? null : (
     <AlertDialog open={asking} onOpenChange={setAsking}>
       <AlertDialogContent size='sm'>
         <AlertDialogHeader>

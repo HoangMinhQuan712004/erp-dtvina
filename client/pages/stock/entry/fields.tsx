@@ -102,7 +102,7 @@ export interface EntryFieldsProps {
     readonly primaryLabel?: string;
     /** "Xác nhận" of a new voucher, in the short form's foot. */
     readonly send?: {
-      readonly label: string;
+      readonly label: ReactNode;
       readonly onSelect: () => void;
     };
   };

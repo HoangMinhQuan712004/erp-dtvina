@@ -1,4 +1,5 @@
 import { useDraftWording } from '#hooks/use-draft-wording';
+import { useAfterPaint } from '#hooks/use-after-paint';
 import { useOneRun } from '#hooks/use-one-run';
 import { COMPANY_CURRENCY } from '#hooks/use-currencies';
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
@@ -492,6 +493,8 @@ function CreateForm({
   }
 
   const title = t(`${kind.copy}.newTitle.${form}`);
+  // The panel and its head first, the body in the frame after (.agents/rules/performance.md).
+  const painted = useAfterPaint();
   return (
     <RouteDrawer
       title={title}
@@ -542,7 +545,9 @@ function CreateForm({
             onKeyDown={onKeyDown}
             className='contents'
           >
-            {description && draft && ready ? (
+            {description && draft && ready && !painted ? null : description &&
+              draft &&
+              ready ? (
               <WorkHeldContext.Provider value={Boolean(held.notice)}>
                 <InvoiceFormView
                   kind={kind}

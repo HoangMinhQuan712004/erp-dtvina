@@ -2105,3 +2105,7 @@ Màn lập chứng từ từ nhiều dòng không tự tích, tự gộp, tự c
 - Cột chữ có `width` là trần: tên dài bị cắt, rê chuột đọc đủ. Cột nút đặt id `actions` để ghim bên phải. Số 0 để trống, trừ cột đặt `zero`.
 - Người không có quyền tiền: máy chủ trả `null` và `can.money = false`, cột tiền không được dựng.
 - Liên kết trong phần mềm trỏ tới thẻ đầu phải kèm truy vấn (như `?period=month`), nếu không người đọc bị đưa về thẻ họ xem lần trước.
+
+## A bar is never replaced under the pointer (2026-12-27)
+
+A click leaves the box being typed in, which commits the value and may redraw the screen between press and release. A button that is removed or replaced in that gap never gets its click: the draft's foot bar therefore waits for the click before the form's bar takes over (`useFootPress`, `client/components/document-form/draft-foot.ts`). Try every new main button right after typing, without pausing.

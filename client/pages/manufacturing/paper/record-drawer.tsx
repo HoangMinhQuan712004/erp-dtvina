@@ -18,12 +18,9 @@ import {
 import type { DocumentTypeDescription } from '#components/document-list';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
 import type { RecordPageContextValue } from '#components/record-page/context';
-import {
-  recordPath,
-  withoutRecordTab,
-  type RecordPageBundle,
-} from '#components/record-page/model';
+import { recordPath, withoutRecordTab } from '#components/record-page/model';
 import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
+import { useRecordRead } from '#components/record-page/record-page';
 import { Skeleton } from '#components/ui/skeleton';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
@@ -79,17 +76,6 @@ interface Edits {
   readonly stamp: string;
   readonly base: CatalogDraft;
   readonly draft: CatalogDraft;
-}
-
-function BundleReport({
-  bundle,
-  onBundle,
-}: {
-  readonly bundle: RecordPageBundle;
-  readonly onBundle: (bundle: RecordPageBundle) => void;
-}): null {
-  useEffect(() => onBundle(bundle), [bundle, onBundle]);
-  return null;
 }
 
 function PaperTab({
@@ -228,7 +214,9 @@ function PaperRecord({
   const problems = useFormProblems(description);
   const submission = useSubmission();
   const [edits, setEdits] = useState<Edits>();
-  const [bundle, setBundle] = useState<RecordPageBundle>();
+  // One read with the page under it, so the record is known in the same render and nothing draws twice.
+  const recordRead = useRecordRead(type, id);
+  const bundle = recordRead.data?.data;
   const pageRef = useRef<RecordPageContextValue>(undefined);
   const { session } = useAuthentication();
   const userId = session?.user.id ?? '';
@@ -406,6 +394,7 @@ function PaperRecord({
     <DocumentRecordDrawer
       type={type}
       recordId={id}
+      read={recordRead}
       width={DRAWER_WIDTH.invoice}
       propertyColumn
       saveInHeader={false}
@@ -416,7 +405,6 @@ function PaperRecord({
       title={(current) => textOf(current.record.number) || title}
       badges={(current) => (
         <>
-          <BundleReport bundle={current} onBundle={setBundle} />
           {type === TRANSFER_KEY &&
           !(short && kindOfRecord(current.record) === 'transfer') ? (
             <span className='text-sm text-muted-foreground'>

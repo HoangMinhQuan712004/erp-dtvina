@@ -91,7 +91,7 @@ export interface PaperFieldsProps {
     readonly onDiscard?: () => void;
     readonly pageSaves?: boolean;
     readonly send?: {
-      readonly label: string;
+      readonly label: ReactNode;
       readonly onSelect: () => void;
       readonly disabled?: boolean;
     };

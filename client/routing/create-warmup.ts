@@ -6,6 +6,7 @@ import { useHref } from 'react-router';
 import { prefetchDrawerSettings } from '#hooks/use-drawer-settings';
 import { warmRead } from '#hooks/use-list-data';
 import { prefetchTableSettings } from '#hooks/use-table-settings';
+import { whenQuiet } from '#lib/when-quiet';
 
 import { loadRouteModule } from './route-modules.js';
 import { matchRouteTree } from './route-navigation.js';
@@ -13,7 +14,7 @@ import { matchRouteTree } from './route-navigation.js';
 /**
  * Application change (.agents/rules/performance.md): opening a new document was a chain, each step waiting for the one
  * before (the page's code, the drawer's settings, the type's description, its form settings). On a list that has a
- * child route `new`, all of it is asked together when the browser is idle, and again when the pointer or the focus
+ * child route `new`, all of it is asked together when nothing else is downloading, and again when the pointer or the focus
  * reaches the link to it. It decides nothing about access: the server checks every read, and the route is still drawn
  * only when allowed.
  */
@@ -49,16 +50,10 @@ export function useCreateWarmup(
   const api = useApiClient();
   const base = useHref('/').replace(/\/$/u, '');
 
-  // The list on screen, once the browser has nothing else to do.
+  // The list on screen, once it has everything it asked for.
   useEffect(() => {
     if (!enabled) return;
-    const run = () => warmCreate(api, routes, pathname);
-    if (typeof window.requestIdleCallback === 'function') {
-      const handle = window.requestIdleCallback(run, { timeout: 3000 });
-      return () => window.cancelIdleCallback(handle);
-    }
-    const timer = window.setTimeout(run, 800);
-    return () => window.clearTimeout(timer);
+    return whenQuiet(() => warmCreate(api, routes, pathname));
   }, [api, routes, pathname, enabled]);
 
   // The link to a new document, from any page: the answers kept from the idle moment may be old by now.

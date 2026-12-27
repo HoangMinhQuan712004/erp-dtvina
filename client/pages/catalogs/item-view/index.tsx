@@ -3,7 +3,6 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { BookOpen, CircleOff, RotateCcw, UserPlus } from 'lucide-react';
 import {
   useCallback,
-  useEffect,
   useState,
   type ReactElement,
   type ReactNode,
@@ -19,9 +18,9 @@ import {
   isEditable,
   recordPath,
   withoutRecordTab,
-  type RecordPageBundle,
 } from '#components/record-page/model';
 import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
+import { useRecordRead } from '#components/record-page/record-page';
 import { AssignDialog } from '#components/record-page/record-assignments';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
@@ -84,7 +83,9 @@ export function ItemRecord({
   const navigate = useNavigate();
   const search = usePageSearch();
   const type = 'item';
-  const [bundle, setBundle] = useState<ItemPageBundle>();
+  // One read with the page under it, so the record is known in the same render and nothing draws twice.
+  const recordRead = useRecordRead(type, id, itemPagePath(id));
+  const bundle = recordRead.data?.data as ItemPageBundle | undefined;
   const description = useVisibleDescription(type, bundle?.description);
   const overview = bundle?.overview;
   const links = useCatalogLinks(place.module);
@@ -103,7 +104,9 @@ export function ItemRecord({
   const serialsOff = useFeatureOff('serialNumbers');
   const qualityOff = useFeatureOff('qualityInspection');
   const variantsOff = useFeatureOff('itemVariants');
-  const ledgerPath = useRoutePaths(['reportStockLedger']).get('reportStockLedger');
+  const ledgerPath = useRoutePaths(['reportStockLedger']).get(
+    'reportStockLedger',
+  );
 
   const record = bundle?.record;
   const stored =
@@ -357,6 +360,7 @@ export function ItemRecord({
       <DocumentRecordDrawer
         type={type}
         recordId={id}
+        read={recordRead}
         bundleFrom={itemPagePath(id)}
         width={DRAWER_WIDTH.shortLines}
         icon={config.icon}
@@ -372,7 +376,6 @@ export function ItemRecord({
           const state = stateOf(current.record);
           return (
             <>
-              <BundleReport bundle={current} onBundle={setBundle} />
               {state === 'active' ? (
                 <span
                   data-slot='badge'
@@ -543,16 +546,3 @@ export function ItemRecord({
 
 const rootOfRecord = (): HTMLElement | null =>
   document.querySelector('[data-slot=record-page]');
-
-/** Hands the record the page read to the screen, which lives above the page. */
-function BundleReport({
-  bundle,
-  onBundle,
-}: {
-  readonly bundle: RecordPageBundle;
-  readonly onBundle: (bundle: ItemPageBundle) => void;
-}): null {
-  // The screen's own read answers the fields beyond the record page's bundle.
-  useEffect(() => onBundle(bundle as ItemPageBundle), [bundle, onBundle]);
-  return null;
-}

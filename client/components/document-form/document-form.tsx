@@ -25,7 +25,7 @@ import { RecordSlot } from '#components/record-frame/slots';
 import {
   useBandSummary,
   useRecordPeople,
-  useRecordSlots,
+  useOnRecordPage,
 } from '#components/record-frame/slots-context';
 import { DOC_INVALID_CLASS } from './field-props.js';
 import { FRAME_FILL } from './frame-fill.js';
@@ -44,9 +44,9 @@ import { FRAME_FILL } from './frame-fill.js';
  * The lines' detail panel is not drawn in the frame: it is a popup over the record (`DocDetailsHost`, `doc-line-details.tsx`).
  */
 export function DocumentFrame(props: DocumentFrameProps): ReactElement {
-  const slots = useRecordSlots();
+  const onPage = useOnRecordPage();
   // `placement='page'` inside a record page that owns the property column: the parts go to the page's places.
-  return props.placement === 'page' && slots ? (
+  return props.placement === 'page' && onPage ? (
     <PageDocumentFrame {...props} />
   ) : (
     <InlineDocumentFrame {...props} />

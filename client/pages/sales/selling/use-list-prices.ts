@@ -1,8 +1,9 @@
 import { useApiClient } from '@nocobase/app-client';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { LineDraft } from '../../catalogs/form-model.js';
 import { numberOf } from '../../purchasing/model.js';
+import { peekRead } from '#lib/read-ahead';
 
 type Values = Readonly<Record<string, string>>;
 
@@ -17,6 +18,16 @@ function fromList(values: Values, price: number | null | undefined): boolean {
       numberOf(values.discountPercentage) > 0)
   );
 }
+
+/** The item and unit of each line that takes its price from the list, once each, in the order the read names them. */
+const pairsOf = (rows: readonly LineDraft[]): readonly string[] =>
+  [
+    ...new Set(
+      rows
+        .filter((row) => row.values.itemCode && !row.values.quotationItem)
+        .map((row) => `${row.values.itemCode ?? ''}:${row.values.uom ?? ''}`),
+    ),
+  ].sort();
 
 /**
  * The price of the price list on a line as soon as its item is chosen (chủ dự án 2026-12-22), read from the server with the
@@ -43,22 +54,40 @@ export function useListPrices({
 }): void {
   const api = useApiClient();
   const head = `${customer}|${priceList}|${currency}`;
-  const [read, setRead] = useState<ReadonlyMap<string, number | null>>(
-    new Map(),
+  const query = useCallback(
+    (lines: string): Record<string, string> => ({
+      type,
+      customer,
+      ...(priceList ? { priceList } : {}),
+      ...(currency ? { currency } : {}),
+      lines,
+    }),
+    [type, customer, priceList, currency],
   );
+  // What came with the order's page is there at the first draw (`#lib/read-ahead`).
+  const [read, setRead] = useState<ReadonlyMap<string, number | null>>(() => {
+    const lines = pairsOf(rows).join(',');
+    const data =
+      active && customer && lines
+        ? peekRead<{ data: Record<string, number> }>(
+            `sales/linePrices?${new URLSearchParams(query(lines)).toString()}`,
+          )?.data.data
+        : undefined;
+    return new Map(
+      data
+        ? lines
+            .split(',')
+            .map((pair): [string, number | null] => [
+              `${head}|${pair}`,
+              data[pair] ?? null,
+            ])
+        : [],
+    );
+  });
   const missing = useMemo(
     () =>
-      [
-        ...new Set(
-          rows
-            .filter((row) => row.values.itemCode && !row.values.quotationItem)
-            .map(
-              (row) => `${row.values.itemCode ?? ''}:${row.values.uom ?? ''}`,
-            )
-            .filter((pair) => !read.has(`${head}|${pair}`)),
-        ),
-      ]
-        .sort()
+      pairsOf(rows)
+        .filter((pair) => !read.has(`${head}|${pair}`))
         .join(','),
     [rows, head, read],
   );
@@ -68,13 +97,7 @@ export function useListPrices({
     void api
       .request<{ data: Record<string, number> }>({
         path: 'sales/linePrices',
-        query: {
-          type,
-          customer,
-          ...(priceList ? { priceList } : {}),
-          ...(currency ? { currency } : {}),
-          lines: missing,
-        },
+        query: query(missing),
       })
       .then(({ data }) => {
         if (!live) return;
@@ -96,7 +119,7 @@ export function useListPrices({
     return () => {
       live = false;
     };
-  }, [api, active, type, customer, priceList, currency, head, missing]);
+  }, [api, active, customer, head, missing, query]);
 
   /** By row: what its price was last read for. */
   const seenRef = useRef(new Map<string, string>());

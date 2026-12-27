@@ -1,8 +1,4 @@
-import {
-  useApiClient,
-  useSubmission,
-  useToaster,
-} from '@nocobase/app-client';
+import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ShieldCheck } from 'lucide-react';
 import {
@@ -20,12 +16,9 @@ import type { DocMetaItem } from '#components/document-form';
 import type { SubmitGate } from '#components/approval/submit-actions';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
 import type { RecordPageContextValue } from '#components/record-page/context';
-import {
-  recordPath,
-  withoutRecordTab,
-  type RecordPageBundle,
-} from '#components/record-page/model';
+import { recordPath, withoutRecordTab } from '#components/record-page/model';
 import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
+import { useRecordRead } from '#components/record-page/record-page';
 import { Skeleton } from '#components/ui/skeleton';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
@@ -122,7 +115,9 @@ function InfoTab({
       key: 'result',
       label: t('stockQuality.fields.inspectionStatus'),
       value: textOf(record.inspectionStatus)
-        ? t(`stockQuality.options.inspectionStatus.${textOf(record.inspectionStatus)}`)
+        ? t(
+            `stockQuality.options.inspectionStatus.${textOf(record.inspectionStatus)}`,
+          )
         : '-',
       strong: true,
     },
@@ -187,7 +182,9 @@ function QualityRecord({ id }: { readonly id: string }): ReactElement {
   const problems = useFormProblems(description);
   const submission = useSubmission();
   const [edits, setEdits] = useState<Edits>();
-  const [bundle, setBundle] = useState<RecordPageBundle>();
+  // One read with the page under it, so the record is known in the same render and nothing draws twice.
+  const recordRead = useRecordRead(QUALITY_KEY, id);
+  const bundle = recordRead.data?.data;
   const pageRef = useRef<RecordPageContextValue>(undefined);
   const dirty =
     description !== undefined &&
@@ -265,6 +262,7 @@ function QualityRecord({ id }: { readonly id: string }): ReactElement {
     <DocumentRecordDrawer
       type={QUALITY_KEY}
       recordId={id}
+      read={recordRead}
       width={DRAWER_WIDTH.invoice}
       propertyColumn
       saveInHeader={false}
@@ -281,11 +279,7 @@ function QualityRecord({ id }: { readonly id: string }): ReactElement {
         `${QUALITY_PATH}/${encodeURIComponent(other)}${search}`
       }
       title={({ record }) => textOf(record.number)}
-      badges={(current) => (
-        <>
-          <BundleReport bundle={current} onBundle={setBundle} />
-        </>
-      )}
+      badges={() => <></>}
       blocks={[
         'quickActions',
         'progress',
@@ -343,17 +337,6 @@ function QualityRecord({ id }: { readonly id: string }): ReactElement {
       watch={[`documents/${QUALITY_KEY}`]}
     />
   );
-}
-
-function BundleReport({
-  bundle,
-  onBundle,
-}: {
-  readonly bundle: RecordPageBundle;
-  readonly onBundle: (bundle: RecordPageBundle) => void;
-}): null {
-  useEffect(() => onBundle(bundle), [bundle, onBundle]);
-  return null;
 }
 
 /** A stock count's drawer over its list: the counting table, the stock ledger and the entries. */

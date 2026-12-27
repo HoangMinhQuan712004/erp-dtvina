@@ -150,10 +150,16 @@ export function useRouteCan(check: AuthorizationRequirement | undefined): {
     void canAccess(request.api, request.client, requirement).then(
       (can) => {
         held.set(name, can);
-        if (current) setResult({ request, can });
+        if (current) answer(can);
       },
-      () => current && setResult({ request, can: false }),
+      () => current && answer(false),
     );
+    // The same answer as the one remembered keeps it: a new object drew the form that asked once more.
+    function answer(can: boolean): void {
+      setResult((old) =>
+        old?.request === request && old.can === can ? old : { request, can },
+      );
+    }
     return () => {
       current = false;
     };

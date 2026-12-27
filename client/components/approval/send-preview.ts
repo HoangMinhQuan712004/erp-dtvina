@@ -1,6 +1,20 @@
-/** "Gửi đi sẽ qua ai": asked 400 ms after the typing stops; the last answer stays while the next is read. */
+/**
+ * "Gửi đi sẽ qua ai". The first question of a form goes at once, and an answer seen before (same person, type, values and
+ * goods, nothing written since) stands in the first frame; only what the person types waits 400 ms. The answer and the
+ * totals the form works out live in a small store of the drawer, so that only the strip and the send buttons draw again
+ * when they change (.agents/rules/performance.md).
+ */
 import { useApiClient } from '@nocobase/app-client';
-import { createContext, useContext, useEffect, useState } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useSyncExternalStore,
+} from 'react';
+
+import { writesSoFar } from '#lib/read-ahead';
+import { recall, remember } from '#lib/remembered-answers';
 
 import type { RouteGraph, TakenRoute } from './road-branches.js';
 
@@ -73,42 +87,147 @@ export function useSendEstimate(
   }, [report, grandTotal, netTotal]);
 }
 
+type Figures = Readonly<Record<string, number>>;
+
+export interface SendStore {
+  readonly subscribe: (listener: () => void) => () => void;
+  /** Stable: what a form reports its totals to. */
+  readonly setEstimate: (estimate: Figures | undefined) => void;
+  readonly estimate: () => Figures | undefined;
+  readonly preview: () => SendPreview | undefined;
+  /** A question is out for a paper that may show a strip, and nothing has come back yet. */
+  readonly pending: () => boolean;
+  readonly answer: (preview: SendPreview | undefined, pending: boolean) => void;
+}
+
+export function createSendStore(): SendStore {
+  const listeners = new Set<() => void>();
+  let figures: Figures | undefined;
+  let found: SendPreview | undefined;
+  let foundText = '';
+  let waiting = false;
+  const tell = (): void => {
+    for (const listener of [...listeners]) listener();
+  };
+  return {
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    setEstimate: (next) => {
+      if (
+        next?.grandTotal === figures?.grandTotal &&
+        next?.netTotal === figures?.netTotal
+      )
+        return;
+      figures = next;
+      tell();
+    },
+    estimate: () => figures,
+    preview: () => found,
+    pending: () => waiting,
+    answer: (preview, pending) => {
+      const text = preview ? JSON.stringify(preview) : '';
+      // The same answer again draws nothing.
+      if (text === foundText && pending === waiting) return;
+      if (text !== foundText) {
+        found = preview;
+        foundText = text;
+      }
+      waiting = pending;
+      tell();
+    },
+  };
+}
+
+/** One primitive of the store, or the answer itself: the caller draws again only when it changes. */
+export function useSend<T>(store: SendStore, read: (store: SendStore) => T): T {
+  return useSyncExternalStore(store.subscribe, () => read(store));
+}
+
+/** Answers kept for the next opening, newest last. */
+const KEPT = 50;
+type Kept = Map<string, { readonly preview: SendPreview; readonly at: number }>;
+
+function keptOf(owner: object): Kept {
+  let kept = recall<Kept>(owner, 'sendPreviews');
+  if (!kept) remember(owner, 'sendPreviews', (kept = new Map()));
+  return kept;
+}
+
+/**
+ * Asks who the paper goes to and puts the answer into `store`. `values` are the form's own, without the totals: those
+ * are read from the store when the question is put, after every form effect of the same commit has spoken.
+ */
 export function useSendPreview(
+  store: SendStore,
   type: string,
   values: Readonly<Record<string, unknown>> | undefined,
   /** The goods on the lines (`goodsOf`): asked again when the list changes, not when a quantity does. */
-  items?: string,
-): SendPreview | undefined {
+  items: string | undefined,
+  /** The person has typed: wait for a pause. */
+  typing: boolean,
+): void {
   const api = useApiClient();
-  const [found, setFound] = useState<SendPreview>();
+  const figures = useSend(store, (from) => from.estimate());
   const asked = values ? JSON.stringify(values) : '';
+  const request = useRef<AbortController>(undefined);
+  const sent = useRef('');
   useEffect(() => {
     if (!asked) return;
-    const request = new AbortController();
-    const timer = window.setTimeout(() => {
+    let dropped = false;
+    let timer: number | undefined;
+    const ask = (): void => {
+      if (dropped) return;
+      const body = {
+        type,
+        values: {
+          ...(JSON.parse(asked) as Record<string, unknown>),
+          ...store.estimate(),
+        },
+        ...(items === undefined ? {} : { items: JSON.parse(items) as unknown }),
+      };
+      const key = JSON.stringify(body);
+      if (sent.current === key) return;
+      request.current?.abort();
+      const own = new AbortController();
+      request.current = own;
+      sent.current = key;
+      const kept = keptOf(api).get(key);
+      const seen = kept?.at === writesSoFar() ? kept.preview : undefined;
+      store.answer(seen ?? store.preview(), !seen && !store.preview());
       api
         .request<{ data: SendPreview }>({
           path: 'work/route/preview',
           method: 'POST',
-          json: {
-            type,
-            values: JSON.parse(asked) as unknown,
-            ...(items === undefined
-              ? {}
-              : { items: JSON.parse(items) as unknown }),
-          },
-          signal: request.signal,
+          json: body,
+          signal: own.signal,
         })
-        .then((answer) => setFound({ ...answer.data, type }))
+        .then((answer) => {
+          if (own.signal.aborted) return;
+          const preview = { ...answer.data, type };
+          const all = keptOf(api);
+          all.delete(key);
+          all.set(key, { preview, at: writesSoFar() });
+          if (all.size > KEPT) all.delete(all.keys().next().value!);
+          store.answer(preview, false);
+        })
         // Without the right to send, or with a value not yet valid, the strip simply does not show.
-        .catch(() => undefined);
-    }, 400);
-    return () => {
-      window.clearTimeout(timer);
-      request.abort();
+        .catch(() => {
+          if (!own.signal.aborted) store.answer(store.preview(), false);
+        });
     };
-  }, [api, type, asked, items]);
-  return found;
+    // A microtask, not a timer: the totals the form reports in this same commit go with the first question.
+    if (typing) timer = window.setTimeout(ask, 400);
+    else queueMicrotask(ask);
+    return () => {
+      dropped = true;
+      window.clearTimeout(timer);
+    };
+  }, [api, store, type, asked, items, typing, figures]);
+  useEffect(() => () => request.current?.abort(), []);
 }
 
 /**

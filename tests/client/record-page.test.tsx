@@ -549,6 +549,16 @@ describe('RecordPage', () => {
     ).toBe(false);
   });
 
+  // .agents/rules/performance.md, "Forbidden": building a tab nobody opened.
+  it('builds a tab when it is first opened and keeps it from then on', async () => {
+    await renderPage();
+    expect(screen.queryByText('Terms tab')).toBeNull();
+    await userEvent.click(screen.getByRole('tab', { name: 'Terms' }));
+    expect(screen.getByText('Terms tab')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'Details' }));
+    expect(screen.getByText('Terms tab')).toBeInTheDocument();
+  });
+
   it('opens the tab named in detailTab and writes the tab to the URL', async () => {
     await renderPage('/orders/r1?detailTab=terms');
     expect(screen.getByRole('tab', { name: 'Terms' })).toHaveAttribute(
@@ -736,10 +746,16 @@ describe('RecordPage', () => {
     );
     expect(note).toHaveAttribute('aria-disabled', 'true');
     expect(screen.queryAllByRole('option', { selected: true })).toHaveLength(0);
-    const call = api.mock.calls
-      .map(([c]) => c)
-      .find((c) => c.path === 'documents/orders/records/r1/mentionOptions');
-    expect(call?.query).toEqual({ search: 'lvt' });
+    // The list is asked at once on "@", then with what is typed.
+    await waitFor(() =>
+      expect(
+        api.mock.calls
+          .map(([c]) => c)
+          .findLast(
+            (c) => c.path === 'documents/orders/records/r1/mentionOptions',
+          )?.query,
+      ).toEqual({ search: 'lvt' }),
+    );
   });
 
   it('offers new owners only from the list the server gives for this type', async () => {
