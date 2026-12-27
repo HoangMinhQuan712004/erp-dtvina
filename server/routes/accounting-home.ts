@@ -52,10 +52,30 @@ import { organizationServiceToken } from '../organization/service.js';
 import { userDirectoryToken } from '../users/directory.js';
 import { callerOf } from './documents.js';
 import { featuresServiceToken } from '../features/service.js';
-import { homeWork } from '../home-board/home-work.js';
+import { HOME_MODULES, homeWork } from '../home-board/home-work.js';
+import { keptAnswer } from '../home-board/kept-answer.js';
+import { requestTelemetryStore } from '../telemetry/request-store.js';
 import { readCompany } from '../accounting/company.js';
 
 const tags = ['Accounting'];
+
+/**
+ * The person's own kept answer (`home-board/kept-answer.ts`). An API key may hold less than its owner, so a request made
+ * with one is always worked out afresh.
+ */
+async function keptForPerson<T>(
+  app: Application,
+  userId: string,
+  asked: string,
+  compute: () => Promise<T>,
+): Promise<T> {
+  if (requestTelemetryStore.getStore()?.caller?.()?.apiKey) return compute();
+  return keptAnswer(
+    app.container.resolve(databaseManagerToken).connection(),
+    `${userId}|${companyToday()}|${asked}`,
+    compute,
+  );
+}
 const errors = {
   '401': apiErrorResponse(401),
 };
@@ -246,320 +266,345 @@ export const accountingHomeRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         const detail = context.req.valid('query').detail === 'true';
         const caller = callerOf(context);
-        const documents = app.container.resolve(documentServiceToken);
-        const today = companyToday();
-        const soon = addDays(today, 7);
-        const knex = detail
-          ? await app.container
-              .resolve(databaseManagerToken)
-              .connection()
-              .client<Knex>()
-          : (undefined as unknown as Knex);
-        /** Names and initials of people by id, from the user directory (one memory read per request). */
-        const peopleOf = async (ids: readonly string[]) => {
-          const found = new Map<
-            string,
-            { id: string; name: string; initials: string }
-          >();
-          if (!ids.length) return found;
-          const wanted = new Set(ids);
-          for (const person of await app.container
-            .resolve(userDirectoryToken)
-            .people())
-            if (wanted.has(person.id))
-              found.set(person.id, {
-                id: person.id,
-                name: person.name,
-                initials: initialsOf(person.name),
-              });
-          return found;
-        };
-        const eq = (field: string, value: string): DocumentFilterCondition => ({
-          field,
-          op: 'eq',
-          value,
-        });
-        const inValues = (
-          field: string,
-          value: string[],
-        ): DocumentFilterCondition => ({ field, op: 'in', value });
-        const currency = detail
-          ? (
-              await app.container
-                .resolve(accountingReportServiceToken)
-                .defaults()
-            ).currency
-          : '';
-        const registry = app.container.resolve(documentRegistryToken);
-        const deps = (): QueueDeps => ({
-          knex,
-          documents,
-          caller,
-          currency,
-          today,
-          typeOf: (key) => {
-            const type = registry.get(key);
-            return type
-              ? {
-                  key: type.key,
-                  subsystem: type.subsystem,
-                  kind: type.kind,
-                  title: type.title,
-                }
-              : undefined;
-          },
-        });
-        /**
-         * The home page's answer: each kind of work with its module, group and urgency (a kind with nothing in it is left
-         * out), then the order, the groups and the card "làm trước" (the most urgent kind, which the groups do not repeat).
-         */
-        const arrange = async (
-          into: HomeSummary,
-          spread: {
-            approvals?: Awaited<ReturnType<typeof approvalFigure>>;
-            returned?: Awaited<ReturnType<typeof returnedFigure>>;
-            assigned?: Awaited<ReturnType<typeof assignedFigure>>;
-          },
-        ): Promise<void> => {
-          const out = into as Record<string, unknown>;
-          const present: { key: WorkKey; urgency: HomeUrgency }[] = [];
-          for (const key of Object.keys(WORK_KINDS) as WorkKey[]) {
-            const figure = (out[key] ?? undefined) as Count | undefined;
-            if (!figure || figure.count === 0) {
-              delete out[key];
-              continue;
-            }
-            const base = WORK_KINDS[key];
-            out[key] = {
-              ...figure,
-              module: base.module,
-              group: base.group,
-              urgency: base.urgency,
-            };
-            present.push({ key, urgency: base.urgency });
-          }
-          const people = spread.approvals
-            ? await peopleOf(spread.approvals.submitters.map((row) => row.id))
-            : new Map<string, { id: string; name: string; initials: string }>();
-          const place = (key: WorkKey, found: Spread, urgency: HomeUrgency) => {
-            const { byModule, module, ...rest } = found;
-            out[key] = {
-              ...rest,
-              byModule,
-              module,
-              group: WORK_KINDS[key].group,
-              urgency,
-            };
-            present.push({ key, urgency });
+        const answer = async (): Promise<HomeSummary> => {
+          const documents = app.container.resolve(documentServiceToken);
+          const today = companyToday();
+          const soon = addDays(today, 7);
+          const knex = detail
+            ? await app.container
+                .resolve(databaseManagerToken)
+                .connection()
+                .client<Knex>()
+            : (undefined as unknown as Knex);
+          /** Names and initials of people by id, from the user directory (one memory read per request). */
+          const peopleOf = async (ids: readonly string[]) => {
+            const found = new Map<
+              string,
+              { id: string; name: string; initials: string }
+            >();
+            if (!ids.length) return found;
+            const wanted = new Set(ids);
+            for (const person of await app.container
+              .resolve(userDirectoryToken)
+              .people())
+              if (wanted.has(person.id))
+                found.set(person.id, {
+                  id: person.id,
+                  name: person.name,
+                  initials: initialsOf(person.name),
+                });
+            return found;
           };
-          if (spread.approvals) {
-            place('approvals', spread.approvals, 'high');
-            const figure = out.approvals as Record<string, unknown>;
-            figure.submitters = spread.approvals.submitters.flatMap((row) => {
-              const person = people.get(row.id);
-              return person ? [person] : [];
-            });
-            figure.submitterCount = spread.approvals.submitterCount;
-          }
-          // The newest returned paper, named whether or not it is the card "làm trước": the factory home lists it too.
-          let returnedBy;
-          if (spread.returned) {
-            const { ids: _ids, ...figure } = spread.returned;
-            place('returned', figure, 'high');
-            const latest = await latestReturn(deps(), spread.returned);
-            if (latest) {
-              const by = latest.by
-                ? (await peopleOf([latest.by])).get(latest.by)
+          const eq = (
+            field: string,
+            value: string,
+          ): DocumentFilterCondition => ({
+            field,
+            op: 'eq',
+            value,
+          });
+          const inValues = (
+            field: string,
+            value: string[],
+          ): DocumentFilterCondition => ({ field, op: 'in', value });
+          const currency = detail
+            ? (
+                await app.container
+                  .resolve(accountingReportServiceToken)
+                  .defaults()
+              ).currency
+            : '';
+          const registry = app.container.resolve(documentRegistryToken);
+          const deps = (): QueueDeps => ({
+            knex,
+            documents,
+            caller,
+            currency,
+            today,
+            typeOf: (key) => {
+              const type = registry.get(key);
+              return type
+                ? {
+                    key: type.key,
+                    subsystem: type.subsystem,
+                    kind: type.kind,
+                    title: type.title,
+                  }
                 : undefined;
-              returnedBy = { ...latest, by: by ?? null };
-              (out.returned as Record<string, unknown>).latest = returnedBy;
+            },
+          });
+          /**
+           * The home page's answer: each kind of work with its module, group and urgency (a kind with nothing in it is left
+           * out), then the order, the groups and the card "làm trước" (the most urgent kind, which the groups do not repeat).
+           */
+          const arrange = async (
+            into: HomeSummary,
+            spread: {
+              approvals?: Awaited<ReturnType<typeof approvalFigure>>;
+              returned?: Awaited<ReturnType<typeof returnedFigure>>;
+              assigned?: Awaited<ReturnType<typeof assignedFigure>>;
+            },
+          ): Promise<void> => {
+            const out = into as Record<string, unknown>;
+            const present: { key: WorkKey; urgency: HomeUrgency }[] = [];
+            for (const key of Object.keys(WORK_KINDS) as WorkKey[]) {
+              const figure = (out[key] ?? undefined) as Count | undefined;
+              if (!figure || figure.count === 0) {
+                delete out[key];
+                continue;
+              }
+              const base = WORK_KINDS[key];
+              out[key] = {
+                ...figure,
+                module: base.module,
+                group: base.group,
+                urgency: base.urgency,
+              };
+              present.push({ key, urgency: base.urgency });
             }
-          }
-          if (spread.assigned) {
-            const late = spread.assigned.dueToday + spread.assigned.overdue > 0;
-            place('assigned', spread.assigned, late ? 'high' : 'medium');
-            const figure = out.assigned as Record<string, unknown>;
-            figure.dueToday = spread.assigned.dueToday;
-            figure.overdue = spread.assigned.overdue;
-          }
-          const order = byUrgency(present);
-          const first = order[0];
-          const groups: Record<HomeGroup, string[]> = {
-            overdue: [],
-            waiting: [],
-            open: [],
+            const people = spread.approvals
+              ? await peopleOf(spread.approvals.submitters.map((row) => row.id))
+              : new Map<
+                  string,
+                  { id: string; name: string; initials: string }
+                >();
+            const place = (
+              key: WorkKey,
+              found: Spread,
+              urgency: HomeUrgency,
+            ) => {
+              const { byModule, module, ...rest } = found;
+              out[key] = {
+                ...rest,
+                byModule,
+                module,
+                group: WORK_KINDS[key].group,
+                urgency,
+              };
+              present.push({ key, urgency });
+            };
+            if (spread.approvals) {
+              place('approvals', spread.approvals, 'high');
+              const figure = out.approvals as Record<string, unknown>;
+              figure.submitters = spread.approvals.submitters.flatMap((row) => {
+                const person = people.get(row.id);
+                return person ? [person] : [];
+              });
+              figure.submitterCount = spread.approvals.submitterCount;
+            }
+            // The newest returned paper, named whether or not it is the card "làm trước": the factory home lists it too.
+            let returnedBy;
+            if (spread.returned) {
+              const { ids: _ids, ...figure } = spread.returned;
+              place('returned', figure, 'high');
+              const latest = await latestReturn(deps(), spread.returned);
+              if (latest) {
+                const by = latest.by
+                  ? (await peopleOf([latest.by])).get(latest.by)
+                  : undefined;
+                returnedBy = { ...latest, by: by ?? null };
+                (out.returned as Record<string, unknown>).latest = returnedBy;
+              }
+            }
+            if (spread.assigned) {
+              const late =
+                spread.assigned.dueToday + spread.assigned.overdue > 0;
+              place('assigned', spread.assigned, late ? 'high' : 'medium');
+              const figure = out.assigned as Record<string, unknown>;
+              figure.dueToday = spread.assigned.dueToday;
+              figure.overdue = spread.assigned.overdue;
+            }
+            const order = byUrgency(present);
+            const first = order[0];
+            const groups: Record<HomeGroup, string[]> = {
+              overdue: [],
+              waiting: [],
+              open: [],
+            };
+            for (const key of order.slice(1))
+              groups[WORK_KINDS[key].group].push(key);
+            into.order = order;
+            into.groups = groups;
+            if (!first) {
+              into.focus = null;
+              return;
+            }
+            into.focus = {
+              key: first,
+              ...(first === 'returned' && returnedBy ? { returnedBy } : {}),
+            };
           };
-          for (const key of order.slice(1))
-            groups[WORK_KINDS[key].group].push(key);
-          into.order = order;
-          into.groups = groups;
-          if (!first) {
-            into.focus = null;
-            return;
-          }
-          into.focus = {
-            key: first,
-            ...(first === 'returned' && returnedBy ? { returnedBy } : {}),
-          };
-        };
-        /** What a row says under its name, in the home page's answer. */
-        type Extra = { amount: HomeAmountType; field: string } | 'oldest';
-        const count = async (
-          type: string,
-          filter: readonly DocumentFilterCondition[],
-          extra?: Extra,
-        ): Promise<Count | undefined> => {
-          try {
-            await documents.assertCanView(caller, type);
-            const query = { filter, includeCancelled: false };
-            if (detail && extra && extra !== 'oldest') {
-              // Sorting on the amount makes the service refuse a caller who may not read it.
-              const found = await documents.list(
-                caller,
-                type,
-                { ...query, sort: [extra.field] },
-                { idsOnly: true },
-              );
-              const ids = found.items.map((item) => String(item.id));
-              const oldestDue =
-                extra.amount === 'paymentEntry'
-                  ? undefined
-                  : await earliestDue(
-                      app.container.resolve(databaseManagerToken).connection(),
-                      extra.amount,
-                      ids,
-                    );
-              return {
-                count: Math.min(ids.length, TOTAL_CAP),
-                capped: ids.length > TOTAL_CAP,
-                ...(oldestDue === undefined ? {} : { oldestDue }),
-                // The sort above is not refused for every type that carries money (a payment): the total has its own say.
-                ...((await documents.seesTotal(caller, type))
-                  ? {
-                      amount: await companyAmount(
+          /** What a row says under its name, in the home page's answer. */
+          type Extra = { amount: HomeAmountType; field: string } | 'oldest';
+          const count = async (
+            type: string,
+            filter: readonly DocumentFilterCondition[],
+            extra?: Extra,
+          ): Promise<Count | undefined> => {
+            try {
+              await documents.assertCanView(caller, type);
+              const query = { filter, includeCancelled: false };
+              if (detail && extra && extra !== 'oldest') {
+                // Sorting on the amount makes the service refuse a caller who may not read it.
+                const found = await documents.list(
+                  caller,
+                  type,
+                  { ...query, sort: [extra.field] },
+                  { idsOnly: true },
+                );
+                const ids = found.items.map((item) => String(item.id));
+                const oldestDue =
+                  extra.amount === 'paymentEntry'
+                    ? undefined
+                    : await earliestDue(
                         app.container
                           .resolve(databaseManagerToken)
                           .connection(),
                         extra.amount,
                         ids,
-                        currency,
-                      ),
+                      );
+                return {
+                  count: Math.min(ids.length, TOTAL_CAP),
+                  capped: ids.length > TOTAL_CAP,
+                  ...(oldestDue === undefined ? {} : { oldestDue }),
+                  // The sort above is not refused for every type that carries money (a payment): the total has its own say.
+                  ...((await documents.seesTotal(caller, type))
+                    ? {
+                        amount: await companyAmount(
+                          app.container
+                            .resolve(databaseManagerToken)
+                            .connection(),
+                          extra.amount,
+                          ids,
+                          currency,
+                        ),
+                      }
+                    : {}),
+                };
+              }
+              const oldest = detail && extra === 'oldest';
+              const page = await documents.list(caller, type, {
+                ...query,
+                ...(oldest ? { sort: ['createdAt'] } : {}),
+                limit: 1,
+                count: true,
+              });
+              const first = page.items[0]?.createdAt;
+              return {
+                count: page.total ?? 0,
+                capped: page.totalCapped === true,
+                ...(oldest
+                  ? {
+                      oldest: first
+                        ? new Date(first as string | Date).toISOString()
+                        : null,
                     }
                   : {}),
               };
-            }
-            const oldest = detail && extra === 'oldest';
-            const page = await documents.list(caller, type, {
-              ...query,
-              ...(oldest ? { sort: ['createdAt'] } : {}),
-              limit: 1,
-              count: true,
-            });
-            const first = page.items[0]?.createdAt;
-            return {
-              count: page.total ?? 0,
-              capped: page.totalCapped === true,
-              ...(oldest
-                ? {
-                    oldest: first
-                      ? new Date(first as string | Date).toISOString()
-                      : null,
-                  }
-                : {}),
-            };
-          } catch (error) {
-            // No right to the money of this side (money rights per side): the row is counted without its total.
-            if (
-              error instanceof DocumentError &&
-              error.reason === 'FIELD_NOT_ALLOWED' &&
-              extra &&
-              extra !== 'oldest'
-            )
-              return count(type, filter);
-            // No right to view the type: its figure is not in the answer. Anything else is a failure.
-            if (
-              error instanceof DocumentError &&
-              error.reason === 'ACTION_DENIED'
-            )
-              return undefined;
-            throw error;
-          }
-        };
-        const owed = (type: HomeAmountType): Extra => ({
-          amount: type,
-          field:
-            type === 'paymentEntry' ? 'unallocatedAmount' : 'outstandingAmount',
-        });
-        const [
-          overdueSales,
-          draftSales,
-          unallocatedPayments,
-          draftVouchers,
-          purchaseDueSoon,
-          draftPurchase,
-          overduePurchase,
-          approvals,
-          returned,
-          assigned,
-          unclaimed,
-        ] = await Promise.all([
-          count(
-            'salesInvoice',
-            [inValues('paymentStatus', ['overdue'])],
-            owed('salesInvoice'),
-          ),
-          count('salesInvoice', [eq('status', 'draft')], 'oldest'),
-          count(
-            'paymentEntry',
-            [
-              eq('status', 'approved'),
-              { field: 'unallocatedAmount', op: 'gt', value: 0 },
-            ],
-            owed('paymentEntry'),
-          ),
-          count('journalEntry', [eq('status', 'draft')], 'oldest'),
-          count(
-            'purchaseInvoice',
-            [
-              inValues('paymentStatus', ['unpaid', 'partlyPaid']),
-              { field: 'dueDate', op: 'gte', value: today },
-              { field: 'dueDate', op: 'lte', value: soon },
-            ],
-            owed('purchaseInvoice'),
-          ),
-          count('purchaseInvoice', [eq('status', 'draft')], 'oldest'),
-          detail
-            ? count(
-                'purchaseInvoice',
-                [inValues('paymentStatus', ['overdue'])],
-                owed('purchaseInvoice'),
+            } catch (error) {
+              // No right to the money of this side (money rights per side): the row is counted without its total.
+              if (
+                error instanceof DocumentError &&
+                error.reason === 'FIELD_NOT_ALLOWED' &&
+                extra &&
+                extra !== 'oldest'
               )
-            : undefined,
-          detail ? approvalFigure(deps()) : undefined,
-          detail ? returnedFigure(deps()) : undefined,
-          detail ? assignedFigure(deps()) : undefined,
-          detail && app.container.has(assignmentServiceToken)
-            ? app.container
-                .resolve(assignmentServiceToken)
-                .badge(caller.userId)
-                .then((badge) => badge.unclaimed)
-            : 0,
-        ]);
-        const data: HomeSummary = {
-          ...(overdueSales ? { overdueSales } : {}),
-          ...(draftSales ? { draftSales } : {}),
-          ...(unallocatedPayments ? { unallocatedPayments } : {}),
-          ...(draftVouchers ? { draftVouchers } : {}),
-          ...(purchaseDueSoon ? { purchaseDueSoon } : {}),
-          ...(draftPurchase ? { draftPurchase } : {}),
-          ...(overduePurchase ? { overduePurchase } : {}),
-          ...(unclaimed
-            ? { unclaimed: { count: unclaimed, capped: false } }
-            : {}),
-          ...(detail ? { currency } : {}),
+                return count(type, filter);
+              // No right to view the type: its figure is not in the answer. Anything else is a failure.
+              if (
+                error instanceof DocumentError &&
+                error.reason === 'ACTION_DENIED'
+              )
+                return undefined;
+              throw error;
+            }
+          };
+          const owed = (type: HomeAmountType): Extra => ({
+            amount: type,
+            field:
+              type === 'paymentEntry'
+                ? 'unallocatedAmount'
+                : 'outstandingAmount',
+          });
+          const [
+            overdueSales,
+            draftSales,
+            unallocatedPayments,
+            draftVouchers,
+            purchaseDueSoon,
+            draftPurchase,
+            overduePurchase,
+            approvals,
+            returned,
+            assigned,
+            unclaimed,
+          ] = await Promise.all([
+            count(
+              'salesInvoice',
+              [inValues('paymentStatus', ['overdue'])],
+              owed('salesInvoice'),
+            ),
+            count('salesInvoice', [eq('status', 'draft')], 'oldest'),
+            count(
+              'paymentEntry',
+              [
+                eq('status', 'approved'),
+                { field: 'unallocatedAmount', op: 'gt', value: 0 },
+              ],
+              owed('paymentEntry'),
+            ),
+            count('journalEntry', [eq('status', 'draft')], 'oldest'),
+            count(
+              'purchaseInvoice',
+              [
+                inValues('paymentStatus', ['unpaid', 'partlyPaid']),
+                { field: 'dueDate', op: 'gte', value: today },
+                { field: 'dueDate', op: 'lte', value: soon },
+              ],
+              owed('purchaseInvoice'),
+            ),
+            count('purchaseInvoice', [eq('status', 'draft')], 'oldest'),
+            detail
+              ? count(
+                  'purchaseInvoice',
+                  [inValues('paymentStatus', ['overdue'])],
+                  owed('purchaseInvoice'),
+                )
+              : undefined,
+            detail ? approvalFigure(deps()) : undefined,
+            detail ? returnedFigure(deps()) : undefined,
+            detail ? assignedFigure(deps()) : undefined,
+            detail && app.container.has(assignmentServiceToken)
+              ? app.container
+                  .resolve(assignmentServiceToken)
+                  .badge(caller.userId)
+                  .then((badge) => badge.unclaimed)
+              : 0,
+          ]);
+          const data: HomeSummary = {
+            ...(overdueSales ? { overdueSales } : {}),
+            ...(draftSales ? { draftSales } : {}),
+            ...(unallocatedPayments ? { unallocatedPayments } : {}),
+            ...(draftVouchers ? { draftVouchers } : {}),
+            ...(purchaseDueSoon ? { purchaseDueSoon } : {}),
+            ...(draftPurchase ? { draftPurchase } : {}),
+            ...(overduePurchase ? { overduePurchase } : {}),
+            ...(unclaimed
+              ? { unclaimed: { count: unclaimed, capped: false } }
+              : {}),
+            ...(detail ? { currency } : {}),
+          };
+          if (detail) await arrange(data, { approvals, returned, assigned });
+          return data;
         };
-        if (detail) await arrange(data, { approvals, returned, assigned });
-        return context.json({ data });
+        return context.json({
+          data: await keptForPerson(
+            app,
+            caller.userId,
+            `summary|${String(detail)}`,
+            answer,
+          ),
+        });
       },
     );
 
@@ -664,19 +709,34 @@ export const accountingHomeRoutes: AppApiRouteContribution<Application> =
           ...errors,
         },
       }),
-      async (context) =>
-        context.json({
-          data: await homeWork(
-            context,
-            await app.container.resolve(featuresServiceToken).closed(),
-            (
-              await readCompany(
-                app.container.resolve(databaseManagerToken).connection(),
-              )
-            ).defaultCurrency,
-            context.req.valid('query').modules?.split(','),
+      async (context) => {
+        const modules = context.req.valid('query').modules;
+        const closed = await app.container
+          .resolve(featuresServiceToken)
+          .closed();
+        return context.json({
+          data: await keptForPerson(
+            app,
+            callerOf(context).userId,
+            `work|${modules ?? ''}|${HOME_MODULES.filter(({ feature }) =>
+              closed.has(feature),
+            )
+              .map(({ key }) => key)
+              .join(',')}`,
+            async () =>
+              homeWork(
+                context,
+                closed,
+                (
+                  await readCompany(
+                    app.container.resolve(databaseManagerToken).connection(),
+                  )
+                ).defaultCurrency,
+                modules?.split(','),
+              ),
           ),
-        }),
+        });
+      },
     );
 
     router.get(
@@ -710,18 +770,24 @@ export const accountingHomeRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         const caller = callerOf(context);
         const documents = app.container.resolve(documentServiceToken);
-        const knex = await app.container
-          .resolve(databaseManagerToken)
-          .connection()
-          .client<Knex>();
+        const count = Number(context.req.valid('query').count ?? 3);
         return context.json({
-          data: await quickCreate({
-            knex,
-            caller,
-            viewable: await documents.viewableTypes(caller),
-            typeOf,
-            count: Number(context.req.valid('query').count ?? 3),
-          }),
+          data: await keptForPerson(
+            app,
+            caller.userId,
+            `quick|${count}`,
+            async () =>
+              quickCreate({
+                knex: await app.container
+                  .resolve(databaseManagerToken)
+                  .connection()
+                  .client<Knex>(),
+                caller,
+                viewable: await documents.viewableTypes(caller),
+                typeOf,
+                count,
+              }),
+          ),
         });
       },
     );

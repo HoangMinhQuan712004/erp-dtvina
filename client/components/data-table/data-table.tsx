@@ -115,6 +115,14 @@ import { useFontEpoch, useIsPhone } from './viewport.js';
 import { useStickyHead } from './sticky-head.js';
 import { moveFocus } from './tree-focus.js';
 import {
+  keepMeasure,
+  recallMeasure,
+  type KeptTable,
+  type KeptWidths,
+} from './kept-measure.js';
+import { useRowWindow, WINDOW_AFTER_ROWS } from './row-window.js';
+import { sampleRows } from './sample-rows.js';
+import {
   TreeCell,
   TreeSkeleton,
   TreeToolbarButtons,
@@ -570,6 +578,14 @@ const HEADING_SLOT = '#heading';
 const STAGE_AFTER_ROWS = 40;
 const STAGED_ROWS = 30;
 
+/** Something a person sees or can press is in the cell. */
+function isFilled(cell: HTMLElement): boolean {
+  return (
+    (cell.textContent ?? '').trim() !== '' ||
+    cell.querySelector('svg, img, input, button, [role=checkbox]') !== null
+  );
+}
+
 const metaOf = (
   column: Column<unknown, unknown>,
 ): ColumnMeta<unknown, unknown> => column.columnDef.meta ?? {};
@@ -674,7 +690,14 @@ export function DataTable<TData, TValue = unknown>({
   bottomLines,
   groups,
 }: DataTableProps<TData, TValue>): ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  // What this table measured the last time it was shown (kept-measure.ts).
+  const memoryKey =
+    tableId === null ? undefined : `${tableId}\u0000${i18n.language}`;
+  const [held] = useState(() => recallMeasure<KeptTable>(memoryKey));
+  const [heights] = useState(
+    () => new Map<string, number>(held?.heights ?? []),
+  );
   // The tree mode's reading of a record is handed to the rows as one object. It changes with the `tree` prop (a screen
   // memoises that on what it opens), so a row redraws with the open state of THIS render: reading it from a ref that a
   // layout effect fills left the toggled row one step behind, an "Expand" label on a branch that was already open.
@@ -830,10 +853,11 @@ export function DataTable<TData, TValue = unknown>({
   );
   const { settings, save } = useTableSettings(tableId);
   const wrapperRef = useRef<HTMLDivElement>(null);
-  const [placeWidth, setPlaceWidth] = useState(0);
+  const [placeWidth, setPlaceWidth] = useState(held?.place ?? 0);
   // The width last handed to state: `settlePlace` keeps a history, so it is called outside the state updater (pure there).
-  const placeShown = useRef(0);
-  useEffect(() => {
+  const placeShown = useRef(held?.place ?? 0);
+  // Before the paint and before the measure below: the columns are measured once, for the place they will have.
+  useLayoutEffect(() => {
     const wrapper = wrapperRef.current;
     if (!wrapper || typeof ResizeObserver === 'undefined') return;
     const recent: number[] = [];
@@ -894,7 +918,7 @@ export function DataTable<TData, TValue = unknown>({
   // read from the DOM while every column is drawn (`measureNatural`). A column that has a compact form is kept under
   // two keys. Kept for good, only raised, so a column that left and comes back keeps the width it was measured at.
   const [naturals, setNaturals] = useState<Readonly<Record<string, number>>>(
-    {},
+    held?.naturals ?? {},
   );
   // The measurement found no layout (a test document): the declared `fitWidth`s stand in for it.
   const [unmeasurable, setUnmeasurable] = useState(false);
@@ -1396,7 +1420,8 @@ export function DataTable<TData, TValue = unknown>({
       container.classList.toggle('scroll-shown', wide);
       // The column-settings gear stays at the table's right end while the columns scroll sideways (owner 2026-12-06: "dính cái
       // cấu hình cột vào cuối bảng"): it is drawn at the table's own end, so it is moved back to the visible edge by this much.
-      container.style.setProperty(
+      // On the `thead`, where the gear is: on the container the inherited property restyled every cell (sticky-head.ts).
+      headerRef.current?.style.setProperty(
         '--gear-shift',
         `${Math.min(0, container.scrollLeft + container.clientWidth - container.scrollWidth)}px`,
       );
@@ -1469,12 +1494,23 @@ export function DataTable<TData, TValue = unknown>({
   // or a sort brought longer amounts): measure again on the rows now shown. Counted per set of rows, so a column that
   // cannot be widened (no room) does not loop.
   const [staleRows, setStaleRows] = useState(0);
-  const measureKey = `${visibleIds.join('\u0000')}\u0001${placeWidth}\u0001${fontEpoch}\u0001${stale}\u0001${staleRows}`;
-  const [measured, setMeasured] = useState<{
-    key: string;
-    widths: Readonly<Record<string, number>>;
-  }>();
-  const fixedLayout = measured?.key === measureKey;
+  const baseKey = `${visibleIds.join('\u0000')}\u0001${placeWidth}\u0001${fontEpoch}`;
+  const measureKey = `${baseKey}\u0001${stale}\u0001${staleRows}`;
+  const [measured, setMeasured] = useState<KeptWidths & { key: string }>();
+  const widthsKey =
+    memoryKey === undefined ? undefined : `${memoryKey}\u0001${baseKey}`;
+  // A table shown again takes the widths it had; anything found cut or filled since measures again.
+  const current: KeptWidths | undefined =
+    measured?.key === measureKey
+      ? measured
+      : stale === 0 && staleRows === 0
+        ? recallMeasure<KeptWidths>(widthsKey)
+        : undefined;
+  const fixedLayout = current !== undefined;
+  useEffect(() => {
+    if (placeWidth > 0)
+      keepMeasure(memoryKey, { place: placeWidth, naturals, heights });
+  }, [memoryKey, placeWidth, naturals, heights]);
   // The numbers the last measure read from the DOM, and what they were read on (see the measure below).
   const measureCacheRef = useRef<{
     rows: unknown;
@@ -1495,6 +1531,8 @@ export function DataTable<TData, TValue = unknown>({
   useLayoutEffect(() => {
     const head = headerRef.current;
     if (!head || !showRows || selecting || cards || fixedLayout) return;
+    // The place just read is on its way into state: measure once, for it.
+    if (placeShown.current !== placeWidth) return;
     // Every leaf heading, wherever its row is: under a two-tier head some stand in the first row, spanning both.
     const cells = head.querySelectorAll<HTMLElement>('th[data-leaf]');
     // perf-client7: what each column needs (below) does not depend on the other columns, so when the columns change and
@@ -1594,11 +1632,7 @@ export function DataTable<TData, TValue = unknown>({
             'tbody td[data-column]',
           )) {
             const id = cell.dataset.column!;
-            if (
-              (cell.textContent ?? '').trim() !== '' ||
-              cell.querySelector('svg, img, input, button, [role=checkbox]')
-            )
-              filled.add(id);
+            if (isFilled(cell)) filled.add(id);
           }
           for (const id of visibleIds)
             if (!filled.has(id) && id !== firstDataColumn) empty.add(id);
@@ -1757,13 +1791,16 @@ export function DataTable<TData, TValue = unknown>({
         ),
       );
     }
-    setMeasured({ key: measureKey, widths: fitted });
+    const kept: KeptWidths = { widths: fitted, empty: [...empty] };
+    keepMeasure(widthsKey, kept);
+    setMeasured({ key: measureKey, ...kept });
   }, [
     showRows,
     selecting,
     cards,
     fixedLayout,
     measureKey,
+    widthsKey,
     visibleIds,
     widths,
     declared,
@@ -1791,7 +1828,7 @@ export function DataTable<TData, TValue = unknown>({
   useEffect(() => {
     const head = headerRef.current;
     if (!fixedLayout || stale >= 2 || !head || selecting) return;
-    const checked = `${JSON.stringify(widths)}${JSON.stringify(measured?.widths)}${stale}${fontEpoch}${head.textContent}`;
+    const checked = `${JSON.stringify(widths)}${JSON.stringify(current?.widths)}${stale}${fontEpoch}${head.textContent}`;
     if (headCheckedRef.current === checked) return;
     headCheckedRef.current = checked;
     const cut = [...head.querySelectorAll<HTMLElement>('th[data-column]')].some(
@@ -1806,7 +1843,7 @@ export function DataTable<TData, TValue = unknown>({
         ),
     );
     if (cut) setStale((count) => count + 1);
-  }, [fixedLayout, stale, selecting, widths, measured, fontEpoch]);
+  }, [fixedLayout, stale, selecting, widths, current, fontEpoch]);
   // Owner 2026-11-28: "Còn nợ" showed "23.985…" after a filter, because the widths were measured on the first rows
   // (all zeros). A column that does not wrap and has no width a person set must never cut its cell: when a body cell is
   // cut, the columns are measured again on the rows now drawn (naturals only rise, the text columns give way first).
@@ -1834,7 +1871,53 @@ export function DataTable<TData, TValue = unknown>({
       clearTimeout(timer);
     };
   }, [staged, rows]);
-  const drawnEntries = staged ? entries.slice(0, STAGED_ROWS) : entries;
+  // A long table keeps only the rows near the window (row-window.ts). Not a tree: its keys move from row to row.
+  const windowable =
+    fixedLayout &&
+    !cards &&
+    tree === undefined &&
+    showRows &&
+    entries.length > WINDOW_AFTER_ROWS;
+  // As JSON: a row id may hold any character, so no separator is safe.
+  const keyText = windowable ? JSON.stringify(entries.map(entryKey)) : '';
+  const windowKeys = useMemo(
+    () => (keyText ? (JSON.parse(keyText) as string[]) : undefined),
+    [keyText],
+  );
+  const rowWindow = useRowWindow(windowKeys, bodyRef, wrapperRef, heights);
+  // Before the columns have widths: only the rows that decide them are drawn (sample-rows.ts). Everything is drawn when
+  // a measure was found wrong.
+  const sampling =
+    !fixedLayout &&
+    stale === 0 &&
+    staleRows === 0 &&
+    !unmeasurable &&
+    !cards &&
+    tree === undefined &&
+    showRows &&
+    rows.length > STAGE_AFTER_ROWS;
+  const sampleKey = sampling ? visibleIds.join('\u0000') : '';
+  const samples = useMemo(
+    () =>
+      sampleKey
+        ? sampleRows(rows, sampleKey.split('\u0000'), STAGED_ROWS)
+        : undefined,
+    [rows, sampleKey],
+  );
+  let drawnEntries: readonly BodyEntry<TData>[] = entries;
+  // Where each drawn entry stands among all of them.
+  let drawnFrom = 0;
+  if (samples) {
+    const at = new Map(rows.map((row, index) => [row.id, index]));
+    drawnEntries = entries.filter(
+      (entry) => entry.kind === 'line' || samples.has(at.get(entry.row.id)!),
+    );
+  } else if (rowWindow) {
+    drawnFrom = rowWindow.from;
+    drawnEntries = entries.slice(rowWindow.from, rowWindow.to);
+  } else if (staged) drawnEntries = entries.slice(0, STAGED_ROWS);
+  // The room of the rows not drawn yet while sampling, so the page is as long as it will be.
+  const sampleRest = samples ? (entries.length - drawnEntries.length) * 37 : 0;
   const rowsSeenRef = useRef<string | null>(null);
   const rowsRetriesRef = useRef(0);
   const rowsCutWidthsRef = useRef<string | null>(null);
@@ -1854,12 +1937,16 @@ export function DataTable<TData, TValue = unknown>({
     if (rowsRetriesRef.current >= 3) return;
     // Some of the values below are new on every render, so this ran when a drawer opened over the list and laid the whole
     // table out again. The same words in the same widths are cut where they were: nothing to ask the layout (performance.md).
-    const checked = `${JSON.stringify(widths)}${JSON.stringify(measured?.widths)}${staged}${body.textContent}`;
+    const checked = `${JSON.stringify(widths)}${JSON.stringify(current?.widths)}${staged}${body.textContent}`;
     if (rowsCheckedRef.current === checked) return;
     rowsCheckedRef.current = checked;
+    const emptied = new Set(current?.empty);
     const cut = [...body.querySelectorAll<HTMLElement>('td[data-column]')].some(
       (cell) => {
         const id = cell.dataset.column ?? '';
+        // A column measured as empty that has something now: it is as narrow as its heading.
+        if (emptied.has(id) && widths[id] === undefined && isFilled(cell))
+          return true;
         return (
           declared.includes(id) &&
           widths[id] === undefined &&
@@ -1877,7 +1964,7 @@ export function DataTable<TData, TValue = unknown>({
       // widen: Nhật ký, the ledger) gives the same widths again, so it is not repeated; each repeat was a full layout of
       // the table (Nhật ký measured 3 times per page change, 5 on load). The widths are what they were: a repeat that
       // changes nothing is the only kind this skips.
-      const sizes = JSON.stringify(measured?.widths ?? {});
+      const sizes = JSON.stringify(current ?? {});
       if (rowsCutWidthsRef.current === sizes) return;
       rowsCutWidthsRef.current = sizes;
       rowsRetriesRef.current += 1;
@@ -1894,13 +1981,15 @@ export function DataTable<TData, TValue = unknown>({
     widths,
     declared,
     fitInfo,
-    measured,
+    current,
     naturals,
     naturalKey,
     staged,
+    // Rows that came into the window have not been looked at.
+    drawnFrom,
   ]);
   const widthOf = (id: string): number | undefined =>
-    widths[id] ?? (fixedLayout ? measured?.widths[id] : undefined);
+    widths[id] ?? current?.widths[id];
   // The filler stands before the row actions column, which stays at the right edge, or before the gear cell.
   // The gear no longer has a column of its own (Làm lại 3): it sits over the head's last cell, so without row actions
   // the filler stands last (`END_FILLER`).
@@ -1986,6 +2075,8 @@ export function DataTable<TData, TValue = unknown>({
     return () => cancelAnimationFrame(frame);
   }, [scrollTo, rows.length]);
   const columnSpan = headerColumnCount + (fixedLayout ? 1 : 0);
+  const headerRows = rowWindow ? table.getHeaderGroups().length : 0;
+  const outsideRows = (topLines?.length ?? 0) + (bottomLines?.length ?? 0);
   const colgroup = fixedLayout ? (
     <colgroup>
       {visibleIds.flatMap((id) => [
@@ -2427,6 +2518,11 @@ export function DataTable<TData, TValue = unknown>({
             ) : (
               <Table
                 aria-busy={loading && showRows}
+                aria-rowcount={
+                  rowWindow
+                    ? headerRows + entries.length + outsideRows
+                    : undefined
+                }
                 className={fixedLayout ? 'table-fixed' : undefined}
                 {...(tree
                   ? { role: 'treegrid', 'aria-label': tree.label }
@@ -2637,6 +2733,14 @@ export function DataTable<TData, TValue = unknown>({
                         />
                       ))
                     : null}
+                  {/* No room, no row: the last record stays the last child and keeps no line under it. */}
+                  {showRows && rowWindow && rowWindow.above > 0 ? (
+                    <WindowSpace
+                      side='above'
+                      height={rowWindow.above}
+                      span={columnSpan}
+                    />
+                  ) : null}
                   {showRows
                     ? drawnEntries.map((entry, at) =>
                         entry.kind === 'line' ? (
@@ -2646,6 +2750,15 @@ export function DataTable<TData, TValue = unknown>({
                             columns={visibleColumns}
                             layout={rowLayout}
                             reservedIds={reservedColumnIds}
+                            windowRow={rowWindow && entryKey(entry)}
+                            rowIndex={
+                              rowWindow &&
+                              headerRows +
+                                (topLines?.length ?? 0) +
+                                drawnFrom +
+                                at +
+                                1
+                            }
                           />
                         ) : (
                           <DataTableRow
@@ -2655,7 +2768,16 @@ export function DataTable<TData, TValue = unknown>({
                             index={entry.row.index}
                             columns={visibleColumns}
                             selected={entry.row.getIsSelected()}
-                            nextSelected={isSelectedEntry(entries[at + 1])}
+                            nextSelected={isSelectedEntry(drawnEntries[at + 1])}
+                            windowRow={rowWindow && entryKey(entry)}
+                            rowIndex={
+                              rowWindow &&
+                              headerRows +
+                                (topLines?.length ?? 0) +
+                                drawnFrom +
+                                at +
+                                1
+                            }
                             selectionColumnId={selectionColumnId}
                             layout={rowLayout}
                             onRowClick={rowClick}
@@ -2667,6 +2789,14 @@ export function DataTable<TData, TValue = unknown>({
                         ),
                       )
                     : null}
+                  {showRows &&
+                  (rowWindow ? rowWindow.below : sampleRest) > 0 ? (
+                    <WindowSpace
+                      side='below'
+                      height={rowWindow ? rowWindow.below : sampleRest}
+                      span={columnSpan}
+                    />
+                  ) : null}
                 </TableBody>
                 {showRows && bottomLines?.length ? (
                   <TableFooter data-slot='data-table-foot-lines'>
@@ -2687,7 +2817,7 @@ export function DataTable<TData, TValue = unknown>({
               open={settingsOpen}
               onOpenChange={setSettingsOpen}
               resolved={resolved}
-              measured={fixedLayout ? measured?.widths : undefined}
+              measured={current?.widths}
               labelOf={labelOf}
               canHide={(id) => table.getColumn(id)?.getCanHide() !== false}
               onUpdate={(next) => {
@@ -2807,6 +2937,9 @@ interface DataTableRowProps<TData> extends RowIdentity<TData> {
   readonly keyboard?: boolean;
   /** Set in a tree table (`DataTable`'s `tree`). */
   readonly tree?: TreeBridge<TData>;
+  /** In a table that keeps only the rows near the window: the row's key and its place among all rows. */
+  readonly windowRow?: string;
+  readonly rowIndex?: number;
 }
 
 /**
@@ -2825,6 +2958,8 @@ function DataTableRowImpl<TData>({
   rowData,
   keyboard,
   tree,
+  windowRow,
+  rowIndex,
 }: DataTableRowProps<TData>): ReactElement {
   const filler = (
     <TableCell aria-hidden data-slot='data-table-filler' className='p-0' />
@@ -2837,6 +2972,8 @@ function DataTableRowImpl<TData>({
     <TableRow
       data-state={selected ? 'selected' : undefined}
       data-next-selected={selected && nextSelected ? '' : undefined}
+      data-window-row={windowRow}
+      aria-rowindex={rowIndex}
       className={cn(
         clickable && 'cursor-pointer',
         info?.tinted && 'bg-accent hover:bg-accent',
@@ -3033,8 +3170,31 @@ const DataTableRow = memo(
     previous.canClick === next.canClick &&
     previous.rowData === next.rowData &&
     previous.keyboard === next.keyboard &&
+    previous.windowRow === next.windowRow &&
+    previous.rowIndex === next.rowIndex &&
     previous.tree === next.tree,
 ) as typeof DataTableRowImpl;
+
+/** The room of the rows that are not drawn. */
+function WindowSpace({
+  side,
+  height,
+  span,
+}: {
+  readonly side: 'above' | 'below';
+  readonly height: number;
+  readonly span: number;
+}): ReactElement {
+  return (
+    <tr aria-hidden data-window-space={side} style={{ overflowAnchor: 'none' }}>
+      <td colSpan={span} style={{ height, padding: 0, border: 0 }} />
+    </tr>
+  );
+}
+
+function entryKey<TData>(entry: BodyEntry<TData>): string {
+  return entry.kind === 'row' ? entry.row.id : `\u0002${entry.line.key}`;
+}
 
 /** A record of the table or a line around the records (`DataTableLine`), in the order they are drawn. */
 type BodyEntry<TData> =
@@ -3061,11 +3221,15 @@ function DataTableLineRow<TData>({
   columns,
   layout,
   reservedIds,
+  windowRow,
+  rowIndex,
 }: {
   readonly line: DataTableLine;
   readonly columns: readonly Column<TData, unknown>[];
   readonly layout: RowLayout;
   readonly reservedIds: readonly string[];
+  readonly windowRow?: string;
+  readonly rowIndex?: number;
 }): ReactElement {
   const filler = (
     <TableCell aria-hidden data-slot='data-table-filler' className='p-0' />
@@ -3079,6 +3243,8 @@ function DataTableLineRow<TData>({
     <TableRow
       data-line={tone}
       data-line-key={line.key}
+      data-window-row={windowRow}
+      aria-rowindex={rowIndex}
       {...Object.fromEntries(
         Object.entries(line.data ?? {}).map(([name, value]) => [
           `data-${name}`,

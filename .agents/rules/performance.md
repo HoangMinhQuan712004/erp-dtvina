@@ -89,6 +89,7 @@ same change, with what to do instead and a guard that fails when it comes back.*
 | Calling a tab's `content(page)` straight in the record page's render                                  | the page's own width and foot-bar state drew a form of 900 components again                        | `TabBody` in `record-page.tsx`; anything a tab can see of the page is listed in `SEEN_BY_TABS`                              |
 | Setting state to a new object for an answer equal to the one shown                                    | what came with the page was read once more and drew the form again                                 | return the old object (`useListData`, `usePartyRecord`, `useHeads`)                                                         |
 | Asking a plugin's `permissionSets/grantableOptions` as it is                                          | 7.5 s on SQLite: it describes every collection on each call                                        | answered by the kept catalogue (`server/permissions/grantable-options-forward.ts`); 40 ms after the first call of a process |
+| A CSS custom property written by script on a table's wrapper or container                             | every cell below inherits it and is restyled: 130 to 150 ms, three times on the stock summary      | write it on the element that reads it (`thead`)                                                                             |
 
 ### A drawer opened again is only shown
 
@@ -576,6 +577,25 @@ A record used to open in four rounds, each waiting on the one before, and filled
 4. **The reader and camera start together**, and on touch screens the reader is fetched while idle.
 5. Proof: `storage/ui-workflow/qt-bo-o/quet-ma/do/` (fake camera videos made by script, before and after, CPU ×4). A CPU throttle
    from DevTools does not slow workers: slow them in the test build.
+
+## Long tables (2026-12-27)
+
+Three layers in `client/components/data-table/`, each measured on the packaged build (old, new in turn, 7 runs, median ms to the last change):
+stock ledger 2499 to 904 first and 2497 to 491 on return; stock summary 1376/952 to 891/420; lots 809/605 to 695/396; sales order report 1104/766 to 838/422; lists on return 400/247/363 to 270/207/216.
+
+- **Widths are remembered** (`kept-measure.ts`): a table shown again is right on its first frame. Dropped when the user changes. A test that renders one `tableId` twice must call `forgetAnswers()` between cases.
+- **The first measure draws only the rows that decide the widths** (`sample-rows.ts`): the first ones, the widest text of each field and each short word. A rows check measures again if a drawn row is cut.
+- **Only the rows near the window are drawn** from 60 rows on (`row-window.ts`). Printing and `FILL_ROWS_EVENT` (copying report cells) draw them all; code that reads rows from the page dispatches that event first. The browser's find sees only drawn rows, so Ctrl+F, Cmd+F and F3 draw them all in the visible tables. Row ids may hold any character (a group report puts `\u0001` in them): never join them with a separator and split again, which looped the stock summary into "page could not be loaded".
+
+## Home answers kept per person (2026-12-27)
+
+`server/home-board/kept-answer.ts`: `homeWork`, `homeQuickCreate` and `homeSummary` are kept per person and checked against one statement that reads the write stamps (audit trail, bins, work items, todos, approvals, permissions, units). Repeat calls: `homeWork` 640–1150 to 25–50 ms, the two others 65 to 28 ms; a new draft shows at once. Any write recomputes everybody's answer, not only the changed type's. A new source of a Home figure must be in the stamp, or it stays old for up to 5 minutes. No memory for API-key calls; each process keeps its own.
+
+## Draft purchase invoice: reads with its page (2026-12-27)
+
+`open-reads.ts` now lists what the draft form asks. Median ms to the last change, old to new: open again 946 to 729 (8–9 requests to 0); first open 1153 to 1214, no gain (the server answers one request at a time, so the reads only move inside the page call). Taking the goods read back out made the first open slower still (1389).
+
+**Still to do:** a draft form is still drawn several times after it opens (the record reaches the drawer through an effect, each later read redraws the whole form). Typing is within the ceiling: 45 ms a key in a line, 76–126 ms in a head field.
 
 ## Tried and taken out: sending a record page line by line (2026-12-27)
 

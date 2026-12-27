@@ -7,8 +7,9 @@ import { useEffect, type RefObject } from 'react';
 //
 //  - `data-sticky` on the toolbar: it sticks only while it is compact (one or two lines, at most 128px and a fifth of the
 //    scroll box), so a phone whose toolbar wraps into four lines of filters does not lose a third of its screen to it.
-//  - `--data-table-sticky-top` on the table's wrapper: the toolbar's height when it sticks, so the heads stick right
-//    under it; 0 when it does not.
+//  - `--data-table-sticky-top` on the table's `thead`: the toolbar's height when it sticks, so the heads stick right
+//    under it; 0 when it does not. On the `thead`, not on the wrapper: a custom property is inherited, so writing it on
+//    the wrapper restyled every cell of the table each time a list was shown (about 130 ms on a long report).
 //  - `--data-table-head-shift` on the table's `thead`, only while the table scrolls sideways (`data-scroll-x`): the
 //    container then owns a vertical scroll box too, so a sticky head would bind to it and never move. The heads are
 //    translated by hand instead, the same distance the page has scrolled past the toolbar. It is set on the `thead`, not
@@ -55,8 +56,8 @@ export function useStickyHead(
       if (toolbar) toolbar.dataset.sticky = sticks ? 'true' : 'false';
       // One pixel under the toolbar's edge: a head standing exactly at it leaves a hairline where the rows show through.
       const top = sticks ? height - 1 : 0;
-      wrapper.style.setProperty('--data-table-sticky-top', `${top}px`);
       if (!container || !head) return;
+      head.style.setProperty('--data-table-sticky-top', `${top}px`);
       if (container.dataset.scrollX !== 'true') {
         head.style.removeProperty('--data-table-head-shift');
         return;

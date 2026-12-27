@@ -153,6 +153,34 @@ export function openPaths(
           );
       }
       break;
+    case 'purchaseInvoice':
+      // The form of a draft: the stock rules, what the supplier's receipts and orders still owe an invoice, what was
+      // paid ahead, the accounts to pay from, the same number on another invoice, the receipts it bills and its returns.
+      // Its goods are asked for by the saved invoice too.
+      paths.push(`purchasing/invoices/${unit}/goods`);
+      if (typed) {
+        paths.push(
+          'accounting/controls',
+          'settings/stock',
+          'purchasing/invoices/paymentSources',
+          `purchasing/returns?${new URLSearchParams({ of: id, includeCancelled: 'true', pageSize: '200' }).toString()}`,
+        );
+        if (String(head.isPaid) !== 'true')
+          paths.push(`purchasing/invoices/${unit}/advances`);
+        if (supplier) {
+          paths.push(
+            `purchasing/invoices/sources?supplier=${encodeURIComponent(supplier)}`,
+          );
+          const billNo = text(head.billNo).trim();
+          if (billNo)
+            paths.push(
+              `purchasing/invoices/billCheck?${new URLSearchParams({ supplier, billNo, except: id }).toString()}`,
+            );
+        }
+        for (const receipt of linked('purchaseReceipt'))
+          paths.push(record('purchaseReceipt', receipt));
+      }
+      break;
     case 'salesOrder':
       paths.push(
         `sales/orders/${unit}/viewFigures?v=0`,

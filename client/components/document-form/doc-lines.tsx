@@ -864,9 +864,11 @@ export function DocLines<Row extends DocLineRow>({
       return `minmax(var(--short-name,${SHORT_NAME_MIN_PX}px),1fr)`;
     const width = column.width ?? trackOf(column, at === 0);
     // A figure is never broken: its column is at least as wide as the longest one and the table scrolls sideways.
+    // A unit is a short word that must be read whole too: "Chuyến" lost its last letter under the column line at 60px.
     const figure =
       ['quantity', 'rate', 'amount', 'percent'].includes(column.role) ||
-      width.startsWith('var(--col-done');
+      width.startsWith('var(--col-done') ||
+      width.startsWith('var(--col-uom');
     return figure && !width.startsWith('minmax(')
       ? `minmax(max-content,${width})`
       : width;
