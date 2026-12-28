@@ -74,6 +74,7 @@ const judge = (
     files?: readonly string[];
     unhandled?: readonly object[];
     exitCode?: number;
+    dialect?: string;
   } = {},
 ): string[] => {
   const { unhandled = [], ...rest } = extra;
@@ -159,9 +160,11 @@ describe('the failures the core brought along', () => {
     );
   });
 
-  it('pass when only the places, the colours or the folder of the run differ', () => {
-    const known = [{ ...KNOWN, difference: [...DIFF, '+   "client/a.ts"'] }];
-    const diff = `${ERROR.diff.replace('@@ -7,3 +7,3 @@', '@@ -90,3 +91,3 @@')}\n+   "${root}/client/a.ts"`;
+  it('pass when only the places, the colours, the folder of the run or a random id differ', () => {
+    const known = [
+      { ...KNOWN, difference: [...DIFF, '+   "client/a.ts" of <id>'] },
+    ];
+    const diff = `${ERROR.diff.replace('@@ -7,3 +7,3 @@', '@@ -90,3 +91,3 @@')}\n+   "${root}/client/a.ts" of 9d8c8b7a-f0ff-4919-9564-219d7ce4d3a7`;
     expect(
       judge([fileOf([failed('has five rows', { ...ERROR, diff })])], { known }),
     ).toEqual([]);
@@ -183,6 +186,26 @@ describe('the failures the core brought along', () => {
         },
       ),
     ).toEqual([]);
+  });
+
+  it('are of one database when the entry says so', () => {
+    const known = [
+      { ...KNOWN, on: 'postgres' },
+      { ...KNOWN, on: 'sqlite', difference: ['+ another'] },
+    ];
+    const run = [fileOf([asKnown])];
+    expect(judge(run, { known, dialect: 'postgres' })).toEqual([]);
+    only(judge(run, { known }), 'another difference');
+    only(judge(run, { known: known.slice(0, 1) }), 'New failure');
+  });
+
+  it('keep an amount of eight digits, which is no id', () => {
+    const known = [{ ...KNOWN, message: 'Error: Hàng <id> costs 11000000' }];
+    const run = (message: string) => [
+      fileOf([failed('has five rows', { ...ERROR, name: 'Error', message })]),
+    ];
+    expect(judge(run('Hàng 198440ea costs 11000000'), { known })).toEqual([]);
+    only(judge(run('Hàng 19844012 costs 12000000'), { known }), '12000000');
   });
 
   it('do not excuse the same words in another file', () => {

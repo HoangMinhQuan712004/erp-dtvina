@@ -10,6 +10,9 @@
  * describes the core; for a test that did not run, unless the list says the core leaves it out; for a hook that failed;
  * and for a file that was asked for and gave no result.
  *
+ * An entry with `"on": "postgres"` (or `"sqlite"`) is of the runs on that database only: the same test can fail with
+ * another difference on each.
+ *
  * With `--write` it writes the words and the differences of this run into the list, for the tests already in it. Read the
  * change with `git diff` before it is committed: only what was meant may be there.
  */
@@ -20,10 +23,15 @@ import { pathToFileURL } from 'node:url';
 const LIST = 'tests/dtv-known-failures.json';
 
 const keyOf = (file, test) => `${file} > ${test}`;
+/** An id made at random, and the eight signs the tests of the core put behind the names they make ("Hàng 198440ea"). */
+const RANDOM_ID =
+  /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\b(?=\d*[a-f])[0-9a-f]{8}\b|(?<=Hàng )\d{8}\b/giu;
+/** Without what differs from one run to the next: the colours, the folder of the run and the ids made at random. */
 const plain = (text, root) =>
   stripVTControlCharacters(String(text ?? ''))
     .replaceAll('\\', '/')
-    .replaceAll(`${root.replaceAll('\\', '/')}/`, '');
+    .replaceAll(`${root.replaceAll('\\', '/')}/`, '')
+    .replace(RANDOM_ID, '<id>');
 
 /** The first line of an error, as Vitest prints it. */
 export const wordsOf = (error, root) =>
@@ -48,11 +56,20 @@ function partingOf(found = [], listed = []) {
   return `line ${index + 1}: "${found[index] ?? 'nothing'}", and the list says "${listed[index] ?? 'nothing'}"`;
 }
 
+const isOn = (entry, dialect) => !entry.on || entry.on === dialect;
+
 /** What is wrong with a run, in words; nothing when only the listed failures are there. */
-export function problemsOf({ report, known, files, exitCode, root }) {
+export function problemsOf({
+  report,
+  known,
+  files,
+  exitCode,
+  root,
+  dialect = 'sqlite',
+}) {
   const problems = [];
   const listed = new Map();
-  for (const entry of known) {
+  for (const entry of known.filter((one) => isOn(one, dialect))) {
     const key = keyOf(entry.file, entry.test);
     if (listed.has(key)) problems.push(`Listed twice: ${key}`);
     if (!entry.reason?.trim()) problems.push(`Listed without a reason: ${key}`);
@@ -124,14 +141,16 @@ export function problemsOf({ report, known, files, exitCode, root }) {
 }
 
 /** The list with the words and the differences this run gave to the failures already in it. */
-export function rewritten({ report, known, root }) {
+export function rewritten({ report, known, root, dialect = 'sqlite' }) {
   const found = new Map();
   for (const { file, tests } of report.files)
     for (const { test, state, errors } of tests)
       if (state === 'failed' && errors[0])
         found.set(keyOf(file, test), errors[0]);
   return known.map(({ difference: _old, ...entry }) => {
-    const error = found.get(keyOf(entry.file, entry.test));
+    const error = isOn(entry, dialect)
+      ? found.get(keyOf(entry.file, entry.test))
+      : undefined;
     if (!error) return _old ? { ...entry, difference: _old } : entry;
     const difference = differenceOf(error, root);
     return {
@@ -151,10 +170,11 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const files = readFileSync(filesFile, 'utf8').split('\n').filter(Boolean);
   const known = JSON.parse(readFileSync(LIST, 'utf8'));
   const root = process.cwd();
+  const dialect = process.env.NOCOBASE_TEST_DB_DIALECT || 'sqlite';
   if (write)
     writeFileSync(
       LIST,
-      `${JSON.stringify(rewritten({ report, known, root }), null, 2)}\n`,
+      `${JSON.stringify(rewritten({ report, known, root, dialect }), null, 2)}\n`,
     );
   else {
     const problems = problemsOf({
@@ -163,10 +183,13 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
       files,
       exitCode: Number(exitCode),
       root,
+      dialect,
     });
     // `::error` puts the line on the summary page of the run.
     for (const problem of problems) console.log(`::error::${problem}`);
-    const here = known.filter((entry) => files.includes(entry.file)).length;
+    const here = known.filter(
+      (entry) => files.includes(entry.file) && isOn(entry, dialect),
+    ).length;
     if (problems.length) process.exitCode = 1;
     else
       console.log(
