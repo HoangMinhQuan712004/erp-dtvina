@@ -108,7 +108,8 @@ export async function installProjectMasters(
 
   const groups = await existing(query, 'itemGroups');
   const rootId = groups.get(ROOT_GROUP);
-  // No root: the core's masters are not installed yet (the company is not declared). They bring the root, and this runs after.
+  // The core's migration `202611270900_catalog_trees` makes the root on every installation. Without it there is no tree to hang
+  // the groups on, so nothing is made.
   if (rootId) {
     for (const name of PROJECT_ITEM_GROUPS) {
       if (groups.has(name) || groups.has(`id:${defaultId('itemgroup', name)}`))
