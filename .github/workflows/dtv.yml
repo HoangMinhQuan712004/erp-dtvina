@@ -1,0 +1,164 @@
+# DT Vina: type check, lint and tests, because the owner's machine (8 GB) cannot run them.
+# The repository is private and its free minutes are limited: only a push to `dtv/**` or a manual run starts it, and a
+# newer push cancels the run before it. (GitHub offers the manual run once this file is on the default branch.)
+name: DT Vina
+
+on:
+  push:
+    branches: ['dtv/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dtv-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
+
+defaults:
+  run:
+    # `bash` here means `bash --noprofile --norc -eo pipefail`.
+    shell: bash
+
+jobs:
+  typecheck:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - &checkout
+        name: Check out without the screen reviews
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/storage/ui-workflow/
+      # The version the customer's image runs (Dockerfile), not a second copy of the number. Before moving to Node 25 or
+      # later: its own `localStorage` hides the one of the test environment, so the tests then need
+      # NODE_OPTIONS=--no-experimental-webstorage.
+      - &node-version
+        name: Read the Node version from the Dockerfile
+        id: node
+        run: |
+          version=$(sed -n 's/^ARG NODE_VERSION=//p' Dockerfile)
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - &node
+        name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ steps.node.outputs.version }}
+          package-manager-cache: false
+      - &pnpm
+        name: Set up pnpm (the version of package.json)
+        id: pnpm
+        run: |
+          corepack enable
+          pnpm --version
+          echo "store=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - &cache
+        name: Cache the pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm.outputs.store }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+      - &install
+        name: Install
+        run: pnpm install --frozen-lockfile
+      # Some workspace packages publish their types from `dist`, which a clean checkout does not have.
+      - &packages
+        name: Build the workspace packages
+        run: pnpm --filter './packages/**' build
+      - name: Type check
+        run: pnpm typecheck
+
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - *checkout
+      - *node-version
+      - *node
+      - *pnpm
+      - *cache
+      - *install
+      - *packages
+      - name: Lint
+        run: pnpm lint
+
+  sqlite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - *checkout
+      - *node-version
+      - *node
+      - *pnpm
+      - *cache
+      - *install
+      - name: Tests on SQLite
+        # The shell writes out the file names: Vitest passes when a filter matches nothing, `failglob` does not.
+        run: |
+          shopt -s globstar failglob
+          files=(
+            tests/**/project-*.test.*
+            tests/server/features.test.ts
+            tests/server/{push-worker,public-asset-cache}.test.ts
+            tests/client/{module-map,client-routes,page-permission-titles,theme-contrast}.test.*
+            tests/client/{settings-home,app-title,rebrand-superbase,brand-logo-cache}.test.*
+            tests/client/{login-page,vi-copy-english,plugin-vi-overrides}.test.*
+            tests/project/{superb-logo,bootstrap-loading,startup-load}.test.ts
+            tests/project/{web-manifest,agents-md,asset-url-build}.test.ts
+          )
+          printf '%s\n' "${files[@]}"
+          pnpm exec vitest run "${files[@]}" --maxWorkers=2 --reporter=verbose --reporter=github-actions
+
+  postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: nocobase
+          POSTGRES_PASSWORD: nocobase
+          POSTGRES_DB: nocobase_collection_builder
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U nocobase -d nocobase_collection_builder"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      # .agents/rules/accounting.md, "The ledger suite on PostgreSQL". The password opens only this job's own database.
+      NOCOBASE_TEST_DB_DIALECT: postgres
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: '5432'
+      POSTGRES_USER: nocobase
+      POSTGRES_PASSWORD: nocobase
+      POSTGRES_DATABASE: nocobase_collection_builder
+    steps:
+      - *checkout
+      - *node-version
+      - *node
+      - *pnpm
+      - *cache
+      - *install
+      - name: Tests on PostgreSQL
+        # `project-edition` is here so that the job proves something while there is no `project-dtv-*` server test yet,
+        # and the write-ahead log shows that the tests really wrote to PostgreSQL and not to SQLite.
+        run: |
+          shopt -s nullglob
+          files=(tests/server/project-edition.test.ts tests/server/project-dtv-*.test.ts)
+          printf '%s\n' "${files[@]}"
+          url="postgres://$POSTGRES_USER:$POSTGRES_PASSWORD@$POSTGRES_HOST:$POSTGRES_PORT/$POSTGRES_DATABASE"
+          before=$(psql "$url" -Atc 'select pg_current_wal_lsn()')
+          pnpm exec vitest run "${files[@]}" --project node --maxWorkers=2 --reporter=verbose --reporter=github-actions
+          written=$(psql "$url" -Atc "select pg_wal_lsn_diff(pg_current_wal_lsn(), '$before')::bigint")
+          echo "PostgreSQL wrote $written bytes"
+          test "$written" -gt 5000000
