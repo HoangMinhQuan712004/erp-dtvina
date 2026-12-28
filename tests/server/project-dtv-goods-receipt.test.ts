@@ -541,8 +541,7 @@ test('chiết khấu cả đơn chia theo từng lần nhập, cộng lại đú
   await received(w, [{ itemId: item, qty: 2 }], order);
   const all = await figuresOf(app, w, x);
   expect(all).toMatchObject({ stock: 7, orderStatus: 'completed' });
-  // The parts of the discount add up to all of it; each invoice rounds its own VAT, to the đồng.
-  expect(Math.abs(all.payable! - 6600)).toBeLessThanOrEqual(1);
+  expect(all.payable).toBe(6600);
   const parts = (await knex('purchase_invoices')
     .where({ supplier })
     .sum({ total: 'discount_amount' })
@@ -727,7 +726,9 @@ test('phiếu chỉ nhận hàng của một đơn: ghi tên đơn mà không l�
     await draft(w.admin, w, [{ itemId: item, qty: 1 }], order),
     201,
   );
-  expect(await slipRow(app, saved)).toMatchObject({
+  const slip = await slipRow(app, saved);
+  expect(slip.number).toMatch(/^PN-\d{4}-\d{5}$/u);
+  expect(slip).toMatchObject({
     purchase_order_id: order.id,
     supplier_id: supplier,
   });
@@ -775,4 +776,90 @@ test('sửa phiếu của đơn, xóa hoặc đổi nhà cung cấp: vẫn ghi v
   expect(
     await figuresOf(app, w, { item, supplier, purchaseOrder: order.id }),
   ).toMatchObject({ stock: 10, received: 10, incoming: 0, payable: 11_000 });
+});
+
+/** The debt of an order received in full, in parts, beside the total of the order. */
+async function owedInParts(
+  app: Application,
+  w: DtvWorld,
+  line: { readonly rate: number; readonly parts: readonly number[] },
+  values: Row,
+) {
+  const item = await newItem(w);
+  const supplier = await newSupplier(w);
+  const qty = Number(
+    line.parts.reduce((sum, part) => sum + part, 0).toFixed(3),
+  );
+  const order = await ordered(
+    app,
+    w,
+    supplier,
+    [{ itemCode: item, qty, rate: line.rate }],
+    values,
+  );
+  const slips: string[] = [];
+  for (const part of line.parts)
+    slips.push(await received(w, [{ itemId: item, qty: part }], order));
+  const knex = await connectionOf(app).client<Knex>();
+  const head = (await knex('purchase_orders')
+    .where({ id: order.id })
+    .first()) as Row;
+  const x = { item, supplier, purchaseOrder: order.id };
+  return { item, order, slips, total: Number(head.grand_total), x };
+}
+
+test('lần nhập cuối bù phần làm tròn: nợ bằng đúng tổng đơn, cả khi hủy một lần giữa rồi nhập lại', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  // 10 % of 1.005 is 100,5: three slips round it three times, the order once.
+  const vat = await owedInParts(app, w, { rate: 1005, parts: [1, 1, 1] }, {});
+  expect(await figuresOf(app, w, vat.x)).toMatchObject({
+    payable: vat.total,
+    orderStatus: 'completed',
+  });
+  await cancelled(w, vat.slips[1]);
+  await received(w, [{ itemId: vat.item, qty: 1 }], vat.order);
+  expect((await figuresOf(app, w, vat.x)).payable).toBe(vat.total);
+
+  // Without VAT it is the goods that round: 40,8 up three times, 40,4 down three times.
+  for (const rate of [102, 101]) {
+    const loose = await owedInParts(
+      app,
+      w,
+      { rate, parts: [0.4, 0.4, 0.4] },
+      { taxesAndCharges: null },
+    );
+    expect([rate, (await figuresOf(app, w, loose.x)).payable]).toEqual([
+      rate,
+      loose.total,
+    ]);
+  }
+
+  // A discount off the total, tax included.
+  const off = await owedInParts(
+    app,
+    w,
+    { rate: 1005, parts: [1, 1, 1] },
+    { discountAmount: 100, applyDiscountOn: 'grandTotal' },
+  );
+  expect((await figuresOf(app, w, off.x)).payable).toBe(off.total);
+});
+
+test('giá đổi trên một lần nhập là giá thật: lần cuối không bù mất phần chênh', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const item = await newItem(w);
+  const supplier = await newSupplier(w);
+  const order = await ordered(app, w, supplier, [
+    { itemCode: item, qty: 2, rate: 1000 },
+  ]);
+  await received(w, [{ itemId: item, qty: 1, rate: 1010 }], order);
+  await received(w, [{ itemId: item, qty: 1 }], order);
+  expect(
+    await figuresOf(app, w, { item, supplier, purchaseOrder: order.id }),
+  ).toMatchObject({ payable: 2211, orderStatus: 'completed' });
 });
