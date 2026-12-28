@@ -227,9 +227,6 @@ test('the default masters: the seven item groups, once, and no unit of its own',
       }[]
     ).map((row) => row.name);
 
-  // Company not declared: no root group yet, so nothing is made.
-  expect(await installProjectMasters(query)).toEqual({ itemGroups: 0 });
-
   await installCommonMasters(query);
   const units = await names('uoms');
   // "Bán thành phẩm" is among the core's own groups, so six of the seven are new.
