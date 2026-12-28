@@ -56,7 +56,7 @@ const linesNaming = (file: string): string[] =>
 
 describe('the name of the customer this repository was copied from', () => {
   it('is in no file the application is made of, nor in the name of one', () => {
-    for (const place of PLACES) expect(existsSync(place), place).toBe(true);
+    expect(PLACES.filter((place) => !existsSync(place))).toEqual([]);
     const files = PLACES.flatMap(filesOf).filter((file) => !HISTORY.test(file));
     // The scan really reads the sources.
     expect(files.length).toBeGreaterThan(3000);
