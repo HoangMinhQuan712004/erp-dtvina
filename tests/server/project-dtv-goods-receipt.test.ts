@@ -721,3 +721,47 @@ test('phiếu chỉ nhận hàng của một đơn: ghi tên đơn mà không l�
     supplier_id: supplier,
   });
 });
+
+test('sửa phiếu của đơn, xóa hoặc đổi nhà cung cấp: vẫn ghi vào đơn và nợ đúng nhà cung cấp của đơn', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const item = await newItem(w);
+  const supplier = await newSupplier(w);
+  const other = await newSupplier(w);
+  const order = await ordered(app, w, supplier, [
+    { itemCode: item, qty: 10, rate: 1000 },
+  ]);
+  for (const supplierId of [null, other]) {
+    const id = ok(
+      await draft(w.admin, w, [{ itemId: item, qty: 5 }], order),
+      201,
+    );
+    ok(
+      await call(
+        w.admin,
+        `/documents/${RECEIPT}/records/${id}`,
+        send({ values: { supplierId } }, 'PATCH'),
+      ),
+      200,
+    );
+    const cut = await call(
+      w.admin,
+      `/documents/${RECEIPT}/records/${id}`,
+      send({ values: { purchaseOrderId: null } }, 'PATCH'),
+    );
+    expect([cut.status, cut.body.error?.reason]).toEqual([
+      400,
+      'LINE_NOT_ALLOWED',
+    ]);
+    expect(await slipRow(app, id)).toMatchObject({
+      supplier_id: supplier,
+      purchase_order_id: order.id,
+    });
+    ok(await step(w.admin, RECEIPT, id, 'submit'), 200);
+  }
+  expect(
+    await figuresOf(app, w, { item, supplier, purchaseOrder: order.id }),
+  ).toMatchObject({ stock: 10, received: 10, incoming: 0, payable: 11_000 });
+});

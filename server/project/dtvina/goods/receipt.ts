@@ -83,6 +83,18 @@ function orderOf(rows: readonly Row[], claimed: string | null): string | null {
 
 /** What a save fills in: the supplier, price and VAT of the order, the warehouse of the slip, the total. */
 export const receiptRules = (): DocumentRules => ({
+  // An edit of the head alone reaches no line, so what the lines decided holds: without it a slip of an order that lost its
+  // supplier would go in as goods nobody is owed for, and the order would wait for them still.
+  async beforeUpdate(_context, { before, values }) {
+    const order = text(before.purchaseOrderId);
+    if ('purchaseOrderId' in values && text(values.purchaseOrderId) !== order)
+      throw new DocumentError(
+        'LINE_NOT_ALLOWED',
+        'The purchase order of a slip is that of its lines.',
+        'purchaseOrderId',
+      );
+    if (order && 'supplierId' in values) values.supplierId = before.supplierId;
+  },
   async lines({ tx }, { before, values, lines }) {
     const rows = lines?.items;
     if (!rows) return;
