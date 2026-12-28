@@ -17,6 +17,9 @@ concurrency:
 
 env:
   COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
+  # The commit this repository was copied at. The core brought 635 lint findings and ten red tests with it, so a job is
+  # red only for what DT Vina changed since. After merging a newer core, move this to the core commit that was merged.
+  DTV_BASE: 688576ff13a560dc4e279f605dc026a9a9eb11f2
 
 defaults:
   run:
@@ -34,7 +37,7 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout-cone-mode: false
-          sparse-checkout: |
+          sparse-checkout: &paths |
             /*
             !/storage/ui-workflow/
       # The version the customer's image runs (Dockerfile), not a second copy of the number. Before moving to Node 25 or
@@ -81,15 +84,29 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - *checkout
+      - name: Check out with the history, without the screen reviews
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The comparison needs the base commit. A sparse checkout fetches no old file contents, only the trees.
+          fetch-depth: 0
+          sparse-checkout-cone-mode: false
+          sparse-checkout: *paths
       - *node-version
       - *node
       - *pnpm
       - *cache
       - *install
       - *packages
-      - name: Lint
-        run: pnpm lint
+      - name: Lint what changed since the base
+        # A file is judged whole: whoever changes a file of the core also answers for the findings already in it.
+        run: |
+          git diff --name-only --no-renames --diff-filter=d "$DTV_BASE" HEAD -- \
+            '*.ts' '*.tsx' '*.mts' '*.js' '*.jsx' '*.mjs' '*.cjs' > "$RUNNER_TEMP/changed"
+          cat "$RUNNER_TEMP/changed"
+          mapfile -t files < "$RUNNER_TEMP/changed"
+          test "${#files[@]}" -gt 0
+          pnpm exec oxlint --type-aware --deny-warnings --no-error-on-unmatched-pattern "${files[@]}"
 
   sqlite:
     runs-on: ubuntu-24.04
@@ -102,6 +119,10 @@ jobs:
       - *cache
       - *install
       - name: Tests on SQLite
+        id: tests
+        # This step does not judge: the next one does, because ten tests of the core are red
+        # (tests/dtv-known-failures.json).
+        #
         # The shell writes out the file names: Vitest passes when a filter matches nothing, `failglob` does not.
         run: |
           shopt -s globstar failglob
@@ -116,7 +137,15 @@ jobs:
             tests/project/{web-manifest,agents-md,asset-url-build}.test.ts
           )
           printf '%s\n' "${files[@]}"
-          pnpm exec vitest run "${files[@]}" --maxWorkers=2 --reporter=verbose --reporter=github-actions
+          status=0
+          pnpm exec vitest run "${files[@]}" --maxWorkers=2 --reporter=verbose \
+            --reporter=json --outputFile.json="$RUNNER_TEMP/report.json" 2>&1 \
+            | tee "$RUNNER_TEMP/output.log" || status=$?
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+      - name: Compare with the known failures of the core
+        run: node scripts/dtv-known-failures.mjs "$RUNNER_TEMP/report.json" "$RUNNER_TEMP/output.log" "$STATUS"
+        env:
+          STATUS: ${{ steps.tests.outputs.status }}
 
   postgres:
     runs-on: ubuntu-24.04
@@ -150,13 +179,15 @@ jobs:
       - *cache
       - *install
       - name: Tests on PostgreSQL
-        # `project-edition` is here so that the job proves something while there is no `project-dtv-*` server test yet,
-        # and the write-ahead log shows that the tests really wrote to PostgreSQL and not to SQLite.
+        # The write-ahead log shows that the tests really wrote to PostgreSQL and not to SQLite.
         run: |
-          shopt -s nullglob
+          shopt -s failglob
           files=(tests/server/project-edition.test.ts tests/server/project-dtv-*.test.ts)
           printf '%s\n' "${files[@]}"
           url="postgres://$POSTGRES_USER:$POSTGRES_PASSWORD@$POSTGRES_HOST:$POSTGRES_PORT/$POSTGRES_DATABASE"
+          # The test files share this database, each in a schema of its own. The extension the migrations ask for has to be
+          # there first, or it goes away with the first file that ends (.agents/rules/database.md).
+          psql "$url" -v ON_ERROR_STOP=1 -c 'create extension if not exists pg_trgm'
           before=$(psql "$url" -Atc 'select pg_current_wal_lsn()')
           pnpm exec vitest run "${files[@]}" --project node --maxWorkers=2 --reporter=verbose --reporter=github-actions
           written=$(psql "$url" -Atc "select pg_wal_lsn_diff(pg_current_wal_lsn(), '$before')::bigint")

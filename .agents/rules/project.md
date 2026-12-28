@@ -46,6 +46,15 @@ The name and the mark also change words or drawing in core files, without a seam
 
 The core suite assumes a core installation (accounting on, nothing pre-selected). `underTest` (`process.env.VITEST`) makes `activeCeiling()`, `activeSwitchedOn()`, `activeSetupParts()` and `activeIndustries()` empty and skips the masters call, so a merge from the core stays green. Only `tests/**/project-*` read the project's data, and they set `features.disabled` themselves.
 
+## The CI
+
+`.github/workflows/dtv.yml` runs the type check, the lint and the tests on SQLite and PostgreSQL when a `dtv/**` branch is pushed. It is green when we broke nothing, although the core brought lint findings and red tests with it:
+
+- **Lint** reads only the files that differ from `DTV_BASE` (the core commit we stand on), each one whole.
+- **Tests**: `tests/dtv-known-failures.json` lists the tests that were red in the core, each with its message and the reason. `scripts/dtv-known-failures.mjs` fails the job for any other failure, for a listed test that fails with another message (a new defect inside it), and for one that no longer fails. Never add a test we broke to the list. When a message changes because we changed what the test counts on purpose, such as a page added to the pinned list, check the difference is only that, then update the message.
+- After merging a newer core, move `DTV_BASE` to it and bring the list up to date.
+- A new test runs there when it is named `project-*`; a server test of ours named `project-dtv-*` runs on PostgreSQL too.
+
 ## Working here
 
 - A comment in core code that names `qt-mold` is history: leave it, so a merge stays clean.
