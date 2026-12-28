@@ -100,7 +100,8 @@ const migration: MigrationDefinition = defineMigration({
       });
     // A costing has one line for each finished good of an order.
     await builder.alterCollection('productionCostingLines', (c) => {
-      c.dropIndex('uq_production_costing_lines_order');
+      // Project edition: dtvina. A unique constraint: PostgreSQL refuses to drop it as an index.
+      c.dropConstraint('uq_production_costing_lines_order');
       c.unique(['documentId', 'workOrderId', 'workOrderProductId'], {
         name: 'uq_production_costing_lines_product',
       });
@@ -113,7 +114,8 @@ const migration: MigrationDefinition = defineMigration({
       .whereNotNull('work_order_product_id')
       .delete();
     await builder.alterCollection('productionCostingLines', (c) => {
-      c.dropIndex('uq_production_costing_lines_product');
+      // Project edition: dtvina. A unique constraint: PostgreSQL refuses to drop it as an index.
+      c.dropConstraint('uq_production_costing_lines_product');
       c.unique(['documentId', 'workOrderId'], {
         name: 'uq_production_costing_lines_order',
       });
