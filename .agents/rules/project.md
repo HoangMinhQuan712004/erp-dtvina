@@ -62,7 +62,7 @@ The core suite assumes a core installation (accounting on, nothing pre-selected)
 | `typecheck` | the whole repository, without `tests/`                                                                                                           |
 | `lint`      | the files that differ from `DTV_BASE` (the core commit we stand on), each one whole; `packages/**` is left out by the linter's own configuration |
 | `sqlite`    | our tests (`project-*`) and the core's tests of the name, the mark, the routes and the menu                                                      |
-| `core`      | the core's tests around what we touch: the patterns of `tests/dtv-affected.txt`, in two parts side by side                                      |
+| `core`      | the core's tests around what we touch: the patterns of `tests/dtv-affected.txt`, in four parts side by side                                      |
 | `postgres`  | `project-edition`, every `tests/server/project-dtv-*.test.ts` and `documents-indexes`, on PostgreSQL 17                                          |
 
 Not run: every other test of the core, the performance suites, Playwright, the build. The whole core suite runs once, at the end of each phase. A task that touches another part of the core adds its patterns to `tests/dtv-affected.txt`.

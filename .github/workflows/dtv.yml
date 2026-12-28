@@ -119,6 +119,11 @@ jobs:
       - *pnpm
       - *cache
       - *install
+      - &carbone
+        name: Make the folder the print engine looks for
+        # `carbone` looks whether it is there and then makes it, when it is loaded: of two test files that start together one
+        # can fail to load (EEXIST).
+        run: mkdir -p /tmp/carbone_render
       - name: Tests on SQLite
         id: tests
         # This step does not judge: the next one does, because some tests of the core are red
@@ -163,7 +168,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2]
+        part: [1, 2, 3, 4]
     steps:
       - *checkout
       - *node-version
@@ -171,6 +176,7 @@ jobs:
       - *pnpm
       - *cache
       - *install
+      - *carbone
       - name: Tests of the core on SQLite, part ${{ matrix.part }}
         id: tests
         run: |
@@ -215,6 +221,7 @@ jobs:
       - *pnpm
       - *cache
       - *install
+      - *carbone
       - name: Give PostgreSQL room for the locks of the tests
         # Each test file drops a schema of several hundred tables at its end, one lock a table and an index, and two files do
         # it at once: more than the 6 400 of a standard server (error 53200). An installation never drops its schema.
