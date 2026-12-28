@@ -662,6 +662,20 @@
     "reason": "The same list of pages, compared by a second test of the core."
   },
   {
+    "file": "tests/client/features.test.tsx",
+    "test": "routes of parts switched off > drop the manufacturing pages with Sản xuất",
+    "message": "AssertionError: expected [ 'manufacturing' ] to deeply equal []",
+    "difference": [
+      "- Expected",
+      "+ Received",
+      "- []",
+      "+ [",
+      "+   \"manufacturing\",",
+      "+ ]"
+    ],
+    "reason": "The core kept a page of Sản xuất in the tree of routes with the switch off; the test expects none."
+  },
+  {
     "file": "tests/client/login-page.test.tsx",
     "test": "the form details > shows the forgot link, a hint in each box and the language choice",
     "message": "TestingLibraryElementError: Unable to find an accessible element with the role \"combobox\"",
@@ -728,6 +742,7 @@
     "file": "tests/client/module-map.test.ts",
     "test": "the subsystem on screen > reads the subsystem of \"All reports\" from its address",
     "message": "AssertionError: expected 'accounting' to be 'sales' // Object.is equality",
+    "difference": ["Expected: \"sales\"", "Received: \"accounting\""],
     "reason": "The test expects the page of all reports to follow the subsystem in its address; in the core it answers accounting."
   },
   {
@@ -750,6 +765,72 @@
     "reason": "Six Vietnamese strings of the core hold a word its own list does not keep (byte, bavia, Chrome, iPhone, camera, BG)."
   },
   {
+    "file": "tests/server/documents-indexes.test.ts",
+    "test": "every filterable column of every registered type has an index",
+    "on": "sqlite",
+    "message": "AssertionError: expected [ { type: 'quotation', …(1) }, …(1) ] to deeply equal []",
+    "difference": [
+      "- Expected",
+      "+ Received",
+      "- []",
+      "+ [",
+      "+   {",
+      "+     \"missing\": [",
+      "+       \"quotations.isSuperseded\",",
+      "+     ],",
+      "+     \"type\": \"quotation\",",
+      "+   },",
+      "+   {",
+      "+     \"missing\": [",
+      "+       \"workOrderProducts.uomId\",",
+      "+       \"workOrderProducts.fgWarehouseId\",",
+      "+     ],",
+      "+     \"type\": \"workOrder\",",
+      "+   },",
+      "+ ]"
+    ],
+    "reason": "Columns the core added to the quotation and the work order have no index of their own."
+  },
+  {
+    "file": "tests/server/documents-indexes.test.ts",
+    "test": "every filterable column of every registered type has an index",
+    "on": "postgres",
+    "message": "AssertionError: expected [ { type: 'quotation', …(1) }, …(3) ] to deeply equal []",
+    "difference": [
+      "- Expected",
+      "+ Received",
+      "- []",
+      "+ [",
+      "+   {",
+      "+     \"missing\": [",
+      "+       \"quotations.isSuperseded\",",
+      "+     ],",
+      "+     \"type\": \"quotation\",",
+      "+   },",
+      "+   {",
+      "+     \"missing\": [",
+      "+       \"workOrderProducts.uomId\",",
+      "+       \"workOrderProducts.fgWarehouseId\",",
+      "+     ],",
+      "+     \"type\": \"workOrder\",",
+      "+   },",
+      "+   {",
+      "+     \"missing\": [",
+      "+       \"manufactureEntries.workOrderProductId (trigram)\",",
+      "+     ],",
+      "+     \"type\": \"manufactureEntry\",",
+      "+   },",
+      "+   {",
+      "+     \"missing\": [",
+      "+       \"jobCards.workOrderProductId (trigram)\",",
+      "+     ],",
+      "+     \"type\": \"jobCard\",",
+      "+   },",
+      "+ ]"
+    ],
+    "reason": "Columns the core added to the quotation and the work order have no index of their own."
+  },
+  {
     "file": "tests/server/features.test.ts",
     "test": "with accounting off every documented accounting path is closed but the listed ones",
     "message": "AssertionError: expected [ 'accounting/company', …(7) ] to deeply equal [ 'accounting/company', …(5) ]",
@@ -768,5 +849,254 @@
       "  ]"
     ],
     "reason": "The core added two paths of the home page (homeQuickCreate, homeWork) that stay open, and not to this test."
+  },
+  {
+    "file": "tests/server/purchasing-buying-lists-tt133.test.ts",
+    "test": "TT133: the 06 - VT of a sheet is printed in the words of Circular 133",
+    "message": "AssertionError: expected 503 to be 200 // Object.is equality",
+    "difference": ["- Expected", "+ Received", "- 200", "+ 503"],
+    "reason": "The test prints, and the machine of the job has no LibreOffice (soffice), which makes the file."
+  },
+  {
+    "file": "tests/server/purchasing-buying-lists.test.ts",
+    "test": "print: 02/TNDN and 06-VT of one sheet, and the merged form of a month",
+    "message": "AssertionError: expected 503 to be 200 // Object.is equality",
+    "difference": ["- Expected", "+ Received", "- 200", "+ 503"],
+    "reason": "The test prints, and the machine of the job has no LibreOffice (soffice), which makes the file."
+  },
+  {
+    "file": "tests/server/purchasing-landed-debts.test.ts",
+    "test": "the order a receipt or invoice is linked to > is linked by whoever may read it; outside their scope it is not there",
+    "message": "AssertionError: expected { status: 400, …(1) } to deeply equal { status: 200, error: undefined }",
+    "difference": [
+      "- Expected",
+      "+ Received",
+      "  {",
+      "-   \"error\": undefined,",
+      "-   \"status\": 200,",
+      "+   \"error\": {",
+      "+     \"code\": 400,",
+      "+     \"domain\": \"documents\",",
+      "+     \"fieldViolations\": [",
+      "+       {",
+      "+         \"description\": \"Hàng <id> has no unit price: goods given away keep their price with a discount of 100%.\",",
+      "+         \"field\": \"lines.items.0.rate\",",
+      "+       },",
+      "+     ],",
+      "+     \"message\": \"Hàng <id> has no unit price: goods given away keep their price with a discount of 100%.\",",
+      "+     \"metadata\": {",
+      "+       \"items\": \"Hàng <id>\",",
+      "+       \"location\": {",
+      "+         \"field\": \"rate\",",
+      "+         \"line\": \"items\",",
+      "+         \"row\": 1,",
+      "+       },",
+      "+     },",
+      "+     \"reason\": \"DOCUMENT_PRICE_ZERO\",",
+      "+     \"requestId\": \"<id>\",",
+      "+     \"status\": \"FAILED_PRECONDITION\",",
+      "+   },",
+      "+   \"status\": 400,",
+      "  }"
+    ],
+    "reason": "The core came to refuse a line with no price when it is confirmed; the goods of this test have none."
+  },
+  {
+    "file": "tests/server/purchasing-landed-debts.test.ts",
+    "test": "the payment slip of a cost paid at once > keeps its number from typed payments, prints as 02 - TT, and needs the right to view",
+    "message": "AssertionError: expected 500 to be 200 // Object.is equality",
+    "difference": ["- Expected", "+ Received", "- 200", "+ 500"],
+    "reason": "The test prints, and the machine of the job has no LibreOffice (soffice), which makes the file."
+  },
+  {
+    "file": "tests/server/purchasing-outputs.test.ts",
+    "test": "the figures of the order form, the prints and the Excel file",
+    "message": "AssertionError: expected 503 to be 200 // Object.is equality",
+    "difference": ["- Expected", "+ Received", "- 200", "+ 503"],
+    "reason": "The test prints, and the machine of the job has no LibreOffice (soffice), which makes the file."
+  },
+  {
+    "file": "tests/server/purchasing-quotes.test.ts",
+    "test": "quotes from asking to ordering",
+    "message": "AssertionError: expected 'completed' to be 'approved' // Object.is equality",
+    "difference": ["Expected: \"approved\"", "Received: \"completed\""],
+    "reason": "The core completes a request for quotation once every supplier has answered; the test expects it to stay approved."
+  },
+  {
+    "file": "tests/server/purchasing-quotes.test.ts",
+    "test": "one letter a supplier, sent once",
+    "message": "AssertionError: expected { status: 500, …(1) } to match object { status: 200 }",
+    "difference": [
+      "- Expected",
+      "+ Received",
+      "  {",
+      "-   \"status\": 200,",
+      "+   \"status\": 500,",
+      "  }"
+    ],
+    "reason": "The test prints, and the machine of the job has no LibreOffice (soffice), which makes the file. The letter carries it."
+  },
+  {
+    "file": "tests/server/purchasing-received-by-invoice.test.ts",
+    "test": "goods brought in by an invoice count on the order",
+    "message": "AssertionError: expected 'PURCHASING_PO_PAUSED_UNRECEIVED' to be 'PURCHASING_PO_ON_HOLD' // Object.is equality",
+    "difference": [
+      "Expected: \"PURCHASING_PO_ON_HOLD\"",
+      "Received: \"PURCHASING_PO_PAUSED_UNRECEIVED\""
+    ],
+    "reason": "The core gave this refusal a name of its own (PURCHASING_PO_PAUSED_UNRECEIVED); the test asks for the old one."
+  },
+  {
+    "file": "tests/server/purchasing-requests.test.ts",
+    "test": "a material request from writing to receiving",
+    "message": "AssertionError: expected { status: 400, …(1) } to deeply equal { status: 200, error: undefined }",
+    "difference": [
+      "- Expected",
+      "+ Received",
+      "  {",
+      "-   \"error\": undefined,",
+      "-   \"status\": 200,",
+      "+   \"error\": {",
+      "+     \"code\": 400,",
+      "+     \"domain\": \"documents\",",
+      "+     \"fieldViolations\": [",
+      "+       {",
+      "+         \"description\": \"Hàng <id>, Hàng <id> has no unit price: goods given away keep their price with a discount of 100%.\",",
+      "+         \"field\": \"lines.items.0.rate\",",
+      "+       },",
+      "+     ],",
+      "+     \"message\": \"Hàng <id>, Hàng <id> has no unit price: goods given away keep their price with a discount of 100%.\",",
+      "+     \"metadata\": {",
+      "+       \"items\": \"Hàng <id>, Hàng <id>\",",
+      "+       \"location\": {",
+      "+         \"field\": \"rate\",",
+      "+         \"line\": \"items\",",
+      "+         \"row\": 1,",
+      "+       },",
+      "+     },",
+      "+     \"reason\": \"DOCUMENT_PRICE_ZERO\",",
+      "+     \"requestId\": \"<id>\",",
+      "+     \"status\": \"FAILED_PRECONDITION\",",
+      "+   },",
+      "+   \"status\": 400,",
+      "  }"
+    ],
+    "reason": "The core came to refuse a line with no price when it is confirmed; the goods of this test have none."
+  },
+  {
+    "file": "tests/server/purchasing-returns.test.ts",
+    "test": "printing a return > both kinds print on 02 - VT; no accounts while accounting is off",
+    "message": "AssertionError: expected 503 to be 200 // Object.is equality",
+    "difference": ["- Expected", "+ Received", "- 200", "+ 503"],
+    "reason": "The test prints, and the machine of the job has no LibreOffice (soffice), which makes the file."
+  },
+  {
+    "file": "tests/server/sales-core-migrations.test.ts",
+    "test": "the Bán hàng dot 0 migrations run down and up, and the columns come back with their defaults",
+    "message": "CollectionRelationValidationError: Collection relation validation failed with 2 issue(s).",
+    "reason": "The way back of an old migration names a relation of the invoice to the sales order that the core checks since."
+  },
+  {
+    "file": "tests/server/sales-delivery-core.test.ts",
+    "test": "whoever lacks the group Giá sees no money on a delivery note and cannot print it with amounts",
+    "message": "AssertionError: expected false to be true // Object.is equality",
+    "difference": ["- Expected", "+ Received", "- true", "+ false"],
+    "reason": "Whoever sees no price is offered a print template of the delivery note that is not marked as without amounts. A question for the core."
+  },
+  {
+    "file": "tests/server/sales-order-view-figures.test.ts",
+    "test": "the figures of an order follow its invoices and are closed to outsiders",
+    "message": "AssertionError: expected { invoices: +0, billed: +0, …(5) } to deeply equal { invoices: +0, billed: +0, …(3) }",
+    "difference": [
+      "- Expected",
+      "+ Received",
+      "  {",
+      "    \"billed\": 0,",
+      "    \"collected\": 0,",
+      "    \"due\": 0,",
+      "    \"invoices\": 0,",
+      "+   \"short\": [],",
+      "    \"unbilled\": 4000,",
+      "+   \"waiting\": {},",
+      "  }"
+    ],
+    "reason": "The core added two figures (short, waiting) to this answer, and not to the test."
+  },
+  {
+    "file": "tests/server/sales-order-work.test.ts",
+    "test": "fewer lowers the work order and the request, more makes a new one, cancelling stops them",
+    "message": "AssertionError: expected { status: 404, …(1) } to deeply equal { status: 200, error: undefined }",
+    "difference": [
+      "- Expected",
+      "+ Received",
+      "  {",
+      "-   \"error\": undefined,",
+      "-   \"status\": 200,",
+      "+   \"error\": {",
+      "+     \"code\": 404,",
+      "+     \"domain\": \"app\",",
+      "+     \"message\": \"No API route matches POST /api/manufacturing/salesOrders/<id>/workOrders.\",",
+      "+     \"reason\": \"ROUTE_NOT_FOUND\",",
+      "+     \"requestId\": \"<id>\",",
+      "+     \"status\": \"NOT_FOUND\",",
+      "+   },",
+      "+   \"status\": 404,",
+      "  }"
+    ],
+    "reason": "The test calls a route that makes a work order from a sales order, which the core no longer has."
+  },
+  {
+    "file": "tests/server/sales-quotation-print.test.ts",
+    "test": "the quotation PDF opens with the logo and the company head, and its table starts at the text margin",
+    "message": "AssertionError: expected 500 to be 200 // Object.is equality",
+    "difference": ["- Expected", "+ Received", "- 200", "+ 500"],
+    "reason": "The test prints, and the machine of the job has no LibreOffice (soffice), which makes the file."
+  },
+  {
+    "file": "tests/server/sales-quotation-send.test.ts",
+    "test": "a quotation goes to the customer once, with its PDF and the seller as Reply-To",
+    "message": "AssertionError: expected 500 to be 200 // Object.is equality",
+    "difference": ["- Expected", "+ Received", "- 200", "+ 500"],
+    "reason": "The test prints, and the machine of the job has no LibreOffice (soffice), which makes the file."
+  },
+  {
+    "file": "tests/server/sales-quotation-send.test.ts",
+    "test": "with no mail set up the send is refused with a clear reason and the PDF is still given",
+    "message": "AssertionError: expected 500 to be 200 // Object.is equality",
+    "difference": ["- Expected", "+ Received", "- 200", "+ 500"],
+    "reason": "The test prints, and the machine of the job has no LibreOffice (soffice), which makes the file."
+  },
+  {
+    "file": "tests/server/sales-tax-groups.test.ts",
+    "test": "the four groups, their names and rates are the words of Điều 12 khoản 2 of the VAT law, line by line",
+    "message": "Error: ENOENT: no such file or directory, open 'storage/legal-sources/mua-hang/vbhn114-luat-gtgt.txt'",
+    "reason": "The text of the law the test reads is not in the repository."
+  },
+  {
+    "file": "tests/server/sales-tax-groups.test.ts",
+    "test": "no article of NĐ254/2026 gives the code of a business location a form: the only words are at :582 and name no format",
+    "message": "Error: ENOENT: no such file or directory, open 'storage/legal-sources/mua-hang/nd254-2026.txt'",
+    "reason": "The text of the law the test reads is not in the repository."
+  },
+  {
+    "file": "tests/server/stock-print-tt133.test.ts",
+    "test": "Circular 133: a receipt, an issue, a transfer and a count print on 01 - VT, 02 - VT and 05 - VT with the voucher's own figures",
+    "message": "AssertionError: expected 503 to be 200 // Object.is equality",
+    "difference": ["- Expected", "+ Received", "- 200", "+ 503"],
+    "reason": "The test prints, and the machine of the job has no LibreOffice (soffice), which makes the file."
+  },
+  {
+    "file": "tests/server/stock-print-tt99.test.ts",
+    "test": "Circular 99: a receipt, an issue, a transfer and a count print on 01 - VT, 02 - VT and 05 - VT with the voucher's own figures",
+    "message": "AssertionError: expected 503 to be 200 // Object.is equality",
+    "difference": ["- Expected", "+ Received", "- 200", "+ 503"],
+    "reason": "The test prints, and the machine of the job has no LibreOffice (soffice), which makes the file."
+  },
+  {
+    "file": "tests/server/stock-usable.test.ts",
+    "test": "the delivery day goes down to the work order and the request; a late material and a late order are told",
+    "message": "AssertionError: expected 404 to be 200 // Object.is equality",
+    "difference": ["- Expected", "+ Received", "- 200", "+ 404"],
+    "reason": "The test calls a route that makes a work order from a sales order, which the core no longer has."
   }
 ]

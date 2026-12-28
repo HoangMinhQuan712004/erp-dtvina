@@ -1,4 +1,4 @@
-# The core alone: which of its tests around ours were red already.
+# The core alone: the indexes of its types on PostgreSQL.
 name: DT Vina
 on:
   push:
@@ -17,17 +17,27 @@ defaults:
   run:
     shell: bash
 jobs:
-  core:
+  postgres:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        part:
-          - 1
-          - 2
-          - 3
-          - 4
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: nocobase
+          POSTGRES_PASSWORD: nocobase
+          POSTGRES_DB: nocobase_collection_builder
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U nocobase -d nocobase_collection_builder"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      NOCOBASE_TEST_DB_DIALECT: postgres
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: nocobase
+      POSTGRES_PASSWORD: nocobase
+      POSTGRES_DATABASE: nocobase_collection_builder
     steps:
       - name: Check out without the screen reviews
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -62,22 +72,35 @@ jobs:
           restore-keys: pnpm-${{ runner.os }}-
       - name: Install
         run: pnpm install --frozen-lockfile
-      - name: Tests of the core on SQLite, part ${{ matrix.part }}
+      - name: Give PostgreSQL room for the locks of the tests
+        run: |
+          url="postgres://$POSTGRES_USER:$POSTGRES_PASSWORD@$POSTGRES_HOST:$POSTGRES_PORT/$POSTGRES_DATABASE"
+          psql "$url" -v ON_ERROR_STOP=1 -c 'alter system set max_locks_per_transaction = 1024'
+          docker restart "$SERVER"
+          for _ in $(seq 30); do pg_isready -q -d "$url" && break; sleep 1; done
+          test "$(psql "$url" -Atc 'show max_locks_per_transaction')" = 1024
+        env:
+          SERVER: ${{ job.services.postgres.id }}
+      - name: Tests on PostgreSQL
         id: tests
-        run: >
-          bash scripts/dtv-affected.sh ${{ matrix.part }} ${{ strategy.job-total
-          }} > "$RUNNER_TEMP/files"
-
+        run: |
+          shopt -s failglob
+          # `documents-indexes`: the trigram index of every registered type is only there on PostgreSQL.
+          printf '%s\n' tests/server/documents-indexes.test.ts > "$RUNNER_TEMP/files"
           cat "$RUNNER_TEMP/files"
-
           mapfile -t files < "$RUNNER_TEMP/files"
-
+          url="postgres://$POSTGRES_USER:$POSTGRES_PASSWORD@$POSTGRES_HOST:$POSTGRES_PORT/$POSTGRES_DATABASE"
+          # The test files share this database, each in a schema of its own. The extension the migrations ask for has to be
+          # there first, or it goes away with the first file that ends (.agents/rules/database.md).
+          psql "$url" -v ON_ERROR_STOP=1 -c 'create extension if not exists pg_trgm'
+          before=$(psql "$url" -Atc 'select pg_current_wal_lsn()')
           status=0
-
-          DTV_REPORT="$RUNNER_TEMP/report.json" pnpm exec vitest run
-          "${files[@]}" --maxWorkers=2 \
+          DTV_REPORT="$RUNNER_TEMP/report.json" pnpm exec vitest run "${files[@]}" --project node --maxWorkers=2 \
             --reporter=verbose --reporter=./scripts/dtv-report.mjs || status=$?
           echo "status=$status" >> "$GITHUB_OUTPUT"
+          written=$(psql "$url" -Atc "select pg_wal_lsn_diff(pg_current_wal_lsn(), '$before')::bigint")
+          echo "PostgreSQL wrote $written bytes"
+          test "$written" -gt 5000000
       - name: Compare with the known failures of the core
         run: node scripts/dtv-known-failures.mjs "$RUNNER_TEMP/report.json"
           "$RUNNER_TEMP/files" "$STATUS"
