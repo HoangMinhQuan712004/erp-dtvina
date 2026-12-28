@@ -32,12 +32,13 @@ Every new key, table, route and string of this layer starts with `dtv`.
 
 One to five lines per file, with a comment `Project edition` (new ones: `Project edition: dtvina`), sixteen files at most. Look here first when a merge conflicts, and add a row with every new seam.
 
-| Core file                                   | What it takes from the project                                                 |
-| ------------------------------------------- | ------------------------------------------------------------------------------ |
-| `server/features/manifest.ts`               | `STARTS_OFF` is `startsOffWithout(activeSwitchedOn())`                         |
-| `server/config/features.ts`                 | the default and the `validate` rule of `features.disabled`                     |
-| `server/catalogs/default-masters/install.ts` | one call at the end of `installCommonMasters`                                  |
-| `client/pages/company-type/setup/model.ts`  | `emptyDraft` starts with `activeIndustries()` and `activeSetupParts()`         |
+| Core file                                                                    | What it takes from the project                                                                                                                                                                                     |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `server/features/manifest.ts`                                                | `STARTS_OFF` is `startsOffWithout(activeSwitchedOn())`                                                                                                                                                             |
+| `server/config/features.ts`                                                  | the default and the `validate` rule of `features.disabled`                                                                                                                                                         |
+| `server/catalogs/default-masters/install.ts`                                 | one call at the end of `installCommonMasters`                                                                                                                                                                      |
+| `client/pages/company-type/setup/model.ts`                                   | `emptyDraft` starts with `activeIndustries()` and `activeSetupParts()`                                                                                                                                             |
+| `database/main/migrations/202612302300_manufacturing_work_order_products.ts` | a repair, two lines: a unique constraint is dropped as one (`dropConstraint`), or nothing installs on PostgreSQL. Allowed because no DT Vina database had run it; take the core's version once it carries the same |
 
 The name and the mark also change words or drawing in core files, without a seam: `client/config/app.ts`, `client/service-provider.ts`, `client/locales/{rebrand,vi-VN,en-US,zh-CN}.ts`, `client/layouts/components/{app-brand,sidebar-footer,module-rail}.tsx`, `client/pages/auth/brand-mark.tsx`, `client/components/{brand-bolt-geometry.ts,brand-loading-mark.tsx,brand-logo.tsx}`, `index.html`, `server/plugins.ts`, `server/config/auth.ts`, `server/agents/report-guide.ts`, `config.example.yml`, `deploy/config.example.yml`, `scripts/i18n/english-words.mjs`. In a merge keep this repository's name and drawing and take the rest from the core.
 
