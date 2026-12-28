@@ -30,7 +30,7 @@ import { featuresServiceToken } from '../../server/features/service.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 
 /**
- * erp-qt-mold (.agents/rules/project.md): the ceiling, the switches that start on, the pre-selected industry and the default
+ * DT Vina (.agents/rules/project.md): the ceiling, the switches that start on, the pre-selected industry and the default
  * masters. The core's own tests run with this project's data switched off (`underTest`); these read the data directly.
  */
 const CEILING = [
@@ -43,16 +43,29 @@ const CEILING = [
   'buyingLists',
   'serialNumbers',
   'traceability',
+  'batchExpiry',
   'qualityInspection',
   'periodValuation',
-  'assetMaintenance',
+  'purchaseReturns',
   'fullEntry',
+];
+const SWITCHED_ON = ['itemBarcodes', 'manufacturing', 'assetStock'];
+const GROUPS = [
+  'Phôi kim loại',
+  'Dao cụ, tiêu hao',
+  'Bao gói',
+  'Linh kiện máy',
+  'Công cụ dụng cụ',
+  'Bán thành phẩm',
+  'Thành phẩm',
 ];
 
 it('the project data is real but the core suite sees a core installation', () => {
   expect(underTest).toBe(true);
   expect(activeCeiling()).toEqual([]);
   expect([...PROJECT_CEILING].sort()).toEqual([...CEILING].sort());
+  expect([...PROJECT_SWITCHED_ON].sort()).toEqual([...SWITCHED_ON].sort());
+  expect(PROJECT_ITEM_GROUPS).toEqual(GROUPS);
   for (const key of [...PROJECT_CEILING, ...PROJECT_SWITCHED_ON])
     expect(FEATURE_KEYS).toContain(key);
   expect(PROJECT_INDUSTRIES).toEqual(['manufacturing']);
@@ -66,7 +79,6 @@ it('the ceiling closes the keys of the ceiling and nothing the five subsystems n
     'purchasing',
     'purchaseOrdering',
     'materialRequests',
-    'purchaseReturns',
     'sales',
     'salesQuotes',
     'salesOrdering',
@@ -75,9 +87,10 @@ it('the ceiling closes the keys of the ceiling and nothing the five subsystems n
     'itemGroup',
     'itemBarcodes',
     'itemVariants',
-    'batchExpiry',
     'manufacturing',
     'assetStock',
+    // Bảo trì và sửa chữa: the machines of the workshop are looked after here.
+    'assetMaintenance',
   ];
   for (const key of wanted) expect(closed.has(key as never)).toBe(false);
   expect(isPathClosed(closed, 'accounting/reports/trialBalance')).toBe(true);
@@ -85,28 +98,21 @@ it('the ceiling closes the keys of the ceiling and nothing the five subsystems n
   expect(isPathClosed(closed, 'stock/scan')).toBe(false);
 });
 
-it('the three switches and Sản xuất start on, everything else that started off in the core still does', () => {
-  for (const key of [
-    'itemBarcodes',
-    'itemVariants',
-    'batchExpiry',
-    'manufacturing',
-    'assetStock',
-  ])
-    expect(PROJECT_SWITCHED_ON).toContain(key);
+it('the switches of the project start on, everything else that started off in the core still does', () => {
   for (const key of PROJECT_SWITCHED_ON)
     expect(FEATURES.find((feature) => feature.key === key)?.startsOff).toBe(
       true,
     );
   const startsOff = startsOffWithout(PROJECT_SWITCHED_ON);
   for (const key of PROJECT_SWITCHED_ON) expect(startsOff).not.toContain(key);
+  expect(startsOff).toContain('itemVariants');
   // With no row at all, the new installation: only the ceiling and the keys still starting off are closed.
   const off = storedOff([], [], startsOff);
   for (const key of PROJECT_SWITCHED_ON) expect(off).not.toContain(key);
   const closed = withRequirements([...PROJECT_CEILING, ...off]);
   for (const key of PROJECT_SWITCHED_ON)
     expect(closed).not.toContain(key as never);
-  // The core's own list is unchanged: all four are still `startsOff` there.
+  // The core's own list is unchanged: all of them are still `startsOff` there.
   expect(startsOffWithout([])).toEqual(
     expect.arrayContaining(PROJECT_SWITCHED_ON as never),
   );
@@ -148,7 +154,7 @@ test('an administrator cannot switch a key of the ceiling back on', async ({
   for (const key of CEILING) expect(after.has(key as never)).toBe(true);
 });
 
-test('the default masters: groups and the drum, once, beside the core units', async ({
+test('the old migration of the repository this one was copied from still runs, once, and goes back', async ({
   connection,
 }) => {
   const query = connection.query;
@@ -167,8 +173,6 @@ test('the default masters: groups and the drum, once, beside the core units', as
 
   await installCommonMasters(query);
   const units = await names('uoms');
-  // The units the project needs: four of five are the core's own (lít is "L"), so only "Phuy" is new.
-  for (const name of ['Bộ', 'kg', 'L', 'Thùng']) expect(units).toContain(name);
   expect(units).not.toContain('Phuy');
   expect(await names('itemGroups')).not.toContain('Khuôn');
 
@@ -192,24 +196,57 @@ test('the default masters: groups and the drum, once, beside the core units', as
     query,
   } as unknown as MigrationContext);
   await migration.up(context);
-  for (const name of PROJECT_ITEM_GROUPS)
+  const old = ['Khuôn', 'Sơn', 'Nhựa'];
+  for (const name of old)
     expect(
       (await names('itemGroups')).filter((one) => one === name),
     ).toHaveLength(1);
   expect((await names('uoms')).filter((one) => one === 'Phuy')).toHaveLength(1);
 
-  // Again, through the migration and through the function a new installation uses: nothing is added twice.
+  // Again: nothing is added twice.
   await migration.up(context);
-  expect(await installProjectMasters(query)).toEqual({
-    itemGroups: 0,
-    uoms: 0,
-  });
   expect(
     (await names('itemGroups')).filter((one) => one === 'Sơn'),
   ).toHaveLength(1);
   expect((await names('uoms')).filter((one) => one === 'Phuy')).toHaveLength(1);
 
-  // The tree is numbered: the three leaves sit inside the root.
+  // `down` goes back.
+  await migration.down(context);
+  for (const name of old) expect(await names('itemGroups')).not.toContain(name);
+  expect(await names('uoms')).not.toContain('Phuy');
+});
+
+test('the default masters: the seven item groups, once, and no unit of its own', async ({
+  connection,
+}) => {
+  const query = connection.query;
+  const names = async (table: string): Promise<string[]> =>
+    (
+      (await query.selectFrom(table).select('name').execute()) as {
+        name: string;
+      }[]
+    ).map((row) => row.name);
+
+  // Company not declared: no root group yet, so nothing is made.
+  expect(await installProjectMasters(query)).toEqual({ itemGroups: 0 });
+
+  await installCommonMasters(query);
+  const units = await names('uoms');
+  // "Bán thành phẩm" is among the core's own groups, so six of the seven are new.
+  expect(await names('itemGroups')).toContain('Bán thành phẩm');
+  expect(await installProjectMasters(query)).toEqual({ itemGroups: 6 });
+  for (const name of GROUPS)
+    expect(
+      (await names('itemGroups')).filter((one) => one === name),
+    ).toHaveLength(1);
+  // The core's units are enough: bộ, kg, lít (named "L") and thùng are there, and no drum is added.
+  for (const name of ['Bộ', 'kg', 'L', 'Thùng']) expect(units).toContain(name);
+  expect((await names('uoms')).sort()).toEqual([...units].sort());
+
+  // Again: nothing is added twice.
+  expect(await installProjectMasters(query)).toEqual({ itemGroups: 0 });
+
+  // The tree is numbered: the leaves sit inside the root.
   const rows = (await query
     .selectFrom('itemGroups')
     .select(['name', 'lft', 'rgt', 'isGroup'])
@@ -228,13 +265,4 @@ test('the default masters: groups and the drum, once, beside the core units', as
     expect(leaf.rgt).toBeLessThan(root.rgt);
     expect(Number(leaf.lft)).toBeLessThan(1_000_000);
   }
-
-  // `down` goes back; the function a new installation uses then makes them again.
-  await migration.down(context);
-  expect(await names('itemGroups')).not.toContain('Khuôn');
-  expect(await names('uoms')).not.toContain('Phuy');
-  expect(await installProjectMasters(query)).toEqual({
-    itemGroups: 3,
-    uoms: 1,
-  });
 });

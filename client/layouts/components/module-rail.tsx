@@ -210,7 +210,7 @@ export function ModuleRail({
   );
 }
 
-/** The application's mark, linking home: the diamond 46px wide, or the company's own logo in a 32px tile. */
+/** The application's mark, linking home: 32px square, or the company's own logo in a 32px tile. */
 export function RailBrand(): ReactElement {
   const { t } = useTranslation();
   return (

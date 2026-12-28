@@ -1,36 +1,53 @@
-# This repository: erp-qt-mold
+# This repository: DT Vina ERP
 
-One company that makes three kinds of goods: moulds (made to order), paint (mixed by the batch, in kg or litres, a whole drum issued and the rest weighed back, with lot and expiry, colour variants) and plastic parts (injection moulding, on the company's own moulds). The owner wants the CORE only, easy to use and run: Kế toán is hidden on screen (it still posts underneath) and every part below that this company does not use is closed.
+DT Vina is a precision machining workshop that works to order: enquiry, quotation, contract, order, production, buying material, delivery, money in. The design is `docs/superpowers/specs/2026-12-28-dtvina-design.md`; the two surveys beside it describe the demo the owner approved and the core.
 
-It is a copy of the core (`erp2`, remote `core` = `thonglv111/erp-core`) and follows it one way: `git fetch core && git merge core/main`. Never push to `core`. A fix that every project needs is NOT made here: write it down (the review file below, or the report to the owner) and make it in erp2, then merge it back.
+It started as a copy of `erp-qt-mold` at `688576ff` (which is itself a copy of the core, `erp2`), with its history kept so that a newer core can still be merged. Remotes: `origin` is this project's private repository. `qtmold` is **read only**: fetch from it, never push (its push address is set to `DISABLED`; keep it so). Nothing made here goes back to `erp-qt-mold` or `erp-core`.
 
 ## What is off, what is on
 
-- **Ceiling** (off for good; an administrator cannot switch it back on): `accounting`, `salesPos`, `salesTaxLocations`, `foreignCurrency`, `quotations` (the purchase request for quotation, not the sales quotation), `landedCosts`, `buyingLists`, `serialNumbers`, `traceability`, `qualityInspection`, `periodValuation`, `assetMaintenance`, `fullEntry` (the short forms: the boxes a workshop never fills are gone; `.agents/rules/features.md`, "Ô nhập đầy đủ"). It is `PROJECT_CEILING` in `server/features/project.ts`, and `server/config/features.ts` takes it as the default of `features.disabled`. A `config.yml` or `FEATURES_DISABLED` may add keys but never drop one of these: the application refuses to start (`validate`).
-- **Starts on** (`startsOff` in the core, on here; an administrator may still switch them off): `itemBarcodes`, `itemVariants`, `batchExpiry`, and `manufacturing`, `assetStock`. The owner named the first three; `manufacturing` is `startsOff` in the core too, so Sản xuất needs it to be on from the first day. `PROJECT_SWITCHED_ON` takes them out of `STARTS_OFF` (`manifest.ts`).
-- **Kept**: Bán hàng (customers, báo giá `salesQuotes`, đơn bán, phiếu giao, hoá đơn, phiếu thu, trả hàng, công nợ), Mua hàng (suppliers, yêu cầu vật tư, đơn mua, nhận hàng, hoá đơn mua, chi trả, trả hàng, công nợ), Kho, Sản xuất, Tài sản (cards, locations, holders, movements).
-- **Setup**: step 1 of the first setup has the industry Sản xuất selected in advance (`PROJECT_INDUSTRIES`, read by `emptyDraft`); the person still sees the step and can change it. The old "Who keeps the books? starts on elsewhere" workaround is gone (2026-12-22): after the core merge the setup no longer asks that question and runs through with the core default, with no "You may not create fiscalYear" error.
-- **Default masters** (`server/project/masters.ts`, migration `202612310100_qt_mold_default_masters`): item groups Khuôn, Sơn, Nhựa under "Tất cả nhóm hàng", and the unit Phuy. Bộ, kg, lít (named "L") and Thùng are already among the core's default units, so they are not made again. The function runs at the end of the core's `installCommonMasters` (a new installation, when the company is declared); the migration does the same for a company already declared.
+All of it is data in `server/features/project.ts`.
+
+- **Ceiling** (`PROJECT_CEILING`; off for good, an administrator cannot switch it back on): `accounting`, `salesPos`, `salesTaxLocations`, `foreignCurrency`, `quotations` (the purchase request for quotation, not the sales quotation), `landedCosts`, `buyingLists`, `serialNumbers`, `traceability`, `batchExpiry`, `qualityInspection`, `periodValuation`, `purchaseReturns`, `fullEntry` (the short forms: `.agents/rules/features.md`, "Ô nhập đầy đủ"). The ledger still posts underneath. `server/config/features.ts` takes the ceiling as the default of `features.disabled`; a `config.yml` or `FEATURES_DISABLED` may add keys but never drop one of these: the application refuses to start (`validate`).
+- **Starts on** (`PROJECT_SWITCHED_ON`; `startsOff` in the core, on here, an administrator may still switch them off): `itemBarcodes`, `manufacturing`, `assetStock`. Only a key that is `startsOff` in the core belongs here. `itemVariants` stays off until someone switches it on.
+- **`assetMaintenance` is open.** It is not `startsOff` in the core, so being out of the ceiling is enough; it is not in `PROJECT_SWITCHED_ON`.
+- **Setup**: step 1 of the first setup has the industry Sản xuất selected in advance (`PROJECT_INDUSTRIES`) and the part Tài sản ticked (`PROJECT_SETUP_PARTS`): the setup switches off every part it was not told to switch on, so without the tick it would close Tài sản and the maintenance that needs it.
+- **Default masters** (`server/project/masters.ts`): the item groups Phôi kim loại; Dao cụ, tiêu hao; Bao gói; Linh kiện máy; Công cụ dụng cụ; Bán thành phẩm; Thành phẩm, under "Tất cả nhóm hàng". "Bán thành phẩm" is already one of the core's groups and is not made twice. No unit is added. They are made at the end of the core's `installCommonMasters`, when the company is declared.
+- **The old migration** `202612310100_qt_mold_default_masters` (groups Khuôn, Sơn, Nhựa and the unit Phuy) is history of `erp-qt-mold`: never edit or delete it. It does nothing while no company is declared, which is so for every installation of DT Vina.
+
+## Name and mark
+
+The product is "DT Vina ERP" and the mark is a dark rounded square with a white DT, drawn in code. Where both live is in [shell.md](shell.md#logo). `client/locales/rebrand.ts` keeps replacing the platform's name with it.
 
 ## Files that belong to this repository
 
-New files (no merge conflict possible): `server/features/project.ts` (all the data above), `server/project/masters.ts`, `database/main/migrations/202612310100_qt_mold_default_masters.ts`, `tests/server/project-edition.test.ts`, this file, and `storage/ui-workflow/qt-mold/` (the screen review).
+- `server/features/project.ts`, `server/project/**`, `client/project/**`, this file.
+- Migrations named `YYYYMMDDHHMM_dtv_<what>`, later than `202612310100`, each with a `down`. They create `dtv*` tables only: never add a column to a core table.
+- `tests/**/project-*.test.*`.
+- `scripts/make-dtv-logo.mjs`, `public/assets/*`.
 
-Core files changed, each by a few lines, and each marked "Project edition" in a comment. Look here first when a merge conflicts:
+Every new key, table, route and string of this layer starts with `dtv`.
 
-- `server/features/manifest.ts`: `STARTS_OFF` is `startsOffWithout(activeSwitchedOn())`.
-- `server/config/features.ts`: the default and the `validate` rule of `features.disabled`.
-- `server/catalogs/default-masters/install.ts`: one call at the end of `installCommonMasters`.
-- `client/pages/company-type/setup/model.ts`: `emptyDraft` starts with `activeIndustries()` and the part Tài sản (`fixedAssets`) ticked: the setup switches off every part it was not told to switch on, so without the tick it closed Tài sản.
-- `AGENTS.md`: the row of this file in the Index (the padding of three rows was cut to stay within 32 KB).
+## Seams in core files
+
+One to five lines per file, with a comment `Project edition` (new ones: `Project edition: dtvina`), sixteen files at most. Look here first when a merge conflicts, and add a row with every new seam.
+
+| Core file                                   | What it takes from the project                                                 |
+| ------------------------------------------- | ------------------------------------------------------------------------------ |
+| `server/features/manifest.ts`               | `STARTS_OFF` is `startsOffWithout(activeSwitchedOn())`                         |
+| `server/config/features.ts`                 | the default and the `validate` rule of `features.disabled`                     |
+| `server/catalogs/default-masters/install.ts` | one call at the end of `installCommonMasters`                                  |
+| `client/pages/company-type/setup/model.ts`  | `emptyDraft` starts with `activeIndustries()` and `activeSetupParts()`         |
+
+The name and the mark also change words or drawing in core files, without a seam: `client/config/app.ts`, `client/service-provider.ts`, `client/locales/{rebrand,vi-VN,en-US,zh-CN}.ts`, `client/layouts/components/{app-brand,sidebar-footer,module-rail}.tsx`, `client/pages/auth/brand-mark.tsx`, `client/components/{brand-bolt-geometry.ts,brand-loading-mark.tsx,brand-logo.tsx}`, `index.html`, `server/plugins.ts`, `server/config/auth.ts`, `server/agents/report-guide.ts`, `config.example.yml`, `deploy/config.example.yml`, `scripts/i18n/english-words.mjs`. In a merge keep this repository's name and drawing and take the rest from the core.
 
 ## The core's own tests
 
-The core suite assumes a core installation (accounting on, nothing pre-selected, hundreds of tests rely on it). `underTest` (`process.env.VITEST`) makes `activeCeiling()`, `activeSwitchedOn()` and `activeIndustries()` empty and skips the masters call, so a merge from the core stays green. Only `tests/server/project-edition.test.ts` reads the project's data, and it sets `features.disabled` itself. The cost: nothing in the suite exercises the ceiling on the routes of the other parts; the screen review does.
+The core suite assumes a core installation (accounting on, nothing pre-selected). `underTest` (`process.env.VITEST`) makes `activeCeiling()`, `activeSwitchedOn()`, `activeSetupParts()` and `activeIndustries()` empty and skips the masters call, so a merge from the core stays green. Only `tests/**/project-*` read the project's data, and they set `features.disabled` themselves.
 
 ## Working here
 
-- Do not fix a general defect here, and do not fix a leak of accounting or of a closed part on a screen here: list it in `storage/ui-workflow/qt-mold/ra-soat.md` (what, where, a screenshot) and make the fix in erp2, where every project gets it.
-- A new feature key in the core that this company does not use goes into `PROJECT_CEILING` (and its line here); a new `startsOff` key that it does use goes into `PROJECT_SWITCHED_ON`. Say so in the merge commit.
-- A migration of this repository is named after the date it is made, never edited once merged (core rule); keep it self-contained.
+- A comment in core code that names `qt-mold` is history: leave it, so a merge stays clean.
+- A new feature key in the core that DT Vina does not use goes into `PROJECT_CEILING` (and its line here); a new `startsOff` key that it does use goes into `PROJECT_SWITCHED_ON`. Say so in the merge commit.
+- A general defect of the core: write it in the report to the owner. Do not repair it here, unless it stops DT Vina, because the repair would conflict with the next merge.
 - Never give permissions to `authenticated:*` or widen the `member` role to make a screen work.

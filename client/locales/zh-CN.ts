@@ -222,7 +222,7 @@ const zhCN: AppResource = {
   },
   // 登录页（负责人 2026-12-12 批准）。
   loginPage: {
-    brand: 'Quốc Thắng ERP',
+    brand: 'DT Vina ERP',
     firstTitle: '登录',
     firstDescription: '使用用户名或公司邮箱。',
     returningHello: '欢迎回来',

@@ -1,12 +1,7 @@
 import type { ComponentPropsWithoutRef, ReactElement } from 'react';
 import { cn } from 'cn';
 
-import {
-  BRAND_BOLT_COLOR,
-  BRAND_BOLT_PATH,
-  BRAND_BOLT_SIZE,
-  BRAND_TILE_PATH,
-} from './brand-bolt-geometry.js';
+import { BrandMark } from '../pages/auth/brand-mark.js';
 
 /** Keep the brand recognizable; the orbit, rather than the mark, conveys progress. index.html draws the same mark. */
 export function BrandLoadingMark({
@@ -38,12 +33,7 @@ export function BrandLoadingMark({
           strokeLinecap='round'
         />
       </g>
-      <g
-        transform={`translate(32 32) scale(${42 / BRAND_BOLT_SIZE}) translate(-802.5 -465.5)`}
-      >
-        <path d={BRAND_TILE_PATH} fill={BRAND_BOLT_COLOR} />
-        <path d={BRAND_BOLT_PATH} fill='#fff' />
-      </g>
+      <BrandMark x='16' y='16' width='32' height='32' />
     </svg>
   );
 }

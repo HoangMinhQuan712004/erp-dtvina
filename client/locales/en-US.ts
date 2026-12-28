@@ -233,7 +233,7 @@ const enUS = {
   // written here replaces the system group of the same name rather than merging with it.
   // The sign-in page (owner 2026-12-12, docs: storage/ui-workflow/vong-3/dang-nhap/brief-dung-v3.md).
   loginPage: {
-    brand: 'Quốc Thắng ERP',
+    brand: 'DT Vina ERP',
     firstTitle: 'Sign in',
     firstDescription: 'Use your username or company email.',
     returningHello: 'Welcome back',

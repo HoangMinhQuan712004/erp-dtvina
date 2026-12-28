@@ -1,7 +1,7 @@
 {
-  "name": "Quốc Thắng ERP",
-  "short_name": "Quốc Thắng",
-  "description": "Quốc Thắng ERP",
+  "name": "DT Vina ERP",
+  "short_name": "DT Vina",
+  "description": "DT Vina ERP",
   "start_url": "../",
   "scope": "../",
   "display": "standalone",

@@ -4,15 +4,13 @@ import { defaultId } from '../catalogs/default-masters/install.js';
 import { PROJECT_ITEM_GROUPS } from '../features/project.js';
 
 /**
- * The default masters of THIS project (erp-qt-mold, `.agents/rules/project.md`), added after the core's own
- * (`installCommonMasters` calls this at its end, so a new installation gets them when the company is declared):
- * - the item groups Khuôn, Sơn and Nhựa under "Tất cả nhóm hàng";
- * - the unit "Phuy" (a drum). The units bộ, kg, lít (named "L") and thùng are already among the core's default units
- *   (`202612151815_default_units_short`), so nothing is made for them.
+ * The default masters of THIS project (DT Vina, `.agents/rules/project.md`), added after the core's own
+ * (`installCommonMasters` calls this at its end, so a new installation gets them when the company is declared): the item
+ * groups of `PROJECT_ITEM_GROUPS` under "Tất cả nhóm hàng". No unit is added; the core's default units are enough.
  *
  * Only rows missing by name (or by their fixed id) are added; a row a person made or renamed is never touched, and running it
- * again adds nothing. The migration `202612310100_qt_mold_default_masters` does the same for an installation whose company is
- * already declared; it carries its own copy of this code (a migration is history and imports nothing that evolves).
+ * again adds nothing. The migration `202612310100_qt_mold_default_masters` is history of the repository this one was copied
+ * from: it does nothing while the company is not declared.
  */
 const ROOT_GROUP = 'Tất cả nhóm hàng';
 
@@ -100,7 +98,6 @@ async function renumber(query: QueryAdapter): Promise<void> {
 
 export interface ProjectMastersCount {
   readonly itemGroups: number;
-  readonly uoms: number;
 }
 
 export async function installProjectMasters(
@@ -108,7 +105,6 @@ export async function installProjectMasters(
 ): Promise<ProjectMastersCount> {
   const now = new Date();
   let itemGroups = 0;
-  let uoms = 0;
 
   const groups = await existing(query, 'itemGroups');
   const rootId = groups.get(ROOT_GROUP);
@@ -139,21 +135,6 @@ export async function installProjectMasters(
         .execute();
       await renumber(query);
     }
-
-    const units = await existing(query, 'uoms');
-    const drum = 'Phuy';
-    if (!units.has(drum) && !units.has(`id:${defaultId('uom', drum)}`)) {
-      await query
-        .insertInto('uoms')
-        .values({
-          ...row('uom', drum, now),
-          wholeNumber: true,
-          symbol: null,
-          description: null,
-        })
-        .execute();
-      uoms += 1;
-    }
   }
-  return { itemGroups, uoms };
+  return { itemGroups };
 }

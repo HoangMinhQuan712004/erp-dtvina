@@ -41,7 +41,7 @@ function load(clients: FakeClient[]) {
     },
   };
   const source = workerSource({
-    title: 'Quốc Thắng ERP',
+    title: 'DT Vina ERP',
     icon: 'assets/icon-192.png',
     badge: 'assets/badge-96.png',
     openLabel: 'Mở',
@@ -111,7 +111,7 @@ describe('web push worker', () => {
   it('falls back to the app name when a push has no title', async () => {
     const worker = load([]);
     await worker.dispatch('push', push({}));
-    expect(worker.shown[0].title).toBe('Quốc Thắng ERP');
+    expect(worker.shown[0].title).toBe('DT Vina ERP');
   });
 
   const click = (url: string, action = '') => ({

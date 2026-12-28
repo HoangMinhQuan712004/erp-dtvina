@@ -3,8 +3,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Owner order 2026-12-22: in this repository the QT Mold logo replaces the Superb one everywhere. The images are written
- * by scripts/make-qt-logo.mjs.
+ * DT Vina (.agents/rules/project.md): a black rounded square with a white DT is the application's mark everywhere. It is
+ * drawn in code; the images are written from the same drawing by scripts/make-dtv-logo.mjs.
  */
 const root = path.resolve(import.meta.dirname, '../..');
 const read = (file: string) => readFileSync(path.join(root, file));
@@ -16,12 +16,20 @@ function pngSize(file: string): [number, number] {
   return [png.readUInt32BE(16), png.readUInt32BE(20)];
 }
 
-describe('the QT Mold logo', () => {
-  it('keeps the source image beside the export script', () => {
-    expect(pngSize('client/assets/brand/qt-logo-source.png')).toEqual([
-      1606, 979,
-    ]);
-    expect(existsSync(path.join(root, 'scripts/make-qt-logo.mjs'))).toBe(true);
+describe('the DT Vina logo', () => {
+  it('is drawn once: the loader, the favicon and the export script carry the paths of the component', () => {
+    const geometry = text('client/components/brand-bolt-geometry.ts');
+    const paths = [...geometry.matchAll(/'(M[^']+Z)'/gu)].map(
+      (match) => match[1],
+    );
+    expect(paths).toHaveLength(2);
+    for (const file of [
+      'index.html',
+      'public/assets/favicon.svg',
+      'scripts/make-dtv-logo.mjs',
+    ])
+      for (const drawn of paths) expect(text(file)).toContain(drawn);
+    expect(existsSync(path.join(root, 'scripts/make-qt-logo.mjs'))).toBe(false);
   });
 
   it('exports every served image at its size', () => {
@@ -35,9 +43,8 @@ describe('the QT Mold logo', () => {
         read('public/assets/logo-mark-dark.png'),
       ),
     ).toBe(true);
-    const [width, height] = pngSize('public/assets/logo.png');
-    expect(width / height).toBeGreaterThan(1.6);
-    expect(pngSize('public/assets/logo-dark.png')).toEqual([width, height]);
+    expect(pngSize('public/assets/logo.png')).toEqual([512, 512]);
+    expect(pngSize('public/assets/logo-dark.png')).toEqual([512, 512]);
   });
 
   it('packs 16, 32 and 48 pixel icons in favicon.ico', () => {
@@ -48,14 +55,16 @@ describe('the QT Mold logo', () => {
     expect(sizes).toEqual([16, 32, 48]);
   });
 
-  it('draws the favicon as the blue diamond with the white T', () => {
+  it('draws the favicon as the dark square with the white DT', () => {
     const svg = text('public/assets/favicon.svg');
-    expect(svg).toContain('#07518f');
+    expect(svg).toContain('#2c2c2e');
+    expect(svg).toContain('#000');
+    expect(svg).not.toContain('#07518f');
     expect(svg.match(/<path/gu)).toHaveLength(2);
   });
 
   it('draws the badge as a mask with a clear corner', () => {
-    // 8-bit RGBA, so the corners around the diamond are transparent.
+    // 8-bit RGBA, so the rounded corners of the square are transparent.
     expect(read('public/assets/badge-96.png')[25]).toBe(6);
   });
 
@@ -63,10 +72,12 @@ describe('the QT Mold logo', () => {
     const html = text('index.html');
     expect(html).toContain('id="app-bootstrap-mark"');
     expect(html).not.toContain('M99.876 55.369');
-    // The pages and the loader cut the mark to its own edges; in a square box it drew at 59% of the height asked.
-    expect(html).toContain('viewBox="40 13 1525 905"');
+    // The mark of the customer this repository was copied from.
+    expect(html).not.toContain('#07518f');
+    // The pages and the loader cut the mark to its own edges, a square.
+    expect(html).toContain('viewBox="0 0 64 64"');
     expect(text('client/components/brand-bolt-geometry.ts')).toContain(
-      "'40 13 1525 905'",
+      "'0 0 64 64'",
     );
     expect(text('client/components/brand-loading-mark.tsx')).not.toContain(
       'BRAND_MARK_PATH',

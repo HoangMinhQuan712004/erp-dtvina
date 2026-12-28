@@ -31,7 +31,7 @@ import realtimeRedis from '@erp2/app-plugin-realtime-redis/server';
  * actions need the patched plugin (patches/@nocobase__app-plugin-notification-web-push@0.1.0-beta.9.patch).
  */
 const notificationWebPush = defineWebPushPlugin({
-  title: 'Quốc Thắng ERP',
+  title: 'DT Vina ERP',
   icon: 'assets/icon-192.png',
   badge: 'assets/badge-96.png',
   openLabel: 'Mở',

@@ -8,7 +8,7 @@ i18n:
 
 client:
   app:
-    title: Quốc Thắng ERP
+    title: DT Vina ERP
     defaultTheme: default
 
 auth:

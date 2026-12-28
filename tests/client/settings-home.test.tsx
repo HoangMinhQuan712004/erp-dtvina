@@ -192,7 +192,7 @@ it('greys a module that is off and draws what is missing dashed', () => {
           { key: 'fixedAssets', name: 'Assets (off)', off: true, to: '/f' },
         ]}
         rooms={[{ key: 'company', name: 'Company', to: '/c' }]}
-        company={{ name: 'Công ty TNHH Quốc Thắng' }}
+        company={{ name: 'Công ty TNHH DT Vina' }}
         state={{ people: 1, phone: false }}
         onLit={lit}
       />

@@ -9,14 +9,14 @@
          build serves files only there and answers every other path with this page; `.json` because the server knows
          no `.webmanifest` type. /assets/ is cached as immutable for a year, so rename the file when it changes. Its
          start_url and scope are "../", the mount path seen from /assets/ (tests/project/web-manifest.test.ts). -->
-    <link rel="manifest" href="/assets/manifest.json?v=2" />
+    <link rel="manifest" href="/assets/manifest.json?v=3" />
     <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
     <!-- UX review 2026-11-21, F27: the standard name; browsers warn that apple-mobile-web-app-capable is deprecated.
          Installation on iOS and Android comes from the manifest. -->
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#0066cc" />
-    <meta name="description" content="Quốc Thắng ERP" />
+    <meta name="description" content="DT Vina ERP" />
     <meta data-rh="true" property="og:image" content="/assets/logo-mark.png" />
     <meta data-rh="true" name="twitter:image" content="/assets/logo-mark.png" />
     <style>
@@ -27,7 +27,7 @@
         align-items: center;
         justify-content: center;
         /* Neutral grey, a literal copy of the default theme's --muted (client/theme/themes/default.css), which is the
-           sign-in page's ground (round 3: the main colour at 4 % over white, as client/pages/auth/login-page.css); this renders before the tokens load. The QT Mold mark keeps its own blue;
+           sign-in page's ground (round 3: the main colour at 4 % over white, as client/pages/auth/login-page.css); this renders before the tokens load. The DT Vina mark keeps its own colours;
            a customer's logo replaces it once cached. Light in every colour scheme, so it
            never flashes against the sign-in page (.agents/rules/shell.md#sign-in-brand-panel). */
         background: color-mix(in srgb, var(--primary, #1d4ed8) 4%, #ffffff);
@@ -56,11 +56,10 @@
       }
 
       /* One progress sign only, the bar: the mark is still, with no orbit around it (owner 12-15). The svg's viewBox is
-         cut to the diamond's edges (1525x905), so the width below is the width of the mark. No shadow or ground. */
+         the edge of the square, so the width below is the width of the mark. No shadow or ground. */
       .app-bootstrap-loading [data-slot='loading-indicator'] {
-        width: 6.5rem;
-        height: auto;
-        aspect-ratio: 1525 / 905;
+        width: 4.5rem;
+        height: 4.5rem;
       }
       /* The product name under the mark, and above it the company's name from the brand cache once there is one.
          Sizes on the app's scale: 16 and 13. */
@@ -120,7 +119,7 @@
          screen, when the last answer of GET /api/public/brand named one (localStorage key erp2.brand.v1, field `logo`).
          The tile is the one of client/components/brand-logo.tsx: neutral ground (--logo-surface, white; the token is
          not loaded yet, so the literal is the fallback), a thin border, the image kept in proportion inside a fixed
-         box. It stays hidden until the image has loaded, so nothing waits for it and a broken image leaves the QT Mold
+         box. It stays hidden until the image has loaded, so nothing waits for it and a broken image leaves the DT Vina
          mark as it was. */
       .app-bootstrap-logo {
         display: none;
@@ -178,7 +177,7 @@
         }
       }
     </style>
-    <title>Quốc Thắng ERP</title>
+    <title>DT Vina ERP</title>
   </head>
   <body>
     <noscript>You need to enable JavaScript to run this app.</noscript>
@@ -192,29 +191,38 @@
       <div
         class="app-bootstrap-loading"
         role="progressbar"
-        aria-label="Quốc Thắng ERP"
+        aria-label="DT Vina ERP"
       >
         <span class="app-bootstrap-logo" data-slot="bootstrap-logo"
           ><img alt="" decoding="async"
         /></span>
         <svg
           data-slot="loading-indicator"
-          viewBox="40 13 1525 905"
+          viewBox="0 0 64 64"
           fill="none"
           aria-hidden="true"
         >
-          <!-- The QT Mold mark, the same drawing as client/components/brand-bolt-geometry.ts. -->
+          <!-- The DT Vina mark, the same drawing as client/components/brand-bolt-geometry.ts. -->
+          <defs>
+            <linearGradient id="app-bootstrap-ground" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#2c2c2e" />
+              <stop offset="1" stop-color="#000" />
+            </linearGradient>
+          </defs>
           <g id="app-bootstrap-mark">
-            <path d="M802 13L1565 457L800 918L40 457Z" fill="#07518f" />
             <path
-              d="M450 286H792V397H539ZM575 452H792V564H662ZM695 617H792V746ZM816 286H1139L959 400V543L816 746Z"
+              d="M14 0H50A14 14 0 0 1 64 14V50A14 14 0 0 1 50 64H14A14 14 0 0 1 0 50V14A14 14 0 0 1 14 0Z"
+              fill="url(#app-bootstrap-ground)"
+            />
+            <path
+              d="M11 19H20C27.7 19 32 24 32 32S27.7 45 20 45H11ZM17 24.6V39.4H20C23.9 39.4 25.8 37 25.8 32S23.9 24.6 20 24.6ZM34.5 19H53V24.7H46.8V45H40.7V24.7H34.5Z"
               fill="#fff"
             />
           </g>
         </svg>
         <p class="app-bootstrap-name" aria-hidden="true">
           <strong data-slot="bootstrap-company"></strong
-          ><span>Quốc Thắng ERP</span>
+          ><span>DT Vina ERP</span>
         </p>
         <div class="app-bootstrap-bar" aria-hidden="true"></div>
       </div>
@@ -248,11 +256,11 @@
               screen.className += ' has-logo';
             };
             image.onerror = function () {
-              /* a broken image: the QT Mold mark stays */
+              /* a broken image: the DT Vina mark stays */
             };
             image.src = logo;
           } catch (error) {
-            /* no cache or blocked storage: the QT Mold mark */
+            /* no cache or blocked storage: the DT Vina mark */
           }
         })();
       </script>

@@ -1,7 +1,7 @@
 import type { FeatureKey } from './manifest.js';
 
 /**
- * What belongs to THIS repository (erp-qt-mold: a maker of moulds, paint and injection-moulded plastic) and to no other
+ * What belongs to THIS repository (DT Vina: a precision machining workshop) and to no other
  * project built from the core. The only file of its kind: the core files that need it import it and nothing else of the
  * project lives in them. `.agents/rules/project.md` explains the whole edition.
  *
@@ -22,9 +22,10 @@ export const PROJECT_CEILING: readonly FeatureKey[] = [
   'buyingLists',
   'serialNumbers',
   'traceability',
+  'batchExpiry',
   'qualityInspection',
   'periodValuation',
-  'assetMaintenance',
+  'purchaseReturns',
   // The boxes, catalogs and settings a workshop never fills (owner, 2026-12-22: remove them, do not hide them behind a button).
   'fullEntry',
 ];
@@ -35,8 +36,6 @@ export const PROJECT_CEILING: readonly FeatureKey[] = [
  */
 export const PROJECT_SWITCHED_ON: readonly FeatureKey[] = [
   'itemBarcodes',
-  'itemVariants',
-  'batchExpiry',
   'manufacturing',
   // A machine received from a supplier gets its card (owner, 2026-12-23).
   'assetStock',
@@ -50,8 +49,16 @@ export const PROJECT_SETUP_PARTS: Readonly<Record<string, boolean>> = {
   fixedAssets: true,
 };
 
-/** The three groups and the units this project's items need (`server/project/masters.ts`). */
-export const PROJECT_ITEM_GROUPS: readonly string[] = ['Khuôn', 'Sơn', 'Nhựa'];
+/** The item groups of the workshop (`server/project/masters.ts`); the core already makes "Bán thành phẩm". */
+export const PROJECT_ITEM_GROUPS: readonly string[] = [
+  'Phôi kim loại',
+  'Dao cụ, tiêu hao',
+  'Bao gói',
+  'Linh kiện máy',
+  'Công cụ dụng cụ',
+  'Bán thành phẩm',
+  'Thành phẩm',
+];
 
 /**
  * The core's own tests (hundreds of them) assume a core installation: accounting on, nothing pre-selected. They run with this

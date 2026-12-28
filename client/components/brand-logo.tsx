@@ -10,7 +10,7 @@ import { isWideLogo } from '../lib/brand-color.js';
  * always on a neutral tile (`--logo-surface`, white in both schemes, a thin border, some padding), kept in proportion
  * (`object-contain`), never taller than the slot. A wide wordmark replaces the company name beside it; a squarer logo
  * keeps the name. With no logo it is the application's own mark,
- * drawn in a box cut to the diamond's edges (1525x905), not in a square.
+ * a square of the slot's height.
  */
 export interface BrandLogoProps {
   /** `rail`: the 32px cell, mark only. `tile`: 48px, mark only (the task pages). `login`: 48px tall with the name. `bar`: 32px tall with the name. */
@@ -46,11 +46,7 @@ export function BrandLogo({
       <span className={cn('flex min-w-0 items-center gap-3', className)}>
         <BrandMark
           className={cn(
-            size === 'login' || size === 'tile'
-              ? 'h-[46px] w-[78px]'
-              : size === 'bar'
-                ? 'h-8 w-[54px]'
-                : 'h-[27px] w-[46px]',
+            size === 'login' || size === 'tile' ? 'size-12' : 'size-8',
             'shrink-0',
           )}
         />

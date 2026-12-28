@@ -104,7 +104,7 @@ export class DefaultClientServiceProvider extends ServiceProvider<ClientApplicat
     const title =
       typeof configuredTitle === 'string' && configuredTitle.trim()
         ? configuredTitle.trim()
-        : 'Quốc Thắng ERP'; // fallback title, the product name (owner order 2026-12-22)
+        : 'DT Vina ERP'; // fallback title, the product name (owner order 2026-12-28)
     this.previousDocumentTitle = document.title;
     document.title = title;
     // Application change (docs/design/logging.md): browser errors reach the technical log with the page and version.

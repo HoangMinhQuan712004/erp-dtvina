@@ -83,6 +83,6 @@ describe('the web manifest', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).not.toContain('text/html');
     const manifest = (await response.json()) as { name?: string };
-    expect(manifest.name).toBe('Quốc Thắng ERP');
+    expect(manifest.name).toBe('DT Vina ERP');
   });
 });

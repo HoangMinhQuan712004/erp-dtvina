@@ -9,7 +9,7 @@ import viVN from '../../client/locales/vi-VN.js';
 import zhCN from '../../client/locales/zh-CN.js';
 
 /**
- * Owner order 2026-12-22: the product a person sees is "Quốc Thắng ERP", never "NocoBase".
+ * Owner order 2026-12-28: the product a person sees is "DT Vina ERP", never "NocoBase".
  * Technical identifiers stay (`@nocobase/*`, `nocobase-runner`, `nocobase-check/`, Skill names `nocobase-app-plugin-*`,
  * the CLI id `nocobase-cli`): they are commands, packages and folders a person copies, not words they read.
  */
@@ -52,9 +52,9 @@ describe('product name on screen', () => {
     });
   }
 
-  it('index.html shows Quốc Thắng ERP in the title, description and loading label', () => {
+  it('index.html shows DT Vina ERP in the title, description and loading label', () => {
     const html = readFileSync('index.html', 'utf8');
-    expect(html).toContain('<title>Quốc Thắng ERP</title>');
+    expect(html).toContain('<title>DT Vina ERP</title>');
     // Identifiers such as the CSS class `nocobase-loading-orbit` and `nocobase-runtime-config` are not shown.
     const shown = [
       ...html.matchAll(/<title>([^<]*)<\/title>/g),
@@ -63,9 +63,9 @@ describe('product name on screen', () => {
     for (const text of shown) expect(text).not.toMatch(/noco/i);
   });
 
-  it('the example configs name the application Quốc Thắng ERP', () => {
+  it('the example configs name the application DT Vina ERP', () => {
     for (const file of ['config.example.yml', 'deploy/config.example.yml']) {
-      expect(readFileSync(file, 'utf8')).toMatch(/^\s+title: Quốc Thắng ERP$/m);
+      expect(readFileSync(file, 'utf8')).toMatch(/^\s+title: DT Vina ERP$/m);
     }
   });
 
