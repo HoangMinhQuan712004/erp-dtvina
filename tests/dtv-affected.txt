@@ -1,0 +1,16 @@
+# The tests of the core around what each task of DT Vina touches. The job `core` of .github/workflows/dtv.yml runs them on
+# SQLite beside our own (.agents/rules/project.md, "The CI"). One pattern a line; `!` takes files out again. A pattern that
+# matches nothing stops the job. The whole core suite runs once, at the end of each phase.
+
+# Tasks 3 to 5, the goods slips: buying, stock, selling, the switches and the invoices behind the slips.
+tests/server/purchasing*.test.ts
+tests/server/stock*.test.ts
+tests/server/sales*.test.ts
+tests/server/features*.test.ts
+tests/server/accounting-invoice*.test.ts
+!tests/server/*-performance*.test.ts
+
+# Task 3: whatever reads every registered type or every switch.
+tests/server/documents-indexes.test.ts
+tests/server/company-type-scale.test.ts
+tests/client/features.test.tsx

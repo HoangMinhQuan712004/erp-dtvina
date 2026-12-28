@@ -55,12 +55,23 @@ The core suite assumes a core installation (accounting on, nothing pre-selected)
 
 ## The CI
 
-`.github/workflows/dtv.yml` runs the type check, the lint and the tests on SQLite and PostgreSQL when a `dtv/**` branch is pushed. It is green when we broke nothing, although the core brought lint findings and red tests with it:
+`.github/workflows/dtv.yml` runs when a `dtv/**` branch is pushed. **Green does not mean that nothing of the core broke**: it runs about 170 of the 1 093 test files.
 
-- **Lint** reads only the files that differ from `DTV_BASE` (the core commit we stand on), each one whole.
-- **Tests**: `tests/dtv-known-failures.json` lists the tests that were red in the core, each with its message and the reason. `scripts/dtv-known-failures.mjs` fails the job for any other failure, for a listed test that fails with another message (a new defect inside it), and for one that no longer fails. Never add a test we broke to the list. When a message changes because we changed what the test counts on purpose, such as a page added to the pinned list, check the difference is only that, then update the message.
+| Job         | What it runs                                                                                                                                     |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `typecheck` | the whole repository, without `tests/`                                                                                                           |
+| `lint`      | the files that differ from `DTV_BASE` (the core commit we stand on), each one whole; `packages/**` is left out by the linter's own configuration |
+| `sqlite`    | our tests (`project-*`) and the core's tests of the name, the mark, the routes and the menu                                                      |
+| `core`      | the core's tests around what we touch: the patterns of `tests/dtv-affected.txt`, in four parts side by side                                      |
+| `postgres`  | `project-edition`, every `tests/server/project-dtv-*.test.ts` and `documents-indexes`, on PostgreSQL 17                                          |
+
+Not run: every other test of the core, the performance suites, Playwright, the build. The whole core suite runs once, at the end of each phase. A task that touches another part of the core adds its patterns to `tests/dtv-affected.txt`.
+
+The core brought red tests with it: `tests/dtv-known-failures.json` lists each with its message, its whole difference and the reason. `scripts/dtv-known-failures.mjs` fails a job for any other failure, for a listed test that fails with other words or another difference, for one that no longer fails, for a test that was skipped (a test the core leaves out itself is listed with `"skipped": true` and the reason), for a hook that failed and for a file that gave no result. Never add a test we broke to the list; prove a new entry with a run on `dtv/nen-goc`, the core without us. When a difference changes because we changed what the test counts on purpose, such as a page added to the pinned list, take the report of the red run (`report-<job>-<part>`, kept seven days), run the script with `--write`, and read the change with `git diff`: only what was meant may be in it.
+
 - After merging a newer core, move `DTV_BASE` to it and bring the list up to date.
-- A new test runs there when it is named `project-*`; a server test of ours named `project-dtv-*` runs on PostgreSQL too.
+- A server test of ours named `project-dtv-*` runs on PostgreSQL too.
+- The tests of PostgreSQL need `max_locks_per_transaction` raised, because each file drops a whole schema at its end. An installation does not.
 
 ## Working here
 

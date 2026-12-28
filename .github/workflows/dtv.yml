@@ -101,7 +101,8 @@ jobs:
       - name: Lint what changed since the base
         # A file is judged whole: whoever changes a file of the core also answers for the findings already in it.
         run: |
-          git diff --name-only --no-renames --diff-filter=d "$DTV_BASE" HEAD -- \
+          # Without `quotePath=false` a name with an accent comes out quoted, and the linter skips it without a word.
+          git -c core.quotePath=false diff --name-only --no-renames --diff-filter=d "$DTV_BASE" HEAD -- \
             '*.ts' '*.tsx' '*.mts' '*.js' '*.jsx' '*.mjs' '*.cjs' > "$RUNNER_TEMP/changed"
           cat "$RUNNER_TEMP/changed"
           mapfile -t files < "$RUNNER_TEMP/changed"
@@ -120,32 +121,68 @@ jobs:
       - *install
       - name: Tests on SQLite
         id: tests
-        # This step does not judge: the next one does, because ten tests of the core are red
+        # This step does not judge: the next one does, because some tests of the core are red
         # (tests/dtv-known-failures.json).
         #
         # The shell writes out the file names: Vitest passes when a filter matches nothing, `failglob` does not.
         run: |
           shopt -s globstar failglob
-          files=(
-            tests/**/project-*.test.*
-            tests/server/features.test.ts
-            tests/server/{push-worker,public-asset-cache}.test.ts
-            tests/client/{module-map,client-routes,page-permission-titles,theme-contrast}.test.*
-            tests/client/{settings-home,app-title,rebrand-superbase,brand-logo-cache}.test.*
-            tests/client/{login-page,vi-copy-english,plugin-vi-overrides}.test.*
-            tests/project/{superb-logo,bootstrap-loading,startup-load}.test.ts
-            tests/project/{web-manifest,agents-md,asset-url-build}.test.ts
-          )
-          printf '%s\n' "${files[@]}"
+          printf '%s\n' \
+            tests/**/project-*.test.* \
+            tests/server/{push-worker,public-asset-cache}.test.ts \
+            tests/client/{module-map,client-routes,page-permission-titles,theme-contrast}.test.* \
+            tests/client/{settings-home,app-title,rebrand-superbase,brand-logo-cache}.test.* \
+            tests/client/{login-page,vi-copy-english,plugin-vi-overrides}.test.* \
+            tests/project/{superb-logo,bootstrap-loading,startup-load}.test.ts \
+            tests/project/{web-manifest,agents-md,asset-url-build}.test.ts \
+            > "$RUNNER_TEMP/files"
+          cat "$RUNNER_TEMP/files"
+          mapfile -t files < "$RUNNER_TEMP/files"
           status=0
-          pnpm exec vitest run "${files[@]}" --maxWorkers=2 --reporter=verbose \
-            --reporter=json --outputFile.json="$RUNNER_TEMP/report.json" 2>&1 \
-            | tee "$RUNNER_TEMP/output.log" || status=$?
+          DTV_REPORT="$RUNNER_TEMP/report.json" pnpm exec vitest run "${files[@]}" --maxWorkers=2 \
+            --reporter=verbose --reporter=./scripts/dtv-report.mjs || status=$?
           echo "status=$status" >> "$GITHUB_OUTPUT"
-      - name: Compare with the known failures of the core
-        run: node scripts/dtv-known-failures.mjs "$RUNNER_TEMP/report.json" "$RUNNER_TEMP/output.log" "$STATUS"
+      - &compare
+        name: Compare with the known failures of the core
+        run: node scripts/dtv-known-failures.mjs "$RUNNER_TEMP/report.json" "$RUNNER_TEMP/files" "$STATUS"
         env:
           STATUS: ${{ steps.tests.outputs.status }}
+      - &keep
+        name: Keep the report of a red run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: report-${{ github.job }}-${{ matrix.part || 1 }}
+          path: ${{ runner.temp }}/report.json
+          retention-days: 7
+
+  # The tests of the core around what we touch (tests/dtv-affected.txt), in parts that run side by side.
+  core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - *checkout
+      - *node-version
+      - *node
+      - *pnpm
+      - *cache
+      - *install
+      - name: Tests of the core on SQLite, part ${{ matrix.part }}
+        id: tests
+        run: |
+          bash scripts/dtv-affected.sh ${{ matrix.part }} ${{ strategy.job-total }} > "$RUNNER_TEMP/files"
+          cat "$RUNNER_TEMP/files"
+          mapfile -t files < "$RUNNER_TEMP/files"
+          status=0
+          DTV_REPORT="$RUNNER_TEMP/report.json" pnpm exec vitest run "${files[@]}" --maxWorkers=2 \
+            --reporter=verbose --reporter=./scripts/dtv-report.mjs || status=$?
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+      - *compare
+      - *keep
 
   postgres:
     runs-on: ubuntu-24.04
@@ -178,18 +215,38 @@ jobs:
       - *pnpm
       - *cache
       - *install
+      - name: Give PostgreSQL room for the locks of the tests
+        # Each test file drops a schema of several hundred tables at its end, one lock a table and an index, and two files do
+        # it at once: more than the 6 400 of a standard server (error 53200). An installation never drops its schema.
+        run: |
+          url="postgres://$POSTGRES_USER:$POSTGRES_PASSWORD@$POSTGRES_HOST:$POSTGRES_PORT/$POSTGRES_DATABASE"
+          psql "$url" -v ON_ERROR_STOP=1 -c 'alter system set max_locks_per_transaction = 1024'
+          docker restart "$SERVER"
+          for _ in $(seq 30); do pg_isready -q -d "$url" && break; sleep 1; done
+          test "$(psql "$url" -Atc 'show max_locks_per_transaction')" = 1024
+        env:
+          SERVER: ${{ job.services.postgres.id }}
       - name: Tests on PostgreSQL
+        id: tests
         # The write-ahead log shows that the tests really wrote to PostgreSQL and not to SQLite.
         run: |
           shopt -s failglob
-          files=(tests/server/project-edition.test.ts tests/server/project-dtv-*.test.ts)
-          printf '%s\n' "${files[@]}"
+          # `documents-indexes`: the trigram index of every registered type is only there on PostgreSQL.
+          printf '%s\n' tests/server/project-edition.test.ts tests/server/project-dtv-*.test.ts \
+            tests/server/documents-indexes.test.ts > "$RUNNER_TEMP/files"
+          cat "$RUNNER_TEMP/files"
+          mapfile -t files < "$RUNNER_TEMP/files"
           url="postgres://$POSTGRES_USER:$POSTGRES_PASSWORD@$POSTGRES_HOST:$POSTGRES_PORT/$POSTGRES_DATABASE"
           # The test files share this database, each in a schema of its own. The extension the migrations ask for has to be
           # there first, or it goes away with the first file that ends (.agents/rules/database.md).
           psql "$url" -v ON_ERROR_STOP=1 -c 'create extension if not exists pg_trgm'
           before=$(psql "$url" -Atc 'select pg_current_wal_lsn()')
-          pnpm exec vitest run "${files[@]}" --project node --maxWorkers=2 --reporter=verbose --reporter=github-actions
+          status=0
+          DTV_REPORT="$RUNNER_TEMP/report.json" pnpm exec vitest run "${files[@]}" --project node --maxWorkers=2 \
+            --reporter=verbose --reporter=./scripts/dtv-report.mjs || status=$?
+          echo "status=$status" >> "$GITHUB_OUTPUT"
           written=$(psql "$url" -Atc "select pg_wal_lsn_diff(pg_current_wal_lsn(), '$before')::bigint")
           echo "PostgreSQL wrote $written bytes"
           test "$written" -gt 5000000
+      - *compare
+      - *keep

@@ -1,57 +1,96 @@
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { problemsOf } from '../../scripts/dtv-known-failures.mjs';
+import { problemsOf, rewritten } from '../../scripts/dtv-known-failures.mjs';
 
 /**
  * The step of the CI (.github/workflows/dtv.yml) that tells a failure of ours from one the core brought along. It must
- * be red for anything new, and red when the list no longer describes the core, so that the list cannot hide a defect.
+ * be red for anything new, for anything that did not run, and when the list no longer describes the core, so that the
+ * list cannot hide a defect.
  */
 const root = '/work/app';
+const FILE = 'tests/client/map.test.ts';
+const DIFF = [
+  '- Expected',
+  '+ Received',
+  '  Array [',
+  '    "name": "orders",',
+  '-   "authorizedAs": "a",',
+  '+   "authorizedAs": "b",',
+];
 const KNOWN = {
-  file: 'tests/client/map.test.ts',
+  file: FILE,
   test: 'the map > has five rows',
-  message: 'AssertionError: expected 6 to be 5',
+  message: 'AssertionError: expected [ …(6) ] to deeply equal [ …(5) ]',
+  difference: DIFF,
   reason: 'The core added a row and not its test.',
 };
-
-const passed = (title: string) => ({
-  ancestorTitles: ['the map'],
-  title,
-  status: 'passed',
-  failureMessages: [],
-});
-const failed = (title: string, message: string) => ({
-  ancestorTitles: ['the map'],
-  title,
-  status: 'failed',
-  failureMessages: [`${message}\n    at tests/client/map.test.ts:3:1`],
-});
-const fileOf = (tests: readonly unknown[], extra: object = {}) => ({
-  name: `${root}/${KNOWN.file}`,
-  status: 'passed',
-  message: '',
-  assertionResults: tests,
+const ERROR = {
+  name: 'AssertionError',
+  message: 'expected [ …(6) ] to deeply equal [ …(5) ]',
+  diff: `\u001b[32m- Expected\u001b[39m\n+ Received\n\n@@ -7,3 +7,3 @@\n${DIFF.slice(2).join('\n')}`,
+};
+const thrown = (message: string, extra: object = {}) => ({
+  name: 'Error',
+  message,
   ...extra,
 });
-const asKnown = failed('has five rows', KNOWN.message);
+
+interface Test {
+  readonly test: string;
+  readonly state: string;
+  readonly errors: readonly object[];
+}
+const passed = (title: string): Test => ({
+  test: `the map > ${title}`,
+  state: 'passed',
+  errors: [],
+});
+const left = (title: string, state = 'skipped'): Test => ({
+  ...passed(title),
+  state,
+});
+const failed = (title: string, error: object): Test => ({
+  test: `the map > ${title}`,
+  state: 'failed',
+  errors: [error],
+});
+const fileOf = (tests: readonly Test[], extra: object = {}) => ({
+  file: FILE,
+  errors: [],
+  suites: [],
+  tests,
+  ...extra,
+});
+const asKnown = failed('has five rows', ERROR);
 
 const judge = (
-  testResults: readonly unknown[],
-  extra: { known?: readonly object[]; output?: string; exitCode?: number } = {},
-): string[] =>
-  problemsOf({
-    report: { testResults },
+  files: readonly { readonly file: string }[],
+  extra: {
+    known?: readonly object[];
+    files?: readonly string[];
+    unhandled?: readonly object[];
+    exitCode?: number;
+  } = {},
+): string[] => {
+  const { unhandled = [], ...rest } = extra;
+  return problemsOf({
+    report: { files, unhandled },
     known: [KNOWN],
-    output: '',
+    files: files.map((one) => one.file),
     exitCode: 1,
     root,
-    ...extra,
+    ...rest,
   });
+};
+/** One problem, and it says this. */
+const only = (found: readonly string[], ...words: readonly string[]) => {
+  expect(found).toHaveLength(1);
+  for (const word of words) expect(found[0]).toContain(word);
+};
 
 describe('the failures the core brought along', () => {
   it('pass when they are exactly the ones listed', () => {
@@ -65,73 +104,95 @@ describe('the failures the core brought along', () => {
   });
 
   it('are red beside a failure that is not listed', () => {
-    const found = judge([
-      fileOf([asKnown, failed('opens', 'Error: it is shut')]),
-    ]);
-    expect(found).toHaveLength(1);
-    expect(found[0]).toContain('the map > opens');
-    expect(found[0]).toContain('Error: it is shut');
+    only(
+      judge([fileOf([asKnown, failed('opens', thrown('it is shut'))])]),
+      'the map > opens',
+      'Error: it is shut',
+    );
   });
 
   it('are red when a listed test fails in another way: something of ours broke inside it', () => {
-    const found = judge([
-      fileOf([failed('has five rows', 'AssertionError: expected 7 to be 5')]),
-    ]);
-    expect(found).toHaveLength(1);
-    expect(found[0]).toContain('expected 7 to be 5');
-    expect(found[0]).toContain('expected 6 to be 5');
+    only(
+      judge([fileOf([failed('has five rows', thrown('expected 7 to be 5'))])]),
+      'expected 7 to be 5',
+      '…(6)',
+    );
+  });
+
+  it('are red when only the difference changed and the first line reads the same', () => {
+    // The right of one page moved: "[ …(6) ]" says nothing of it.
+    const diff = ERROR.diff.replace(
+      '+   "authorizedAs": "b"',
+      '+   "authorizedAs": null',
+    );
+    only(
+      judge([fileOf([failed('has five rows', { ...ERROR, diff })])]),
+      'another difference',
+      '"authorizedAs": null',
+      '"authorizedAs": "b"',
+    );
+  });
+
+  it('are red when the same change is on another page: the lines around it count', () => {
+    const diff = ERROR.diff.replace('"orders"', '"payments"');
+    only(
+      judge([fileOf([failed('has five rows', { ...ERROR, diff })])]),
+      'payments',
+    );
+  });
+
+  it('are red when a line is added to the difference, or the difference is gone', () => {
+    only(
+      judge([
+        fileOf([
+          failed('has five rows', {
+            ...ERROR,
+            diff: `${ERROR.diff}\n+   "more"`,
+          }),
+        ]),
+      ]),
+      'more',
+    );
+    only(
+      judge([fileOf([failed('has five rows', { ...ERROR, diff: undefined })])]),
+      'nothing',
+    );
+  });
+
+  it('pass when only the places, the colours or the folder of the run differ', () => {
+    const known = [{ ...KNOWN, difference: [...DIFF, '+   "client/a.ts"'] }];
+    const diff = `${ERROR.diff.replace('@@ -7,3 +7,3 @@', '@@ -90,3 +91,3 @@')}\n+   "${root}/client/a.ts"`;
+    expect(
+      judge([fileOf([failed('has five rows', { ...ERROR, diff })])], { known }),
+    ).toEqual([]);
   });
 
   it.each([
-    ['passes now', [fileOf([passed('has five rows')])]],
-    [
-      'is skipped',
-      [fileOf([{ ...passed('has five rows'), status: 'skipped' }])],
-    ],
-    ['is gone', [fileOf([passed('opens')])]],
-  ])('are red when a listed test %s', (_how, results) => {
-    const found = judge(results, { exitCode: 0 });
-    expect(found).toHaveLength(1);
-    expect(found[0]).toContain('the map > has five rows');
+    ['passes now', [passed('has five rows')]],
+    ['is gone', [passed('opens')]],
+  ])('are red when a listed test %s', (_how, tests) => {
+    only(judge([fileOf(tests)], { exitCode: 0 }), 'the map > has five rows');
+  });
+
+  it('are not asked of a file another job runs', () => {
+    expect(
+      judge(
+        [fileOf([passed('opens')], { file: 'tests/client/other.test.ts' })],
+        {
+          exitCode: 0,
+        },
+      ),
+    ).toEqual([]);
   });
 
   it('do not excuse the same words in another file', () => {
-    const found = judge([
-      fileOf([asKnown]),
-      fileOf([asKnown], { name: `${root}/tests/client/other.test.ts` }),
-    ]);
-    expect(found).toHaveLength(1);
-    expect(found[0]).toContain('tests/client/other.test.ts');
-  });
-
-  it('are red when a file could not be loaded, which has no failed test in it', () => {
-    const found = judge([
-      fileOf([asKnown]),
-      {
-        name: `${root}/tests/client/broken.test.ts`,
-        status: 'failed',
-        message: 'Cannot find module',
-        assertionResults: [],
-      },
-    ]);
-    expect(found).toHaveLength(1);
-    expect(found[0]).toContain('Cannot find module');
-  });
-
-  it('are red for an error outside every test, which the report does not carry', () => {
-    const found = judge([fileOf([asKnown])], {
-      output: 'x\n\u001b[31mVitest caught 2 unhandled errors\u001b[39m during',
-    });
-    expect(found).toHaveLength(1);
-    expect(found[0]).toContain('unhandled');
-  });
-
-  it('are red when Vitest failed and no test says why', () => {
-    expect(judge([fileOf([passed('opens')])], { known: [] })).toHaveLength(1);
-  });
-
-  it('are red when no test ran', () => {
-    expect(judge([], { known: [], exitCode: 0 })).toHaveLength(1);
+    only(
+      judge([
+        fileOf([asKnown]),
+        fileOf([asKnown], { file: 'tests/client/other.test.ts' }),
+      ]),
+      'tests/client/other.test.ts',
+    );
   });
 
   it('are red when an entry does not say why, or is there twice', () => {
@@ -141,7 +202,132 @@ describe('the failures the core brought along', () => {
   });
 });
 
-describe('the list and the command', () => {
+describe('a test that did not run', () => {
+  it.each(['skipped', 'pending', 'todo'])('is red: %s', (state) => {
+    only(judge([fileOf([asKnown, left('opens', state)])]), state, 'opens');
+  });
+
+  it('is red when the listed failure itself is skipped', () => {
+    const found = judge([fileOf([left('has five rows')])], { exitCode: 0 });
+    expect(found.join('\n')).toContain('Did not run');
+  });
+
+  it('passes when the list says the core leaves it out, and is red once it runs', () => {
+    const known = [
+      {
+        file: FILE,
+        test: 'the map > on PostgreSQL',
+        skipped: true,
+        reason: 'The core runs it on PostgreSQL only.',
+      },
+    ];
+    expect(
+      judge([fileOf([left('on PostgreSQL')])], { known, exitCode: 0 }),
+    ).toEqual([]);
+    only(
+      judge([fileOf([passed('on PostgreSQL')])], { known, exitCode: 0 }),
+      'No longer left out',
+    );
+    // Listed as left out is no excuse to fail.
+    expect(
+      judge([fileOf([failed('on PostgreSQL', thrown('broken'))])], {
+        known,
+      })[0],
+    ).toContain('New failure');
+  });
+
+  it('is red with the hook that stopped it, in a file that has a known failure', () => {
+    const found = judge([
+      fileOf([asKnown, left('opens')], {
+        suites: [{ suite: 'the map', errors: [thrown('no database')] }],
+      }),
+    ]);
+    expect(found).toHaveLength(2);
+    expect(found.join('\n')).toContain('A hook failed');
+    expect(found.join('\n')).toContain('no database');
+  });
+
+  it('is red for a hook that failed after every test had passed', () => {
+    only(
+      judge([
+        fileOf([asKnown], {
+          suites: [{ suite: 'the map', errors: [thrown('not cleaned')] }],
+        }),
+      ]),
+      'not cleaned',
+    );
+  });
+
+  it('is red for a file that could not be loaded', () => {
+    only(
+      judge([
+        fileOf([asKnown]),
+        fileOf([], {
+          file: 'tests/client/broken.test.ts',
+          errors: [thrown('Cannot find module')],
+        }),
+      ]),
+      'broken.test.ts',
+      'Cannot find module',
+    );
+  });
+
+  it('is red for a file asked for that gave no result, an empty one and one nobody asked for', () => {
+    only(
+      judge([fileOf([asKnown])], { files: [FILE, 'tests/a/gone.test.ts'] }),
+      'Gave no result',
+      'gone.test.ts',
+    );
+    only(
+      judge([fileOf([asKnown]), fileOf([], { file: 'tests/a/empty.test.ts' })]),
+      'empty.test.ts',
+    );
+    only(
+      judge([fileOf([passed('opens')])], { files: ['x'], exitCode: 0 }).slice(
+        0,
+        1,
+      ),
+      FILE,
+    );
+  });
+
+  it('is red for an error outside every test', () => {
+    only(
+      judge([fileOf([asKnown])], { unhandled: [thrown('lost promise')] }),
+      'lost promise',
+    );
+  });
+
+  it('is red when Vitest failed and no test says why, and when nothing was asked for', () => {
+    expect(judge([fileOf([passed('opens')])], { known: [] })).toHaveLength(1);
+    expect(judge([], { known: [], exitCode: 0 })).toHaveLength(1);
+  });
+});
+
+describe('writing the list again', () => {
+  it('takes the words and the difference of the run, keeps the reason and adds no test', () => {
+    const report = {
+      files: [fileOf([asKnown, failed('opens', thrown('it is shut'))])],
+      unhandled: [],
+    };
+    expect(
+      rewritten({
+        report,
+        known: [{ ...KNOWN, message: 'old', difference: ['old'] }],
+        root,
+      }),
+    ).toEqual([KNOWN]);
+  });
+
+  it('leaves an entry of a file that did not run as it is', () => {
+    expect(
+      rewritten({ report: { files: [], unhandled: [] }, known: [KNOWN], root }),
+    ).toEqual([KNOWN]);
+  });
+});
+
+/** Vitest itself over small files, so that the shape of its report is what the check reads. */
+describe('the command over a real run', () => {
   const folders: string[] = [];
   afterEach(() => {
     for (const folder of folders.splice(0))
@@ -150,59 +336,92 @@ describe('the list and the command', () => {
 
   const listed = JSON.parse(
     readFileSync('tests/dtv-known-failures.json', 'utf8'),
-  ) as (typeof KNOWN)[];
+  ) as { file: string; test: string }[];
 
-  /** Runs the command the workflow runs, over a report of exactly the listed failures and what `extra` adds. */
-  const run = (extra: readonly unknown[] = []) => {
-    const folder = mkdtempSync(path.join(tmpdir(), 'dtv-known-'));
+  const run = (source: string) => {
+    // Inside the repository, so that `vitest` resolves; the name keeps it out of every pattern of the real suites.
+    const folder = mkdtempSync(path.resolve('tests/project/.dtv-run-'));
     folders.push(folder);
-    const testResults = listed.map((entry) => ({
-      name: path.resolve(entry.file),
-      status: 'failed',
-      message: '',
-      assertionResults: [
-        {
-          ancestorTitles: entry.test.split(' > ').slice(0, -1),
-          title: entry.test.split(' > ').at(-1),
-          status: 'failed',
-          failureMessages: [entry.message],
-        },
-      ],
-    }));
-    const report = path.join(folder, 'report.json');
-    const output = path.join(folder, 'output.log');
+    const file = path.join(folder, 'small.test.ts');
+    const config = path.join(folder, 'vitest.config.mjs');
     writeFileSync(
-      report,
-      JSON.stringify({ testResults: [...testResults, ...extra] }),
+      config,
+      `export default { test: { root: ${JSON.stringify(process.cwd())} } };\n`,
     );
-    writeFileSync(output, '');
-    return spawnSync(
+    const report = path.join(folder, 'report.json');
+    const files = path.join(folder, 'files.txt');
+    writeFileSync(
+      file,
+      `import { afterAll, beforeAll, describe, expect, it } from 'vitest';\n${source}`,
+    );
+    writeFileSync(
+      files,
+      `${path.relative(process.cwd(), file).replaceAll('\\', '/')}\n`,
+    );
+    const { VITEST: _v, VITEST_WORKER_ID: _w, ...env } = process.env;
+    const vitest = spawnSync(
       process.execPath,
-      ['scripts/dtv-known-failures.mjs', report, output, '1'],
+      [
+        'node_modules/vitest/vitest.mjs',
+        'run',
+        `--dir=${folder}`,
+        `--config=${config}`,
+        '--maxWorkers=1',
+        `--reporter=${path.resolve('scripts/dtv-report.mjs')}`,
+      ],
+      { encoding: 'utf8', env: { ...env, DTV_REPORT: report } },
+    );
+    const check = spawnSync(
+      process.execPath,
+      ['scripts/dtv-known-failures.mjs', report, files, String(vitest.status)],
       { encoding: 'utf8' },
     );
+    return {
+      status: check.status,
+      output: check.stdout + check.stderr + vitest.stdout + vitest.stderr,
+    };
   };
 
-  it('ends well over the listed failures alone', () => {
-    const result = run();
-    expect(result.stdout + result.stderr).toContain(
-      `${listed.length} known failures`,
-    );
-    expect(result.status).toBe(0);
-  });
+  it('ends well over a green file, and badly over a skipped test, a broken hook and a failure', () => {
+    const green = run(`it('opens', () => { expect(1).toBe(1); });`);
+    expect(green.output).toContain('1 test files; 0 known failures');
+    expect(green.status).toBe(0);
 
-  it('ends badly over one more', () => {
-    const result = run([fileOf([failed('opens', 'Error: it is shut')])]);
-    expect(result.stdout).toContain('::error');
-    expect(result.status).toBe(1);
-  });
+    const red = run(`
+      it('opens', () => { expect([1, 2, 3]).toEqual([1, 2, 4]); });
+      it.skip('closes', () => {});
+      describe('the door', () => {
+        beforeAll(() => { throw new Error('no key'); });
+        it('turns', () => {});
+      });
+      describe('the window', () => {
+        afterAll(() => { throw new Error('not cleaned'); });
+        it('turns', () => {});
+      });
+    `);
+    expect(red.status).toBe(1);
+    for (const words of [
+      'New failure',
+      'Did not run (skipped)',
+      'no key',
+      'not cleaned',
+      'the door > turns',
+    ])
+      expect(red.output).toContain(words);
+  }, 120_000);
 
   it('ends badly when Vitest wrote no report', () => {
     const result = spawnSync(
       process.execPath,
-      ['scripts/dtv-known-failures.mjs', 'no-such.json', 'no-such.log', '1'],
+      ['scripts/dtv-known-failures.mjs', 'no-such.json', 'no-such.txt', '1'],
       { encoding: 'utf8' },
     );
     expect(result.status).not.toBe(0);
+  });
+
+  it('has a list that names files that are there', () => {
+    expect(listed.length).toBeGreaterThan(0);
+    for (const entry of listed)
+      expect(() => readFileSync(entry.file)).not.toThrow();
   });
 });

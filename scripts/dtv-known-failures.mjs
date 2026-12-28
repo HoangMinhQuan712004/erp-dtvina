@@ -3,26 +3,53 @@
  * DT Vina: tells a test we broke from one that was already red in the core we were copied from
  * (tests/dtv-known-failures.json, .agents/rules/project.md). The CI runs it after Vitest:
  *
- *   node scripts/dtv-known-failures.mjs <Vitest's JSON report> <its output> <its exit code>
+ *   node scripts/dtv-known-failures.mjs <report of dtv-report.mjs> <file of test file names> <Vitest's exit code>
  *
- * It fails for a failure that is not listed, for a listed test that fails with other words (something of ours broke
- * inside it), and for a listed test that is green, skipped or gone, so that the list always describes the core.
+ * It fails for a failure that is not listed; for a listed test that fails with other words or another difference
+ * (something of ours broke inside it); for a listed test of these files that is green or gone, so that the list always
+ * describes the core; for a test that did not run, unless the list says the core leaves it out; for a hook that failed;
+ * and for a file that was asked for and gave no result.
+ *
+ * With `--write` it writes the words and the differences of this run into the list, for the tests already in it. Read the
+ * change with `git diff` before it is committed: only what was meant may be there.
  */
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { stripVTControlCharacters } from 'node:util';
 import { pathToFileURL } from 'node:url';
 
 const LIST = 'tests/dtv-known-failures.json';
 
 const keyOf = (file, test) => `${file} > ${test}`;
-const firstLine = (text) =>
-  String(text ?? '')
-    .split('\n')[0]
-    .trim();
+const plain = (text, root) =>
+  stripVTControlCharacters(String(text ?? ''))
+    .replaceAll('\\', '/')
+    .replaceAll(`${root.replaceAll('\\', '/')}/`, '');
+
+/** The first line of an error, as Vitest prints it. */
+export const wordsOf = (error, root) =>
+  `${error.name}: ${plain(error.message, root).split('\n')[0].trim()}`;
+
+/** The whole difference of a comparison, a line an entry. The places (`@@`) move with every line above, so they are left out. */
+export const differenceOf = (error, root) =>
+  error.diff
+    ? plain(error.diff, root)
+        .split('\n')
+        .map((line) => line.trimEnd())
+        .filter((line) => line && !line.startsWith('@@'))
+    : undefined;
+
+const sameLines = (a = [], b = []) =>
+  a.length === b.length && a.every((line, index) => line === b[index]);
+
+/** The first line where two differences part, for the message of the job. */
+function partingOf(found = [], listed = []) {
+  const at = found.findIndex((line, index) => line !== listed[index]);
+  const index = at < 0 ? found.length : at;
+  return `line ${index + 1}: "${found[index] ?? 'nothing'}", and the list says "${listed[index] ?? 'nothing'}"`;
+}
 
 /** What is wrong with a run, in words; nothing when only the listed failures are there. */
-export function problemsOf({ report, known, output, exitCode, root }) {
+export function problemsOf({ report, known, files, exitCode, root }) {
   const problems = [];
   const listed = new Map();
   for (const entry of known) {
@@ -32,65 +59,118 @@ export function problemsOf({ report, known, output, exitCode, root }) {
     listed.set(key, entry);
   }
 
-  let ran = 0;
   let explained = false;
-  const stillRed = new Set();
-  for (const result of report.testResults) {
-    const file = path.relative(root, result.name).replaceAll('\\', '/');
-    const failures = result.assertionResults.filter(
-      (test) => test.status === 'failed',
-    );
-    ran += result.assertionResults.length;
-    if (result.status === 'failed' && !failures.length) {
+  const met = new Set();
+  const ranFiles = new Set();
+  for (const { file, errors, suites, tests } of report.files) {
+    ranFiles.add(file);
+    if (!files.includes(file)) problems.push(`Ran and was not asked: ${file}`);
+    if (!tests.length && !errors.length)
+      problems.push(`No test in it ran: ${file}`);
+    for (const error of errors) {
       explained = true;
-      problems.push(
-        `Could not be loaded: ${file}: ${firstLine(result.message)}`,
-      );
+      problems.push(`Could not be loaded: ${file}: ${wordsOf(error, root)}`);
     }
-    for (const test of failures) {
-      explained = true;
-      const key = keyOf(file, [...test.ancestorTitles, test.title].join(' > '));
-      const message = firstLine(test.failureMessages[0]);
+    for (const { suite, errors: broken } of suites)
+      for (const error of broken) {
+        explained = true;
+        problems.push(
+          `A hook failed: ${keyOf(file, suite)}: ${wordsOf(error, root)}`,
+        );
+      }
+    for (const { test, state, errors: thrown } of tests) {
+      if (state === 'passed') continue;
+      const key = keyOf(file, test);
       const entry = listed.get(key);
-      if (!entry) {
-        problems.push(`New failure: ${key}: ${message}`);
+      if (state !== 'failed') {
+        if (entry?.skipped) met.add(key);
+        else problems.push(`Did not run (${state}): ${key}`);
         continue;
       }
-      stillRed.add(key);
-      if (message !== entry.message)
+      explained = true;
+      const [error = { name: 'Error', message: 'no error given' }] = thrown;
+      const words = wordsOf(error, root);
+      if (!entry || entry.skipped) {
+        problems.push(`New failure: ${key}: ${words}`);
+        continue;
+      }
+      met.add(key);
+      const difference = differenceOf(error, root);
+      if (words !== entry.message)
         problems.push(
-          `Fails in another way: ${key}: "${message}", and the list says "${entry.message}"`,
+          `Fails in another way: ${key}: "${words}", and the list says "${entry.message}"`,
+        );
+      else if (!sameLines(difference, entry.difference))
+        problems.push(
+          `Fails with another difference: ${key}: ${partingOf(difference, entry.difference)}`,
         );
     }
   }
-  for (const key of listed.keys())
-    if (!stillRed.has(key))
-      problems.push(`No longer fails, take it off ${LIST}: ${key}`);
+  for (const file of files)
+    if (!ranFiles.has(file)) problems.push(`Gave no result: ${file}`);
+  // Only of the files of this run: another job answers for the others.
+  for (const [key, entry] of listed)
+    if (files.includes(entry.file) && !met.has(key))
+      problems.push(
+        `No longer ${entry.skipped ? 'left out' : 'fails'}, take it off ${LIST}: ${key}`,
+      );
 
-  // Vitest's report has no word of an error thrown outside every test, and known failures already make it end badly.
-  const unhandled = /caught \d+ unhandled errors?/iu.exec(
-    stripVTControlCharacters(output),
-  );
-  if (unhandled) problems.push(`Vitest ${unhandled[0]}`);
-  else if (exitCode !== 0 && !explained)
+  for (const error of report.unhandled)
+    problems.push(`Thrown outside every test: ${wordsOf(error, root)}`);
+  if (exitCode !== 0 && !explained && !report.unhandled.length)
     problems.push(`Vitest ended with ${exitCode} and no failed test says why`);
-  if (!ran && !problems.length) problems.push('No test ran');
+  if (!files.length) problems.push('No test file was asked for');
   return problems;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const [reportFile, outputFile, exitCode] = process.argv.slice(2);
-  const report = JSON.parse(readFileSync(reportFile, 'utf8'));
-  const known = JSON.parse(readFileSync(LIST, 'utf8'));
-  const problems = problemsOf({
-    report,
-    known,
-    output: readFileSync(outputFile, 'utf8'),
-    exitCode: Number(exitCode),
-    root: process.cwd(),
+/** The list with the words and the differences this run gave to the failures already in it. */
+export function rewritten({ report, known, root }) {
+  const found = new Map();
+  for (const { file, tests } of report.files)
+    for (const { test, state, errors } of tests)
+      if (state === 'failed' && errors[0])
+        found.set(keyOf(file, test), errors[0]);
+  return known.map(({ difference: _old, ...entry }) => {
+    const error = found.get(keyOf(entry.file, entry.test));
+    if (!error) return _old ? { ...entry, difference: _old } : entry;
+    const difference = differenceOf(error, root);
+    return {
+      ...entry,
+      message: wordsOf(error, root),
+      ...(difference ? { difference } : {}),
+    };
   });
-  // `::error` puts the line on the summary page of the run.
-  for (const problem of problems) console.log(`::error::${problem}`);
-  if (problems.length) process.exitCode = 1;
-  else console.log(`${known.length} known failures of the core, and no other.`);
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  const write = process.argv.includes('--write');
+  const [reportFile, filesFile, exitCode] = process.argv
+    .slice(2)
+    .filter((argument) => argument !== '--write');
+  const report = JSON.parse(readFileSync(reportFile, 'utf8'));
+  const files = readFileSync(filesFile, 'utf8').split('\n').filter(Boolean);
+  const known = JSON.parse(readFileSync(LIST, 'utf8'));
+  const root = process.cwd();
+  if (write)
+    writeFileSync(
+      LIST,
+      `${JSON.stringify(rewritten({ report, known, root }), null, 2)}\n`,
+    );
+  else {
+    const problems = problemsOf({
+      report,
+      known,
+      files,
+      exitCode: Number(exitCode),
+      root,
+    });
+    // `::error` puts the line on the summary page of the run.
+    for (const problem of problems) console.log(`::error::${problem}`);
+    const here = known.filter((entry) => files.includes(entry.file)).length;
+    if (problems.length) process.exitCode = 1;
+    else
+      console.log(
+        `${files.length} test files; ${here} known failures of the core, and no other.`,
+      );
+  }
 }
