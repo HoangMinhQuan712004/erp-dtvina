@@ -4,7 +4,8 @@ import { moduleByKey } from '#lib/module-map';
 import type { Tone } from '#components/tone';
 
 /** The parts this screen has a row for; `fullEntry` is a project's ceiling only (`projectOnly`). */
-export type FeatureKey = Exclude<AnyFeatureKey, 'fullEntry'>;
+// Project edition: dtvina, `dtvGoods` has no row either.
+export type FeatureKey = Exclude<AnyFeatureKey, 'fullEntry' | 'dtvGoods'>;
 
 export const SETTINGS_PATH = 'features/settings';
 export const ITEM_GROUP_PATH = 'features/settings/itemGroup';

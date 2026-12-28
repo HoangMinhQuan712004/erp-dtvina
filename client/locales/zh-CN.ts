@@ -1,3 +1,4 @@
+import { dtvinaZh } from '../project/dtvina/locales/zh-CN.js';
 import { manufacturingZh } from './manufacturing/zh-CN.js';
 import { mergeLocale } from './manufacturing/merge.js';
 import permissionAdmin from './permission-admin/zh-CN.js';
@@ -7596,4 +7597,5 @@ const zhCN: AppResource = {
 };
 
 // Sản xuất: its words are merged in at the paths they name (`./manufacturing/merge.ts`).
-export default rebrand(mergeLocale(zhCN, manufacturingZh));
+// Project edition: dtvina, the words of its own papers.
+export default rebrand(mergeLocale(mergeLocale(zhCN, manufacturingZh), dtvinaZh));

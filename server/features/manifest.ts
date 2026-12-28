@@ -3,6 +3,8 @@
  * small item that is not declared here cannot be switched off. Pure data: no import of services.
  */
 import { activeSwitchedOn } from './project.js';
+// Project edition: dtvina, the keys of its own papers.
+import { DTV_FEATURES, DTV_KEYS } from '../project/feature-items.js';
 
 export const FEATURE_KEYS = [
   'accounting',
@@ -33,6 +35,7 @@ export const FEATURE_KEYS = [
   'assetStock',
   'manufacturing',
   'fullEntry',
+  ...DTV_KEYS,
 ] as const;
 
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
@@ -1659,6 +1662,7 @@ export const FEATURES: readonly FeatureDefinition[] = [
       ],
     },
   },
+  ...DTV_FEATURES,
 ];
 
 /**

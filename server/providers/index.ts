@@ -45,6 +45,8 @@ import AgentsAccessProvider from '../agents/access-provider.js';
 import ApprovalAiProvider from '../agents/approval-provider.js';
 import AiReportsProvider from '../agents/reports-provider.js';
 import CliActionGateProvider from './cli-action-gate.js';
+// Project edition: dtvina.
+import DtvinaProvider from '../project/dtvina/providers.js';
 import ConversationSharingProvider from './conversation-sharing.js';
 import type { ApplicationServiceProviderConstructor } from '@nocobase/app-server/application';
 
@@ -87,6 +89,8 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   PurchasingDocumentsProvider,
   // Sản xuất (dot 0): after the catalogs, the accounts and the stock it names; its switch `manufacturing` closes it.
   ManufacturingProvider,
+  // Project edition: dtvina, after the orders and the invoices its goods slips are made from and write.
+  DtvinaProvider,
   // The fixed assets: the card and the movement name items, locations and categories declared above (B20-1).
   AssetsProvider,
   // The bank transactions match the vouchers above and the bank accounts of the accounting catalogs (B15).

@@ -19,6 +19,10 @@ All of it is data in `server/features/project.ts`.
 
 The product is "DT Vina ERP" and the mark is a dark rounded square with a white DT, drawn in code. Where both live is in [shell.md](shell.md#logo). `client/locales/rebrand.ts` keeps replacing the platform's name with it.
 
+## Goods slips
+
+`dtvGoodsReceipt` (Phiếu nhập kho, `server/project/dtvina/goods/`) is the paper a person writes. Confirming it makes the server write and approve a core voucher in the same transaction (`hidden.ts`): a purchase invoice with `updateStock` when there is a supplier, a stock entry when there is none. Stock, the progress of the order and the debt are that voucher's; the slip keeps no figure of its own. The right asked for is the one on the slip. A hidden voucher is read with a query, never through `DocumentService`, which does not read a type that is switched off. The server acts with every right, so its calls run with a request memory of their own (`asServer`).
+
 ## Files that belong to this repository
 
 - `server/features/project.ts`, `server/project/**`, `client/project/**`, this file.
@@ -34,11 +38,14 @@ One to five lines per file, with a comment `Project edition` (new ones: `Project
 
 | Core file                                                                    | What it takes from the project                                                                                                                                                                                     |
 | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `server/features/manifest.ts`                                                | `STARTS_OFF` is `startsOffWithout(activeSwitchedOn())`                                                                                                                                                             |
+| `server/features/manifest.ts`                                                | `STARTS_OFF` is `startsOffWithout(activeSwitchedOn())`; `FEATURE_KEYS` and `FEATURES` end with the keys of `server/project/feature-items.ts`                                                                       |
 | `server/config/features.ts`                                                  | the default and the `validate` rule of `features.disabled`                                                                                                                                                         |
 | `server/catalogs/default-masters/install.ts`                                 | one call at the end of `installCommonMasters`                                                                                                                                                                      |
 | `client/pages/company-type/setup/model.ts`                                   | `emptyDraft` starts with `activeIndustries()` and `activeSetupParts()`                                                                                                                                             |
 | `database/main/migrations/202612302300_manufacturing_work_order_products.ts` | a repair, two lines: a unique constraint is dropped as one (`dropConstraint`), or nothing installs on PostgreSQL. Allowed because no DT Vina database had run it; take the core's version once it carries the same |
+| `server/providers/index.ts`                                                  | `DtvinaProvider` (`server/project/dtvina/providers.ts`), after the orders and the invoices                                                                                                                         |
+| `client/pages/settings/features/model.ts`                                    | the project's own key has no row on the screen                                                                                                                                                                     |
+| `client/locales/{vi-VN,en-US,zh-CN}.ts`                                      | the words of `client/project/dtvina/locales/` are merged in on the last line                                                                                                                                       |
 
 The name and the mark also change words or drawing in core files, without a seam: `client/config/app.ts`, `client/service-provider.ts`, `client/locales/{rebrand,vi-VN,en-US,zh-CN}.ts`, `client/layouts/components/{app-brand,sidebar-footer,module-rail}.tsx`, `client/pages/auth/brand-mark.tsx`, `client/components/{brand-bolt-geometry.ts,brand-loading-mark.tsx,brand-logo.tsx}`, `index.html`, `server/plugins.ts`, `server/config/auth.ts`, `server/agents/report-guide.ts`, `config.example.yml`, `deploy/config.example.yml`, `scripts/i18n/english-words.mjs`. In a merge keep this repository's name and drawing and take the rest from the core.
 

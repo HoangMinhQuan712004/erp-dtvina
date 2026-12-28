@@ -1,3 +1,4 @@
+import { dtvinaVi } from '../project/dtvina/locales/vi-VN.js';
 import { manufacturingVi } from './manufacturing/vi-VN.js';
 import { mergeLocale } from './manufacturing/merge.js';
 import permissionAdmin from './permission-admin/vi-VN.js';
@@ -8034,4 +8035,5 @@ const viVN: AppResource = {
 };
 
 // Sản xuất: its words are merged in at the paths they name (`./manufacturing/merge.ts`).
-export default rebrand(mergeLocale(viVN, manufacturingVi));
+// Project edition: dtvina, the words of its own papers.
+export default rebrand(mergeLocale(mergeLocale(viVN, manufacturingVi), dtvinaVi));
