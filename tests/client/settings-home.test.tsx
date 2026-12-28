@@ -204,6 +204,6 @@ it('greys a module that is off and draws what is missing dashed', () => {
   ).toBeInTheDocument();
   expect(document.querySelector('[data-part="logo-missing"]')).not.toBeNull();
   expect(document.querySelector('[data-part="phone-missing"]')).not.toBeNull();
-  expect(screen.getByText('QUỐC')).toBeInTheDocument();
-  expect(screen.getByText('THẮNG')).toBeInTheDocument();
+  expect(screen.getByText('DT')).toBeInTheDocument();
+  expect(screen.getByText('VINA')).toBeInTheDocument();
 });
