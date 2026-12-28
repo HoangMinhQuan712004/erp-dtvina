@@ -50,9 +50,13 @@ export const named = (word: string): string =>
   `${word} ${randomUUID().slice(0, 8)}`;
 
 export async function dtvWorld(
-  _app: Application,
+  app: Application,
   testApp: TestApp,
 ): Promise<DtvWorld> {
+  // The job of PostgreSQL proves nothing for a test that made itself a SQLite of its own.
+  expect(connectionOf(app).dialect).toBe(
+    process.env.NOCOBASE_TEST_DB_DIALECT ?? 'sqlite',
+  );
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
   const setup = await call(
     admin,
@@ -127,13 +131,13 @@ export interface Order {
   readonly lines: readonly string[];
 }
 
-/** An approved purchase order, VAT 10 % unless `vat` is null. */
+/** An approved purchase order, VAT 10 % on all of it unless `values` say otherwise. */
 export async function ordered(
   app: Application,
   w: DtvWorld,
   supplier: string,
   rows: readonly Row[],
-  vat: string | null = w.vat10,
+  values: Row = {},
 ): Promise<Order> {
   const id = ok(
     await call(
@@ -145,7 +149,8 @@ export async function ordered(
           transactionDate: TODAY,
           scheduleDate: TODAY,
           setWarehouse: w.warehouse,
-          ...(vat ? { taxesAndCharges: vat } : {}),
+          taxesAndCharges: w.vat10,
+          ...values,
         },
         lines: { items: rows.map((values) => ({ values })) },
       }),
@@ -340,7 +345,11 @@ export async function personWith(
       resource: { type: 'composite', id: `doc.${type}` },
       actions: actions.map((action) => ({
         action,
-        policy: { type: 'composite', scopes: { records: 'erp.all' } },
+        // Creating reads no record, so its grant has no scope of records.
+        policy: {
+          type: 'composite',
+          scopes: action === 'create' ? {} : { records: 'erp.all' },
+        },
       })),
     })),
   } as never);

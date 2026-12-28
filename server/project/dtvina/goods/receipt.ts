@@ -9,6 +9,7 @@ import type { PostingStepHandler } from '../../../accounting/posting.js';
 import { dateText, text } from '../../../accounting/records.js';
 import type { DocumentRules } from '../../../documents/rules.js';
 import { DocumentError } from '../../../documents/values.js';
+import { readSettingsGroup } from '../../../settings/erp-settings.js';
 import {
   cancelHidden,
   writeHidden,
@@ -289,6 +290,35 @@ const slipOf = (tx: DatabaseConnection, id: string): Promise<Row | undefined> =>
     .where('id', '=', id)
     .executeTakeFirst<Row>();
 
+/**
+ * No more than the order still waits for, with the allowance of Thiết lập mua hàng. The core refuses it too, but in the
+ * words of the invoice behind the slip, which the person never sees.
+ */
+async function assertOrderWaits(
+  tx: DatabaseConnection,
+  order: OrderView,
+  rows: readonly Row[],
+): Promise<void> {
+  const allowance = numberOf(
+    (await readSettingsGroup(tx, 'buying')).overReceiptAllowance,
+  );
+  const taken = new Map<string, number>();
+  for (const [index, row] of rows.entries()) {
+    const id = text(row.purchaseOrderItemId);
+    const line = order.lines.find((one) => String(one.id) === id);
+    if (!id || !line) continue;
+    const before = numberOf(line.receivedQty) + (taken.get(id) ?? 0);
+    const most = numberOf(line.qty) * (1 + allowance / 100);
+    if (before + numberOf(row.qty) > most + 1e-6)
+      throw new DocumentError(
+        'QUANTITY_EXCEEDED',
+        `Line ${index + 1}: at most ${roundTo(Math.max(most - before, 0), 6)} remains on the order.`,
+        cell(index, 'qty'),
+      );
+    taken.set(id, (taken.get(id) ?? 0) + numberOf(row.qty));
+  }
+}
+
 /** Takes the place of the posting steps for the slip (`PostingService.useStepHandler`), in the transaction of the step. */
 export const receiptStep =
   (deps: GoodsDeps): PostingStepHandler =>
@@ -325,6 +355,7 @@ export const receiptStep =
       .execute<Row>();
     const orderId = text(slip.purchaseOrderId);
     const order = orderId ? await readOrder(tx, orderId) : null;
+    if (order) await assertOrderWaits(tx, order, rows);
     const hidden = await writeHidden(
       tx,
       deps,
