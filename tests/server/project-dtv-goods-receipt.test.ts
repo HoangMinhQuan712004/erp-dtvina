@@ -164,6 +164,11 @@ test('giá bình quân: 10 × 1.000 rồi 10 × 2.000 cho averageRate 1.500', as
     averageRate: 1500,
     payable: 33_000,
   });
+  // Counted at once, not by the job that recounts after a back-dated voucher.
+  const knex = await connectionOf(app).client<Knex>();
+  expect(
+    await knex('repost_item_valuations').where({ item_code: item }),
+  ).toEqual([]);
 });
 
 test('hủy phiếu nhập cuối: mọi số trở lại như trước, đơn mở lại', async ({
@@ -271,6 +276,12 @@ test('nhập không qua đơn: có nhà cung cấp thì payable tăng, không c�
   const after = await traces(app);
   expect(after.purchase_invoices).toBe(before.purchase_invoices);
   expect(after.payment_ledger_entries).toBe(before.payment_ledger_entries);
+  // Goods of today go in after what is there. A slip taken for a back-dated one leaves its value to a job, and the average
+  // price is wrong until the job has run.
+  const knex = await connectionOf(app).client<Knex>();
+  expect(
+    await knex('repost_item_valuations').where({ item_code: item }),
+  ).toEqual([]);
   expect(await figuresOf(app, w, { item, supplier })).toMatchObject({
     stock: 20,
     averageRate: 2000,

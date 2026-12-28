@@ -10,6 +10,7 @@ import { dateText, text } from '../../../accounting/records.js';
 import type { DocumentRules } from '../../../documents/rules.js';
 import { DocumentError } from '../../../documents/values.js';
 import { readSettingsGroup } from '../../../settings/erp-settings.js';
+import { timeNow } from '../../../stock/voucher-common.js';
 import {
   cancelHidden,
   writeHidden,
@@ -280,6 +281,8 @@ const entryOf = (slip: Row, rows: readonly Row[]): HiddenInvoice => ({
     stockEntryType: 'stock-entry-type-receipt',
     postingDate: dateText(slip.postingDate),
     setPostingTime: true,
+    // Left out it is midnight: before everything else of the day, so the value waits for the job that recounts.
+    postingTime: timeNow(),
     remarks: slip.remarks ?? null,
   },
   lines: {
