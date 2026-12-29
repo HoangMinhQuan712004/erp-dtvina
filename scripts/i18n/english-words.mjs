@@ -24,6 +24,7 @@ export function isEnglish(w) {
 // Product, format and file names that are English by nature; removed before the words are checked.
 const NAMES = [
   'DT Vina ERP',
+  'DT Vina',
   // The scan of the components drops words in capitals first, so "DT Vina ERP" reaches it as "Vina".
   'Vina',
   // Barcode standards are names, and '02/TNDN', '06-VT' are the circulars' own form numbers.
