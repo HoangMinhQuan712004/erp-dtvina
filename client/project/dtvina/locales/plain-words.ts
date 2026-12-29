@@ -64,6 +64,29 @@ const NAMED: Readonly<Record<Language, RegExp>> = {
   'zh-CN': /票|出货单|送货单|交货单|收货单/u,
 };
 
+/**
+ * Where an invoice is a real one: the paper a supplier sends, with its own number and day, an electronic invoice, and what the
+ * tax law says of them. Those words stay. By the name of a field wherever it stands, then by the place of a sentence.
+ */
+export const REAL_INVOICE = new RegExp(
+  [
+    String.raw`(?:^|\.)(?:billNo|billDate|billNoHint|billTaken|billTakenHidden|billSection|supplierBill|supplierInvoiceDate|bySupplierInvoiceDate|checkSupplierInvoiceUniqueness|internalNote|hideTaxId)(?:\.|$)`,
+    String.raw`[eE]invoice|EINVOICE`,
+    String.raw`^purchasingPay\.cashNote\.`,
+    String.raw`^purchasingPay\.home\.items\.awaitingAdjustment$`,
+    String.raw`^purchasingLanded\.reminders\.makeBuyingList$`,
+    String.raw`^purchasingScreens\.invoice\.(?:buyingList\.noTax$|short\.|adjust\.|status\.awaitingAdjustment$)`,
+    String.raw`^purchasingReturns\.(?:adjustment\.|bill\.|(?:form|view)\.taxLater$)`,
+    String.raw`^shortForms\.pay\.cash$`,
+    String.raw`^generalSettings\.buying\.sections\.invoice$`,
+    String.raw`^sales\.screens\.delivery\.unbilled\.rule$`,
+    String.raw`^catalogs\.businessLocation\.codeHint$`,
+    String.raw`^settingsAttention\.company\.effect$`,
+    String.raw`ACCOUNTING_PI_BILL_NO_DUPLICATE$|PURCHASING_RETURN_ADJUSTMENT$`,
+  ].join('|'),
+  'u',
+);
+
 /** By path: what is said in place of a sentence the rules would make say the same thing twice. */
 const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
   {
@@ -132,7 +155,10 @@ function said(text: string, language: Language, side: Side): string {
 export function plainWords<T>(resource: T, language: Language): T {
   const walk = (value: unknown, path: string, side: Side): unknown => {
     if (typeof value === 'string')
-      return SENTENCES[language][path] ?? said(value, language, side);
+      return (
+        SENTENCES[language][path] ??
+        (REAL_INVOICE.test(path) ? value : said(value, language, side))
+      );
     if (Array.isArray(value))
       return value.map((item, at) => walk(item, `${path}.${at}`, side));
     if (!value || typeof value !== 'object') return value;

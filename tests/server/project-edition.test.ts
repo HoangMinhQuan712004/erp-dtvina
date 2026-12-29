@@ -232,7 +232,10 @@ test('the default masters: the seven item groups, once, and no unit of its own',
   const units = await names('uoms');
   // "Bán thành phẩm" is among the core's own groups, so six of the seven are new.
   expect(await names('itemGroups')).toContain('Bán thành phẩm');
-  expect(await installProjectMasters(query)).toEqual({ itemGroups: 6 });
+  expect(await installProjectMasters(query)).toEqual({
+    itemGroups: 6,
+    locations: 1,
+  });
   for (const name of GROUPS)
     expect(
       (await names('itemGroups')).filter((one) => one === name),
@@ -242,7 +245,10 @@ test('the default masters: the seven item groups, once, and no unit of its own',
   expect((await names('uoms')).sort()).toEqual([...units].sort());
 
   // Again: nothing is added twice.
-  expect(await installProjectMasters(query)).toEqual({ itemGroups: 0 });
+  expect(await installProjectMasters(query)).toEqual({
+    itemGroups: 0,
+    locations: 0,
+  });
 
   // The tree is numbered: the leaves sit inside the root.
   const rows = (await query

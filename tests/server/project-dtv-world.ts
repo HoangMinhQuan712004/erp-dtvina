@@ -100,6 +100,8 @@ export const named = (word: string): string =>
 export async function dtvWorld(
   app: Application,
   testApp: TestApp,
+  /** Parts ticked in the setup besides buying, selling and stock. */
+  parts: readonly string[] = [],
 ): Promise<DtvWorld> {
   // The job of PostgreSQL proves nothing for a test that made itself a SQLite of its own.
   expect(connectionOf(app).dialect).toBe(
@@ -125,7 +127,7 @@ export async function dtvWorld(
       valuationMethod: 'Moving Average',
       valuationPeriodKind: null,
       vatMethod: 'deduction',
-      enable: ['purchasing', 'purchaseOrdering', 'sales', 'stock'],
+      enable: ['purchasing', 'purchaseOrdering', 'sales', 'stock', ...parts],
     }),
   );
   expect([setup.status, setup.body.error]).toEqual([200, undefined]);

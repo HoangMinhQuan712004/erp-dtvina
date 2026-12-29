@@ -62,6 +62,9 @@ export const PROJECT_ITEM_GROUPS: readonly string[] = [
   'Thành phẩm',
 ];
 
+/** The place a machine stands until somebody says otherwise (`server/project/masters.ts`). */
+export const PROJECT_LOCATION = 'Xưởng';
+
 /**
  * The core's own tests (hundreds of them) assume a core installation: accounting on, nothing pre-selected. They run with this
  * project's data switched off, so a merge from the core stays green. The tests of this project (`tests/server/project-*.test.ts`)

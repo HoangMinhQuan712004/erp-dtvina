@@ -38,8 +38,6 @@ export const DTV_FEATURES: readonly FeatureDefinition[] = [
         'purchaseReceipt',
         'purchaseInvoice',
         'manufactureConsumption',
-        'assetMovement',
-        'location',
       ].map((type) => [type, ['dtvPapers'] as const]),
     ),
     // What makes, returns, bills or matches those papers without naming the type in its path.
@@ -55,11 +53,17 @@ export const DTV_FEATURES: readonly FeatureDefinition[] = [
       'purchasing/unreconcile',
     ],
     // The pages of job cards and of money in and out: only the pages, their types stay open (the work order makes the cards, and
-    // money gets screens of its own later). The report of goods "not invoiced yet" is always empty: a slip does both at once.
+    // money gets screens of its own later), and those of asset movements and places: a machine's card needs both. The report of goods "not invoiced yet" is always empty: a slip does both at once.
     routes: [
       'manufacturingJobCards',
       'manufacturingJobCardsNew',
       'manufacturingJobCardsRecord',
+      'accountingAssetMovements',
+      'accountingAssetMovementsNew',
+      'accountingAssetMovementsRecord',
+      'accountingLocations',
+      'accountingLocationsNew',
+      'accountingLocationsRecord',
       'salesReceipts',
       'salesReceiptsNew',
       'salesReceiptsRecord',

@@ -32,7 +32,7 @@ export const dtvinaVi = {
       saveFirstFailed: 'Chưa lưu được nháp nên chưa xác nhận.',
       orderFailed: 'Chưa lấy được hàng của đơn này.',
       nothingLeft:
-        'Đơn này không còn hàng chờ. Hàng đã đủ, hoặc đang nằm trên phiếu khác.',
+        'Đơn này không còn hàng chờ: các phiếu đã xác nhận đủ số đặt.',
       pickItem: 'Chọn hàng',
       pickWarehouse: 'Chọn kho',
       pickCustomer: 'Chọn khách hàng',
@@ -64,7 +64,11 @@ export const dtvinaVi = {
     },
     noPage: {
       title: 'Màn này chưa dùng ở đây',
-      text: 'Thu tiền, trả tiền và thẻ công việc sẽ có màn riêng ở đợt sau.',
+      text: 'Phần mềm tự ghi phần này, hoặc sẽ có màn riêng ở đợt sau.',
+    },
+    opening: {
+      title: 'Nợ đầu kỳ, không có phiếu',
+      text: 'Khoản này nhập từ trước khi dùng phần mềm. Số nợ và hạn trả xem ở bảng nợ đầu kỳ.',
     },
     dtvGoodsReceipt: {
       title: 'Phiếu nhập kho',

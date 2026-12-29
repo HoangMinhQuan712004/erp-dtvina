@@ -5,6 +5,7 @@ import { postingServiceToken } from '../../../accounting/posting.js';
 import { documentRegistryToken } from '../../../documents/registry.js';
 import { documentServiceToken } from '../../../documents/service.js';
 import { assignmentServiceToken } from '../../../assignment/service.js';
+import { excelServiceToken } from '../../../excel/service.js';
 import { featuresServiceToken } from '../../../features/service.js';
 import { numberingServiceToken } from '../../../numbering/service.js';
 import { processEngineToken } from '../../../process/engine.js';
@@ -38,6 +39,7 @@ export function registerGoodsSlips(
       documents,
       registry,
       numbering: container.resolve(numberingServiceToken),
+      excel: container.resolve(excelServiceToken),
       work: container.resolve(assignmentServiceToken),
       process: container.resolve(processEngineToken),
       closed: () => container.resolve(featuresServiceToken).closed(),

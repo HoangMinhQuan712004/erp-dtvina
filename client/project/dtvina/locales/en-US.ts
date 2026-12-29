@@ -32,7 +32,7 @@ export const dtvinaEn = {
       saveFirstFailed: 'The draft was not saved, so it was not confirmed.',
       orderFailed: 'The goods of this order could not be read.',
       nothingLeft:
-        'Nothing of this order is waiting. It is complete, or on another slip.',
+        'Nothing of this order is waiting: the confirmed slips cover it.',
       pickItem: 'Choose an item',
       pickWarehouse: 'Choose a warehouse',
       pickCustomer: 'Choose a customer',
@@ -64,7 +64,11 @@ export const dtvinaEn = {
     },
     noPage: {
       title: 'This screen is not in use here',
-      text: 'Collecting, paying and job cards get screens of their own later.',
+      text: 'The application writes this by itself, or a screen of its own comes later.',
+    },
+    opening: {
+      title: 'An opening debt, with no slip',
+      text: 'It was entered from before the application. The table of opening debts shows its amount and due date.',
     },
     dtvGoodsReceipt: {
       title: 'Goods received slip',

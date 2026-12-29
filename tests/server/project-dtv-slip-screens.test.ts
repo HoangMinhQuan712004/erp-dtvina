@@ -6,6 +6,7 @@ import { expect, vi } from 'vitest';
 import { createStandaloneServer } from '../../server/standalone.js';
 import {
   call,
+  create,
   send,
   step,
   TODAY,
@@ -19,6 +20,7 @@ import {
   figuresOf,
   ISSUE,
   issued,
+  named,
   newCustomer,
   newItem,
   newSupplier,
@@ -118,6 +120,72 @@ test('mỗi dòng nói đơn vị, số còn chờ và tồn trong kho đã ch�
   expect((await facts(keeper, ISSUE, [{ itemId: item }])).status).toBe(200);
   const stranger = await personWith(app, testApp, w, { item: ['view'] });
   expect((await facts(stranger, ISSUE, [{ itemId: item }])).status).toBe(403);
+  // What an order still waits for is said only of an order the person may open.
+  const line = { itemId: item, orderItemId: sale.lines[0] };
+  expect((await facts(keeper, ISSUE, [line])).data).toMatchObject([
+    { left: null },
+  ]);
+  const seller = await personWith(app, testApp, w, {
+    [ISSUE]: ['create'],
+    salesOrder: ['view'],
+  });
+  expect((await facts(seller, ISSUE, [line])).data).toMatchObject([
+    { left: 3 },
+  ]);
+  const own = await personWith(app, testApp, w, {
+    [ISSUE]: ['create'],
+    'salesOrder@personal': ['view'],
+  });
+  expect((await facts(own, ISSUE, [line])).data).toMatchObject([
+    { left: null },
+  ]);
+});
+
+test('phiếu nháp không giữ hàng: phiếu thứ hai vẫn mở đủ số còn chờ', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const item = await newItem(w);
+  const order = await ordered(app, w, await newSupplier(w), [
+    { itemCode: item, qty: 10, rate: 1000 },
+  ]);
+  ok(await draft(w.admin, w, [{ itemId: item, qty: 10 }], order), 201);
+  const second = await prefilled(w.admin, RECEIPT, 'purchaseOrder', order.id);
+  expect(Number(second.data.lines.items[0].values.qty)).toBe(10);
+  expect(
+    (
+      await facts(w.admin, RECEIPT, [
+        { itemId: item, orderItemId: order.lines[0] },
+      ])
+    ).data,
+  ).toMatchObject([{ left: 10 }]);
+});
+
+test('đơn đặt theo cây, kho tính theo kg: số còn chờ và tồn nói theo cây', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const bar = await create(w.admin, 'uom', { name: named('Cây') });
+  const item = await newItem(w, {
+    lines: { uoms: [{ values: { uom: bar, conversionFactor: 6 } }] },
+  });
+  const order = await ordered(app, w, await newSupplier(w), [
+    { itemCode: item, qty: 5, rate: 6000, uom: bar },
+  ]);
+  await received(w, [{ itemId: item, qty: 2 }], order);
+  expect(
+    (
+      await facts(w.admin, RECEIPT, [
+        {
+          itemId: item,
+          orderItemId: order.lines[0],
+          warehouseId: w.warehouse,
+        },
+      ])
+    ).data,
+  ).toEqual([{ uom: expect.stringMatching(/^Cây /u), left: 3, onHand: 2 }]);
 });
 
 test('sửa nháp như màn gửi: dòng vẫn là của đơn, và giá vẫn theo đơn', async ({

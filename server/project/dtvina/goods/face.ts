@@ -27,6 +27,7 @@ import {
 import { documentServiceToken } from '../../../documents/service.js';
 import type { DocumentService } from '../../../documents/service.js';
 import { isSystemWrite } from '../../../documents/system-write.js';
+import type { ExcelActor, ExcelService } from '../../../excel/service.js';
 import type { Closed } from '../../../features/closed.js';
 import type { NumberingService } from '../../../numbering/service.js';
 import type { ProcessEngine } from '../../../process/engine.js';
@@ -50,6 +51,7 @@ import {
  * - The log of an order says the slip moved it on, not the voucher.
  * - The voucher is not listed beside its slip among the related papers of an order, not even as one the person may not see.
  * - A step of work whose paper is closed is not offered or made: nobody could take it.
+ * - The files of debts and reports are taken out by who may take the slips out, and are written as figures.
  * - A stock entry behind a slip is out of the lists, the search and the pages of stock entries, whose type stays open.
  * - `GET /dtv/goods/slipOf` answers the slip of a voucher, for a link that still names the voucher
  *   (`client/project/dtvina/slip-forward.tsx`).
@@ -87,9 +89,6 @@ export const namingSlip =
   (tx, step, plan) =>
     moving.run({ type, id: step.id }, () => handler(tx, step, plan));
 
-/** Begins the reference of a stock entry behind a slip: the mark that keeps it out of the lists of stock entries. */
-const MARK = `${DTV_GOODS_RECEIPT}:`;
-
 /** The voucher is its slip's owner's, unit's and followers', whoever confirmed the slip, and follows it when they change. */
 export async function belongsToSlip(
   tx: DatabaseConnection,
@@ -104,7 +103,8 @@ export async function belongsToSlip(
       unitId: slip.unitId,
       scopeUsers: slip.scopeUsers,
       scopeUnits: slip.scopeUnits,
-      ...(type === 'stockEntry' ? { referenceNo: `${MARK}${slip.id}` } : {}),
+      // What keeps it out of the lists of stock entries (`viewScope`); no person can write this column.
+      ...(type === 'stockEntry' ? { dtvSlipId: slip.id } : {}),
     })
     .where('id', '=', id)
     .execute();
@@ -144,6 +144,14 @@ async function followSlips(
   }
 }
 
+/** The files of figures: started with the right to take the slips out, in place of the closed papers'. */
+const FIGURE_FILES = [
+  'startPayablesExport',
+  'startReceivablesExport',
+  'startPurchaseReportExport',
+  'startSalesReportExport',
+] as const satisfies readonly (keyof ExcelService)[];
+
 /** Whose rights open the figures of a closed paper: the slip's to see it, the order's to see its money. */
 const THROUGH: Readonly<Record<string, { slip: string; order: string }>> = {
   purchaseInvoice: { slip: DTV_GOODS_RECEIPT, order: 'purchaseOrder' },
@@ -174,6 +182,33 @@ export const figuresMiddleware: AppHttpMiddleware<Application> =
     },
   });
 
+interface Check {
+  readonly resource: { readonly type: string; readonly id: string };
+  readonly action: string;
+}
+
+/** The person, asked for the right to export a slip where the core asks for that of the paper behind it. */
+function takingSlipsOut(actor: ExcelActor): ExcelActor {
+  // Its members are closures (server/features/authz.ts).
+  const { authorize: ask } = actor.authz as unknown as {
+    readonly authorize: (input: Check) => Promise<unknown>;
+  };
+  const authorize = (input: Check): Promise<unknown> => {
+    const { type, id } = input.resource;
+    const slip =
+      type === 'composite' && input.action === 'export'
+        ? THROUGH[id.replace(/^doc\./u, '')]?.slip
+        : undefined;
+    return ask(
+      slip ? { ...input, resource: { type, id: `doc.${slip}` } } : input,
+    );
+  };
+  return {
+    ...actor,
+    authz: { ...actor.authz, authorize } as unknown as ExcelActor['authz'],
+  };
+}
+
 /**
  * Puts the slip's face on the core's services. The instances are wrapped, as `guardAuthorization` wraps the Authorization
  * instance; nothing changes while `dtvPapers` is open. Returns the way back.
@@ -181,12 +216,14 @@ export const figuresMiddleware: AppHttpMiddleware<Application> =
 export function wearSlips(services: {
   readonly documents: DocumentService;
   readonly numbering: NumberingService;
+  readonly excel: ExcelService;
   readonly work: AssignmentService;
   readonly process: ProcessEngine;
   readonly registry: DocumentRegistry;
   readonly closed: () => Promise<Closed>;
 }): () => void {
-  const { documents, numbering, work, process, registry, closed } = services;
+  const { documents, numbering, excel, work, process, registry, closed } =
+    services;
   const roleScope = documents.roleScope.bind(documents);
   const viewScope = documents.viewScope.bind(documents);
   const related = documents.related.bind(documents);
@@ -196,6 +233,17 @@ export function wearSlips(services: {
   const issue = numbering.issue.bind(numbering);
   const steps = work.steps.bind(work);
   const settle = process.settle.bind(process);
+  const runFile = excel.run.bind(excel);
+  const startFile = FIGURE_FILES.map(
+    (name) =>
+      [
+        name,
+        excel[name].bind(excel) as (
+          actor: ExcelActor,
+          ...rest: readonly unknown[]
+        ) => Promise<unknown>,
+      ] as const,
+  );
 
   /** The slip or order whose rights answer for a closed paper here; undefined where nothing answers for it. */
   const through = async (type: string, kind: 'slip' | 'order') => {
@@ -226,12 +274,7 @@ export function wearSlips(services: {
       !(await closed()).has('dtvPapers')
     )
       return scope;
-    const own = buildFilter((f) =>
-      f.or([
-        f.string('referenceNo').empty(),
-        f.string('referenceNo').notIncludes(MARK),
-      ]),
-    );
+    const own = buildFilter((f) => f.string('dtvSlipId').empty());
     return scope === true
       ? own
       : {
@@ -273,6 +316,16 @@ export function wearSlips(services: {
         : cause,
     );
   };
+  for (const [name, start] of startFile)
+    Object.assign(excel, {
+      [name]: async (actor: ExcelActor, ...rest: readonly unknown[]) =>
+        start(
+          (await closed()).has('dtvPapers') ? takingSlipsOut(actor) : actor,
+          ...rest,
+        ),
+    });
+  // The file is written later, often by another process: what the request said of itself is gone by then.
+  excel.run = (id, progress) => figures.run(true, () => runFile(id, progress));
   chain.recompute = async (tx, keys) => {
     const written = await recompute(tx, keys);
     await followSlips(tx, keys);
@@ -284,6 +337,7 @@ export function wearSlips(services: {
     numbering.issue = issue;
     work.steps = steps;
     process.settle = settle;
+    Object.assign(excel, { run: runFile, ...Object.fromEntries(startFile) });
   };
 }
 

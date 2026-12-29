@@ -26,15 +26,23 @@ type Row = Record<string, unknown>;
 export interface LineFacts {
   /** The unit the quantity is in: the order line's, else the stock unit of the item. */
   readonly uom: string;
-  /** What the order still waits for, in that unit; null for a line of no order. */
+  /** What the order still waits for, in that unit; null for a line of no order, or of one the person may not open. */
   readonly left: number | null;
   /** What the warehouse holds, in that unit; null without a warehouse. */
   readonly onHand: number | null;
 }
 
 const ORDER_ITEMS = {
-  [DTV_GOODS_RECEIPT]: { table: 'purchaseOrderItems', moved: 'receivedQty' },
-  [DTV_GOODS_ISSUE]: { table: 'salesOrderItems', moved: 'deliveredQty' },
+  [DTV_GOODS_RECEIPT]: {
+    type: 'purchaseOrder',
+    table: 'purchaseOrderItems',
+    moved: 'receivedQty',
+  },
+  [DTV_GOODS_ISSUE]: {
+    type: 'salesOrder',
+    table: 'salesOrderItems',
+    moved: 'deliveredQty',
+  },
 } as const;
 type SlipType = keyof typeof ORDER_ITEMS;
 
@@ -75,14 +83,25 @@ export async function lineFacts(
   connection: DatabaseConnection,
   type: SlipType,
   lines: readonly z.infer<typeof Line>[],
+  /** Of these orders, those the person may open: nothing is said of a line of another. */
+  opened: (
+    type: string,
+    ids: readonly string[],
+  ) => Promise<ReadonlySet<string>>,
 ): Promise<LineFacts[]> {
   const order = ORDER_ITEMS[type];
   const orderLines = await byId(
     connection,
     order.table,
-    ['itemCode', 'qty', order.moved, 'uom', 'conversionFactor'],
+    ['documentId', 'itemCode', 'qty', order.moved, 'uom', 'conversionFactor'],
     unique(lines.map((line) => line.orderItemId)),
   );
+  const seen = await opened(
+    order.type,
+    unique([...orderLines.values()].map((row) => text(row.documentId))),
+  );
+  for (const [id, row] of orderLines)
+    if (!seen.has(String(row.documentId))) orderLines.delete(id);
   const items = await byId(
     connection,
     'items',
@@ -151,7 +170,7 @@ export const lineFactsRoutes: AppApiRouteContribution<Application> =
         tags: ['Stock'],
         summary: 'The unit, the stock and what is left of the lines of a slip',
         description:
-          'For each line, in the order given: the unit its quantity is in, what its order line still waits for and what the warehouse holds. Nothing is saved and no money is answered. Needs view or create on the type of slip.',
+          'For each line, in the order given: the unit its quantity is in, what its order line still waits for (only of an order the caller may view) and what the warehouse holds. Nothing is saved and no money is answered. Needs view or create on the type of slip.',
         operationId: 'getDtvSlipLineFacts',
         responses: {
           '200': dataResponse(
@@ -190,6 +209,7 @@ export const lineFactsRoutes: AppApiRouteContribution<Application> =
             app.container.resolve(databaseManagerToken).connection(),
             type,
             lines,
+            (order, ids) => documents.viewable(caller, order, ids),
           ),
         });
       },

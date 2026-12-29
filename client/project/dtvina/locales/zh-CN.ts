@@ -29,7 +29,7 @@ export const dtvinaZh = {
       saveFailed: '未能保存，请重试。',
       saveFirstFailed: '草稿未保存，因此未确认。',
       orderFailed: '无法读取该订单的货物。',
-      nothingLeft: '该订单没有待处理的货物：已全部完成，或已在其他单据上。',
+      nothingLeft: '该订单没有待处理的货物：已确认的单据已覆盖全部数量。',
       pickItem: '选择物料',
       pickWarehouse: '选择仓库',
       pickCustomer: '选择客户',
@@ -61,7 +61,11 @@ export const dtvinaZh = {
     },
     noPage: {
       title: '此页面暂未启用',
-      text: '收款、付款和工作卡将在后续提供单独的页面。',
+      text: '系统会自动记录这一部分，或在后续提供单独的页面。',
+    },
+    opening: {
+      title: '期初欠款，没有单据',
+      text: '该款项是启用系统之前录入的，金额和到期日请查看期初欠款表。',
     },
     dtvGoodsReceipt: {
       title: '入库单',

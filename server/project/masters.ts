@@ -1,12 +1,13 @@
 import type { QueryAdapter } from '@nocobase/db';
 
 import { defaultId } from '../catalogs/default-masters/install.js';
-import { PROJECT_ITEM_GROUPS } from '../features/project.js';
+import { PROJECT_ITEM_GROUPS, PROJECT_LOCATION } from '../features/project.js';
 
 /**
  * The default masters of THIS project (DT Vina, `.agents/rules/project.md`), added after the core's own
  * (`installCommonMasters` calls this at its end, so a new installation gets them when the company is declared): the item
- * groups of `PROJECT_ITEM_GROUPS` under "Tất cả nhóm hàng". No unit is added; the core's default units are enough.
+ * groups of `PROJECT_ITEM_GROUPS` under "Tất cả nhóm hàng", and one place, `PROJECT_LOCATION`: a machine's card asks for one,
+ * places have no page here, and only who may make places can add one from the box of the card. No unit is added; the core's default units are enough.
  *
  * Only rows missing by name (or by their fixed id) are added; a row a person made or renamed is never touched, and running it
  * again adds nothing. The migration `202612310100_qt_mold_default_masters` is history of the repository this one was copied
@@ -98,6 +99,7 @@ async function renumber(query: QueryAdapter): Promise<void> {
 
 export interface ProjectMastersCount {
   readonly itemGroups: number;
+  readonly locations: number;
 }
 
 export async function installProjectMasters(
@@ -137,5 +139,32 @@ export async function installProjectMasters(
       await renumber(query);
     }
   }
-  return { itemGroups };
+
+  // Under the root the core's migration makes, and only where nobody has named a place yet.
+  const places = await query
+    .selectFrom('locations')
+    .select(['id', 'lft', 'parentLocation'])
+    .execute<{ id: string; lft: number; parentLocation: string | null }>();
+  const [root] = places;
+  const locations = places.length === 1 && !root.parentLocation ? 1 : 0;
+  if (locations) {
+    const lft = Number(root.lft);
+    await query
+      .insertInto('locations')
+      .values({
+        ...row('location', PROJECT_LOCATION, now),
+        isGroup: false,
+        parentLocation: root.id,
+        oldParent: root.id,
+        lft: lft + 1,
+        rgt: lft + 2,
+      })
+      .execute();
+    await query
+      .updateTable('locations')
+      .set({ isGroup: true, rgt: lft + 3 })
+      .where('id', '=', root.id)
+      .execute();
+  }
+  return { itemGroups, locations };
 }

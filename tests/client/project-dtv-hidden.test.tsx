@@ -30,7 +30,10 @@ import enUS from '../../client/locales/en-US.js';
 import viVN from '../../client/locales/vi-VN.js';
 import zhCN from '../../client/locales/zh-CN.js';
 import { askedType } from '../../client/project/dtvina/asked-type.js';
-import { plainWords } from '../../client/project/dtvina/locales/plain-words.js';
+import {
+  plainWords,
+  REAL_INVOICE,
+} from '../../client/project/dtvina/locales/plain-words.js';
 import {
   SlipForward,
   SlipPage,
@@ -99,7 +102,11 @@ describe('the pages', () => {
       'manufacturingJobCards',
       'manufacturingConsumptions',
       'accountingAssetMovements',
+      'accountingAssetMovementsNew',
+      'accountingAssetMovementsRecord',
       'accountingLocations',
+      'accountingLocationsNew',
+      'accountingLocationsRecord',
       'reportBuyingUnbilled',
     ]) {
       // A name the core no longer has would make this test say nothing.
@@ -235,6 +242,24 @@ describe('the address of a voucher behind a slip', () => {
   });
 });
 
+describe('an opening debt', () => {
+  it('opens on what it is, not on an invoice nobody may read', async () => {
+    const open = all(openRoutes(tree, PROJECT_CEILING));
+    for (const name of [
+      'salesOpeningDebtsInvoice',
+      'purchasingOpeningDebtsInvoice',
+    ]) {
+      const load = open.find((route) => route.name === name)?.componentLoader;
+      const { default: Page } = await load!();
+      const shown = await show(<Page />, '/');
+      expect(
+        await screen.findByText(enUS.dtvGoods.opening.title),
+      ).toBeInTheDocument();
+      shown.unmount();
+    }
+  });
+});
+
 describe('buttons that move money', () => {
   const Money = () => (
     <p>{useMoneySide('pay') ? 'may pay' : 'no way to pay'}</p>
@@ -268,12 +293,23 @@ describe('what an administrator may make', () => {
   it('leaves out the closed papers and money, and nothing else', () => {
     for (const type of ['purchaseInvoice', 'salesInvoice', 'assetMovement'])
       expect([type, asked(type)]).toEqual([type, '']);
+    // The card of a machine reads its movements and names a place, new ones from the box itself.
+    expect(asked('assetMovement', 'view')).toBe('assetMovement');
+    expect(asked('location')).toBe('location');
     expect(asked('paymentEntry', 'collect')).toBe('');
     // Reading a payment, and the cards a work order writes, stay.
     expect(asked('paymentEntry', 'view')).toBe('paymentEntry');
     expect(asked('jobCard')).toBe('jobCard');
     expect(asked('stockEntry')).toBe('stockEntry');
     expect(askedType([], 'salesInvoice', 'create')).toBe('salesInvoice');
+  });
+
+  it('asks for the right to take slips out where debts and reports are taken out', () => {
+    expect(asked('purchaseInvoice', 'export')).toBe('dtvGoodsReceipt');
+    expect(asked('purchaseReceipt', 'export')).toBe('dtvGoodsReceipt');
+    expect(asked('salesInvoice', 'export')).toBe('dtvGoodsIssue');
+    expect(asked('deliveryNote', 'export')).toBe('dtvGoodsIssue');
+    expect(askedType([], 'salesInvoice', 'export')).toBe('salesInvoice');
   });
 
   it('is not offered under "Tạo" of a sales order', () => {
@@ -302,14 +338,37 @@ describe('the words', () => {
       word.test(text.replace(/\{\{[^}]*\}\}|\$t\([^)]*\)/gu, '')),
     );
 
-  it('never say "hóa đơn", in any language', () => {
+  /** The places that speak of a real invoice, a supplier's or an electronic one, keep the word. */
+  const slipsOnly = (found: [string, string][]) =>
+    found.filter(([path]) => !REAL_INVOICE.test(path));
+
+  it('say "hóa đơn" of a real invoice only, in any language', () => {
     const vi = /h(?:oá|óa) đơn|phiếu giao|phiếu nhận/iu;
     expect(saying(viVN, vi).length).toBeGreaterThan(100);
-    expect(saying(plainWords(viVN, 'vi-VN'), vi)).toEqual([]);
+    expect(slipsOnly(saying(plainWords(viVN, 'vi-VN'), vi))).toEqual([]);
     const en = /\b(?:un|re)?-?invoic|delivery note|purchase receipt/iu;
-    expect(saying(plainWords(enUS, 'en-US'), en)).toEqual([]);
+    expect(slipsOnly(saying(plainWords(enUS, 'en-US'), en))).toEqual([]);
     const zh = /发票|开票/u;
-    expect(saying(plainWords(zhCN, 'zh-CN'), zh)).toEqual([]);
+    expect(slipsOnly(saying(plainWords(zhCN, 'zh-CN'), zh))).toEqual([]);
+  });
+
+  it('keep a real invoice as it is written', () => {
+    for (const [resource, language] of [
+      [viVN, 'vi-VN'],
+      [enUS, 'en-US'],
+      [zhCN, 'zh-CN'],
+    ] as const) {
+      const after = new Map(leaves(plainWords(resource, language)));
+      const real = leaves(resource).filter(([path]) => REAL_INVOICE.test(path));
+      expect(real.length).toBeGreaterThan(30);
+      for (const [path, text] of real)
+        expect([path, after.get(path)]).toEqual([path, text]);
+    }
+    const vi = plainWords(viVN, 'vi-VN');
+    expect(vi.accountingInvoice.columns.billNo).toBe('Số hoá đơn NCC');
+    expect(vi.purchasingScreens.invoice.buyingList.noTax).toBe(
+      'Mua không có hoá đơn nên không có thuế được khấu trừ.',
+    );
   });
 
   it('name the slip by the side of the business, and keep capitals and what is filled in', () => {

@@ -36,7 +36,7 @@ import {
 } from './project-dtv-world.js';
 
 /**
- * What DT Vina does not show (docs/superpowers/plans/2026-12-28-dtv-dot-0-nen.md, Task 6): the seven papers of the core the
+ * What DT Vina does not show (docs/superpowers/plans/2026-12-28-dtv-dot-0-nen.md, Task 6): the five papers of the core the
  * slips stand in for are closed, the vouchers the server writes behind a slip are never met as papers of their own, and
  * every figure that names one names the slip.
  */
@@ -53,8 +53,6 @@ const CLOSED = [
   'purchaseReceipt',
   'purchaseInvoice',
   'manufactureConsumption',
-  'assetMovement',
-  'location',
 ];
 
 let built: Promise<DtvWorld> | undefined;
@@ -73,10 +71,21 @@ const read = async (session: Session, path: string): Promise<unknown> => {
   return reply.body.data;
 };
 
+function parsed(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
 /** Every string of an answer: a closed type named anywhere in it is found, whatever the shape. */
 function strings(value: unknown, out = new Set<string>()): Set<string> {
-  if (typeof value === 'string') out.add(value);
-  else if (value && typeof value === 'object')
+  if (typeof value === 'string') {
+    out.add(value);
+    // SQLite keeps a JSON column as text, PostgreSQL answers it parsed.
+    if (/^\s*[[{]/u.test(value)) strings(parsed(value), out);
+  } else if (value && typeof value === 'object')
     for (const inner of Object.values(value)) strings(inner, out);
   return out;
 }
@@ -136,7 +145,7 @@ async function delivered(app: Application, w: DtvWorld) {
   };
 }
 
-test('bảy loại giấy của lõi đóng hẳn: đọc hay ghi đều 404', async ({
+test('năm loại giấy của lõi đóng hẳn: đọc hay ghi đều 404', async ({
   app,
   testApp,
 }) => {
@@ -155,7 +164,7 @@ test('bảy loại giấy của lõi đóng hẳn: đọc hay ghi đều 404', a
   }
 });
 
-test('bảy loại đã đóng không có trong tìm kiếm, quyền, Excel, mẫu in, đánh số', async ({
+test('năm loại đã đóng không có trong tìm kiếm, quyền, Excel, mẫu in, đánh số', async ({
   app,
   testApp,
 }) => {
@@ -371,6 +380,68 @@ test('chứng từ liên quan của đơn là phiếu, không phải hóa đơn 
   })) as Row[];
   for (const event of events)
     expect(JSON.stringify(event)).not.toMatch(/HDM-|HD-\d/u);
+});
+
+test('phép dò loại đóng nhìn cả trong cột JSON dạng chữ của SQLite', () => {
+  const link = { source: { type: 'salesInvoice', id: 'x' } };
+  expect(closedIn([{ payload: JSON.stringify(link) }])).toEqual([
+    'salesInvoice',
+  ]);
+  expect(closedIn([{ payload: link }])).toEqual(['salesInvoice']);
+  expect(closedIn([{ payload: '{not json' }])).toEqual([]);
+});
+
+test('phiếu kho tay ghi số tham chiếu giống phiếu nhập vẫn là phiếu kho', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const item = await newItem(w);
+  const slip = await received(w, [{ itemId: item, qty: 5, rate: 1000 }]);
+  const hidden = String((await slipRow(app, slip)).hidden_id);
+  const own = await create(
+    w.admin,
+    'stockEntry',
+    {
+      stockEntryType: 'stock-entry-type-issue',
+      postingDate: TODAY,
+    },
+    {
+      referenceNo: `${RECEIPT}:${slip}`,
+      lines: {
+        items: [
+          { values: { itemCode: item, qty: 1, sWarehouse: w.warehouse } },
+        ],
+      },
+    },
+  );
+  expect((await step(w.admin, 'stockEntry', own, 'submit')).status).toBe(200);
+  const page = (await read(
+    w.admin,
+    `/documents/stockEntry/records/${own}`,
+  )) as Row;
+  const list = strings(
+    await read(w.admin, '/documents/stockEntry/records?limit=100'),
+  );
+  expect([list.has(own), list.has(hidden)]).toEqual([true, false]);
+  const found = strings(
+    await read(w.admin, `/search?q=${encodeURIComponent(String(page.number))}`),
+  );
+  expect(found).toContain(own);
+  await read(w.admin, `/documents/stockEntry/records/${own}/page`);
+  // Nobody can put the server's own mark on a paper of theirs.
+  const marked = await call(
+    w.admin,
+    '/documents/stockEntry/records',
+    send({
+      values: {
+        stockEntryType: 'stock-entry-type-issue',
+        postingDate: TODAY,
+        dtvSlipId: slip,
+      },
+    }),
+  );
+  expect(refused(marked)).toEqual([400, 'FIELD_NOT_ALLOWED']);
 });
 
 test('bảng việc, trang đầu, ô việc và chuông không nhắc giao hàng hay lập hóa đơn', async ({

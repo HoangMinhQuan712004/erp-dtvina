@@ -68,10 +68,15 @@ export function NoPage(): ReactElement {
   return <Nothing words='noPage' />;
 }
 
+/** In the drawer of a debt entered from before the application. */
+export function OpeningDebt(): ReactElement {
+  return <Nothing words='opening' />;
+}
+
 function Nothing({
   words,
 }: {
-  readonly words: 'forward' | 'noPage';
+  readonly words: 'forward' | 'noPage' | 'opening';
 }): ReactElement {
   const { t } = useTranslation();
   return (

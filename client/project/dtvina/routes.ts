@@ -53,12 +53,21 @@ const FORWARDS: Readonly<Record<string, Loader | undefined>> = {
   purchasingPayments: none,
   purchasingPaymentsNew: none,
   purchasingPaymentsRecord: none,
+  accountingAssetMovements: none,
+  accountingAssetMovementsNew: none,
+  accountingAssetMovementsRecord: none,
   manufacturingJobCards: none,
   manufacturingJobCardsNew: none,
   manufacturingJobCardsRecord: none,
 };
 const forwardName = (name: string): string =>
   `dtvForward${name[0].toUpperCase()}${name.slice(1)}`;
+
+/** The drawers of the pages of opening debts: a debt from before the application has no slip, and its paper is closed. */
+const OPENING: ReadonlySet<string> = new Set([
+  'salesOpeningDebtsInvoice',
+  'purchasingOpeningDebtsInvoice',
+]);
 
 /** The type stays open: only the record of a slip forwards. */
 const STOCK_ENTRY = 'stockEntriesRecord';
@@ -106,6 +115,16 @@ function guarded(
               ),
           };
         },
+      };
+    if (OPENING.has(route.name))
+      return {
+        ...route,
+        presentation: {
+          kind: 'drawer',
+          title: 'purchasingPay.payables.openingDebts',
+        },
+        componentLoader: () =>
+          page().then((loaded) => ({ default: loaded.OpeningDebt })),
       };
     return route.children
       ? { ...route, children: guarded(route.children) }

@@ -16,6 +16,7 @@ const held = vi.hoisted(() => {
 
 import { resolveDocumentLinks } from '../../client/lib/document-links.js';
 import viVN from '../../client/locales/vi-VN.js';
+import { REAL_INVOICE } from '../../client/project/dtvina/locales/plain-words.js';
 import { openRoutes } from '../../client/routing/feature-routes.js';
 import {
   buildRouteNavigation,
@@ -105,5 +106,14 @@ it('every page of the slips is guarded by the right on its slip', () => {
 it('the words a person reads name the slips', () => {
   expect(viVN.purchasingScreens.order.receive).toBe('Nhập kho');
   expect(viVN.shortForms.view.makeDelivery).toBe('Xuất kho');
-  expect(JSON.stringify(viVN)).not.toMatch(/h(?:oá|óa) đơn/iu);
+  // A real invoice, such as the one a supplier sends, keeps its name (`REAL_INVOICE`).
+  const said = (value: unknown, path = ''): string[] =>
+    typeof value === 'string'
+      ? /h(?:oá|óa) đơn/iu.test(value) && !REAL_INVOICE.test(path)
+        ? [path]
+        : []
+      : Object.entries(value ?? {}).flatMap(([key, inner]) =>
+          said(inner, path ? `${path}.${key}` : key),
+        );
+  expect(said(viVN)).toEqual([]);
 });
