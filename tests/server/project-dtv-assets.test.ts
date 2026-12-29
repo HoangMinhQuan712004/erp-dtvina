@@ -1,5 +1,6 @@
 // @vitest-environment node
 import type { Application } from '@nocobase/app-server/application';
+import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import { createAppTest } from '@nocobase/app-testing/server';
 import type { Knex } from 'knex';
 import { expect, vi } from 'vitest';
@@ -160,4 +161,52 @@ test('không trang đầu nào có ô hay nút dẫn tới màn DT Vina không c
       type,
       (await call(w.admin, `/documents/${type}/records`)).status,
     ]).toEqual([type, 200]);
+});
+
+test('đổi quyền của một vai trò thì trang đầu của người giữ vai trò đổi theo ngay', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const buyer = await personWith(app, testApp, w, { purchaseOrder: ['view'] });
+  const zones = async (): Promise<string[]> => {
+    const reply = await call(buyer, '/accounting/homeWork');
+    expect([reply.status, reply.body.error]).toEqual([200, undefined]);
+    // The core answers the zone of Tài sản to everybody, with nothing in it; the page draws the modules of the menu.
+    return (reply.body.data as unknown as { zones: { key: string }[] }).zones
+      .map((zone) => zone.key)
+      .filter((key) => key !== 'assets');
+  };
+  const sets = app.container.resolve(authorizationToken).permissionSets;
+  const [held] = (await sets.list()).filter((one) =>
+    JSON.stringify(one.grants).includes('doc.purchaseOrder'),
+  );
+  const grant = (type: string) => ({
+    resource: { type: 'composite', id: `doc.${type}` },
+    actions: [
+      {
+        action: 'view',
+        policy: { type: 'composite', scopes: { records: 'erp.all' } },
+      },
+    ],
+  });
+  // Written past the service that keeps the audit trail, so the answer cannot be made again because of its row.
+  const give = (...types: readonly string[]) =>
+    sets.update(held.key, {
+      key: held.key,
+      title: held.title,
+      grants: types.map(grant),
+    } as never);
+  expect(await zones()).toEqual(['purchasing']);
+  for (const [types, seen] of [
+    [
+      ['purchaseOrder', 'salesOrder'],
+      ['purchasing', 'sales'],
+    ],
+    [['salesOrder'], ['sales']],
+    [['purchaseOrder'], ['purchasing']],
+  ] as const) {
+    await give(...types);
+    expect([types, await zones()]).toEqual([types, seen]);
+  }
 });

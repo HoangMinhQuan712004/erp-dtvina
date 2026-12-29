@@ -35,7 +35,7 @@ const STAMP = `
     (select count(*) from approval_tasks) as g, (select max(decided_at) from approval_tasks) as h,
     (select max(updated_at) from document_revisions) as i,
     (select max(version) from org_state) as j,
-    (select sum(revision) from authorization_permission_sets) as k,
+    (select max(updated_at) from authorization_permission_sets) as k, -- Project edition: dtvina, a revision is a random id
     (select count(*) from authorization_permission_set_assignments) as l,
     (select max(updated_at) from authorization_permission_set_assignments) as m,
     (select count(*) from todos) as n, (select max(updated_at) from todos) as o,
