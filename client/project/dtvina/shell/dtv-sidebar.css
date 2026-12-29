@@ -1,0 +1,6 @@
+/* The menu of DT Vina is one column of 252px (`dtv-sidebar.tsx`), and nothing where it is put away: the core's shell gives its
+   sidebar the width of a rail and a column, as inline values on the element these rules name. */
+[data-slot='sidebar-wrapper'][data-slot] {
+  --sidebar-width: 252px !important;
+  --sidebar-width-icon: 0px !important;
+}

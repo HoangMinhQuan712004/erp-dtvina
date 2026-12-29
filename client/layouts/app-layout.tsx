@@ -47,8 +47,8 @@ import { RouteLeaveBoundary } from '../routing/route-leave-boundary.js';
 import { PageBreadcrumbProvider } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { LayoutHeader } from './components/layout-header.js';
+import { ShellSidebar, SINGLE_COLUMN } from '../project/dtvina/shell/index.js';
 import {
-  AppSidebar,
   AppSidebarProvider,
   AppSidebarToggle,
 } from './components/app-sidebar.js';
@@ -266,8 +266,10 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
   // mechanism (a settings page under its module's menu) cannot express "this page needs the width", so the shell checks
   // the page names in `WORKSPACE_PAGES`.
   const workspace = names.some((name) => WORKSPACE_PAGES.has(name));
+  // Project edition: dtvina, one column that is always there (`ShellSidebar` below).
   const secondary =
-    !workspace && Boolean(activeModule ?? settingsTier ?? personalTier);
+    SINGLE_COLUMN ||
+    (!workspace && Boolean(activeModule ?? settingsTier ?? personalTier));
 
   // Application change (phone navigation, .agents/rules/shell.md#phone-navigation): below 768px the sheet has the
   // desktop's two tiers, a list of modules that drills into one module's pages, instead of every page in one list.
@@ -486,7 +488,7 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
                 <AppSidebarProvider secondary={secondary}>
                   {/* Application change: the template's sidebar footer (`AppSidebarFooter`: "AI + NocoBase", the slogan and the
               version) is removed at the owner's request. See .agents/rules/shell.md#sidebar-footer. */}
-                  <AppSidebar
+                  <ShellSidebar
                     label={navigationLabel}
                     rail={railElement}
                     module={workspace ? undefined : moduleElement}

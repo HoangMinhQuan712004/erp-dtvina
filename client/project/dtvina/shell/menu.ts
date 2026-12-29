@@ -1,0 +1,250 @@
+import type {
+  AppClientRegisteredRoute,
+  AppClientRouteIcon,
+} from '@nocobase/app-client/plugins';
+import {
+  BadgeCheck,
+  Drill,
+  Factory,
+  LayoutDashboard,
+  Settings,
+  ShoppingBasket,
+  Users,
+  Wallet,
+  Warehouse,
+} from 'lucide-react';
+
+import { ROW_OF_UNLISTED } from '#lib/module-map';
+import { SETTINGS_GROUP, SETTINGS_HOME } from '#lib/navigation-transform';
+
+import { findRoute } from '../../../layouts/module-navigation.js';
+import {
+  matchRouteTree,
+  routeKey,
+  type RouteNavigationItem,
+} from '../../../routing/route-navigation.js';
+
+/**
+ * The menu of DT Vina, in the order of the demo the owner approved: names of pages and nothing else. Whether a page is there
+ * and what it asks for are the core's to say (`linksOf` reads the menu it made for the person), so this menu, Ctrl+K and the
+ * addresses never disagree. A page of the demo that is not built yet is not named here.
+ */
+export interface DtvMenuRow {
+  readonly key: string;
+  /** Route names: the row opens the first the person may open, and is lit on any of them. */
+  readonly routes: readonly string[];
+  /** The same catalog has a row in another group, asked by the same right: alone, this one is no reason to show its group. */
+  readonly twin?: boolean;
+}
+
+export interface DtvMenuGroup {
+  readonly key: string;
+  readonly icon: AppClientRouteIcon;
+  readonly rows: readonly DtvMenuRow[];
+}
+
+/** `dtvMenu.rows.<key>` names the row. */
+const row = (key: string, ...routes: readonly string[]): DtvMenuRow => ({
+  key,
+  routes,
+});
+
+export const DTV_MENU: readonly DtvMenuGroup[] = [
+  {
+    key: 'overview',
+    icon: LayoutDashboard,
+    rows: [row('home', 'home'), row('work', 'work'), row('inbox', 'inbox')],
+  },
+  {
+    key: 'crm',
+    icon: Users,
+    rows: [
+      row('sales', 'sales'),
+      row('customers', 'salesCustomers'),
+      // The goods of `materials` below, at the address of Bán hàng.
+      { ...row('products', 'salesItems'), twin: true },
+      row('quotations', 'salesQuotations'),
+      row('orders', 'salesOrders'),
+      row('priceLists', 'salesPriceLists'),
+      row('customerGroups', 'salesCustomerGroups'),
+      row(
+        'salesReports',
+        'reportSalesProfit',
+        'reportSalesOrders',
+        'reportSalesDebt',
+      ),
+    ],
+  },
+  {
+    key: 'production',
+    icon: Factory,
+    rows: [
+      row('manufacturing', 'manufacturing'),
+      row('workOrders', 'manufacturingWorkOrders'),
+      row('transfers', 'manufacturingTransfers'),
+      row('entries', 'manufacturingEntries'),
+      row('boms', 'manufacturingBoms'),
+      row('operations', 'manufacturingOperations'),
+      row('routings', 'manufacturingRoutings'),
+      row('workstations', 'manufacturingWorkstations'),
+      row(
+        'productionReports',
+        'reportMfgOpen',
+        'reportMfgOutput',
+        'reportMfgMaterial',
+        'reportMfgMachine',
+      ),
+    ],
+  },
+  {
+    // Without the core's overview of Tài sản: the list of machines is the way in.
+    key: 'machines',
+    icon: Drill,
+    rows: [
+      row('machines', 'accountingAssets', 'fixedAssetsHome'),
+      row('repairs', 'accountingAssetRepairs'),
+      row('maintenances', 'accountingAssetMaintenances'),
+      row('maintenanceLogs', 'accountingMaintenanceLogs'),
+      row('maintenanceDue', 'assetsReportMaintenanceDue'),
+      row('maintenanceTeams', 'accountingMaintenanceTeams'),
+      row('machineReports', 'reportAssetsPlace'),
+    ],
+  },
+  // Its place in the order; the papers of quality come in a later phase.
+  { key: 'quality', icon: BadgeCheck, rows: [] },
+  {
+    key: 'stock',
+    icon: Warehouse,
+    rows: [
+      row('stock', 'stock'),
+      row('goodsReceipts', 'dtvGoodsReceipts'),
+      row('goodsIssues', 'dtvGoodsIssues'),
+      row('materials', 'stockItems'),
+      row('stockEntries', 'stockEntries'),
+      row('counts', 'stockCounts'),
+      row('warehouses', 'stockWarehouses'),
+      // One catalog at two addresses: who sells and does not keep the warehouse has only the other.
+      row('itemGroups', 'stockItemGroups', 'salesItemGroups'),
+      row('itemAttributes', 'stockItemAttributes'),
+      row('uoms', 'stockUoms'),
+      row(
+        'stockReports',
+        'reportStockSummary',
+        'reportStockLedger',
+        'reportStockLow',
+      ),
+    ],
+  },
+  {
+    key: 'buying',
+    icon: ShoppingBasket,
+    rows: [
+      row('purchasing', 'purchasing'),
+      row('requests', 'materialRequests'),
+      row('purchaseOrders', 'purchaseOrders'),
+      row('suppliers', 'purchasingSuppliers'),
+      row('supplierGroups', 'purchasingSupplierGroups'),
+      row(
+        'buyingReports',
+        'reportBuyingMoney',
+        'reportBuyingIncoming',
+        'reportBuyingRequests',
+        'reportBuyingPrices',
+      ),
+    ],
+  },
+  {
+    key: 'finance',
+    icon: Wallet,
+    rows: [
+      row('receivables', 'salesReceivables'),
+      row('payables', 'purchasingPayables'),
+    ],
+  },
+  {
+    key: 'system',
+    icon: Settings,
+    rows: [
+      row('settings', SETTINGS_HOME),
+      row('sellingSettings', 'generalSellingSettings'),
+      row('buyingSettings', 'generalBuyingSettings'),
+      row('stockSettings', 'generalStockSettings'),
+      row('manufacturingSettings', 'generalManufacturingSettings'),
+    ],
+  },
+];
+
+export interface MenuLink {
+  readonly key: string;
+  readonly path: string;
+  readonly icon?: AppClientRouteIcon;
+}
+
+/** What the core's menu opens for the person, by route name, with the two pages its rail held apart. */
+export function linksOf(
+  items: readonly RouteNavigationItem[],
+  routes: readonly AppClientRegisteredRoute[],
+  denied: ReadonlySet<string>,
+): ReadonlyMap<string, AppClientRegisteredRoute> {
+  const found = new Map<string, AppClientRegisteredRoute>();
+  const walk = (list: readonly RouteNavigationItem[]): void => {
+    for (const item of list) {
+      // A folded group of the core has an address of its own that is no page.
+      if (item.route.componentLoader) found.set(item.route.name, item.route);
+      walk(item.children);
+    }
+  };
+  walk(items);
+  for (const name of ['work', 'inbox']) {
+    const route = findRoute(routes, name);
+    if (route && !denied.has(routeKey(route))) found.set(name, route);
+  }
+  return found;
+}
+
+/** The groups and rows with somewhere to go; a group with nothing for the person is not there. */
+export function openMenu(
+  links: ReadonlyMap<string, AppClientRegisteredRoute>,
+): readonly {
+  readonly group: DtvMenuGroup;
+  readonly rows: readonly MenuLink[];
+}[] {
+  return DTV_MENU.flatMap((group) => {
+    let own = false;
+    const rows = group.rows.flatMap(({ key, routes, twin }): MenuLink[] => {
+      const route = routes.map((name) => links.get(name)).find(Boolean);
+      if (!route) return [];
+      own ||= !twin;
+      return [{ key, path: route.path, icon: route.navigation?.icon }];
+    });
+    return own ? [{ group, rows }] : [];
+  });
+}
+
+const PLACE_OF = new Map(
+  DTV_MENU.flatMap((group) =>
+    group.rows.flatMap((one) =>
+      one.routes.map(
+        (name) => [name, { group: group.key, row: one.key }] as const,
+      ),
+    ),
+  ),
+);
+
+/** The row the address belongs to: that of the page itself, or of the nearest page above it that has one. */
+export function placeOf(
+  routes: readonly AppClientRegisteredRoute[],
+  pathname: string,
+): { readonly group: string; readonly row: string } | undefined {
+  const names = (matchRouteTree(routes, pathname) ?? [])
+    .map((match) => match.route.name)
+    .reverse();
+  for (const name of names) {
+    const place =
+      PLACE_OF.get(name) ?? PLACE_OF.get(ROW_OF_UNLISTED.get(name) ?? '');
+    if (place) return place;
+  }
+  return names.includes(SETTINGS_GROUP)
+    ? PLACE_OF.get(SETTINGS_HOME)
+    : undefined;
+}
