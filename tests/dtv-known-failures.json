@@ -1098,5 +1098,12 @@
     "message": "AssertionError: expected 404 to be 200 // Object.is equality",
     "difference": ["- Expected", "+ Received", "- 200", "+ 404"],
     "reason": "The test calls a route that makes a work order from a sales order, which the core no longer has."
+  },
+  {
+    "file": "tests/server/money-sides.test.ts",
+    "test": "a line with no price anywhere: whoever does not see prices cannot confirm it at 0",
+    "message": "AssertionError: expected 400 to be 200 // Object.is equality",
+    "difference": ["- Expected", "+ Received", "- 200", "+ 400"],
+    "reason": "The core now refuses a sales order with a line of no price whoever confirms it (`MUST_PRICE`, server/documents/source-reach.ts, reason DOCUMENT_PRICE_ZERO); this test still expects that who sees prices may confirm a 0. The same case gives the same reason on 688576ff, the core without us."
   }
 ]
