@@ -24,6 +24,7 @@ const ISSUE: Side = {
   orderId: 'salesOrderId',
   orderLineId: 'salesOrderItemId',
   orders: {
+    type: 'salesOrder',
     table: 'salesOrders',
     items: 'salesOrderItems',
     taxes: 'salesOrderTaxes',

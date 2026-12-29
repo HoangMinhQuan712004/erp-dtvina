@@ -24,6 +24,7 @@ const RECEIPT: Side = {
   orderId: 'purchaseOrderId',
   orderLineId: 'purchaseOrderItemId',
   orders: {
+    type: 'purchaseOrder',
     table: 'purchaseOrders',
     items: 'purchaseOrderItems',
     taxes: 'purchaseOrderTaxes',

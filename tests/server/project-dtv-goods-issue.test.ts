@@ -813,3 +813,43 @@ test('phí cố định của đơn đã sửa dòng giữa hai lần xuất: ph
   await issued(w, [{ itemId: item, qty: 10 }], order);
   expect(await receivable()).toBe(21_000);
 });
+
+test('hủy phiếu xuất của đơn A: tiền vẫn là của đơn A, không trừ vào đơn B', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const item = await stocked(w, 20);
+  const customer = await newCustomer(w);
+  const rows = [{ itemCode: item, qty: 10, rate: 100_000 }];
+  const a = await sold(app, w, customer, rows);
+  const b = await sold(app, w, customer, rows);
+  const x = { item, customer };
+  await paid(w, customer, 300_000, a.id);
+  const knex = await connectionOf(app).client<Knex>();
+  const ahead = async () =>
+    Number(
+      ((await knex('sales_orders').where({ id: a.id }).first()) as Row)
+        .advance_paid,
+    );
+  expect(await ahead()).toBe(300_000);
+  // In two slips, each of which took a part; and money of nobody's order besides, which stays free.
+  await paid(w, customer, 50_000);
+  const first = await issued(w, [{ itemId: item, qty: 2 }], a);
+  const second = await issued(w, [{ itemId: item, qty: 8 }], a);
+  expect(await ahead()).toBe(0);
+  await cancelled(w, second);
+  await cancelled(w, first);
+  expect(await ahead()).toBe(300_000);
+  expect((await figuresOf(app, w, x)).prepaid).toBe(350_000);
+  await issued(w, [{ itemId: item, qty: 10 }], b);
+  expect(await figuresOf(app, w, x)).toMatchObject({
+    receivable: 950_000,
+    prepaid: 300_000,
+  });
+  await issued(w, [{ itemId: item, qty: 10 }], a);
+  expect(await figuresOf(app, w, x)).toMatchObject({
+    receivable: 1_650_000,
+    prepaid: 0,
+  });
+});

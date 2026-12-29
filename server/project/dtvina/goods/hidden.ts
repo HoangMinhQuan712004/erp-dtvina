@@ -3,6 +3,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import type { DatabaseConnection } from '@nocobase/db';
 
 import { AccountingError } from '../../../accounting/errors.js';
+import type { PostingService } from '../../../accounting/posting.js';
 import { text } from '../../../accounting/records.js';
 import type {
   CreateDocumentInput,
@@ -20,6 +21,7 @@ import { requestTelemetryStore } from '../../../telemetry/request-store.js';
  */
 export interface GoodsDeps {
   readonly documents: () => DocumentService;
+  readonly posting: () => PostingService;
 }
 
 /** The core types a slip may write, with their tables. */

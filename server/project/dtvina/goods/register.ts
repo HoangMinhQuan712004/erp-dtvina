@@ -21,9 +21,12 @@ export function registerGoodsSlips(
   container: Application['container'],
 ): (() => void)[] {
   const documents = container.resolve(documentServiceToken);
-  const deps: GoodsDeps = { documents: () => documents };
   const registry = container.resolve(documentRegistryToken);
   const posting = container.resolve(postingServiceToken);
+  const deps: GoodsDeps = {
+    documents: () => documents,
+    posting: () => posting,
+  };
   const connection = () => container.resolve(databaseManagerToken).connection();
   return [
     ...guardHidden({ ...deps, connection }, [GOODS_RECEIPTS, GOODS_ISSUES]),

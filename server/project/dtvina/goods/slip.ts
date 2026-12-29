@@ -3,6 +3,8 @@ import type { DatabaseConnection } from '@nocobase/db';
 import { readCompany } from '../../../accounting/company.js';
 import { AccountingError } from '../../../accounting/errors.js';
 import { defaultItemTaxTemplate } from '../../../accounting/invoice-store.js';
+import { advancePaidOf } from '../../../accounting/ledger-sql.js';
+import { allocateToReference } from '../../../accounting/payments.js';
 import {
   numberOf,
   precisionOf,
@@ -38,6 +40,7 @@ export interface Side {
   readonly orderId: 'purchaseOrderId' | 'salesOrderId';
   readonly orderLineId: 'purchaseOrderItemId' | 'salesOrderItemId';
   readonly orders: {
+    readonly type: 'purchaseOrder' | 'salesOrder';
     readonly table: string;
     readonly items: string;
     readonly taxes: string;
@@ -741,6 +744,66 @@ async function assertOrderWaits(
   }
 }
 
+/** What a hidden invoice took of the money paid ahead for its order: the rows that name a row of the payment. */
+const takenFromOrder = (
+  tx: DatabaseConnection,
+  side: Side,
+  hiddenId: string,
+): Promise<Row[]> =>
+  tx.query
+    .selectFrom(`${INVOICE[side.kind]}Advances`)
+    .select(['referenceName', 'allocatedAmount'])
+    .where('documentId', '=', hiddenId)
+    .where('referenceType', '=', 'paymentEntry')
+    .where('referenceRow', 'is not', null)
+    .where('allocatedAmount', '>', 0)
+    .orderBy('referenceName')
+    .execute<Row>();
+
+/**
+ * Money paid ahead for an order is that order's again once the invoice that took it is cancelled. The core only lets it go,
+ * and the next slip of another order of the same party would take it.
+ */
+async function giveBack(
+  tx: DatabaseConnection,
+  side: Side,
+  deps: GoodsDeps,
+  orderId: string,
+  hiddenId: string,
+  taken: readonly Row[],
+): Promise<void> {
+  const { head } = await readOrder(tx, side, orderId);
+  const invoice = await tx.query
+    .selectFrom(HIDDEN_TABLES[INVOICE[side.kind]])
+    .selectAll()
+    .where('id', '=', hiddenId)
+    .executeTakeFirst<Row>();
+  for (const row of taken)
+    await allocateToReference(tx, deps.posting(), {
+      paymentEntryId: String(row.referenceName),
+      referenceType: side.orders.type,
+      referenceName: orderId,
+      amount: numberOf(row.allocatedAmount),
+      precision: places(),
+      details: {
+        totalAmount: numberOf(head.grandTotal),
+        outstandingAmount: numberOf(head.grandTotal),
+        dueDate: null,
+        billNo: null,
+        account: text(
+          side.kind === 'sales' ? invoice?.debitTo : invoice?.creditTo,
+        ),
+        accountType: side.kind === 'sales' ? 'receivable' : 'payable',
+        postingDate: null,
+      },
+    });
+  await tx.query
+    .updateTable(side.orders.table)
+    .set({ advancePaid: await advancePaidOf(tx, side.orders.type, orderId) })
+    .where('id', '=', orderId)
+    .execute();
+}
+
 /** Takes the place of the posting steps for the slip (`PostingService.useStepHandler`), in the transaction of the step. */
 export const slipStep =
   (side: Side, deps: GoodsDeps): PostingStepHandler =>
@@ -760,14 +823,18 @@ export const slipStep =
     const hiddenId = text(slip.hiddenId);
 
     if (cancelling) {
-      if (hiddenId)
-        await cancelHidden(
-          tx,
-          deps,
-          actor,
-          { hiddenType: String(slip.hiddenType), hiddenId },
-          text(step.input.reason) ?? '',
-        );
+      if (!hiddenId) return;
+      const orderId = text(slip[side.orderId]);
+      const paidAhead = orderId ? await takenFromOrder(tx, side, hiddenId) : [];
+      await cancelHidden(
+        tx,
+        deps,
+        actor,
+        { hiddenType: String(slip.hiddenType), hiddenId },
+        text(step.input.reason) ?? '',
+      );
+      if (orderId && paidAhead.length)
+        await giveBack(tx, side, deps, orderId, hiddenId, paidAhead);
       return;
     }
 
