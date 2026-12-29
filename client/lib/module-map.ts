@@ -24,6 +24,7 @@ import {
 
 import type { Tone } from '#components/tone';
 
+import { SLIP_ROWS } from '../project/dtvina/menu.js';
 import type { RouteNavigationItem } from '../routing/route-navigation.js';
 
 /**
@@ -410,6 +411,8 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
     tone: 'teal',
     home: 'stock',
     column: [
+      // Project edition: dtvina, the goods slips.
+      ...SLIP_ROWS,
       page('stockEntries'),
       page('stockCounts'),
       page('stockQualityInspections'),

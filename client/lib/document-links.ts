@@ -5,6 +5,7 @@ import { EMPTY_ARRAY } from '#lib/constants';
 
 import { CATALOG_CONFIGS, type CatalogKey } from '../pages/catalogs/config.js';
 import { placesOf } from '../pages/catalogs/modules.js';
+import { SLIP_LINKS } from '../project/dtvina/slip-paths.js';
 
 /**
  * Where a document type's pages live, for global search (docs/design/sidebar.md, "Tìm kiếm chung"): the palette's
@@ -40,6 +41,8 @@ export const DOCUMENT_TYPE_ROUTES: readonly DocumentTypeRoutes[] = [
       record: names.map((name) => `${name}Record`),
     };
   }),
+  // Project edition: dtvina, the goods slips.
+  ...SLIP_LINKS,
   // The vouchers of the Kho module (docs/design/kho-ui.md, mục 1 và 2).
   {
     type: 'stockEntry',

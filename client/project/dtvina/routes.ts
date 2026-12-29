@@ -4,7 +4,8 @@ import type {
 } from '@nocobase/app-client/plugins';
 import { createElement } from 'react';
 
-import { takeOutClosedEntries } from './create-menu.js';
+import { registerSlipEntries } from './create-menu.js';
+import { slipRoutes } from './goods/routes.js';
 import type { HiddenVoucher } from './slip-forward.js';
 import { ISSUE_KEY, RECEIPT_KEY, type SlipType } from './slip-paths.js';
 
@@ -112,6 +113,20 @@ function guarded(
   });
 }
 
+/** The slips' own pages, in the module of the stock entries. */
+function slipPages(
+  routes: readonly AppClientRegisteredRoute[],
+): readonly AppClientRegisteredRoute[] {
+  return routes.map((route) =>
+    route.name === 'stock'
+      ? {
+          ...route,
+          children: [...slipRoutes(route), ...(route.children ?? [])],
+        }
+      : route,
+  );
+}
+
 /** `open`, the routes of what is on, with the way from a closed paper to the slips. Nothing changes in the core's edition. */
 export function withSlipForwards(
   open: readonly AppClientRegisteredRoute[],
@@ -120,9 +135,11 @@ export function withSlipForwards(
 ): readonly AppClientRegisteredRoute[] {
   if (!disabled.includes('dtvPapers')) return open;
   // The core has registered its entries by now: every module of pages is loaded with the tree.
-  takeOutClosedEntries();
+  registerSlipEntries();
   return [
-    ...guarded(open),
+    ...(disabled.includes('dtvGoods')
+      ? guarded(open)
+      : slipPages(guarded(open))),
     ...flat(all).flatMap((route) => forwarding(route) ?? []),
   ];
 }
