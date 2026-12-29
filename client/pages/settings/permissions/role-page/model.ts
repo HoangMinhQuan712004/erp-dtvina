@@ -92,6 +92,8 @@ export const BLOCKS: Readonly<Record<Column, Block>> = {
       paper('salesOrder'),
       paper('deliveryNote'),
       paper('salesInvoice'),
+      // Project edition: dtvina, the goods slips (here, in Mua hàng and in Kho).
+      paper('dtvGoodsIssue'),
     ],
     lists: [
       list('customer', 'addEdit'),
@@ -107,6 +109,7 @@ export const BLOCKS: Readonly<Record<Column, Block>> = {
       paper('purchaseOrder'),
       paper('purchaseReceipt'),
       paper('purchaseInvoice'),
+      paper('dtvGoodsReceipt'),
     ],
     lists: [
       list('supplier', 'addEdit'),
@@ -127,6 +130,8 @@ export const BLOCKS: Readonly<Record<Column, Block>> = {
     documents: [
       paper('stockEntry'),
       paper('stockReconciliation'),
+      paper('dtvGoodsReceipt'),
+      paper('dtvGoodsIssue'),
       paper('deliveryNote'),
       paper('purchaseReceipt'),
       paper('manufactureTransfer'),
