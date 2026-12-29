@@ -1,5 +1,8 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+
 import type { DatabaseConnection } from '@nocobase/db';
 
+import { AccountingError } from '../../../accounting/errors.js';
 import { text } from '../../../accounting/records.js';
 import type {
   CreateDocumentInput,
@@ -20,8 +23,9 @@ export interface GoodsDeps {
 }
 
 /** The core types a slip may write, with their tables. */
-const HIDDEN_TABLES = {
+export const HIDDEN_TABLES = {
   purchaseInvoice: 'purchaseInvoices',
+  salesInvoice: 'salesInvoices',
   stockEntry: 'stockEntries',
 } as const;
 export type HiddenType = keyof typeof HIDDEN_TABLES;
@@ -99,6 +103,42 @@ export async function cancelHidden(
     throw new Error(`Unknown hidden voucher type ${slip.hiddenType}.`);
   const type = slip.hiddenType as HiddenType;
   await asServer(tx, deps, type, caller.userId, (server) =>
-    deps.documents().cancel(server, type, slip.hiddenId, reason),
+    throughSlip.run(slip.hiddenId, () =>
+      deps.documents().cancel(server, type, slip.hiddenId, reason),
+    ),
+  );
+}
+
+/** The voucher being cancelled by its slip. */
+const throughSlip = new AsyncLocalStorage<string>();
+
+/**
+ * A hidden voucher is cancelled through its slip only: cancelled by itself it would leave a confirmed slip with nothing
+ * behind it, which could never be cancelled again. `slips` are the tables whose `hiddenId` names vouchers.
+ */
+export function guardHidden(
+  deps: GoodsDeps & { readonly connection: () => DatabaseConnection },
+  slips: readonly string[],
+): (() => void)[] {
+  return Object.keys(HIDDEN_TABLES).map((type) =>
+    deps.documents().useAfterCancel(type, async (_caller, { id }) => {
+      if (throughSlip.getStore() === id) return;
+      for (const table of slips) {
+        const slip = await deps
+          .connection()
+          .query.selectFrom(table)
+          .select(['number'])
+          .where('hiddenId', '=', id)
+          .where('hiddenType', '=', type)
+          .executeTakeFirst<{ number: string | null }>();
+        if (slip)
+          throw new AccountingError(
+            'ACCOUNTING_DTV_HIDDEN_VOUCHER',
+            `This voucher was written by slip ${slip.number}: cancel the slip.`,
+            undefined,
+            { number: slip.number },
+          );
+      }
+    }),
   );
 }

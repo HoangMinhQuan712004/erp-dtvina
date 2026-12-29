@@ -19,4 +19,14 @@ export const dtvinaVi = {
       },
     },
   },
+  docs: {
+    errors: {
+      ACCOUNTING_DTV_HIDDEN_VOUCHER:
+        'Phiếu {{number}} đã tạo chứng từ này. Hãy hủy phiếu {{number}}, chứng từ này sẽ hủy theo.',
+      ACCOUNTING_DTV_NOT_ROUNDING:
+        'Nhập hoặc xuất phiếu này thì nợ lệch {{difference}} đồng so với tổng đơn, không phải do làm tròn. Đơn đã đổi thuế hoặc tổng tiền sau lần trước: hủy và lập lại các phiếu trước của đơn này.',
+      ACCOUNTING_DTV_ROUND_OFF_ACCOUNT:
+        'Công ty chưa khai "Tài khoản làm tròn" nên chưa duyệt được phiếu cuối của đơn. Vào trang Công ty khai tài khoản đó (thường là 811).',
+    },
+  },
 };

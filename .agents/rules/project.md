@@ -23,7 +23,14 @@ The product is "DT Vina ERP" and the mark is a dark rounded square with a white 
 
 `dtvGoodsReceipt` (Phiếu nhập kho, `server/project/dtvina/goods/`) is the paper a person writes. Confirming it makes the server write and approve a core voucher in the same transaction (`hidden.ts`): a purchase invoice with `updateStock` when there is a supplier, a stock entry when there is none. Stock, the progress of the order and the debt are that voucher's; the slip keeps no figure of its own. The right asked for is the one on the slip. A hidden voucher is read with a query, never through `DocumentService`, which does not read a type that is switched off. The server acts with every right, so its calls run with a request memory of their own (`asServer`).
 
-Slips are numbered `PN-{YYYY}-{#####}` (in) and `PX-{YYYY}-{#####}` (out). Each hidden invoice rounds its own amounts, so the slip that completes an order adds a "Làm tròn" row on the company's round-off account and the debt equals the order's total (`withRounding` in `receipt.ts`). It does so only when every slip took the order's prices and the quantities add up to the order's. The core refuses a negative discount, so do not try that way.
+Slips are numbered `PN-{YYYY}-{#####}` (in) and `PX-{YYYY}-{#####}` (out). What both share is in `slip.ts`:
+
+- A slip of an order takes the order's price and VAT as they stand when it is confirmed; what was typed is replaced. To change a price, correct the order. A line the order no longer has is refused, on save and on confirming.
+- A hidden voucher is cancelled through its slip only (`guardHidden`, a `useAfterCancel` hook of the core).
+- `buildVoucher` makes the voucher and its total for a draft and for the step alike, so a draft shows what will be owed.
+- The order's discount goes to the hidden invoice as what it took off the goods, or off the total when the prices hold the VAT. The other two ways the core's arithmetic leaves the invoice out of balance, and it is refused.
+- A line whose item has a VAT template of its own names the template of its own rate, or the item's would win over the order's VAT.
+- Each hidden invoice rounds its own amounts, so the slip that completes an order adds a "Làm tròn" row on the company's round-off account and the debt equals the order's total. A difference larger than rounding explains refuses the slip. The core refuses a negative discount, so do not try that way.
 
 ## Files that belong to this repository
 

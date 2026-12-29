@@ -1,5 +1,6 @@
 // @vitest-environment node
 import type { Application } from '@nocobase/app-server/application';
+import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import { createAppTest } from '@nocobase/app-testing/server';
 import type { Knex } from 'knex';
 import { expect, vi } from 'vitest';
@@ -9,6 +10,7 @@ import { approvalServiceToken } from '../../server/approval/service.js';
 import { documentServiceToken } from '../../server/documents/service.js';
 import { featuresServiceToken } from '../../server/features/service.js';
 import { createStandaloneServer } from '../../server/standalone.js';
+import { requestTelemetryStore } from '../../server/telemetry/request-store.js';
 import {
   call,
   connectionOf,
@@ -16,6 +18,7 @@ import {
   send,
   step,
   until,
+  type Reply,
   type Row,
 } from './accounting-fx-world.js';
 import {
@@ -865,7 +868,153 @@ test('lần nhập cuối bù phần làm tròn: nợ bằng đúng tổng đơn
   expect((await figuresOf(app, w, off.x)).payable).toBe(off.total);
 });
 
-test('giá đổi trên một lần nhập là giá thật: lần cuối không bù mất phần chênh', async ({
+test('giá đã gồm VAT, có chiết khấu trước hoặc sau thuế: nhập được, nợ bằng đúng tổng đơn', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const taxesAndCharges = await create(
+    w.admin,
+    'purchaseTaxesAndChargesTemplate',
+    { name: named('Giá gồm VAT 10') },
+    {
+      lines: {
+        taxes: [
+          {
+            values: {
+              chargeType: 'onNetTotal',
+              rate: 10,
+              category: 'total',
+              addDeductTax: 'add',
+              includedInPrintRate: true,
+            },
+          },
+        ],
+      },
+    },
+  );
+  for (const discount of [
+    {},
+    { discountAmount: 50, applyDiscountOn: 'netTotal' },
+    { discountAmount: 100_000, applyDiscountOn: 'netTotal' },
+    { discountAmount: 50, applyDiscountOn: 'grandTotal' },
+  ]) {
+    const owed = await owedInParts(
+      app,
+      w,
+      { rate: 100_500, parts: [1, 1, 1] },
+      { taxesAndCharges, ...discount },
+    );
+    expect([discount, (await figuresOf(app, w, owed.x)).payable]).toEqual([
+      discount,
+      owed.total,
+    ]);
+  }
+  // A draft shows the price once: the VAT is in it already.
+  const item = await newItem(w);
+  const order = await ordered(
+    app,
+    w,
+    await newSupplier(w),
+    [{ itemCode: item, qty: 2, rate: 1100 }],
+    { taxesAndCharges },
+  );
+  const id = ok(
+    await draft(w.admin, w, [{ itemId: item, qty: 2 }], order),
+    201,
+  );
+  expect(Number((await slipRow(app, id)).total_amount)).toBe(2200);
+});
+
+const refusalOf = (reply: Reply) => {
+  const error = reply.body.error as
+    | {
+        reason?: string;
+        fieldViolations?: readonly { field?: string }[];
+        metadata?: Row;
+      }
+    | undefined;
+  return {
+    status: reply.status,
+    reason: error?.reason,
+    field: error?.fieldViolations?.[0]?.field,
+    metadata: error?.metadata,
+  };
+};
+
+/** "Sửa đơn": the whole new list of lines of an approved order. */
+const corrected = async (
+  w: DtvWorld,
+  order: string,
+  lines: readonly Row[],
+): Promise<void> => {
+  const reply = await call(
+    w.admin,
+    `/purchasing/orders/${order}/updateItems`,
+    send({ lines }),
+  );
+  expect({ status: reply.status, error: reply.body.error }).toEqual({
+    status: 200,
+    error: undefined,
+  });
+};
+
+test('sửa đơn bỏ dòng khi còn phiếu nháp: phiếu bị từ chối đúng dòng, không mất công nợ', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const a = await newItem(w);
+  const b = await newItem(w);
+  const supplier = await newSupplier(w);
+  const order = await ordered(app, w, supplier, [
+    { itemCode: a, qty: 10, rate: 1000 },
+    { itemCode: b, qty: 10, rate: 1000 },
+  ]);
+  const rows = [
+    { itemId: a, qty: 5 },
+    { itemId: b, qty: 10, from: 1 },
+  ];
+  const waiting = ok(await draft(w.admin, w, rows, order), 201);
+  await received(w, [{ itemId: a, qty: 5 }], order);
+  await corrected(w, order.id, [{ id: order.lines[0] }]);
+
+  const before = await traces(app);
+  const refused = await step(w.admin, RECEIPT, waiting, 'submit');
+  expect(refusalOf(refused)).toMatchObject({
+    status: 400,
+    reason: 'LINE_NOT_ALLOWED',
+    field: 'lines.items.1.itemId',
+  });
+  expect(await traces(app)).toEqual(before);
+  expect(
+    await figuresOf(app, w, { item: a, supplier, purchaseOrder: order.id }),
+  ).toMatchObject({ stock: 5, payable: 5500 });
+  expect((await figuresOf(app, w, { item: b })).stock).toBe(0);
+  // Nor is it saved again as it stands.
+  const again = await call(
+    w.admin,
+    `/documents/${RECEIPT}/records/${waiting}`,
+    send(
+      {
+        values: { remarks: 'x' },
+        lines: {
+          items: rows.map(({ from, ...values }) => ({
+            values: {
+              ...values,
+              purchaseOrderId: order.id,
+              purchaseOrderItemId: order.lines[from ?? 0],
+            },
+          })),
+        },
+      },
+      'PATCH',
+    ),
+  );
+  expect(again.status).toBeGreaterThanOrEqual(400);
+});
+
+test('tổng đơn lệch không phải do làm tròn: không duyệt, không ghi vào dòng làm tròn', async ({
   app,
   testApp,
 }) => {
@@ -873,11 +1022,363 @@ test('giá đổi trên một lần nhập là giá thật: lần cuối không 
   const item = await newItem(w);
   const supplier = await newSupplier(w);
   const order = await ordered(app, w, supplier, [
+    { itemCode: item, qty: 10, rate: 1000 },
+  ]);
+  await received(w, [{ itemId: item, qty: 5 }], order);
+  const knex = await connectionOf(app).client<Knex>();
+  await knex('purchase_orders')
+    .where({ id: order.id })
+    .update({ grand_total: 10_000 });
+  const id = ok(
+    await draft(w.admin, w, [{ itemId: item, qty: 5 }], order),
+    201,
+  );
+  const before = await traces(app);
+  expect(refusalOf(await step(w.admin, RECEIPT, id, 'submit'))).toMatchObject({
+    status: 400,
+    reason: 'ACCOUNTING_DTV_NOT_ROUNDING',
+    metadata: { difference: 1000 },
+  });
+  expect(await traces(app)).toEqual(before);
+});
+
+test('chứng từ ngầm không hủy thẳng được, chỉ hủy qua phiếu', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const item = await newItem(w);
+  const supplier = await newSupplier(w);
+  for (const [type, values] of [
+    ['purchaseInvoice', { supplierId: supplier }],
+    ['stockEntry', {}],
+  ] as const) {
+    const id = await received(
+      w,
+      [{ itemId: item, qty: 4, rate: 1000 }],
+      undefined,
+      values,
+    );
+    const slip = await slipRow(app, id);
+    expect(slip.hidden_type).toBe(type);
+    const before = await figuresOf(app, w, { item, supplier });
+    const refused = await step(w.admin, type, String(slip.hidden_id), 'cancel');
+    expect(refusalOf(refused)).toMatchObject({
+      status: 400,
+      reason: 'ACCOUNTING_DTV_HIDDEN_VOUCHER',
+      metadata: { number: slip.number },
+    });
+    expect(await figuresOf(app, w, { item, supplier })).toEqual(before);
+    await cancelled(w, id);
+    expect((await figuresOf(app, w, { item })).stock).toBe(0);
+  }
+});
+
+test('phiếu của đơn luôn lấy giá của đơn lúc duyệt', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const item = await newItem(w);
+  const supplier = await newSupplier(w);
+  const order = await ordered(app, w, supplier, [
+    { itemCode: item, qty: 10, rate: 1000 },
+  ]);
+  const id = ok(
+    await draft(w.admin, w, [{ itemId: item, qty: 10, rate: 1 }], order),
+    201,
+  );
+  expect(Number((await slipRow(app, id)).total_amount)).toBe(11_000);
+  // The price is corrected on the order while the slip waits.
+  await corrected(w, order.id, [{ id: order.lines[0], rate: 1200 }]);
+  ok(await step(w.admin, RECEIPT, id, 'submit'), 200);
+  expect(await figuresOf(app, w, { item, supplier })).toMatchObject({
+    averageRate: 1200,
+    payable: 13_200,
+  });
+  const knex = await connectionOf(app).client<Knex>();
+  const line = (await knex('dtv_goods_receipt_items')
+    .where({ document_id: id })
+    .first()) as Row;
+  expect(Number(line.rate)).toBe(1200);
+  expect(Number((await slipRow(app, id)).total_amount)).toBe(13_200);
+});
+
+test('chiết khấu của đơn đã sửa dòng giữa hai lần nhập: nợ vẫn bằng tổng đơn', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const item = await newItem(w);
+  const supplier = await newSupplier(w);
+  const order = await ordered(
+    app,
+    w,
+    supplier,
+    [{ itemCode: item, qty: 10, rate: 1000 }],
+    { discountAmount: 1000, applyDiscountOn: 'netTotal' },
+  );
+  // Half of 1.000 comes off here; of 20 it would have been a quarter.
+  await received(w, [{ itemId: item, qty: 5 }], order);
+  await corrected(w, order.id, [{ id: order.lines[0], qty: 20 }]);
+  await received(w, [{ itemId: item, qty: 5 }], order);
+  await received(w, [{ itemId: item, qty: 10 }], order);
+  const knex = await connectionOf(app).client<Knex>();
+  const head = (await knex('purchase_orders')
+    .where({ id: order.id })
+    .first()) as Row;
+  expect(Number(head.grand_total)).toBe(20_900);
+  expect((await figuresOf(app, w, { item, supplier })).payable).toBe(20_900);
+});
+
+test('hóa đơn ngầm mang theo khấu trừ thuế, trung tâm chi phí và dự án của đơn', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const item = await newItem(w);
+  const supplier = await newSupplier(w);
+  const order = await ordered(app, w, supplier, [
+    { itemCode: item, qty: 10, rate: 1000 },
+  ]);
+  const knex = await connectionOf(app).client<Knex>();
+  const company = await readCompany(connectionOf(app));
+  const centre = {
+    ...((await knex('cost_centers')
+      .where({ id: company.costCenter })
+      .first()) as Row),
+    id: 'dtv-centre',
+    code: 'DTV-CC',
+    name: 'Xưởng 2',
+  };
+  await knex('cost_centers').insert(centre);
+  const now = new Date();
+  const project = 'dtv-project';
+  await knex('projects').insert({
+    id: project,
+    code: 'DTV-DA',
+    name: named('Dự án'),
+    created_at: now,
+    updated_at: now,
+  });
+  await knex('purchase_order_items').where({ document_id: order.id }).update({
+    cost_center: centre.id,
+    project,
+  });
+  await knex('purchase_order_taxes').where({ document_id: order.id }).update({
+    cost_center: centre.id,
+    vat_deductible: false,
+  });
+  const id = await received(w, [{ itemId: item, qty: 10 }], order);
+  const { hidden_id: hidden } = await slipRow(app, id);
+  const of = async (table: string) =>
+    (await knex(table).where({ document_id: hidden }).first()) as Row;
+  // The account of goods kept in stock is the warehouse's, whatever the order says: the core sees to it.
+  expect(await of('purchase_invoice_items')).toMatchObject({
+    cost_center: centre.id,
+    project,
+  });
+  const tax = await of('purchase_invoice_taxes');
+  expect([tax.cost_center, Boolean(tax.vat_deductible)]).toEqual([
+    centre.id,
+    false,
+  ]);
+});
+
+test('vật tư có mẫu thuế riêng: thuế là số của đơn, hoặc số người dùng gõ khi không qua đơn', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const knex = await connectionOf(app).client<Knex>();
+  const five = (await knex('item_tax_templates')
+    .where({ name: 'Thuế GTGT 5%' })
+    .first()) as Row;
+  // Written in the table: with Kế toán off nobody gives an item one, but a row from before or from an import still counts.
+  const taxed = async () => {
+    const item = await newItem(w);
+    await knex('item_tax_rows').insert({
+      id: `tax-${item}`.slice(0, 64),
+      document_id: item,
+      sort: 0,
+      item_tax_template: five.id,
+    });
+    return item;
+  };
+  for (const [vatPercent, payable] of [
+    [10, 1100],
+    [0, 1000],
+    [5, 1050],
+  ] as const) {
+    const item = await taxed();
+    const supplier = await newSupplier(w);
+    await received(
+      w,
+      [{ itemId: item, qty: 1, rate: 1000, vatPercent }],
+      undefined,
+      { supplierId: supplier },
+    );
+    expect([
+      vatPercent,
+      (await figuresOf(app, w, { item, supplier })).payable,
+    ]).toEqual([vatPercent, payable]);
+  }
+  // An order that says 10 % for all of it.
+  const item = await taxed();
+  const supplier = await newSupplier(w);
+  const order = await ordered(app, w, supplier, [
     { itemCode: item, qty: 2, rate: 1000 },
   ]);
-  await received(w, [{ itemId: item, qty: 1, rate: 1010 }], order);
   await received(w, [{ itemId: item, qty: 1 }], order);
-  expect(
-    await figuresOf(app, w, { item, supplier, purchaseOrder: order.id }),
-  ).toMatchObject({ payable: 2211, orderStatus: 'completed' });
+  expect((await figuresOf(app, w, { item, supplier })).payable).toBe(1100);
+});
+
+test('tổng của phiếu nháp là số sẽ ghi nợ', async ({ app, testApp }) => {
+  const w = await world(app, testApp);
+  const item = await newItem(w);
+  const supplier = await newSupplier(w);
+  const totals = async (id: string) => {
+    const drafted = Number((await slipRow(app, id)).total_amount);
+    ok(await step(w.admin, RECEIPT, id, 'submit'), 200);
+    return [drafted, Number((await slipRow(app, id)).total_amount)];
+  };
+  const order = await ordered(
+    app,
+    w,
+    supplier,
+    [{ itemCode: item, qty: 3, rate: 1005 }],
+    { discountAmount: 100, applyDiscountOn: 'netTotal' },
+  );
+  for (let part = 0; part < 3; part += 1) {
+    const [drafted, owed] = await totals(
+      ok(await draft(w.admin, w, [{ itemId: item, qty: 1 }], order), 201),
+    );
+    expect([part, drafted]).toEqual([part, owed]);
+  }
+  // Goods that come with no order: VAT is owed to a supplier only, and choosing one later counts it.
+  const row = { itemId: item, qty: 1, rate: 1000, vatPercent: 10 };
+  const free = ok(await draft(w.admin, w, [row]), 201);
+  expect(Number((await slipRow(app, free)).total_amount)).toBe(1000);
+  ok(
+    await call(
+      w.admin,
+      `/documents/${RECEIPT}/records/${free}`,
+      send({ values: { supplierId: supplier } }, 'PATCH'),
+    ),
+    200,
+  );
+  expect(await totals(free)).toEqual([1100, 1100]);
+});
+
+test('không qua đơn, có nhà cung cấp mà bỏ trống giá: bị từ chối, không ghi nợ 0 đồng', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const item = await newItem(w);
+  const supplier = await newSupplier(w);
+  const id = ok(
+    await draft(
+      w.admin,
+      w,
+      [
+        { itemId: item, qty: 1, rate: 1000 },
+        { itemId: item, qty: 1 },
+      ],
+      undefined,
+      { supplierId: supplier },
+    ),
+    201,
+  );
+  const before = await traces(app);
+  expect(refusalOf(await step(w.admin, RECEIPT, id, 'submit'))).toMatchObject({
+    status: 400,
+    // The core's own words: "Chưa nhập đơn giá cho …", with the name of the goods.
+    reason: 'DOCUMENT_PRICE_ZERO',
+  });
+  expect(await traces(app)).toEqual(before);
+});
+
+test('công ty chưa khai tài khoản làm tròn: lời lỗi nói cần khai tài khoản nào', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const item = await newItem(w);
+  const order = await ordered(app, w, await newSupplier(w), [
+    { itemCode: item, qty: 3, rate: 1005 },
+  ]);
+  for (let part = 0; part < 2; part += 1)
+    await received(w, [{ itemId: item, qty: 1 }], order);
+  const id = ok(
+    await draft(w.admin, w, [{ itemId: item, qty: 1 }], order),
+    201,
+  );
+  const knex = await connectionOf(app).client<Knex>();
+  const { round_off_account: account } = (await knex('companies')
+    .where({ id: 'main' })
+    .first()) as Row;
+  const set = (value: unknown) =>
+    knex('companies')
+      .where({ id: 'main' })
+      .update({ round_off_account: value });
+  await set(null);
+  try {
+    expect(refusalOf(await step(w.admin, RECEIPT, id, 'submit'))).toMatchObject(
+      {
+        status: 400,
+        reason: 'ACCOUNTING_DTV_ROUND_OFF_ACCOUNT',
+      },
+    );
+  } finally {
+    await set(account);
+  }
+  ok(await step(w.admin, RECEIPT, id, 'submit'), 200);
+});
+
+test('duyệt phiếu không để lại quyền của máy chủ trong phần còn lại của yêu cầu', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const item = await newItem(w);
+  const order = await ordered(app, w, await newSupplier(w), [
+    { itemCode: item, qty: 10, rate: 1000 },
+  ]);
+  const clerk = await personWith(app, testApp, w, {
+    [RECEIPT]: ['view', 'submit', 'cancel'],
+  });
+  const id = ok(
+    await draft(w.admin, w, [{ itemId: item, qty: 4 }], order),
+    201,
+  );
+  const caller = {
+    userId: clerk.userId,
+    authz: app.container
+      .resolve(authorizationToken)
+      .for({ principal: { type: 'user' as const, id: clerk.userId } }),
+  };
+  const documents = app.container.resolve(documentServiceToken);
+  const remembered = async (memo: Map<string, unknown>) =>
+    Object.fromEntries(
+      await Promise.all(
+        [...memo]
+          .filter(([key]) => key.startsWith(`doc.scope:${clerk.userId}:`))
+          .map(async ([key, value]) => [key, await value]),
+      ),
+    ) as Record<string, unknown>;
+  const memo = new Map<string, unknown>();
+  await requestTelemetryStore.run({ memo }, async () => {
+    await documents.transition(caller, RECEIPT, id, 'submit');
+    // What one request believes of this person is what a new one finds.
+    for (const [key, value] of Object.entries(await remembered(memo))) {
+      const [, , type, action] = key.split(':');
+      const fresh = await caller.authz.authorize({
+        resource: { type: 'composite', id: `doc.${type}` },
+        action,
+      });
+      expect([key, Boolean(value)]).toEqual([key, fresh.effect !== 'deny']);
+    }
+  });
+  expect((await figuresOf(app, w, { item })).stock).toBe(4);
 });
