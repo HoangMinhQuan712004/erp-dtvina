@@ -59,9 +59,6 @@ const invoiceOf = (
     setPostingTime: true,
     // The invoice takes the goods out: left unsaid, it does not.
     updateStock: true,
-    // Money paid ahead for this order comes off by itself, then money paid ahead for none. What was paid for another order is
-    // allocated to it, so it is not offered here.
-    allocateAdvancesAutomatically: true,
     remarks: slip.remarks ?? null,
     ...money.discount,
   },

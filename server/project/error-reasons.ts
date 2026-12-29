@@ -8,6 +8,8 @@ export const DTV_ERRORS = {
   /** The last slip of an order would leave a debt that differs from the order by more than rounding. */
   ACCOUNTING_DTV_NOT_ROUNDING: 'FAILED_PRECONDITION',
   ACCOUNTING_DTV_ROUND_OFF_ACCOUNT: 'FAILED_PRECONDITION',
+  /** A slip is cancelled while the settings keep the money allocated to a voucher where it is. */
+  ACCOUNTING_DTV_SLIP_PAID: 'FAILED_PRECONDITION',
   /** The item has a VAT template of its own, and none says the VAT of the line. */
   ACCOUNTING_DTV_NO_VAT_TEMPLATE: 'INVALID_ARGUMENT',
 } as const;

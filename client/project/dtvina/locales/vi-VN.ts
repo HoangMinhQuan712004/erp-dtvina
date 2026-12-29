@@ -45,6 +45,8 @@ export const dtvinaVi = {
         'Nhập hoặc xuất phiếu này thì nợ lệch {{difference}} đồng so với tổng đơn, không phải do làm tròn. Đơn đã đổi thuế hoặc tổng tiền sau lần trước: hủy và lập lại các phiếu trước của đơn này.',
       ACCOUNTING_DTV_NO_VAT_TEMPLATE:
         'Vật tư ở dòng này có mẫu thuế riêng, và chưa có mẫu thuế nào ghi {{rate}}%. Chọn mức thuế đã có, hoặc nhờ quản trị thêm mẫu thuế {{rate}}%.',
+      ACCOUNTING_DTV_SLIP_PAID:
+        'Phiếu này đã được trừ tiền trả trước hoặc đã thanh toán, nên chưa hủy được. Nhờ quản trị bật thiết lập "Gỡ liên kết thanh toán khi huỷ hoá đơn", rồi hủy lại phiếu.',
       ACCOUNTING_DTV_ROUND_OFF_ACCOUNT:
         'Công ty chưa khai "Tài khoản làm tròn" nên chưa duyệt được phiếu cuối của đơn. Vào trang Công ty khai tài khoản đó (thường là 811).',
     },

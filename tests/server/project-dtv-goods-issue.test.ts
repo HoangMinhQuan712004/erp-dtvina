@@ -13,6 +13,7 @@ import {
   send,
   step,
   TODAY,
+  until,
   type Reply,
   type Row,
 } from './accounting-fx-world.js';
@@ -72,8 +73,8 @@ async function paid(
   customer: string,
   amount: number,
   order?: string,
-): Promise<void> {
-  ok(
+): Promise<string> {
+  return ok(
     await call(
       w.admin,
       '/sales/collect',
@@ -851,5 +852,191 @@ test('hủy phiếu xuất của đơn A: tiền vẫn là của đơn A, không
   expect(await figuresOf(app, w, x)).toMatchObject({
     receivable: 1_650_000,
     prepaid: 0,
+  });
+});
+
+test('hàng tặng trên đơn bán: xuất được, không nợ dòng đó', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const item = await stocked(w, 10);
+  const gift = await stocked(w, 2);
+  const customer = await newCustomer(w);
+  const order = await sold(app, w, customer, [
+    { itemCode: item, qty: 10, rate: 1000 },
+    { itemCode: gift, qty: 2, priceListRate: 1000, discountPercentage: 100 },
+  ]);
+  await issued(w, [{ itemId: gift, qty: 1, from: 1 }], order);
+  expect(await figuresOf(app, w, { item: gift, customer })).toMatchObject({
+    stock: 1,
+    receivable: 0,
+  });
+  await issued(
+    w,
+    [
+      { itemId: item, qty: 10 },
+      { itemId: gift, qty: 1, from: 1 },
+    ],
+    order,
+  );
+  expect(
+    await figuresOf(app, w, { item: gift, customer, salesOrder: order.id }),
+  ).toMatchObject({ stock: 0, receivable: 10_000, orderStatus: 'completed' });
+});
+
+test('tiền tự do có trước, tiền cọc của đơn có sau: vẫn trừ tiền cọc trước', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const item = await stocked(w, 10);
+  const customer = await newCustomer(w);
+  const order = await sold(app, w, customer, [
+    { itemCode: item, qty: 10, rate: 100_000 },
+  ]);
+  const free = await paid(w, customer, 1_000_000);
+  await paid(w, customer, 300_000, order.id);
+  const knex = await connectionOf(app).client<Knex>();
+  const dayBefore = new Date(`${TODAY}T00:00:00Z`);
+  dayBefore.setUTCDate(dayBefore.getUTCDate() - 1);
+  await knex('payment_entries')
+    .where({ id: free })
+    .update({ posting_date: dayBefore.toISOString().slice(0, 10) });
+  await issued(w, [{ itemId: item, qty: 10 }], order);
+  const head = (await knex('sales_orders')
+    .where({ id: order.id })
+    .first()) as Row;
+  expect(Number(head.advance_paid)).toBe(0);
+  expect(await figuresOf(app, w, { item, customer })).toMatchObject({
+    receivable: 0,
+    prepaid: 300_000,
+  });
+});
+
+test('phiếu thu bị hủy sau khi đã trừ: nợ trở lại đủ, hủy phiếu xuất không sinh ra tiền', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const item = await stocked(w, 10);
+  const customer = await newCustomer(w);
+  const order = await sold(app, w, customer, [
+    { itemCode: item, qty: 10, rate: 100_000 },
+  ]);
+  const x = { item, customer };
+  const payment = await paid(w, customer, 300_000, order.id);
+  const slip = await issued(w, [{ itemId: item, qty: 10 }], order);
+  ok(await step(w.admin, 'paymentEntry', payment, 'cancel'), 200);
+  expect(await figuresOf(app, w, x)).toMatchObject({
+    receivable: 1_000_000,
+    prepaid: 0,
+  });
+  await cancelled(w, slip);
+  expect(await figuresOf(app, w, x)).toMatchObject({
+    stock: 10,
+    receivable: 0,
+    prepaid: 0,
+  });
+});
+
+test('hủy phiếu khi đơn đã đóng: tiền cọc thành tiền tự do, không kẹt ở đơn', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const item = await stocked(w, 20);
+  const customer = await newCustomer(w);
+  const rows = [{ itemCode: item, qty: 10, rate: 100_000 }];
+  const closing = await sold(app, w, customer, rows);
+  const next = await sold(app, w, customer, rows);
+  await paid(w, customer, 300_000, closing.id);
+  const slip = await issued(w, [{ itemId: item, qty: 5 }], closing);
+  ok(
+    await call(
+      w.admin,
+      `/documents/salesOrder/records/${closing.id}/transitions/close`,
+      send({ reason: 'Khách không lấy nữa' }),
+    ),
+    200,
+  );
+  await cancelled(w, slip);
+  expect((await figuresOf(app, w, { item, customer })).prepaid).toBe(300_000);
+  await issued(w, [{ itemId: item, qty: 10 }], next);
+  expect(await figuresOf(app, w, { item, customer })).toMatchObject({
+    receivable: 700_000,
+    prepaid: 0,
+  });
+});
+
+test('không hủy được vì thiết lập không cho gỡ tiền: lời lỗi nói về phiếu và thiết lập', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const item = await stocked(w, 10);
+  const customer = await newCustomer(w);
+  const order = await sold(app, w, customer, [
+    { itemCode: item, qty: 10, rate: 100_000 },
+  ]);
+  await paid(w, customer, 300_000, order.id);
+  const slip = await issued(w, [{ itemId: item, qty: 10 }], order);
+  const knex = await connectionOf(app).client<Knex>();
+  const unlink = (on: boolean) =>
+    knex('account_settings').update({
+      unlink_payment_on_cancellation_of_invoice: on,
+    });
+  await unlink(false);
+  try {
+    expect(reasonOf(await step(w.admin, ISSUE, slip, 'cancel'))).toMatchObject({
+      reason: 'ACCOUNTING_DTV_SLIP_PAID',
+    });
+  } finally {
+    await unlink(true);
+  }
+  expect((await slipRow(app, slip, ISSUE)).status).toBe('approved');
+  await cancelled(w, slip);
+});
+
+test('giá vốn: bình quân lúc xuất, và trở lại như trước khi hủy', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const item = await stocked(w, 10, 1000);
+  await received(w, [{ itemId: item, qty: 10, rate: 2000 }]);
+  const customer = await newCustomer(w);
+  const order = await sold(app, w, customer, [
+    { itemCode: item, qty: 12, rate: 5000 },
+  ]);
+  const knex = await connectionOf(app).client<Knex>();
+  const cost = async (slip: string) =>
+    Number(
+      (
+        (await knex('sales_invoices')
+          .where({ id: (await slipRow(app, slip, ISSUE)).hidden_id })
+          .first()) as Row
+      ).cost_of_goods,
+    );
+  const value = async () =>
+    Number(
+      (
+        (await knex('stock_bins')
+          .where({ item_code: item, warehouse: w.warehouse })
+          .first()) as Row
+      ).stock_value,
+    );
+  const first = await issued(w, [{ itemId: item, qty: 4 }], order);
+  expect([await cost(first), await value()]).toEqual([6000, 24_000]);
+  const second = await issued(w, [{ itemId: item, qty: 8 }], order);
+  expect([await cost(second), await value()]).toEqual([12_000, 12_000]);
+  // Goods moved after this one, so the core leaves the value to its job that recounts.
+  await cancelled(w, first);
+  expect(await until(value, (now) => now === 18_000)).toBe(18_000);
+  await cancelled(w, second);
+  expect(await value()).toBe(30_000);
+  expect(await figuresOf(app, w, { item })).toMatchObject({
+    stock: 20,
+    averageRate: 1500,
   });
 });

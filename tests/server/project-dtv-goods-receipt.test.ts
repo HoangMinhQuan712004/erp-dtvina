@@ -1496,3 +1496,182 @@ test('mức VAT không có mẫu thuế khớp trên vật tư có mẫu riêng:
     metadata: { rate: 7 },
   });
 });
+
+/** Money for a supplier: for one order when it is named, else ahead of any. */
+const paid = async (
+  w: DtvWorld,
+  supplier: string,
+  amount: number,
+  order?: string,
+): Promise<string> =>
+  ok(
+    await call(
+      w.admin,
+      '/purchasing/pay',
+      send({
+        supplier,
+        source: 'cash',
+        date: TODAY,
+        amount,
+        allocations: order
+          ? [{ type: 'purchaseOrder', id: order, amount }]
+          : [],
+      }),
+    ),
+    200,
+  );
+
+test('trả trước theo đơn mua: tự trừ khi nhập kho, từng phần; không trừ vào đơn khác', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const item = await newItem(w);
+  const supplier = await newSupplier(w);
+  const rows = [{ itemCode: item, qty: 10, rate: 100_000 }];
+  const values = { taxesAndCharges: null };
+  const a = await ordered(app, w, supplier, rows, values);
+  const b = await ordered(app, w, supplier, rows, values);
+  const x = { item, supplier };
+  await paid(w, supplier, 300_000, a.id);
+  expect(await figuresOf(app, w, x)).toMatchObject({
+    payable: 0,
+    prepaid: 300_000,
+  });
+  await received(w, [{ itemId: item, qty: 10 }], b);
+  expect(await figuresOf(app, w, x)).toMatchObject({
+    payable: 1_000_000,
+    prepaid: 300_000,
+  });
+  await received(w, [{ itemId: item, qty: 2 }], a);
+  expect(await figuresOf(app, w, x)).toMatchObject({
+    payable: 1_000_000,
+    prepaid: 100_000,
+  });
+  await received(w, [{ itemId: item, qty: 8 }], a);
+  expect(await figuresOf(app, w, x)).toMatchObject({
+    payable: 1_700_000,
+    prepaid: 0,
+  });
+});
+
+test('trả trước không ghi cho đơn mua nào: trừ vào lần nhập kế tiếp', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const item = await newItem(w);
+  const supplier = await newSupplier(w);
+  const order = await ordered(app, w, supplier, [
+    { itemCode: item, qty: 10, rate: 100_000 },
+  ]);
+  await paid(w, supplier, 250_000);
+  await received(w, [{ itemId: item, qty: 10 }], order);
+  expect(await figuresOf(app, w, { item, supplier })).toMatchObject({
+    payable: 850_000,
+    prepaid: 0,
+  });
+});
+
+test('hủy phiếu nhập của đơn mua A: tiền trả trước về lại đơn A, không trừ vào đơn B', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const item = await newItem(w);
+  const supplier = await newSupplier(w);
+  const rows = [{ itemCode: item, qty: 10, rate: 100_000 }];
+  const values = { taxesAndCharges: null };
+  const a = await ordered(app, w, supplier, rows, values);
+  const b = await ordered(app, w, supplier, rows, values);
+  const x = { item, supplier };
+  const knex = await connectionOf(app).client<Knex>();
+  const ahead = async () =>
+    Number(
+      ((await knex('purchase_orders').where({ id: a.id }).first()) as Row)
+        .advance_paid,
+    );
+  await paid(w, supplier, 300_000, a.id);
+  await paid(w, supplier, 50_000);
+  const first = await received(w, [{ itemId: item, qty: 2 }], a);
+  const second = await received(w, [{ itemId: item, qty: 8 }], a);
+  expect(await ahead()).toBe(0);
+  await cancelled(w, second);
+  await cancelled(w, first);
+  expect(await ahead()).toBe(300_000);
+  expect((await figuresOf(app, w, x)).prepaid).toBe(350_000);
+  await received(w, [{ itemId: item, qty: 10 }], b);
+  expect(await figuresOf(app, w, x)).toMatchObject({
+    payable: 950_000,
+    prepaid: 300_000,
+  });
+  await received(w, [{ itemId: item, qty: 10 }], a);
+  expect(await figuresOf(app, w, x)).toMatchObject({
+    payable: 1_650_000,
+    prepaid: 0,
+  });
+});
+
+test('hàng tặng trên đơn mua: nhập được, không nợ dòng đó', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const item = await newItem(w);
+  const gift = await newItem(w);
+  const supplier = await newSupplier(w);
+  const order = await ordered(app, w, supplier, [
+    { itemCode: item, qty: 10, rate: 1000 },
+    { itemCode: gift, qty: 2, priceListRate: 1000, discountPercentage: 100 },
+  ]);
+  // The gift by itself, then the rest with a second gift.
+  await received(w, [{ itemId: gift, qty: 1, from: 1 }], order);
+  expect(await figuresOf(app, w, { item: gift, supplier })).toMatchObject({
+    stock: 1,
+    payable: 0,
+  });
+  await received(
+    w,
+    [
+      { itemId: item, qty: 10 },
+      { itemId: gift, qty: 1, from: 1 },
+    ],
+    order,
+  );
+  expect(
+    await figuresOf(app, w, { item: gift, supplier, purchaseOrder: order.id }),
+  ).toMatchObject({ stock: 2, payable: 11_000, orderStatus: 'completed' });
+});
+
+test('tiền tự do có trước, tiền của đơn mua có sau: vẫn trừ tiền của đơn trước', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const item = await newItem(w);
+  const supplier = await newSupplier(w);
+  const order = await ordered(
+    app,
+    w,
+    supplier,
+    [{ itemCode: item, qty: 10, rate: 100_000 }],
+    { taxesAndCharges: null },
+  );
+  const free = await paid(w, supplier, 1_000_000);
+  await paid(w, supplier, 300_000, order.id);
+  const knex = await connectionOf(app).client<Knex>();
+  const dayBefore = new Date(`${TODAY}T00:00:00Z`);
+  dayBefore.setUTCDate(dayBefore.getUTCDate() - 1);
+  await knex('payment_entries')
+    .where({ id: free })
+    .update({ posting_date: dayBefore.toISOString().slice(0, 10) });
+  await received(w, [{ itemId: item, qty: 10 }], order);
+  const head = (await knex('purchase_orders')
+    .where({ id: order.id })
+    .first()) as Row;
+  expect(Number(head.advance_paid)).toBe(0);
+  expect(await figuresOf(app, w, { item, supplier })).toMatchObject({
+    payable: 0,
+    prepaid: 300_000,
+  });
+});
