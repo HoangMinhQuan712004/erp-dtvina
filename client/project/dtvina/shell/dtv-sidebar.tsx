@@ -2,6 +2,7 @@ import './dtv-sidebar.css';
 
 import { useTranslation } from '@nocobase/i18n/client';
 import { useInboxUnreadCount } from '@nocobase/app-plugin-notification-in-app/client/inbox';
+import { cn } from 'cn';
 import { Search, X } from 'lucide-react';
 import {
   useEffect,
@@ -13,6 +14,7 @@ import { useLocation } from 'react-router';
 
 import { useCommandPalette } from '#components/command-palette';
 import { Button } from '#components/ui/button';
+import { Kbd } from '#components/ui/kbd';
 import {
   Sheet,
   SheetContent,
@@ -98,6 +100,7 @@ export function DtvSidebar(
             <SheetDescription>{t('navigation.description')}</SheetDescription>
           </SheetHeader>
           <SheetBody onClose={() => setOpen(false)}>
+            <SearchRow onOpen={() => setOpen(false)} />
             {personal}
             <DtvMenu
               label={label}
@@ -119,6 +122,7 @@ export function DtvSidebar(
         <div className='flex h-14 shrink-0 items-center px-4'>
           <AppBrand />
         </div>
+        <SearchRow beside />
         <div className='min-h-0 flex-1 overflow-y-auto'>
           {personal}
           <DtvMenu label={label} badges={badges} />
@@ -170,26 +174,37 @@ function SheetBody({
   );
 }
 
-/** Search over the menu of a phone, as in the core's sheet. */
+/** Search over the menu, in the place of the button the core's rail and its sheet have. */
 function SearchRow({
+  beside = false,
   onOpen,
 }: {
-  readonly onOpen: () => void;
+  /** In the column beside the page: a lower box, with the keys that open it. */
+  readonly beside?: boolean;
+  readonly onOpen?: () => void;
 }): ReactElement | null {
   const { t } = useTranslation();
   const search = useCommandPalette();
   return search ? (
-    <div className='px-2.5 pb-2'>
+    <div className='shrink-0 px-2.5 pb-2'>
       <button
         type='button'
-        className='flex min-h-[44px] w-full items-center gap-2.5 rounded-lg border bg-card px-3 text-sm text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring'
+        aria-haspopup='dialog'
+        aria-keyshortcuts='Control+K Meta+K'
+        className={cn(
+          'flex w-full items-center rounded-lg border bg-card text-left text-muted-foreground outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+          beside
+            ? 'min-h-[34px] gap-2 pr-1.5 pl-2.5 text-13 pointer-coarse:min-h-[44px]'
+            : 'min-h-[44px] gap-2.5 px-3 text-sm',
+        )}
         onClick={() => {
-          onOpen();
+          onOpen?.();
           search.open();
         }}
       >
         <Search aria-hidden className='size-4 shrink-0' />
-        <span className='truncate'>{t('search.open')}</span>
+        <span className='min-w-0 flex-1 truncate'>{t('search.open')}</span>
+        {beside ? <Kbd aria-hidden>{search.shortcut}</Kbd> : null}
       </button>
     </div>
   ) : null;

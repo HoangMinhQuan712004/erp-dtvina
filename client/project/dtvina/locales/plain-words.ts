@@ -87,10 +87,13 @@ export const REAL_INVOICE = new RegExp(
   'u',
 );
 
-/** By path: what is said in place of a sentence the rules would make say the same thing twice. */
+/** By path: what is said in place of a sentence the rules would make say the same thing twice, or of a name. */
 const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
   {
     'vi-VN': {
+      // The groups of the menu (`dtvMenu.groups`), so that the trail over a page says the same.
+      'catalogs.modules.sales.title': 'CRM',
+      'moduleMap.fixedAssets': 'Máy móc',
       'sales.screens.order.status.toDeliverAndBill': 'Cần xuất kho',
       'sales.screens.order.update.progress': 'Đã xuất kho {{delivered}}',
       'salesCollect.payables.unbilledLead': 'Đã đặt, chưa xuất kho',
@@ -101,6 +104,8 @@ const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
         'Đơn mua, đề nghị thanh toán, phiếu kho: mở ra xem, duyệt một lần cho nhiều phiếu.',
     },
     'en-US': {
+      'catalogs.modules.sales.title': 'CRM',
+      'moduleMap.fixedAssets': 'Machines',
       'sales.screens.order.status.toDeliverAndBill': 'To issue',
       'sales.screens.order.update.progress': '{{delivered}} issued',
       'salesCollect.payables.unbilledLead': 'Ordered, not issued yet',
@@ -108,6 +113,8 @@ const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
       'purchasingPay.home.items.unbilledReceipts': 'Goods not received yet',
     },
     'zh-CN': {
+      'catalogs.modules.sales.title': '客户关系',
+      'moduleMap.fixedAssets': '设备',
       'sales.screens.order.status.toDeliverAndBill': '待出库',
       'sales.screens.order.update.progress': '已出库 {{delivered}}',
       'salesCollect.payables.unbilledLead': '已下单，未出库',

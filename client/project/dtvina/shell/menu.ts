@@ -4,11 +4,20 @@ import type {
 } from '@nocobase/app-client/plugins';
 import {
   BadgeCheck,
+  Banknote,
+  CalendarClock,
+  ClipboardList,
+  Cog,
   Drill,
   Factory,
+  Inbox,
   LayoutDashboard,
+  ListTodo,
   Settings,
   ShoppingBasket,
+  ShoppingCart,
+  SlidersHorizontal,
+  SquareKanban,
   Users,
   Wallet,
   Warehouse,
@@ -33,6 +42,8 @@ export interface DtvMenuRow {
   readonly key: string;
   /** Route names: the row opens the first the person may open, and is lit on any of them. */
   readonly routes: readonly string[];
+  /** In place of the page's own, where two rows of the group would be drawn alike or a page has none. */
+  readonly icon?: AppClientRouteIcon;
   /** The same catalog has a row in another group, asked by the same right: alone, this one is no reason to show its group. */
   readonly twin?: boolean;
 }
@@ -48,18 +59,26 @@ const row = (key: string, ...routes: readonly string[]): DtvMenuRow => ({
   key,
   routes,
 });
+const drawn = (icon: AppClientRouteIcon, one: DtvMenuRow): DtvMenuRow => ({
+  ...one,
+  icon,
+});
 
 export const DTV_MENU: readonly DtvMenuGroup[] = [
   {
     key: 'overview',
     icon: LayoutDashboard,
-    rows: [row('home', 'home'), row('work', 'work'), row('inbox', 'inbox')],
+    rows: [
+      row('home', 'home'),
+      drawn(ListTodo, row('work', 'work')),
+      drawn(Inbox, row('inbox', 'inbox')),
+    ],
   },
   {
     key: 'crm',
     icon: Users,
     rows: [
-      row('sales', 'sales'),
+      drawn(SquareKanban, row('sales', 'sales')),
       row('customers', 'salesCustomers'),
       // The goods of `materials` below, at the address of Bán hàng.
       { ...row('products', 'salesItems'), twin: true },
@@ -79,8 +98,8 @@ export const DTV_MENU: readonly DtvMenuGroup[] = [
     key: 'production',
     icon: Factory,
     rows: [
-      row('manufacturing', 'manufacturing'),
-      row('workOrders', 'manufacturingWorkOrders'),
+      drawn(SquareKanban, row('manufacturing', 'manufacturing')),
+      drawn(ClipboardList, row('workOrders', 'manufacturingWorkOrders')),
       row('transfers', 'manufacturingTransfers'),
       row('entries', 'manufacturingEntries'),
       row('boms', 'manufacturingBoms'),
@@ -101,11 +120,11 @@ export const DTV_MENU: readonly DtvMenuGroup[] = [
     key: 'machines',
     icon: Drill,
     rows: [
-      row('machines', 'accountingAssets', 'fixedAssetsHome'),
+      drawn(Cog, row('machines', 'accountingAssets', 'fixedAssetsHome')),
       row('repairs', 'accountingAssetRepairs'),
       row('maintenances', 'accountingAssetMaintenances'),
       row('maintenanceLogs', 'accountingMaintenanceLogs'),
-      row('maintenanceDue', 'assetsReportMaintenanceDue'),
+      drawn(CalendarClock, row('maintenanceDue', 'assetsReportMaintenanceDue')),
       row('maintenanceTeams', 'accountingMaintenanceTeams'),
       row('machineReports', 'reportAssetsPlace'),
     ],
@@ -116,7 +135,7 @@ export const DTV_MENU: readonly DtvMenuGroup[] = [
     key: 'stock',
     icon: Warehouse,
     rows: [
-      row('stock', 'stock'),
+      drawn(SquareKanban, row('stock', 'stock')),
       row('goodsReceipts', 'dtvGoodsReceipts'),
       row('goodsIssues', 'dtvGoodsIssues'),
       row('materials', 'stockItems'),
@@ -139,9 +158,9 @@ export const DTV_MENU: readonly DtvMenuGroup[] = [
     key: 'buying',
     icon: ShoppingBasket,
     rows: [
-      row('purchasing', 'purchasing'),
+      drawn(SquareKanban, row('purchasing', 'purchasing')),
       row('requests', 'materialRequests'),
-      row('purchaseOrders', 'purchaseOrders'),
+      drawn(ShoppingCart, row('purchaseOrders', 'purchaseOrders')),
       row('suppliers', 'purchasingSuppliers'),
       row('supplierGroups', 'purchasingSupplierGroups'),
       row(
@@ -158,14 +177,14 @@ export const DTV_MENU: readonly DtvMenuGroup[] = [
     icon: Wallet,
     rows: [
       row('receivables', 'salesReceivables'),
-      row('payables', 'purchasingPayables'),
+      drawn(Banknote, row('payables', 'purchasingPayables')),
     ],
   },
   {
     key: 'system',
     icon: Settings,
     rows: [
-      row('settings', SETTINGS_HOME),
+      drawn(SlidersHorizontal, row('settings', SETTINGS_HOME)),
       row('sellingSettings', 'generalSellingSettings'),
       row('buyingSettings', 'generalBuyingSettings'),
       row('stockSettings', 'generalStockSettings'),
@@ -211,12 +230,16 @@ export function openMenu(
 }[] {
   return DTV_MENU.flatMap((group) => {
     let own = false;
-    const rows = group.rows.flatMap(({ key, routes, twin }): MenuLink[] => {
-      const route = routes.map((name) => links.get(name)).find(Boolean);
-      if (!route) return [];
-      own ||= !twin;
-      return [{ key, path: route.path, icon: route.navigation?.icon }];
-    });
+    const rows = group.rows.flatMap(
+      ({ key, routes, icon, twin }): MenuLink[] => {
+        const route = routes.map((name) => links.get(name)).find(Boolean);
+        if (!route) return [];
+        own ||= !twin;
+        return [
+          { key, path: route.path, icon: icon ?? route.navigation?.icon },
+        ];
+      },
+    );
     return own ? [{ group, rows }] : [];
   });
 }

@@ -10,7 +10,7 @@ export const dtvinaZh = {
       production: '生产',
       machines: '设备',
       quality: '质量控制',
-      stock: '仓库',
+      stock: '库存',
       buying: '采购',
       finance: '财务',
       system: '系统',

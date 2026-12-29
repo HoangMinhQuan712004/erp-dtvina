@@ -6,6 +6,10 @@ import {
   resolveAppClientContributions,
   type AppClientRegisteredRoute,
 } from '@nocobase/app-client/plugins';
+import {
+  AuthenticationProvider,
+  authenticationClientToken,
+} from '@nocobase/app-plugin-authentication/client';
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -18,7 +22,15 @@ const held = vi.hoisted(() => {
   return value;
 });
 
+import { CommandPaletteProvider } from '../../client/components/command-palette.js';
+import { AppSidebarProvider } from '../../client/layouts/components/app-sidebar.js';
+import {
+  createAppSidebarPreferenceStore,
+  SidebarPreferenceProvider,
+} from '../../client/layouts/use-sidebar-preference.js';
+import enUS from '../../client/locales/en-US.js';
 import viVN from '../../client/locales/vi-VN.js';
+import zhCN from '../../client/locales/zh-CN.js';
 import { DtvSidebar } from '../../client/project/dtvina/shell/dtv-sidebar.js';
 import { DtvMenu } from '../../client/project/dtvina/shell/dtv-menu.js';
 import {
@@ -162,6 +174,19 @@ describe('what the menu holds', () => {
     ).toEqual(['overview', 'stock']);
   });
 
+  it('gives every row of a group a drawing of its own', () => {
+    const alike = groupsFor(NOBODY).map(({ group, rows }) => {
+      const drawn = new Map<unknown, string[]>([[group.icon, ['its head']]]);
+      for (const { key, icon } of rows)
+        drawn.set(icon, [...(drawn.get(icon) ?? []), key]);
+      return [
+        group.key,
+        [...drawn].filter(([icon, keys]) => !icon || keys.length > 1),
+      ];
+    });
+    expect(alike.filter(([, found]) => found.length)).toEqual([]);
+  });
+
   it('knows the row of a record, of a report without a row and of a page of settings', () => {
     for (const [path, group, row] of [
       ['/', 'overview', 'home'],
@@ -209,28 +234,40 @@ describe('the menu on screen', () => {
 
   beforeEach(() => localStorage.clear());
 
-  it('folds a group and keeps it folded after a reload', async () => {
-    const first = await show('/sales/orders');
-    expect(link('Lệnh sản xuất')).toBeInTheDocument();
-    await userEvent.click(head('Sản xuất'));
-    expect(head('Sản xuất')).toHaveAttribute('aria-expanded', 'false');
+  const openNow = () =>
+    screen
+      .getAllByRole('button', { expanded: true })
+      .map((one) => one.textContent);
+
+  it('opens only the group of the page on a first visit', async () => {
+    await show('/sales/orders');
+    expect(openNow()).toEqual(['CRM']);
+    expect(link('Đơn hàng')).toHaveAttribute('aria-current', 'page');
     expect(link('Lệnh sản xuất')).toBeNull();
+  });
+
+  it('remembers what a person opened, and forgets what they folded again', async () => {
+    const first = await show('/sales/orders');
+    await userEvent.click(head('Sản xuất'));
+    await userEvent.click(head('Kho'));
+    await userEvent.click(head('Kho'));
     first.unmount();
 
-    await show('/sales/orders');
-    expect(head('Sản xuất')).toHaveAttribute('aria-expanded', 'false');
+    const second = await show('/purchasing/suppliers');
+    // CRM was open for its page, not because somebody opened it.
+    expect(openNow()).toEqual(['Sản xuất', 'Mua hàng']);
     await userEvent.click(head('Sản xuất'));
-    expect(link('Lệnh sản xuất')).toBeInTheDocument();
+    second.unmount();
+
+    await show('/purchasing/suppliers');
+    expect(openNow()).toEqual(['Mua hàng']);
   });
 
   it('opens the group of the page on arriving there, and lets it be folded again', async () => {
-    localStorage.setItem('dtv.menu.folded.v1', '["crm","stock"]');
     await show('/purchasing/suppliers');
-    expect(head('CRM')).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(screen.getByRole('button', { name: 'go' }));
-    expect(head('CRM')).toHaveAttribute('aria-expanded', 'true');
-    expect(head('Kho')).toHaveAttribute('aria-expanded', 'false');
-    expect(link('Đơn hàng')).toHaveAttribute('aria-current', 'page');
+    // The group left stays open for the visit: nothing moves under the pointer.
+    expect(openNow()).toEqual(['CRM', 'Mua hàng']);
     await userEvent.click(head('CRM'));
     expect(link('Đơn hàng')).toBeNull();
   });
@@ -242,6 +279,8 @@ describe('the menu on screen', () => {
       .filter((one) => one.getAttribute('aria-current') === 'page');
     expect(current.map((one) => one.textContent)).toEqual(['Đơn hàng']);
     // What waits is said with the name, not as a number alone.
+    // Folded, the group says it for its rows.
+    await userEvent.click(head('Tổng quan, 3 đang chờ'));
     expect(link('Việc cần làm, 3 đang chờ')).toBeInTheDocument();
   });
 
@@ -249,6 +288,8 @@ describe('the menu on screen', () => {
     await show('/');
     const crm = head('CRM');
     crm.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(crm).toHaveAttribute('aria-expanded', 'true');
     await userEvent.keyboard('{Enter}');
     expect(crm).toHaveAttribute('aria-expanded', 'false');
     // What is folded away is out of the order of Tab too.
@@ -262,6 +303,10 @@ describe('the menu on screen', () => {
   });
 
   it('is 44px a row in a sheet, whatever the pointer', async () => {
+    localStorage.setItem(
+      'dtv.menu.opened.v1',
+      JSON.stringify(DTV_MENU.map((group) => group.key)),
+    );
     await show('/', NOBODY, true);
     const menu = screen.getByRole('navigation', { name: 'Menu' });
     const targets = [
@@ -274,5 +319,92 @@ describe('the menu on screen', () => {
         one.textContent,
         expect.stringContaining('min-h-[44px]'),
       ]);
+  });
+});
+
+describe('the way to search', () => {
+  const show = () =>
+    renderWithApp(
+      <AuthenticationProvider>
+        <SidebarPreferenceProvider
+          value={createAppSidebarPreferenceStore('/main')}
+        >
+          <RouteTreeProvider
+            routes={[]}
+            access={{ denied: NOBODY, loading: false }}
+          >
+            <CommandPaletteProvider>
+              <AppSidebarProvider secondary>
+                <DtvSidebar
+                  label='Menu'
+                  rail={null}
+                  module={undefined}
+                  phone={null}
+                />
+              </AppSidebarProvider>
+            </CommandPaletteProvider>
+          </RouteTreeProvider>
+        </SidebarPreferenceProvider>
+      </AuthenticationProvider>,
+      {
+        route: '/',
+        namespace: packageMetadata.name,
+        namespaces: { [packageMetadata.name]: { ...viVN } },
+        fetch: answerApi(() => ({ data: [] })),
+        services: (app) => {
+          app.container.instance(authenticationClientToken, {
+            getSession: () => Promise.resolve({ user: null }),
+          } as never);
+        },
+      },
+    );
+
+  it('stands over the menu beside the page, and says its keys', async () => {
+    // Wide enough for the column to stand beside the page.
+    vi.stubGlobal('innerWidth', 1440);
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    Element.prototype.scrollIntoView ??= () => {};
+    await show();
+    const search = screen.getByRole('button', { name: 'Tìm kiếm' });
+    expect(search).toHaveTextContent('Ctrl K');
+    expect(search).toHaveAttribute('aria-keyshortcuts', 'Control+K Meta+K');
+    await userEvent.click(search);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('the names over a page', () => {
+  it('are those of the groups of the menu', () => {
+    for (const [language, words] of [
+      ['vi-VN', viVN],
+      ['en-US', enUS],
+      ['zh-CN', zhCN],
+    ] as const) {
+      const { groups } = words.dtvMenu;
+      const { modules } = words.catalogs;
+      expect([
+        language,
+        modules.sales.title,
+        words.moduleMap.fixedAssets,
+        modules.stock.title,
+        modules.purchasing.title,
+        modules.manufacturing.title,
+      ]).toEqual([
+        language,
+        groups.crm,
+        groups.machines,
+        groups.stock,
+        groups.buying,
+        groups.production,
+      ]);
+    }
   });
 });

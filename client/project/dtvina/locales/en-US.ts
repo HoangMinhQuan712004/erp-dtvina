@@ -7,10 +7,10 @@ export const dtvinaEn = {
     groups: {
       overview: 'Overview',
       crm: 'CRM',
-      production: 'Production',
+      production: 'Manufacturing',
       machines: 'Machines',
       quality: 'Quality control',
-      stock: 'Warehouse',
+      stock: 'Stock',
       buying: 'Buying',
       finance: 'Finance',
       system: 'System',

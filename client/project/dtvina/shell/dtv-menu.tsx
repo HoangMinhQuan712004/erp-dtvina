@@ -13,49 +13,53 @@ import {
 import { buildRouteNavigation } from '../../../routing/route-navigation.js';
 import { linksOf, openMenu, placeOf } from './menu.js';
 
-/** The groups a person folded, on this device. */
-const FOLDED_KEY = 'dtv.menu.folded.v1';
+/** The groups a person opened, on this device. */
+const OPENED_KEY = 'dtv.menu.opened.v1';
 
-function readFolded(): ReadonlySet<string> {
+function readOpened(): readonly string[] {
   try {
-    const kept: unknown = JSON.parse(localStorage.getItem(FOLDED_KEY) ?? '[]');
-    return new Set(
-      Array.isArray(kept)
-        ? kept.filter((key): key is string => typeof key === 'string')
-        : [],
-    );
+    const kept: unknown = JSON.parse(localStorage.getItem(OPENED_KEY) ?? '[]');
+    return Array.isArray(kept)
+      ? kept.filter((key): key is string => typeof key === 'string')
+      : [];
   } catch {
-    return new Set();
+    return [];
   }
 }
 
 /**
- * The groups of the menu. All start open, as in the demo; what a person folds stays folded after a reload. The group of the page
- * on screen opens by itself on arriving there, and may be folded again.
+ * The groups of the menu. A first visit opens only that of the page on screen, as in the demo; what a person opens is open after
+ * a reload too. The group of the page opens by itself on arriving there and may be folded again; it stays open for this visit,
+ * so that no row moves under the pointer on going elsewhere, and is not kept as something the person opened.
  */
-function useFolded(current: string | undefined) {
-  const [folded, setFolded] = useState(readFolded);
+function useOpened(current: string | undefined) {
+  const [kept, setKept] = useState<ReadonlySet<string>>(
+    () => new Set(readOpened()),
+  );
+  const [opened, setOpened] = useState(kept);
   const [arrived, setArrived] = useState<string>();
   // Adjusted while rendering, as React recommends over an effect.
   if (current !== arrived) {
     setArrived(current);
-    if (current && folded.has(current))
-      setFolded(new Set([...folded].filter((key) => key !== current)));
+    if (current && !opened.has(current))
+      setOpened(new Set([...opened, current]));
   }
   useEffect(() => {
     try {
-      localStorage.setItem(FOLDED_KEY, JSON.stringify([...folded]));
+      localStorage.setItem(OPENED_KEY, JSON.stringify([...kept]));
     } catch {
       // Kept for this visit only.
     }
-  }, [folded]);
-  const toggle = (key: string): void =>
-    setFolded((before) => {
-      const next = new Set(before);
-      if (!next.delete(key)) next.add(key);
-      return next;
-    });
-  return { folded, toggle };
+  }, [kept]);
+  const toggle = (key: string): void => {
+    const turned = (from: ReadonlySet<string>): ReadonlySet<string> => {
+      const rest = [...from].filter((one) => one !== key);
+      return new Set(opened.has(key) ? rest : [...rest, key]);
+    };
+    setKept(turned);
+    setOpened(turned);
+  };
+  return { opened, toggle };
 }
 
 /** A row and the head of a group: 32px beside the page, 44px in a sheet and under a finger. */
@@ -90,7 +94,7 @@ export function DtvMenu({
     [routes, denied, loading],
   );
   const place = placeOf(routes, pathname);
-  const { folded, toggle } = useFolded(place?.group);
+  const { opened, toggle } = useOpened(place?.group);
   const height = touch
     ? 'min-h-[44px]'
     : 'min-h-[32px] pointer-coarse:min-h-[44px]';
@@ -98,8 +102,13 @@ export function DtvMenu({
     <nav aria-label={label} aria-busy={loading} className='px-2.5 pb-4'>
       <ul className='grid gap-0.5'>
         {groups.map(({ group, rows }) => {
-          const shown = !folded.has(group.key);
+          const shown = opened.has(group.key);
           const here = place?.group === group.key;
+          // What waits on the rows folded away.
+          const waiting = shown
+            ? 0
+            : rows.reduce((sum, one) => sum + (badges[one.key] ?? 0), 0);
+          const title = t(`dtvMenu.groups.${group.key}`);
           const list = `dtv-menu-${touch ? 'sheet-' : ''}${group.key}`;
           return (
             <li key={group.key}>
@@ -107,6 +116,14 @@ export function DtvMenu({
                 type='button'
                 aria-expanded={shown}
                 aria-controls={list}
+                aria-label={
+                  waiting > 0
+                    ? t('dtvMenu.waiting', {
+                        name: title,
+                        total: capCount(waiting),
+                      })
+                    : undefined
+                }
                 onClick={() => toggle(group.key)}
                 className={cn(
                   ROW,
@@ -120,9 +137,8 @@ export function DtvMenu({
                   aria-hidden
                   className='size-4 shrink-0 text-muted-foreground'
                 />
-                <span className='min-w-0 flex-1 truncate'>
-                  {t(`dtvMenu.groups.${group.key}`)}
-                </span>
+                <span className='min-w-0 flex-1 truncate'>{title}</span>
+                <Count value={waiting} />
                 <ChevronRight
                   aria-hidden
                   className={cn(
@@ -173,19 +189,7 @@ export function DtvMenu({
                           )}
                         />
                         <span className='min-w-0 flex-1 truncate'>{name}</span>
-                        {count > 0 ? (
-                          <span
-                            aria-hidden
-                            className={cn(
-                              'shrink-0 rounded-full px-1.5 text-xs leading-[18px] font-semibold tabular-nums',
-                              active
-                                ? 'bg-sidebar-primary-foreground/25'
-                                : 'bg-foreground/8 text-muted-foreground',
-                            )}
-                          >
-                            {capCount(count)}
-                          </span>
-                        ) : null}
+                        <Count value={count} active={active} />
                       </Link>
                     </li>
                   );
@@ -197,4 +201,27 @@ export function DtvMenu({
       </ul>
     </nav>
   );
+}
+
+/** What waits, beside a name; said in words by the name of the row. */
+function Count({
+  value,
+  active = false,
+}: {
+  readonly value: number;
+  readonly active?: boolean;
+}): ReactElement | null {
+  return value > 0 ? (
+    <span
+      aria-hidden
+      className={cn(
+        'shrink-0 rounded-full px-1.5 text-xs leading-[18px] font-semibold tabular-nums',
+        active
+          ? 'bg-sidebar-primary-foreground/25'
+          : 'bg-foreground/8 text-muted-foreground',
+      )}
+    >
+      {capCount(value)}
+    </span>
+  ) : null;
 }
