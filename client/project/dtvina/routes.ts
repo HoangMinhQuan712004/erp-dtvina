@@ -69,6 +69,9 @@ const OPENING: ReadonlySet<string> = new Set([
   'purchasingOpeningDebtsInvoice',
 ]);
 
+/** The first page: the core's address, rights and place in the menu, with our page (`home/`). */
+const HOME = 'home';
+
 /** The type stays open: only the record of a slip forwards. */
 const STOCK_ENTRY = 'stockEntriesRecord';
 
@@ -101,6 +104,8 @@ function guarded(
 ): AppClientRegisteredRoute[] {
   return routes.map((route) => {
     const load = route.componentLoader;
+    if (route.name === HOME)
+      return { ...route, componentLoader: () => import('./home/index.js') };
     if (route.name === STOCK_ENTRY && load)
       return {
         ...route,
@@ -146,7 +151,7 @@ function slipPages(
   );
 }
 
-/** `open`, the routes of what is on, with the way from a closed paper to the slips. Nothing changes in the core's edition. */
+/** `open`, the routes of what is on, with our first page and the way from a closed paper to the slips. Nothing changes in the core's edition. */
 export function withSlipForwards(
   open: readonly AppClientRegisteredRoute[],
   all: readonly AppClientRegisteredRoute[],

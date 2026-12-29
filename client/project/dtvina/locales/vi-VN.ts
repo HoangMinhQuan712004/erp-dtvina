@@ -69,6 +69,19 @@ export const dtvinaVi = {
       manufacturingSettings: 'Thiết lập sản xuất',
     },
   },
+  // The first page (`client/project/dtvina/home/`).
+  dtvHome: {
+    shortcuts: 'Việc hay làm',
+    work: 'Việc cần làm',
+    all: 'Xem tất cả',
+    actions: {
+      salesOrder: 'Tạo đơn hàng',
+      purchaseOrder: 'Tạo đơn mua',
+      receipt: 'Nhập kho',
+      issue: 'Xuất kho',
+      workOrders: 'Lệnh sản xuất',
+    },
+  },
   dtvGoods: {
     // In place of a closed paper no slip stands for (`client/project/dtvina/slip-forward.tsx`).
     forward: {

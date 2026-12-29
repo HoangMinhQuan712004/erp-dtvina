@@ -69,6 +69,19 @@ export const dtvinaEn = {
       manufacturingSettings: 'Production settings',
     },
   },
+  // The first page (`client/project/dtvina/home/`).
+  dtvHome: {
+    shortcuts: 'Shortcuts',
+    work: 'To do',
+    all: 'See all',
+    actions: {
+      salesOrder: 'New sales order',
+      purchaseOrder: 'New purchase order',
+      receipt: 'Receive goods',
+      issue: 'Issue goods',
+      workOrders: 'Work orders',
+    },
+  },
   dtvGoods: {
     // In place of a closed paper no slip stands for (`client/project/dtvina/slip-forward.tsx`).
     forward: {

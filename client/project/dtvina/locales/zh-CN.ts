@@ -69,6 +69,19 @@ export const dtvinaZh = {
       manufacturingSettings: '生产设置',
     },
   },
+  // The first page (`client/project/dtvina/home/`).
+  dtvHome: {
+    shortcuts: '常用操作',
+    work: '待办事项',
+    all: '查看全部',
+    actions: {
+      salesOrder: '新建销售订单',
+      purchaseOrder: '新建采购订单',
+      receipt: '入库',
+      issue: '出库',
+      workOrders: '生产工单',
+    },
+  },
   dtvGoods: {
     // In place of a closed paper no slip stands for (`client/project/dtvina/slip-forward.tsx`).
     forward: {

@@ -392,6 +392,7 @@ describe('the names over a page', () => {
       const { modules } = words.catalogs;
       expect([
         language,
+        words.navigation.home,
         modules.sales.title,
         words.moduleMap.fixedAssets,
         modules.stock.title,
@@ -399,6 +400,7 @@ describe('the names over a page', () => {
         modules.manufacturing.title,
       ]).toEqual([
         language,
+        words.dtvMenu.rows.home,
         groups.crm,
         groups.machines,
         groups.stock,

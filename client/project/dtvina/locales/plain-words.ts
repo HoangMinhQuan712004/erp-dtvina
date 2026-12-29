@@ -92,6 +92,7 @@ const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
   {
     'vi-VN': {
       // The groups of the menu (`dtvMenu.groups`), so that the trail over a page says the same.
+      'navigation.home': 'Trang đầu',
       'catalogs.modules.sales.title': 'CRM',
       'moduleMap.fixedAssets': 'Máy móc',
       'sales.screens.order.status.toDeliverAndBill': 'Cần xuất kho',
@@ -104,6 +105,7 @@ const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
         'Đơn mua, đề nghị thanh toán, phiếu kho: mở ra xem, duyệt một lần cho nhiều phiếu.',
     },
     'en-US': {
+      'navigation.home': 'Home',
       'catalogs.modules.sales.title': 'CRM',
       'moduleMap.fixedAssets': 'Machines',
       'sales.screens.order.status.toDeliverAndBill': 'To issue',
@@ -113,6 +115,7 @@ const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
       'purchasingPay.home.items.unbilledReceipts': 'Goods not received yet',
     },
     'zh-CN': {
+      'navigation.home': '首页',
       'catalogs.modules.sales.title': '客户关系',
       'moduleMap.fixedAssets': '设备',
       'sales.screens.order.status.toDeliverAndBill': '待出库',
