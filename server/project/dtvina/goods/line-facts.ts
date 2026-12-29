@@ -83,7 +83,7 @@ export async function lineFacts(
   connection: DatabaseConnection,
   type: SlipType,
   lines: readonly z.infer<typeof Line>[],
-  /** Of these orders, those the person may open: nothing is said of a line of another. */
+  /** Of these orders, those the person may open: what another still waits for is not said. */
   opened: (
     type: string,
     ids: readonly string[],
@@ -100,8 +100,6 @@ export async function lineFacts(
     order.type,
     unique([...orderLines.values()].map((row) => text(row.documentId))),
   );
-  for (const [id, row] of orderLines)
-    if (!seen.has(String(row.documentId))) orderLines.delete(id);
   const items = await byId(
     connection,
     'items',
@@ -141,12 +139,14 @@ export async function lineFacts(
     const factor = numberOf(own?.conversionFactor) || 1;
     return {
       uom: text(uoms.get(unit)?.name) ?? '',
-      left: own
-        ? roundTo(
-            Math.max(0, numberOf(own.qty) - numberOf(own[order.moved])),
-            6,
-          )
-        : null,
+      // The unit is that of the slip's own quantity; what the order waits for is the order's to say.
+      left:
+        own && seen.has(String(own.documentId))
+          ? roundTo(
+              Math.max(0, numberOf(own.qty) - numberOf(own[order.moved])),
+              6,
+            )
+          : null,
       onHand: line.warehouseId
         ? roundTo(
             (held.get(`${line.itemId}|${line.warehouseId}`) ?? 0) / factor,

@@ -114,6 +114,8 @@ export const dtvinaEn = {
         'With this slip the debt would differ from the order by {{difference}}, and not because of rounding. The taxes or the total of the order changed after an earlier slip: cancel the earlier slips of this order and write them again.',
       ACCOUNTING_DTV_NO_VAT_TEMPLATE:
         'The item of this line has a VAT template of its own, and no template says {{rate}}%. Choose a rate there is one for, or ask an administrator to add a {{rate}}% template.',
+      ACCOUNTING_DTV_REFERENCE_RESERVED:
+        'This reference number is kept for the application. Type another one.',
       ACCOUNTING_DTV_SLIP_PAID:
         'Money paid ahead or paid since is allocated to this slip, so it cannot be cancelled. Ask an administrator to turn on the setting that unlinks payments when an invoice is cancelled, then cancel the slip again.',
       ACCOUNTING_DTV_ROUND_OFF_ACCOUNT:

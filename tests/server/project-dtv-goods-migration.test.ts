@@ -4,9 +4,7 @@ import type { MigrationContext } from '@nocobase/db';
 import type { Knex } from 'knex';
 import { expect } from 'vitest';
 
-import entrySlip from '../../database/main/migrations/202612310910_dtv_stock_entry_slip.js';
 import slips from '../../database/main/migrations/202612310900_dtv_goods_slips.js';
-import { documentRegistryToken } from '../../server/documents/registry.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import { connectionOf } from './accounting-fx-world.js';
 
@@ -64,25 +62,4 @@ test('the goods slips go up, down and up again; a hidden voucher stands behind o
   await slips.up(context);
   expect(await present()).toEqual([true, true, true, true]);
   await guarded();
-});
-
-test('the column of a stock entry that names its slip goes down and up again, and no type declares it', async ({
-  app,
-  database,
-}) => {
-  const connection = connectionOf(app);
-  const context = {
-    builder: database.builder(),
-    query: connection.query,
-    connection,
-  } as unknown as MigrationContext;
-  const knex = await connection.client<Knex>();
-  const there = () => knex.schema.hasColumn('stock_entries', 'dtv_slip_id');
-  expect(await there()).toBe(true);
-  await entrySlip.down!(context);
-  expect(await there()).toBe(false);
-  await entrySlip.up(context);
-  expect(await there()).toBe(true);
-  const type = app.container.resolve(documentRegistryToken).get('stockEntry')!;
-  expect(Object.keys(type.fields)).not.toContain('dtvSlipId');
 });

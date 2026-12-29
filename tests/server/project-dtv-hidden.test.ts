@@ -1,8 +1,11 @@
 // @vitest-environment node
+import { randomUUID } from 'node:crypto';
+
 import type { Application } from '@nocobase/app-server/application';
 import { createAppTest } from '@nocobase/app-testing/server';
 import type { Knex } from 'knex';
 import { expect, vi } from 'vitest';
+import ExcelJS from 'exceljs';
 
 import { closedBy } from '../../server/features/closed.js';
 import { PROJECT_CEILING } from '../../server/features/project.js';
@@ -322,6 +325,20 @@ test('phiếu nhập không có nhà cung cấp không hiện thành một phi�
   expect(ledger.rows).toMatchObject([
     { voucherNo: hidden, voucherNumber: row.number, inQty: 5 },
   ]);
+  // Cancelled through its slip, it goes with it and still is no paper of the stock entries.
+  expect((await step(w.admin, RECEIPT, slip, 'cancel')).status).toBe(200);
+  const knex = await connectionOf(app).client<Knex>();
+  expect(
+    ((await knex('stock_entries').where({ id: hidden }).first()) as Row).status,
+  ).toBe('cancelled');
+  expect(
+    strings(
+      await read(
+        w.admin,
+        '/documents/stockEntry/records?limit=100&includeCancelled=true',
+      ),
+    ).has(hidden),
+  ).toBe(false);
 });
 
 test('từ một chứng từ ẩn tìm ra phiếu của nó, chỉ cho người xem được phiếu', async ({
@@ -391,7 +408,60 @@ test('phép dò loại đóng nhìn cả trong cột JSON dạng chữ của SQL
   expect(closedIn([{ payload: '{not json' }])).toEqual([]);
 });
 
-test('phiếu kho tay ghi số tham chiếu giống phiếu nhập vẫn là phiếu kho', async ({
+/** Goods out of the warehouse, on a stock paper written by hand. */
+const byHand = (
+  w: DtvWorld,
+  item: string,
+  referenceNo: string,
+): Promise<Reply> =>
+  call(
+    w.admin,
+    '/documents/stockEntry/records',
+    send({
+      values: {
+        stockEntryType: 'stock-entry-type-issue',
+        postingDate: TODAY,
+      },
+      referenceNo,
+      lines: {
+        items: [
+          { values: { itemCode: item, qty: 1, sWarehouse: w.warehouse } },
+        ],
+      },
+    }),
+  );
+const RESERVED = 'ACCOUNTING_DTV_REFERENCE_RESERVED';
+
+test('không ai ghi được dấu của máy chủ vào phiếu kho: tạo và sửa đều bị từ chối', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const item = await newItem(w);
+  const slip = await received(w, [{ itemId: item, qty: 5, rate: 1000 }]);
+  for (const mark of [
+    `${RECEIPT}:`,
+    `${RECEIPT}:${slip}`,
+    ` ${RECEIPT.toUpperCase()}:1`,
+  ]) {
+    const reply = await byHand(w, item, mark);
+    expect([mark, ...refused(reply)]).toEqual([mark, 400, RESERVED]);
+    // What a person is told names no type of the server's.
+    expect(reply.body.error?.message).not.toMatch(/dtv|goods ?receipt/iu);
+  }
+  const own = await byHand(w, item, 'PX tay 1');
+  expect(own.status).toBe(201);
+  const path = `/documents/stockEntry/records/${own.body.data!.id}`;
+  // The reference number is written once, with the paper: no edit carries one.
+  for (const body of [
+    { values: { referenceNo: `${RECEIPT}:1` } },
+    { referenceNo: `${RECEIPT}:1` },
+  ])
+    expect((await call(w.admin, path, send(body, 'PATCH'))).status).toBe(400);
+  expect(await read(w.admin, path)).toMatchObject({ referenceNo: 'PX tay 1' });
+});
+
+test('chuỗi có dấu ở giữa vẫn lưu, vẫn hiện trong danh sách, tìm kiếm và trang, và sao chép được', async ({
   app,
   testApp,
 }) => {
@@ -399,49 +469,112 @@ test('phiếu kho tay ghi số tham chiếu giống phiếu nhập vẫn là phi
   const item = await newItem(w);
   const slip = await received(w, [{ itemId: item, qty: 5, rate: 1000 }]);
   const hidden = String((await slipRow(app, slip)).hidden_id);
-  const own = await create(
-    w.admin,
-    'stockEntry',
-    {
-      stockEntryType: 'stock-entry-type-issue',
-      postingDate: TODAY,
-    },
-    {
-      referenceNo: `${RECEIPT}:${slip}`,
-      lines: {
-        items: [
-          { values: { itemCode: item, qty: 1, sWarehouse: w.warehouse } },
-        ],
-      },
-    },
-  );
-  expect((await step(w.admin, 'stockEntry', own, 'submit')).status).toBe(200);
+  const own = await byHand(w, item, `xem ${RECEIPT}:1`);
+  expect([own.status, own.body.error]).toEqual([201, undefined]);
+  const { id } = own.body.data!;
+  expect((await step(w.admin, 'stockEntry', id, 'submit')).status).toBe(200);
   const page = (await read(
     w.admin,
-    `/documents/stockEntry/records/${own}`,
+    `/documents/stockEntry/records/${id}`,
   )) as Row;
-  const list = strings(
-    await read(w.admin, '/documents/stockEntry/records?limit=100'),
-  );
-  expect([list.has(own), list.has(hidden)]).toEqual([true, false]);
+  expect(page.referenceNo).toBe(`xem ${RECEIPT}:1`);
+  await read(w.admin, `/documents/stockEntry/records/${id}/page`);
   const found = strings(
     await read(w.admin, `/search?q=${encodeURIComponent(String(page.number))}`),
   );
-  expect(found).toContain(own);
-  await read(w.admin, `/documents/stockEntry/records/${own}/page`);
-  // Nobody can put the server's own mark on a paper of theirs.
-  const marked = await call(
+  expect(found).toContain(id);
+  const copy = await call(
     w.admin,
-    '/documents/stockEntry/records',
-    send({
-      values: {
-        stockEntryType: 'stock-entry-type-issue',
-        postingDate: TODAY,
-        dtvSlipId: slip,
-      },
-    }),
+    `/documents/stockEntry/records/${id}/duplicate`,
+    send({}),
   );
-  expect(refused(marked)).toEqual([400, 'FIELD_NOT_ALLOWED']);
+  expect([copy.status, copy.body.error]).toEqual([201, undefined]);
+  const list = strings(
+    await read(w.admin, '/documents/stockEntry/records?limit=100'),
+  );
+  expect([id, copy.body.data!.id, hidden].map((one) => list.has(one))).toEqual([
+    true,
+    true,
+    false,
+  ]);
+  // A copy starts with no reference number, so not even one of the server's own paper takes the mark along.
+  const of = await call(
+    w.admin,
+    `/documents/stockEntry/records/${hidden}/duplicate`,
+    send({}),
+  );
+  expect([of.status, of.body.data?.referenceNo ?? null]).toEqual([201, null]);
+});
+
+test('nhập Excel phiếu kho có dấu của máy chủ bị từ chối, dòng khác vẫn nhận', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const item = await newItem(w);
+  await received(w, [{ itemId: item, qty: 5, rate: 1000 }]);
+  const knex = await connectionOf(app).client<Knex>();
+  const named = async (table: string, id: string, column: string) =>
+    String(((await knex(table).where({ id }).first()) as Row)[column]);
+  const cells: Row = {
+    stockEntryType: await named(
+      'stock_entry_types',
+      'stock-entry-type-issue',
+      'name',
+    ),
+    postingDate: TODAY,
+    'items.itemCode': await named('items', item, 'code'),
+    'items.qty': 1,
+    'items.sWarehouse': await named('warehouses', w.warehouse, 'code'),
+  };
+  const template = await w.admin.fetch(
+    '/excel/types/stockEntry/template',
+    send({ locale: 'vi-VN' }),
+  );
+  expect(template.status).toBe(200);
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load(await template.arrayBuffer());
+  const sheet = book.worksheets[0];
+  const keys = (sheet.getRow(1).values as unknown[]).slice(1).map(String);
+  expect(keys).toEqual(expect.arrayContaining(Object.keys(cells)));
+  const marks = [`${RECEIPT}:`, `${RECEIPT}:9`, `xem ${RECEIPT}:9`];
+  marks.forEach((referenceNo, at) => {
+    const values: Row = { ...cells, referenceNo };
+    keys.forEach((key, column) => {
+      sheet.getRow(4 + at).getCell(column + 1).value = (values[key] ??
+        null) as ExcelJS.CellValue;
+    });
+  });
+  const form = new FormData();
+  form.append(
+    'file',
+    new Blob([new Uint8Array(await book.xlsx.writeBuffer())]),
+    'import.xlsx',
+  );
+  form.append('locale', 'vi-VN');
+  const sent = await w.admin.fetch('/excel/types/stockEntry/imports', {
+    method: 'POST',
+    headers: {
+      origin: 'http://localhost',
+      'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+    },
+    body: form,
+  });
+  const task = (await sent.json()) as { data: Row; error?: unknown };
+  expect([sent.status, task.error]).toEqual([201, undefined]);
+  const shown = (await read(
+    w.admin,
+    `/excel/imports/${String(task.data.id)}/preview`,
+  )) as { items: { key: string; outcome: string; errors: Row[] }[] };
+  expect(shown.items.map((one) => [one.key, one.outcome])).toEqual([
+    [marks[0], 'failed'],
+    [marks[1], 'failed'],
+    [marks[2], 'created'],
+  ]);
+  expect(shown.items[1].errors).toMatchObject([
+    { code: 'REJECTED', column: 'referenceNo' },
+  ]);
+  expect(String(shown.items[1].errors[0].value)).not.toMatch(/dtv/iu);
 });
 
 test('bảng việc, trang đầu, ô việc và chuông không nhắc giao hàng hay lập hóa đơn', async ({

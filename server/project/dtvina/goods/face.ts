@@ -18,6 +18,7 @@ import { buildFilter } from '@nocobase/repository-input';
 import { Hono } from 'hono';
 import { z } from 'zod';
 
+import { AccountingError } from '../../../accounting/errors.js';
 import type { PostingStepHandler } from '../../../accounting/posting.js';
 import type { AssignmentService } from '../../../assignment/service.js';
 import {
@@ -50,7 +51,8 @@ import {
  *   with the rights on the slips, and their money with the rights on the money of the orders.
  * - The log of an order says the slip moved it on, not the voucher.
  * - The voucher is not listed beside its slip among the related papers of an order, not even as one the person may not see.
- * - A step of work whose paper is closed is not offered or made: nobody could take it.
+ * - A step of work whose paper is closed is not offered or made: nobody could take it. Nor do the boards draw a step whose paper
+ *   has no page here (`PAGELESS`).
  * - The files of debts and reports are taken out by who may take the slips out, and are written as figures.
  * - A stock entry behind a slip is out of the lists, the search and the pages of stock entries, whose type stays open.
  * - `GET /dtv/goods/slipOf` answers the slip of a voucher, for a link that still names the voucher
@@ -89,6 +91,15 @@ export const namingSlip =
   (tx, step, plan) =>
     moving.run({ type, id: step.id }, () => handler(tx, step, plan));
 
+/**
+ * The reference number of every stock entry behind a slip, which keeps it out of the lists of stock entries (`viewScope`). The
+ * scope of what a person sees names columns of the record only and has no "does not start with", so the mark is one whole
+ * value and is compared whole. A reference number is written once, with the paper, and `documents.create` refuses one that
+ * begins with the mark (`RESERVED`): only `belongsToSlip` writes it.
+ */
+const MARK = `${DTV_GOODS_RECEIPT}:`;
+const RESERVED = new RegExp(`^\\s*${MARK}`, 'iu');
+
 /** The voucher is its slip's owner's, unit's and followers', whoever confirmed the slip, and follows it when they change. */
 export async function belongsToSlip(
   tx: DatabaseConnection,
@@ -103,8 +114,7 @@ export async function belongsToSlip(
       unitId: slip.unitId,
       scopeUsers: slip.scopeUsers,
       scopeUnits: slip.scopeUnits,
-      // What keeps it out of the lists of stock entries (`viewScope`); no person can write this column.
-      ...(type === 'stockEntry' ? { dtvSlipId: slip.id } : {}),
+      ...(type === 'stockEntry' ? { referenceNo: MARK } : {}),
     })
     .where('id', '=', id)
     .execute();
@@ -166,8 +176,20 @@ const MONEY = /^group\.(?:cost|price)\.(?:view|edit)$/u;
  * steps are work on the papers themselves ("to invoice", "to deliver"), which nobody does here.
  */
 const FIGURES = /^(?:sales|purchasing|stock|reports)(?:\/|$)/u;
-const BOARDS = /^(?:sales|purchasing|stock)\/home\/board$/u;
+const BOARDS =
+  /^(?:(?:sales|purchasing|stock|manufacturing|assets)\/home\/board|accounting\/homeWork)$/u;
 const figures = new AsyncLocalStorage<true>();
+
+/**
+ * Types that stay open and have no page here. The boards, and the home page that adds them up, offer no step of theirs: it would
+ * lead to a page that is not there.
+ */
+const PAGELESS: ReadonlySet<string> = new Set([
+  'assetMovement',
+  'jobCard',
+  'paymentEntry',
+]);
+const boards = new AsyncLocalStorage<true>();
 
 export const figuresMiddleware: AppHttpMiddleware<Application> =
   defineHttpMiddleware<Application>({
@@ -175,9 +197,8 @@ export const figuresMiddleware: AppHttpMiddleware<Application> =
     register(router) {
       router.use('/api/*', (context, next) => {
         const path = context.req.path.replace(/^.*?\/api\//u, '');
-        return FIGURES.test(path) && !BOARDS.test(path)
-          ? figures.run(true, next)
-          : next();
+        if (BOARDS.test(path)) return boards.run(true, next);
+        return FIGURES.test(path) ? figures.run(true, next) : next();
       });
     },
   });
@@ -227,6 +248,7 @@ export function wearSlips(services: {
   const roleScope = documents.roleScope.bind(documents);
   const viewScope = documents.viewScope.bind(documents);
   const related = documents.related.bind(documents);
+  const create = documents.create.bind(documents);
   // Every change of owner, unit or order ends here, in its own transaction, for one record or for many.
   const chain = documents['chain'];
   const recompute = chain.recompute.bind(chain);
@@ -258,13 +280,21 @@ export function wearSlips(services: {
       ? { number: face.number, seriesId: plan.series.id }
       : issue(tx, plan);
   };
+  /** Whether a board is asking about a paper that has no page to go on with. */
+  const pageless = async (type: string): Promise<boolean> =>
+    boards.getStore() === true &&
+    PAGELESS.has(type) &&
+    (await closed()).has('dtvPapers');
+
   documents.roleScope = async (caller, type, action) => {
+    if (await pageless(type.key)) return false;
     const kind =
       action === 'view' ? 'slip' : MONEY.test(action) ? 'order' : undefined;
     const other = kind && (await through(type.key, kind));
     return roleScope(caller, other ?? type, action);
   };
   documents.viewScope = async (caller, type) => {
+    if (await pageless(type.key)) return false;
     const slip = await through(type.key, 'slip');
     const scope = await viewScope(caller, slip ?? type);
     if (
@@ -274,7 +304,9 @@ export function wearSlips(services: {
       !(await closed()).has('dtvPapers')
     )
       return scope;
-    const own = buildFilter((f) => f.string('dtvSlipId').empty());
+    const own = buildFilter((f) =>
+      f.or([f.string('referenceNo').empty(), f.string('referenceNo').ne(MARK)]),
+    );
     return scope === true
       ? own
       : {
@@ -282,6 +314,21 @@ export function wearSlips(services: {
           version: 1,
           root: { kind: 'group', logic: 'and', items: [scope.root, own.root] },
         };
+  };
+  // Every new document passes here: the API, a copy, an import from Excel, one made from another.
+  documents.create = async (...args) => {
+    const [, type, { referenceNo }] = args;
+    if (
+      type === 'stockEntry' &&
+      RESERVED.test(referenceNo ?? '') &&
+      (await closed()).has('dtvPapers')
+    )
+      throw new AccountingError(
+        'ACCOUNTING_DTV_REFERENCE_RESERVED',
+        'This reference number is kept for the application. Type another one.',
+        'referenceNo',
+      );
+    return create(...args);
   };
   documents.related = async (caller, type, id) => {
     const found = await related(caller, type, id);
@@ -333,7 +380,7 @@ export function wearSlips(services: {
   };
   return () => {
     chain.recompute = recompute;
-    Object.assign(documents, { roleScope, viewScope, related });
+    Object.assign(documents, { create, roleScope, viewScope, related });
     numbering.issue = issue;
     work.steps = steps;
     process.settle = settle;

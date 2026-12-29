@@ -1,4 +1,5 @@
 // @vitest-environment node
+import type { Application } from '@nocobase/app-server/application';
 import { createAppTest } from '@nocobase/app-testing/server';
 import type { Knex } from 'knex';
 import { expect, vi } from 'vitest';
@@ -21,6 +22,7 @@ import {
   named,
   ok,
   personWith,
+  type DtvWorld,
 } from './project-dtv-world.js';
 
 /**
@@ -41,11 +43,18 @@ const placesFor = async (session: Session): Promise<Row[]> => {
   return Array.isArray(data) ? data : (data.items ?? []);
 };
 
+let built: Promise<DtvWorld> | undefined;
+const world = (
+  app: Application,
+  testApp: Parameters<typeof dtvWorld>[1],
+): Promise<DtvWorld> =>
+  (built ??= dtvWorld(app, testApp, ['fixedAssets', 'manufacturing']));
+
 test('lập một thẻ máy có vị trí rồi duyệt: thẻ có hiệu lực, có một phiếu điều chuyển đi kèm', async ({
   app,
   testApp,
 }) => {
-  const w = await dtvWorld(app, testApp, ['fixedAssets']);
+  const w = await world(app, testApp);
   // The core's tests run without the masters of this project; an installation has them from the setup.
   const { query } = connectionOf(app);
   expect(await installProjectMasters(query)).toMatchObject({ locations: 1 });
@@ -105,4 +114,50 @@ test('lập một thẻ máy có vị trí rồi duyệt: thẻ có hiệu lực
       { status: 'approved', purpose: 'receipt', target_location: location },
     ]);
   }
+});
+
+test('không trang đầu nào có ô hay nút dẫn tới màn DT Vina không có', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const board = async (path: string): Promise<Row> => {
+    const reply = await call(w.admin, path);
+    expect([path, reply.status, reply.body.error]).toEqual([
+      path,
+      200,
+      undefined,
+    ]);
+    return reply.body.data as unknown as Row;
+  };
+  const steps = async (module: string): Promise<string[]> =>
+    ((await board(`/${module}/home/board`)).steps as { key: string }[]).map(
+      (step) => step.key,
+    );
+  // Of the steps the core draws, those of money, of job cards and of closed papers are not there; the others are.
+  expect(await steps('purchasing')).toEqual(['requests', 'orders']);
+  expect(await steps('sales')).toEqual(['quotations', 'orders']);
+  const workshop = await steps('manufacturing');
+  expect(workshop).toEqual(expect.arrayContaining(['orders', 'receive']));
+  expect(workshop).not.toContain('jobCards');
+  const machines = await board('/assets/home/board');
+  expect(machines).toHaveProperty('drafts');
+  expect(machines).not.toHaveProperty('movements');
+  for (const path of [
+    '/purchasing/home/board',
+    '/sales/home/board',
+    '/stock/home/board',
+    '/manufacturing/home/board',
+    '/assets/home/board',
+    '/accounting/homeWork',
+  ])
+    expect(JSON.stringify(await board(path))).not.toMatch(
+      /"\/(?:manufacturing\/job-cards|sales\/receipts|purchasing\/payments|fixed-assets\/asset-movements)/u,
+    );
+  // Only the boards leave them out: the cards and the movements themselves are read as before.
+  for (const type of ['assetMovement', 'jobCard', 'paymentEntry'])
+    expect([
+      type,
+      (await call(w.admin, `/documents/${type}/records`)).status,
+    ]).toEqual([type, 200]);
 });

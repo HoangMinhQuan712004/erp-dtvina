@@ -186,6 +186,25 @@ test('đơn đặt theo cây, kho tính theo kg: số còn chờ và tồn nói 
       ])
     ).data,
   ).toEqual([{ uom: expect.stringMatching(/^Cây /u), left: 3, onHand: 2 }]);
+
+  // Who may see the slip and not its order counts in the same bars, and is not told what the order waits for.
+  const slip = await received(w, [{ itemId: item, qty: 1 }], order);
+  const looker = await personWith(app, testApp, w, { [RECEIPT]: ['view'] });
+  const page = (await call(looker, `/documents/${RECEIPT}/records/${slip}`))
+    .body.data as unknown as { lines: { items: Row[] } };
+  const [line] = page.lines.items;
+  expect(Number(line.qty)).toBe(1);
+  expect(
+    (
+      await facts(looker, RECEIPT, [
+        {
+          itemId: String(line.itemId),
+          orderItemId: line.purchaseOrderItemId,
+          warehouseId: w.warehouse,
+        },
+      ])
+    ).data,
+  ).toEqual([{ uom: expect.stringMatching(/^Cây /u), left: null, onHand: 3 }]);
 });
 
 test('sửa nháp như màn gửi: dòng vẫn là của đơn, và giá vẫn theo đơn', async ({

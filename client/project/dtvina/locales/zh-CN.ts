@@ -111,6 +111,8 @@ export const dtvinaZh = {
         '确认此单后,欠款与订单总额相差 {{difference}},且并非四舍五入所致。订单的税或总额在之前的单据之后有变动:请取消并重做该订单之前的单据。',
       ACCOUNTING_DTV_NO_VAT_TEMPLATE:
         '此行物料有自己的税率模板,且没有 {{rate}}% 的模板。请选择已有的税率,或请管理员添加 {{rate}}% 的模板。',
+      ACCOUNTING_DTV_REFERENCE_RESERVED:
+        '此参考号由系统保留，请填写其他参考号。',
       ACCOUNTING_DTV_SLIP_PAID:
         '此单据已抵扣预付款或已付款,因此不能取消。请管理员开启“取消发票时解除付款关联”的设置,然后再次取消此单据。',
       ACCOUNTING_DTV_ROUND_OFF_ACCOUNT:

@@ -12,4 +12,6 @@ export const DTV_ERRORS = {
   ACCOUNTING_DTV_SLIP_PAID: 'FAILED_PRECONDITION',
   /** The item has a VAT template of its own, and none says the VAT of the line. */
   ACCOUNTING_DTV_NO_VAT_TEMPLATE: 'INVALID_ARGUMENT',
+  /** A person typed the reference number the server marks its own stock entries with. */
+  ACCOUNTING_DTV_REFERENCE_RESERVED: 'INVALID_ARGUMENT',
 } as const;
