@@ -75,7 +75,7 @@ client:
     title: DT Vina ERP
     # Defaults apply only when no valid browser-local choice is saved.
     # defaultColorScheme: system # light | dark | system
-    # defaultTheme: compact # ID from client/theme/theme-presets.ts
+    # defaultTheme: dtvina # ID from client/theme/theme-presets.ts
 
 users:
   # The first administrator, created only when seeding an empty user table. Changing these values later does not

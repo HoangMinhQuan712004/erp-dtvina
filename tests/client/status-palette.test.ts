@@ -8,7 +8,7 @@ import { DOCUMENT_STATUSES } from '../../client/components/document-status.js';
  * The document status palette (docs/design/table.md, item 4): every status text reads at 6:1 or better on its own
  * badge, the status colour mixed into the card at --status-mix, in the light and the dark theme of every preset.
  */
-const themes = ['default', 'compact'];
+const themes = ['default', 'compact', 'dtvina'];
 
 /** The custom properties of each rule in a theme file, in order: the light block first, then the dark one. */
 function blocks(css: string): Record<string, string>[] {
@@ -55,7 +55,9 @@ describe('document status palette', () => {
     const css = readFileSync(
       path.resolve(
         import.meta.dirname,
-        `../../client/theme/themes/${theme}.css`,
+        theme === 'dtvina'
+          ? '../../client/project/dtvina/theme.css'
+          : `../../client/theme/themes/${theme}.css`,
       ),
       'utf8',
     );

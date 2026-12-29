@@ -36,9 +36,14 @@ function contrast(a: string, b: string): number {
   return (hi! + 0.05) / (lo! + 0.05);
 }
 
-for (const theme of ['default', 'compact']) {
+for (const theme of ['default', 'compact', 'dtvina']) {
   const css = readFileSync(
-    path.resolve(import.meta.dirname, `../../client/theme/themes/${theme}.css`),
+    path.resolve(
+      import.meta.dirname,
+      theme === 'dtvina'
+        ? '../../client/project/dtvina/theme.css'
+        : `../../client/theme/themes/${theme}.css`,
+    ),
     'utf8',
   );
   const [light, dark] = modes(css);

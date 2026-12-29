@@ -19,6 +19,10 @@ All of it is data in `server/features/project.ts`.
 
 The product is "DT Vina ERP" and the mark is a dark rounded square with a white DT, drawn in code. Where both live is in [shell.md](shell.md#logo). `client/locales/rebrand.ts` keeps replacing the platform's name with it.
 
+## Colours
+
+`client/project/dtvina/theme.css` is the preset `dtvina`, the default here (`theme.ts` puts it first; the core's tests keep `compact`): a whole copy of `compact.css` with the colours of the demo, because the rules at its end are tied to the name of a preset. When the core adds a token or a rule to `compact.css`, add it here: `project-dtv-theme.test.ts` compares the two. The page is `#f5f5f7`; links and buttons are `#0066cc` and only the selected row of the menu is the demo's `#0071e3`, which does not read as a link on the grey page (4.31:1).
+
 ## Goods slips
 
 `dtvGoodsReceipt` (Phiếu nhập kho, `server/project/dtvina/goods/`) is the paper a person writes. Confirming it makes the server write and approve a core voucher in the same transaction (`hidden.ts`): a purchase invoice with `updateStock` when there is a supplier, a stock entry when there is none. Stock, the progress of the order and the debt are that voucher's; the slip keeps no figure of its own. The right asked for is the one on the slip. A hidden voucher is read with a query, never through `DocumentService`, which does not read a type that is switched off. The server acts with every right, so its calls run with a request memory of their own (`asServer`).
@@ -83,6 +87,7 @@ One to five lines per file, with a comment `Project edition` (new ones: `Project
 | `client/lib/module-map.ts`                                                   | the rows of the slips in the column of Kho (`SLIP_ROWS`)                                                                                                                                                                                                                |
 | `server/permissions/levels.ts`                                               | the slips in `LEVEL_TABLE`: Bán hàng, Mua hàng and Kho                                                                                                                                                                                                                  |
 | `server/home-board/kept-answer.ts`                                           | a repair, one line: the stamp of the home page takes when the roles were last written, not the sum of their revisions, which are random ids: PostgreSQL refuses to add text, so the home page answered 500. Take the core's version once it carries a repair of its own |
+| `client/theme/theme-presets.ts`                                              | the preset `dtvina` first, and so the default (`withDtvTheme`)                                                                                                                                                                                                          |
 
 The name and the mark also change words or drawing in core files, without a seam: `client/config/app.ts`, `client/service-provider.ts`, `client/locales/{rebrand,vi-VN,en-US,zh-CN}.ts`, `client/layouts/components/{app-brand,sidebar-footer,module-rail}.tsx`, `client/pages/auth/brand-mark.tsx`, `client/components/{brand-bolt-geometry.ts,brand-loading-mark.tsx,brand-logo.tsx}`, `index.html`, `server/plugins.ts`, `server/config/auth.ts`, `server/agents/report-guide.ts`, `config.example.yml`, `deploy/config.example.yml`, `scripts/i18n/english-words.mjs`. In a merge keep this repository's name and drawing and take the rest from the core.
 

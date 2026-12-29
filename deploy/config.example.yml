@@ -9,7 +9,7 @@ i18n:
 client:
   app:
     title: DT Vina ERP
-    defaultTheme: default
+    defaultTheme: dtvina
 
 auth:
   emailAndPassword:

@@ -1,5 +1,6 @@
 /** The words of DT Vina's own papers (`.agents/rules/project.md`), merged into the language's resource at the paths they name. */
 export const dtvinaVi = {
+  appearance: { themes: { dtvina: 'DT Vina' } },
   dtvGoods: {
     // In place of a closed paper no slip stands for (`client/project/dtvina/slip-forward.tsx`).
     forward: {

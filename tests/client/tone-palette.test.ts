@@ -9,7 +9,7 @@ import { IDENTITY_TONES, TONES } from '../../client/components/tone.js';
  * or better on its own surface, the tone mixed into the card at --tone-mix, in the light and the dark theme of every
  * preset. The strong tile (the foreground as ground under a card-coloured icon) is held at 6:1 as well.
  */
-const themes = ['default', 'compact'];
+const themes = ['default', 'compact', 'dtvina'];
 
 /** The custom properties of each rule in a theme file, in order: the light block first, then the dark one. */
 function blocks(css: string): Record<string, string>[] {
@@ -68,7 +68,9 @@ describe('identity tone palette', () => {
     const css = readFileSync(
       path.resolve(
         import.meta.dirname,
-        `../../client/theme/themes/${theme}.css`,
+        theme === 'dtvina'
+          ? '../../client/project/dtvina/theme.css'
+          : `../../client/theme/themes/${theme}.css`,
       ),
       'utf8',
     );
