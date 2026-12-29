@@ -4,6 +4,9 @@ import { databaseManagerToken } from '@nocobase/db';
 import { postingServiceToken } from '../../../accounting/posting.js';
 import { documentRegistryToken } from '../../../documents/registry.js';
 import { documentServiceToken } from '../../../documents/service.js';
+import { featuresServiceToken } from '../../../features/service.js';
+import { numberingServiceToken } from '../../../numbering/service.js';
+import { wearSlips } from './face.js';
 import { guardHidden, type GoodsDeps } from './hidden.js';
 import { issueRules, issueStep } from './issue.js';
 import { receiptRules, receiptStep } from './receipt.js';
@@ -29,6 +32,12 @@ export function registerGoodsSlips(
   };
   const connection = () => container.resolve(databaseManagerToken).connection();
   return [
+    wearSlips({
+      documents,
+      registry,
+      numbering: container.resolve(numberingServiceToken),
+      closed: () => container.resolve(featuresServiceToken).closed(),
+    }),
     ...guardHidden({ ...deps, connection }, [GOODS_RECEIPTS, GOODS_ISSUES]),
     registry.add(goodsReceiptType()),
     documents.useRules(DTV_GOODS_RECEIPT, receiptRules()),

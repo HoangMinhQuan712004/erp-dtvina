@@ -13,6 +13,7 @@ import type {
 import { asSystemWrite } from '../../../documents/system-write.js';
 import { DocumentError } from '../../../documents/values.js';
 import { requestTelemetryStore } from '../../../telemetry/request-store.js';
+import { belongsToSlip, makingFor, type SlipFace } from './face.js';
 
 /**
  * The core vouchers behind a goods slip (docs/superpowers/specs/2026-12-28-dtvina-design.md, 3.3). A person confirms or
@@ -67,17 +68,21 @@ function asServer<T>(
     : run();
 }
 
-/** Writes the voucher and approves it. Read back with a query: a type that is switched off is not read by the service. */
+/** Writes the voucher of a slip and approves it. Read back with a query: a type that is switched off is not read by the service. */
 export async function writeHidden(
   tx: DatabaseConnection,
   deps: GoodsDeps,
   caller: Pick<DocumentCaller, 'userId'>,
   input: HiddenInvoice,
+  slip: SlipFace,
 ): Promise<{ readonly type: HiddenType; readonly id: string }> {
   const { type, ...document } = input;
   return asServer(tx, deps, type, caller.userId, async (server) => {
-    const made = await deps.documents().create(server, type, document);
+    const made = await makingFor(type, slip, () =>
+      deps.documents().create(server, type, document),
+    );
     const id = String(made.id);
+    await belongsToSlip(tx, type, id, slip);
     await deps.documents().transition(server, type, id, 'submit');
     const row = await tx.query
       .selectFrom(HIDDEN_TABLES[type])

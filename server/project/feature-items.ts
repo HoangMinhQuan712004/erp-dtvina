@@ -4,7 +4,7 @@ import type { FeatureDefinition } from '../features/manifest.js';
  * The keys of this project (DT Vina, `.agents/rules/project.md`) in the list of what can be switched off. `manifest.ts` joins
  * them to the core's own. Pure data, as that file is.
  */
-export const DTV_KEYS = ['dtvGoods'] as const;
+export const DTV_KEYS = ['dtvGoods', 'dtvPapers'] as const;
 
 export const DTV_FEATURES: readonly FeatureDefinition[] = [
   // Phiếu nhập kho and, with it, Phiếu xuất kho: the only papers through which goods of an order move here.
@@ -17,6 +17,64 @@ export const DTV_FEATURES: readonly FeatureDefinition[] = [
     types: ['dtvGoodsReceipt', 'dtvGoodsIssue'],
     apiPaths: [],
     permissions: [],
+    settingsGroups: [],
+    jobs: [],
+    aiTools: [],
+    printReports: [],
+  },
+  // The papers of the core that DT Vina does not show; `PROJECT_CEILING` keeps the key off. The slips above stand in for the
+  // first four: the server still writes those types, by itself (`server/project/dtvina/goods/hidden.ts`).
+  {
+    key: 'dtvPapers',
+    kind: 'item',
+    parent: 'stock',
+    projectOnly: true,
+    needs: [],
+    types: [],
+    typesNeeding: Object.fromEntries(
+      [
+        'deliveryNote',
+        'salesInvoice',
+        'purchaseReceipt',
+        'purchaseInvoice',
+        'manufactureConsumption',
+        'assetMovement',
+        'location',
+      ].map((type) => [type, ['dtvPapers'] as const]),
+    ),
+    // What makes, returns, bills or matches those papers without naming the type in its path.
+    apiPaths: [
+      'sales/returns',
+      'sales/deliveryNotes',
+      'sales/invoiceSources',
+      'sales/invoiceNotices',
+      'sales/invoicePaymentSources',
+      'purchasing/receipts',
+      'purchasing/invoices',
+      'purchasing/reconciliation',
+      'purchasing/unreconcile',
+    ],
+    // The pages of job cards and of money in and out: only the pages, their types stay open (the work order makes the cards, and
+    // money gets screens of its own later). The report of goods "not invoiced yet" is always empty: a slip does both at once.
+    routes: [
+      'manufacturingJobCards',
+      'manufacturingJobCardsNew',
+      'manufacturingJobCardsRecord',
+      'salesReceipts',
+      'salesReceiptsNew',
+      'salesReceiptsRecord',
+      'purchasingPayments',
+      'purchasingPaymentsNew',
+      'purchasingPaymentsRecord',
+      'salesReturns',
+      'salesReturnsNew',
+      'salesReturnsRecord',
+      'salesPartyLedgerSalesInvoice',
+      'salesPartyLedgerPurchaseInvoice',
+      'reportBuyingUnbilled',
+      'movedBuyingUnbilled',
+    ],
+    permissions: ['purchasing.reconciliation'],
     settingsGroups: [],
     jobs: [],
     aiTools: [],

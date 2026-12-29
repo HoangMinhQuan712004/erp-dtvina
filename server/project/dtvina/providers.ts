@@ -1,12 +1,20 @@
 import type { Application } from '@nocobase/app-server/application';
 import { ServiceProvider } from '@nocobase/service-provider';
 
+import { figuresMiddleware, slipOfRoutes } from './goods/face.js';
 import { registerGoodsSlips } from './goods/register.js';
 
 /** Everything of DT Vina that joins the server at its start (`.agents/rules/project.md`). */
 export default class DtvinaProvider extends ServiceProvider<Application> {
   readonly name = 'dtvina/server';
   private readonly releases: (() => void)[] = [];
+
+  constructor(app: Application) {
+    super(app);
+    // Routes are taken only before the application starts, so not in `boot`.
+    app.addHttpMiddleware(figuresMiddleware);
+    app.addRoutes(slipOfRoutes, { owner: 'dtvina' });
+  }
 
   override async boot(): Promise<void> {
     this.releases.push(...registerGoodsSlips(this.app.container));

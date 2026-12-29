@@ -8,6 +8,8 @@ import {
 import { useApiClient } from '@nocobase/app-client';
 import { useEffect, useMemo, useState } from 'react';
 
+import { useAskedType } from '../project/dtvina/asked-type.js';
+
 /**
  * Application change (owner decision 2026-11-25, docs/design/catalogs.md): a page opens for whoever may view a document
  * type or catalog, whatever the record scope. `client.can()` reads the session's permission snapshot, and that
@@ -177,10 +179,12 @@ export function useDocumentCan(
   key: string,
   action: string,
 ): { readonly can: boolean; readonly isPending: boolean } {
+  // Project edition: dtvina, a closed paper is nobody's to make, and its slip's right answers for it.
+  const asked = useAskedType(key, action);
   const requirement = useMemo(
-    () => ({ resource: { type: 'composite', id: `doc.${key}` }, action }),
-    [key, action],
+    () => ({ resource: { type: 'composite', id: `doc.${asked}` }, action }),
+    [asked, action],
   );
   // An empty key asks nothing, for a caller that only sometimes has a type to check.
-  return useRouteCan(key ? requirement : undefined);
+  return useRouteCan(asked ? requirement : undefined);
 }

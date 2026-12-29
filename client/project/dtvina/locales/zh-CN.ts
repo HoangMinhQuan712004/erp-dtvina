@@ -1,6 +1,15 @@
 /** The words of DT Vina's own papers (`.agents/rules/project.md`), merged into the language's resource at the paths they name. */
 export const dtvinaZh = {
   dtvGoods: {
+    // In place of a closed paper no slip stands for (`client/project/dtvina/slip-forward.tsx`).
+    forward: {
+      title: '没有可打开的单据',
+      text: '这是期初欠款，或者您无权查看该单据。',
+    },
+    noPage: {
+      title: '此页面暂未启用',
+      text: '收款、付款和工作卡将在后续提供单独的页面。',
+    },
     dtvGoodsReceipt: {
       title: '入库单',
       lines: { items: '入库货物' },

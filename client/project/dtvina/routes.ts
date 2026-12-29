@@ -1,0 +1,128 @@
+import type {
+  AppClientRegisteredRoute,
+  AppClientRouteComponentLoader,
+} from '@nocobase/app-client/plugins';
+import { createElement } from 'react';
+
+import { takeOutClosedEntries } from './create-menu.js';
+import type { HiddenVoucher } from './slip-forward.js';
+import { ISSUE_KEY, RECEIPT_KEY, type SlipType } from './slip-paths.js';
+
+/**
+ * Some thirty screens of the core build the address of a paper by hand, and `client/routing/feature-routes.ts` takes the pages
+ * of the closed ones out. At each address a screen still offers stands a page of ours in their place: a voucher opens its slip,
+ * a list and a create page open the slips' own, and what DT Vina has no page for says so.
+ */
+
+type Loader = AppClientRouteComponentLoader;
+
+const page = () => import('./slip-forward.js');
+const voucher =
+  (type: HiddenVoucher): Loader =>
+  () =>
+    page().then((loaded) => ({
+      default: () => createElement(loaded.SlipForward, { type }),
+    }));
+const slips =
+  (type: SlipType, at: '' | '/new' = ''): Loader =>
+  () =>
+    page().then((loaded) => ({
+      default: () => createElement(loaded.SlipPage, { type, at }),
+    }));
+const none: Loader = () =>
+  page().then((loaded) => ({ default: loaded.NoPage }));
+
+/** By the name of the closed page. */
+const FORWARDS: Readonly<Record<string, Loader | undefined>> = {
+  salesInvoicesRecord: voucher('salesInvoice'),
+  purchaseInvoicesRecord: voucher('purchaseInvoice'),
+  salesPartyLedgerSalesInvoice: voucher('salesInvoice'),
+  salesPartyLedgerPurchaseInvoice: voucher('purchaseInvoice'),
+  salesInvoices: slips(ISSUE_KEY),
+  salesInvoicesNew: slips(ISSUE_KEY, '/new'),
+  salesDeliveryNotes: slips(ISSUE_KEY),
+  salesDeliveryNotesNew: slips(ISSUE_KEY, '/new'),
+  purchaseInvoices: slips(RECEIPT_KEY),
+  purchaseInvoicesNew: slips(RECEIPT_KEY, '/new'),
+  purchaseReceipts: slips(RECEIPT_KEY),
+  purchaseReceiptsNew: slips(RECEIPT_KEY, '/new'),
+  salesReceipts: none,
+  salesReceiptsNew: none,
+  salesReceiptsRecord: none,
+  purchasingPayments: none,
+  purchasingPaymentsNew: none,
+  purchasingPaymentsRecord: none,
+  manufacturingJobCards: none,
+  manufacturingJobCardsNew: none,
+  manufacturingJobCardsRecord: none,
+};
+const forwardName = (name: string): string =>
+  `dtvForward${name[0].toUpperCase()}${name.slice(1)}`;
+
+/** The type stays open: only the record of a slip forwards. */
+const STOCK_ENTRY = 'stockEntriesRecord';
+
+function flat(
+  routes: readonly AppClientRegisteredRoute[],
+): AppClientRegisteredRoute[] {
+  return routes.flatMap((route) => [route, ...flat(route.children ?? [])]);
+}
+
+function forwarding(
+  route: AppClientRegisteredRoute,
+): AppClientRegisteredRoute | undefined {
+  const componentLoader = FORWARDS[route.name];
+  return (
+    componentLoader && {
+      id: `${route.id}.dtvForward`,
+      packageName: route.packageName,
+      source: route.source,
+      name: forwardName(route.name),
+      path: route.path,
+      auth: 'required',
+      authz: 'skip',
+      componentLoader,
+    }
+  );
+}
+
+function guarded(
+  routes: readonly AppClientRegisteredRoute[],
+): AppClientRegisteredRoute[] {
+  return routes.map((route) => {
+    const load = route.componentLoader;
+    if (route.name === STOCK_ENTRY && load)
+      return {
+        ...route,
+        componentLoader: async () => {
+          const [record, forward] = await Promise.all([load(), page()]);
+          return {
+            default: () =>
+              createElement(
+                forward.UnlessSlip,
+                { type: 'stockEntry' },
+                createElement(record.default),
+              ),
+          };
+        },
+      };
+    return route.children
+      ? { ...route, children: guarded(route.children) }
+      : route;
+  });
+}
+
+/** `open`, the routes of what is on, with the way from a closed paper to the slips. Nothing changes in the core's edition. */
+export function withSlipForwards(
+  open: readonly AppClientRegisteredRoute[],
+  all: readonly AppClientRegisteredRoute[],
+  disabled: readonly string[],
+): readonly AppClientRegisteredRoute[] {
+  if (!disabled.includes('dtvPapers')) return open;
+  // The core has registered its entries by now: every module of pages is loaded with the tree.
+  takeOutClosedEntries();
+  return [
+    ...guarded(open),
+    ...flat(all).flatMap((route) => forwarding(route) ?? []),
+  ];
+}

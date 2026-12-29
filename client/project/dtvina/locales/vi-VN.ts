@@ -1,6 +1,15 @@
 /** The words of DT Vina's own papers (`.agents/rules/project.md`), merged into the language's resource at the paths they name. */
 export const dtvinaVi = {
   dtvGoods: {
+    // In place of a closed paper no slip stands for (`client/project/dtvina/slip-forward.tsx`).
+    forward: {
+      title: 'Không có phiếu để mở',
+      text: 'Đây là số nợ đầu kỳ, hoặc bạn chưa được xem phiếu này.',
+    },
+    noPage: {
+      title: 'Màn này chưa dùng ở đây',
+      text: 'Thu tiền, trả tiền và thẻ công việc sẽ có màn riêng ở đợt sau.',
+    },
     dtvGoodsReceipt: {
       title: 'Phiếu nhập kho',
       lines: { items: 'Hàng nhập' },

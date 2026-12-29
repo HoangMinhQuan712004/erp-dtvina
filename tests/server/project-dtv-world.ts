@@ -461,7 +461,7 @@ export const slipRow = async (
     .first()) as Row;
 };
 
-/** A signed-in person with the rights given, each over every record. */
+/** A signed-in person with the rights given, each over every record; `settings:<id>` names an item of the settings. */
 export async function personWith(
   app: Application,
   testApp: TestApp,
@@ -486,17 +486,24 @@ export async function personWith(
   const authz = app.container.resolve(authorizationToken);
   await authz.permissionSets.create({
     key: `s${username}`,
-    grants: Object.entries(rights).map(([type, actions]) => ({
-      resource: { type: 'composite', id: `doc.${type}` },
-      actions: actions.map((action) => ({
-        action,
-        // Creating reads no record, so its grant has no scope of records.
-        policy: {
-          type: 'composite',
-          scopes: action === 'create' ? {} : { records: 'erp.all' },
-        },
-      })),
-    })),
+    grants: Object.entries(rights).map(([type, actions]) =>
+      type.startsWith('settings:')
+        ? {
+            resource: { type: 'settings', id: type.slice('settings:'.length) },
+            actions: actions.map((action) => ({ action })),
+          }
+        : {
+            resource: { type: 'composite', id: `doc.${type}` },
+            actions: actions.map((action) => ({
+              action,
+              // Creating reads no record, so its grant has no scope of records.
+              policy: {
+                type: 'composite',
+                scopes: action === 'create' ? {} : { records: 'erp.all' },
+              },
+            })),
+          },
+    ),
   } as never);
   await authz.permissionSets.assign({
     permissionSet: `s${username}`,

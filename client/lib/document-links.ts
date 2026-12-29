@@ -102,7 +102,8 @@ export const DOCUMENT_TYPE_ROUTES: readonly DocumentTypeRoutes[] = [
     title: 'accountingInvoice.sales.new',
     list: 'salesInvoices',
     create: 'salesInvoicesNew',
-    record: 'salesInvoicesRecord',
+    // Project edition: dtvina, a voucher behind a goods slip opens the slip.
+    record: ['salesInvoicesRecord', 'dtvForwardSalesInvoicesRecord'],
   },
   // Documents reached from a notice, a work item or a related document; each has its record page.
   {
@@ -272,7 +273,7 @@ export const DOCUMENT_TYPE_ROUTES: readonly DocumentTypeRoutes[] = [
     title: 'accountingInvoice.purchase.new',
     list: 'purchaseInvoices',
     create: 'purchaseInvoicesNew',
-    record: 'purchaseInvoicesRecord',
+    record: ['purchaseInvoicesRecord', 'dtvForwardPurchaseInvoicesRecord'],
   },
   // B19: the run document; the notice of a run that left rows unbooked and an invoice's "Lịch phân bổ" tab open it by this entry.
   {

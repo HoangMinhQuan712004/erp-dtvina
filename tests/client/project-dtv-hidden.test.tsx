@@ -1,0 +1,341 @@
+/**
+ * What DT Vina does not show, in the browser (docs/superpowers/plans/2026-12-28-dtv-dot-0-nen.md, Task 6): the pages of the
+ * closed papers leave the tree, the address of a hidden voucher opens its slip, no button leads to money, and no screen says
+ * "hóa đơn".
+ */
+import { apiClientToken } from '@nocobase/app-client';
+import {
+  resolveAppClientContributions,
+  type AppClientRegisteredRoute,
+} from '@nocobase/app-client/plugins';
+import {
+  AuthenticationProvider,
+  authenticationClientToken,
+} from '@nocobase/app-plugin-authentication/client';
+import {
+  AuthorizationClient,
+  authorizationClientToken,
+} from '@nocobase/app-plugin-authorization/client';
+import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
+import { screen } from '@testing-library/react';
+import { Route, Routes, useLocation } from 'react-router';
+import type { ReactElement } from 'react';
+import { describe, expect, it } from 'vitest';
+
+import { FeaturesContext } from '../../client/lib/features.js';
+import { useMoneySide } from '../../client/hooks/use-money-side.js';
+import { createMenuEntries } from '../../client/lib/create-menu.js';
+import { resolveDocumentLinks } from '../../client/lib/document-links.js';
+import enUS from '../../client/locales/en-US.js';
+import viVN from '../../client/locales/vi-VN.js';
+import zhCN from '../../client/locales/zh-CN.js';
+import { askedType } from '../../client/project/dtvina/asked-type.js';
+import { plainWords } from '../../client/project/dtvina/locales/plain-words.js';
+import {
+  SlipForward,
+  SlipPage,
+  UnlessSlip,
+} from '../../client/project/dtvina/slip-forward.js';
+import { openRoutes } from '../../client/routing/feature-routes.js';
+import { createApplicationRoutes } from '../../client/routes.js';
+import packageMetadata from '../../package.json' with { type: 'json' };
+import { PROJECT_CEILING } from '../../server/features/project.js';
+
+/** As an administrator, who holds every right: what is missing then is hidden, not refused. */
+const show = (page: ReactElement, route: string, slip: object | null = null) =>
+  renderWithApp(<AuthenticationProvider>{page}</AuthenticationProvider>, {
+    route,
+    namespace: packageMetadata.name,
+    namespaces: { [packageMetadata.name]: { ...enUS } },
+    fetch: answerApi(({ path }) =>
+      path === 'authorization/permissions'
+        ? { data: { unrestricted: true, permissions: [] } }
+        : { data: path === 'dtv/goods/slipOf' ? slip : [] },
+    ),
+    services: (app) => {
+      app.container.instance(authenticationClientToken, {
+        getSession: async () => ({ data: null }),
+      } as never);
+      app.container.singleton(
+        authorizationClientToken,
+        (resolver) => new AuthorizationClient(resolver.resolve(apiClientToken)),
+      );
+    },
+  });
+
+const tree = resolveAppClientContributions([
+  {
+    packageName: '@nocobase/app-template-default',
+    source: 'application',
+    routes: createApplicationRoutes({}),
+  },
+]).routes;
+
+const all = (
+  routes: readonly AppClientRegisteredRoute[],
+): AppClientRegisteredRoute[] =>
+  routes.flatMap((route) => [route, ...all(route.children ?? [])]);
+
+const named = (routes: readonly AppClientRegisteredRoute[]) =>
+  new Set(all(routes).map((route) => route.name));
+
+describe('the pages', () => {
+  const open = openRoutes(tree, PROJECT_CEILING);
+  const names = named(open);
+
+  it('of the closed papers, of money and of job cards are gone', () => {
+    const before = named(tree);
+    for (const name of [
+      'salesDeliveryNotes',
+      'salesInvoices',
+      'salesInvoicesNew',
+      'salesInvoicesRecord',
+      'salesReturns',
+      'salesReceipts',
+      'purchaseReceipts',
+      'purchaseInvoices',
+      'purchaseInvoicesRecord',
+      'purchasingPayments',
+      'manufacturingJobCards',
+      'manufacturingConsumptions',
+      'accountingAssetMovements',
+      'accountingLocations',
+      'reportBuyingUnbilled',
+    ]) {
+      // A name the core no longer has would make this test say nothing.
+      expect([name, before.has(name)]).toEqual([name, true]);
+      expect([name, names.has(name)]).toEqual([name, false]);
+    }
+  });
+
+  it('a workshop works with stay', () => {
+    for (const name of [
+      'salesQuotations',
+      'salesOrders',
+      'salesReceivables',
+      'purchaseOrders',
+      'purchasingPayables',
+      'stockEntries',
+      'stockCounts',
+      'manufacturingWorkOrders',
+      'manufacturingTransfers',
+      'manufacturingEntries',
+      'accountingAssets',
+      'accountingAssetMaintenances',
+      'accountingMaintenanceLogs',
+      'accountingMaintenanceTeams',
+    ])
+      expect([name, names.has(name)]).toEqual([name, true]);
+  });
+
+  it('at the address of an invoice forward to the slip, and links lead there', () => {
+    const at = (path: string) => all(open).filter((r) => r.path === path);
+    for (const path of [
+      '/sales/sales-invoices/:id',
+      '/purchasing/purchase-invoices/:id',
+      '/sales/reports/customer-ledger/sales-invoices/:id',
+      '/sales/reports/customer-ledger/purchase-invoices/:id',
+    ]) {
+      expect([path, at(path).length]).toEqual([path, 1]);
+      expect(at(path)[0].name).toMatch(/^dtvForward/u);
+      expect(at(path)[0].navigation).toBeUndefined();
+    }
+    // Where the core's own buttons and lists still lead: nothing of it ends at "page not found".
+    for (const path of [
+      '/sales/delivery-notes/new',
+      '/purchasing/purchase-receipts/new',
+      '/purchasing/purchase-invoices',
+      '/sales/receipts/new',
+      '/purchasing/payments/new',
+      '/manufacturing/job-cards/:id',
+    ])
+      expect([path, at(path).map((r) => r.navigation)]).toEqual([
+        path,
+        [undefined],
+      ]);
+    const links = resolveDocumentLinks(open, new Set(), (route) => route.id);
+    expect(links.recordPath('salesInvoice', 'a')).toBe(
+      '/sales/sales-invoices/a',
+    );
+    expect(links.recordPath('purchaseInvoice', 'a')).toBe(
+      '/purchasing/purchase-invoices/a',
+    );
+    expect(links.listPath('salesInvoice')).toBeUndefined();
+    expect(links.creates.map((entry) => entry.type)).not.toContain(
+      'purchaseInvoice',
+    );
+  });
+
+  it('change nothing in the edition of the core', () => {
+    expect(openRoutes(tree, [])).toBe(tree);
+    expect(
+      [...named(openRoutes(tree, ['accounting']))].filter((name) =>
+        name.startsWith('dtv'),
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe('the address of a voucher behind a slip', () => {
+  const Asked = () => <p>new slip of {useLocation().search}</p>;
+  const go = (path: string, slip: object | null) =>
+    show(
+      <Routes>
+        <Route
+          path='/invoice/:id'
+          element={<SlipForward type='purchaseInvoice' />}
+        />
+        <Route
+          path='/entry/:id'
+          element={
+            <UnlessSlip type='stockEntry'>
+              <p>the stock entry itself</p>
+            </UnlessSlip>
+          }
+        />
+        <Route
+          path='/notes/new'
+          element={<SlipPage type='dtvGoodsIssue' at='/new' />}
+        />
+        <Route path='/stock/goods-issues/new' element={<Asked />} />
+        <Route path='/stock/goods-receipts/r1' element={<p>the slip</p>} />
+      </Routes>,
+      path,
+      slip,
+    );
+  const slip = { type: 'dtvGoodsReceipt', id: 'r1' };
+
+  it('opens the slip', async () => {
+    await go('/invoice/v1', slip);
+    expect(await screen.findByText('the slip')).toBeInTheDocument();
+  });
+
+  it('says so when no slip stands for it', async () => {
+    await go('/invoice/v1', null);
+    expect(
+      await screen.findByText(enUS.dtvGoods.forward.title),
+    ).toBeInTheDocument();
+  });
+
+  it('of a new delivery note opens a new slip of the same order', async () => {
+    await go('/notes/new?source=salesOrder:o1', null);
+    expect(
+      await screen.findByText('new slip of ?source=salesOrder:o1'),
+    ).toBeInTheDocument();
+  });
+
+  it('of a stock entry shows the entry unless a slip wrote it', async () => {
+    const first = await go('/entry/v1', null);
+    expect(
+      await screen.findByText('the stock entry itself'),
+    ).toBeInTheDocument();
+    first.unmount();
+    await go('/entry/v1', slip);
+    expect(await screen.findByText('the slip')).toBeInTheDocument();
+  });
+});
+
+describe('buttons that move money', () => {
+  const Money = () => (
+    <p>{useMoneySide('pay') ? 'may pay' : 'no way to pay'}</p>
+  );
+
+  it('are gone even for an administrator', async () => {
+    const core = await show(<Money />, '/');
+    expect(await screen.findByText('may pay')).toBeInTheDocument();
+    core.unmount();
+    await show(
+      <FeaturesContext.Provider
+        value={{
+          status: 'ready',
+          answer: { disabled: PROJECT_CEILING },
+          reload: () => Promise.resolve(),
+        }}
+      >
+        <Money />
+      </FeaturesContext.Provider>,
+      '/',
+    );
+    expect(await screen.findByText('no way to pay')).toBeInTheDocument();
+    expect(screen.queryByText('may pay')).toBeNull();
+  });
+});
+
+describe('what an administrator may make', () => {
+  const asked = (type: string, action = 'create') =>
+    askedType(PROJECT_CEILING, type, action);
+
+  it('leaves out the closed papers and money, and nothing else', () => {
+    for (const type of ['purchaseInvoice', 'salesInvoice', 'assetMovement'])
+      expect([type, asked(type)]).toEqual([type, '']);
+    expect(asked('paymentEntry', 'collect')).toBe('');
+    // Reading a payment, and the cards a work order writes, stay.
+    expect(asked('paymentEntry', 'view')).toBe('paymentEntry');
+    expect(asked('jobCard')).toBe('jobCard');
+    expect(asked('stockEntry')).toBe('stockEntry');
+    expect(askedType([], 'salesInvoice', 'create')).toBe('salesInvoice');
+  });
+
+  it('is not offered under "Tạo" of a sales order', () => {
+    openRoutes(tree, PROJECT_CEILING);
+    const order = { id: 'o1', status: 'approved', progressDelivered: 0 };
+    const offered = createMenuEntries('salesOrder').filter(
+      (entry) => entry.visible?.(order) ?? true,
+    );
+    expect(offered.map((entry) => entry.creates)).not.toContain('salesInvoice');
+    expect(offered.map((entry) => entry.creates)).not.toContain('deliveryNote');
+  });
+});
+
+describe('the words', () => {
+  const leaves = (value: unknown, path = ''): [string, string][] =>
+    typeof value === 'string'
+      ? [[path, value]]
+      : value && typeof value === 'object'
+        ? Object.entries(value).flatMap(([key, inner]) =>
+            leaves(inner, path ? `${path}.${key}` : key),
+          )
+        : [];
+  const saying = (resource: unknown, word: RegExp) =>
+    leaves(resource).filter(([, text]) =>
+      // What i18next fills in is a name, not a word a person reads.
+      word.test(text.replace(/\{\{[^}]*\}\}|\$t\([^)]*\)/gu, '')),
+    );
+
+  it('never say "hóa đơn", in any language', () => {
+    const vi = /h(?:oá|óa) đơn|phiếu giao|phiếu nhận/iu;
+    expect(saying(viVN, vi).length).toBeGreaterThan(100);
+    expect(saying(plainWords(viVN, 'vi-VN'), vi)).toEqual([]);
+    const en = /\b(?:un|re)?-?invoic|delivery note|purchase receipt/iu;
+    expect(saying(plainWords(enUS, 'en-US'), en)).toEqual([]);
+    const zh = /发票|开票/u;
+    expect(saying(plainWords(zhCN, 'zh-CN'), zh)).toEqual([]);
+  });
+
+  it('name the slip by the side of the business, and keep capitals and what is filled in', () => {
+    const vi = plainWords(viVN, 'vi-VN');
+    expect(vi.purchasingPay.supplierPage.types.purchaseInvoice).toBe(
+      'Phiếu nhập kho',
+    );
+    expect(vi.stockReports.ledger.kind.salesInvoice).toBe('Phiếu xuất kho');
+    expect(vi.sales.screens.order.status.toBill).toBe('Cần xuất kho');
+    expect(vi.sales.screens.credit.overdue).toBe(
+      '{{customer}} có {{count}} phiếu xuất quá hạn, cộng {{amount}}.',
+    );
+    for (const [resource, language] of [
+      [viVN, 'vi-VN'],
+      [enUS, 'en-US'],
+      [zhCN, 'zh-CN'],
+    ] as const) {
+      const filled = (text: string) =>
+        (text.match(/\{\{[^}]*\}\}|\$t\([^)]*\)/gu) ?? []).sort();
+      const before = new Map(leaves(resource));
+      for (const [path, text] of leaves(plainWords(resource, language)))
+        if (path !== 'sales.screens.order.update.progress')
+          expect([path, filled(text)]).toEqual([
+            path,
+            filled(before.get(path) ?? ''),
+          ]);
+    }
+  });
+});

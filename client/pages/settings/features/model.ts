@@ -3,9 +3,14 @@ import type { FeatureKey as AnyFeatureKey } from '#lib/features';
 import { moduleByKey } from '#lib/module-map';
 import type { Tone } from '#components/tone';
 
+import type { DTV_KEYS } from '../../../../server/project/feature-items.js';
+
 /** The parts this screen has a row for; `fullEntry` is a project's ceiling only (`projectOnly`). */
-// Project edition: dtvina, `dtvGoods` has no row either.
-export type FeatureKey = Exclude<AnyFeatureKey, 'fullEntry' | 'dtvGoods'>;
+// Project edition: dtvina, its own keys have no row either.
+export type FeatureKey = Exclude<
+  AnyFeatureKey,
+  'fullEntry' | (typeof DTV_KEYS)[number]
+>;
 
 export const SETTINGS_PATH = 'features/settings';
 export const ITEM_GROUP_PATH = 'features/settings/itemGroup';

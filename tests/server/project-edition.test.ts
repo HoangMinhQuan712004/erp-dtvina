@@ -48,6 +48,7 @@ const CEILING = [
   'periodValuation',
   'purchaseReturns',
   'fullEntry',
+  'dtvPapers',
 ];
 const SWITCHED_ON = ['itemBarcodes', 'manufacturing', 'assetStock'];
 const GROUPS = [

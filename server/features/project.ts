@@ -28,6 +28,8 @@ export const PROJECT_CEILING: readonly FeatureKey[] = [
   'purchaseReturns',
   // The boxes, catalogs and settings a workshop never fills (owner, 2026-12-22: remove them, do not hide them behind a button).
   'fullEntry',
+  // The papers the goods slips stand in for, and the pages this workshop does not use (`server/project/feature-items.ts`).
+  'dtvPapers',
 ];
 
 /**

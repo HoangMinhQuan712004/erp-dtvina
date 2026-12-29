@@ -850,11 +850,16 @@ export const slipStep =
           lines: { ...built.voucher.lines, advances: wrap(advances) },
         }
       : built.voucher;
-    const hidden = await writeHidden(tx, deps, actor, voucher).catch(
-      (error: unknown) => {
-        throw onTheSlip(error, rows);
-      },
-    );
+    const hidden = await writeHidden(tx, deps, actor, voucher, {
+      id: step.id,
+      number: String(slip.number),
+      ownerId: text(slip.ownerId),
+      unitId: text(slip.unitId),
+      scopeUsers: text(slip.scopeUsers) ?? '',
+      scopeUnits: text(slip.scopeUnits) ?? '',
+    }).catch((error: unknown) => {
+      throw onTheSlip(error, rows);
+    });
     const total = await tx.query
       .selectFrom(HIDDEN_TABLES[hidden.type])
       .select([

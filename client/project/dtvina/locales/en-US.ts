@@ -1,6 +1,15 @@
 /** The words of DT Vina's own papers (`.agents/rules/project.md`), merged into the language's resource at the paths they name. */
 export const dtvinaEn = {
   dtvGoods: {
+    // In place of a closed paper no slip stands for (`client/project/dtvina/slip-forward.tsx`).
+    forward: {
+      title: 'No slip to open',
+      text: 'This is an opening debt, or you may not view its slip.',
+    },
+    noPage: {
+      title: 'This screen is not in use here',
+      text: 'Collecting, paying and job cards get screens of their own later.',
+    },
     dtvGoodsReceipt: {
       title: 'Goods received slip',
       lines: { items: 'Goods received' },

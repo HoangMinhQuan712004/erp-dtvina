@@ -322,9 +322,8 @@ test('nhập và hủy hai phiếu khác nhau của một đơn cùng lúc: số
       purchaseOrder: order.id,
     });
     expect(figures).toMatchObject({ stock: 7, received: 7, incoming: 3 });
-    expect(figures.payable).toBe(
-      Number((await slipRow(app, fresh)).total_amount),
-    );
+    // 7 of the 10 ordered, with their VAT: a number, not the total the slip says of itself.
+    expect(figures.payable).toBe(7739);
   });
 });
 
