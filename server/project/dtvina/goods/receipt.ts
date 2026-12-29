@@ -1,5 +1,6 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
+import { readCompany } from '../../../accounting/company.js';
 import {
   numberOf,
   precisionOf,
@@ -9,10 +10,12 @@ import type { PostingStepHandler } from '../../../accounting/posting.js';
 import { dateText, text } from '../../../accounting/records.js';
 import type { DocumentRules } from '../../../documents/rules.js';
 import { DocumentError } from '../../../documents/values.js';
+import { computeMoney } from '../../../purchasing/money.js';
 import { readSettingsGroup } from '../../../settings/erp-settings.js';
 import { timeNow } from '../../../stock/voucher-common.js';
 import {
   cancelHidden,
+  IN_FORCE,
   writeHidden,
   type GoodsDeps,
   type HiddenInvoice,
@@ -173,6 +176,27 @@ function shareOf(
   return roundTo(upTo(before + here) - upTo(before), places());
 }
 
+/**
+ * The discount of the whole order, and what it comes off. One off the total with VAT is given as what it took off the goods:
+ * the core's invoice in đồng is out of balance by one in about a quarter of such discounts, and is then refused. With VAT
+ * inside the price it is the other way round, so there the order's own words stay.
+ */
+function discountOf(order: OrderView): {
+  readonly on: unknown;
+  readonly amount: number;
+} {
+  const { head, taxes } = order;
+  return taxes.some((tax) => Boolean(tax.includedInPrintRate))
+    ? { on: head.applyDiscountOn, amount: numberOf(head.discountAmount) }
+    : {
+        on: 'netTotal',
+        amount: roundTo(
+          numberOf(head.total) - numberOf(head.netTotal),
+          places(),
+        ),
+      };
+}
+
 const vatRow = (values: Row): Row => ({
   category: 'total',
   addDeductTax: 'add',
@@ -212,9 +236,8 @@ function invoiceOf(
   rows: readonly Row[],
   order: OrderView | null,
 ): HiddenInvoice {
-  const discount = order
-    ? shareOf(order, rows, numberOf(order.head.discountAmount))
-    : 0;
+  const whole = order ? discountOf(order) : null;
+  const discount = order && whole ? shareOf(order, rows, whole.amount) : 0;
   return {
     type: 'purchaseInvoice',
     values: {
@@ -226,7 +249,7 @@ function invoiceOf(
       remarks: slip.remarks ?? null,
       ...(discount
         ? {
-            applyDiscountOn: order?.head.applyDiscountOn,
+            applyDiscountOn: whole?.on,
             discountAmount: discount,
           }
         : {}),
@@ -270,6 +293,92 @@ function invoiceOf(
             }))
           : vatOfLines(rows),
       ),
+    },
+  };
+}
+
+/**
+ * Each invoice rounds its own amounts, so the parts of an order may add up to a few đồng more or less than the order. The
+ * slip that completes the order evens it out with a row of its own on the company's round-off account: goods and VAT stay as
+ * counted. A negative discount would not do, the core refuses it. Only what rounding left is evened out: with another price
+ * on a slip, or a quantity other than the order's, the debt is what the slips say.
+ */
+async function withRounding(
+  tx: DatabaseConnection,
+  slip: Row,
+  rows: readonly Row[],
+  order: OrderView,
+  invoice: HiddenInvoice,
+): Promise<HiddenInvoice> {
+  const others = await tx.query
+    .selectFrom(GOODS_RECEIPTS)
+    .select(['id', 'totalAmount'])
+    .where('purchaseOrderId', '=', String(order.head.id))
+    .where('status', 'in', IN_FORCE)
+    .where('id', '!=', String(slip.id))
+    .execute<Row>();
+  const earlier = others.length
+    ? await tx.query
+        .selectFrom(GOODS_RECEIPT_ITEMS)
+        .select(['purchaseOrderItemId', 'qty', 'rate'])
+        .where(
+          'documentId',
+          'in',
+          others.map((other) => String(other.id)),
+        )
+        .execute<Row>()
+    : [];
+  const same = (a: unknown, b: unknown) =>
+    Math.abs(numberOf(a) - numberOf(b)) < 1e-6;
+  const complete = order.lines.every((line) => {
+    const taken = [...earlier, ...rows].filter(
+      (row) => text(row.purchaseOrderItemId) === String(line.id),
+    );
+    return (
+      taken.every((row) => same(row.rate, line.rate)) &&
+      same(
+        taken.reduce((sum, row) => sum + numberOf(row.qty), 0),
+        line.qty,
+      )
+    );
+  });
+  if (!complete) return invoice;
+
+  const company = await readCompany(tx);
+  const valuesOf = (name: string) =>
+    (invoice.lines?.[name] ?? []).map((line) => line.values);
+  const { calc } = await computeMoney(tx, {
+    currency: company.defaultCurrency,
+    conversionRate: 1,
+    items: valuesOf('items'),
+    taxes: valuesOf('taxes'),
+    applyDiscountOn: invoice.values.applyDiscountOn,
+    discountAmount: invoice.values.discountAmount,
+  });
+  const owed = others.reduce(
+    (sum, other) => sum + numberOf(other.totalAmount),
+    calc.grandTotal,
+  );
+  const left = roundTo(numberOf(order.head.grandTotal) - owed, places());
+  if (!left) return invoice;
+  return {
+    ...invoice,
+    lines: {
+      ...invoice.lines,
+      taxes: [
+        ...(invoice.lines?.taxes ?? []),
+        ...wrap([
+          {
+            chargeType: 'actual',
+            accountHead: company.roundOffAccount,
+            description: 'Làm tròn',
+            category: 'total',
+            addDeductTax: left > 0 ? 'add' : 'deduct',
+            taxAmount: Math.abs(left),
+            vatDeductible: false,
+          },
+        ]),
+      ],
     },
   };
 }
@@ -371,13 +480,14 @@ export const receiptStep =
     const orderId = text(slip.purchaseOrderId);
     const order = orderId ? await readOrder(tx, orderId) : null;
     if (order) await assertOrderWaits(tx, order, rows);
+    const voucher = text(slip.supplierId)
+      ? invoiceOf(slip, rows, order)
+      : entryOf(slip, rows);
     const hidden = await writeHidden(
       tx,
       deps,
       actor,
-      text(slip.supplierId)
-        ? invoiceOf(slip, rows, order)
-        : entryOf(slip, rows),
+      order ? await withRounding(tx, slip, rows, order, voucher) : voucher,
     );
     const total =
       hidden.type === 'purchaseInvoice'

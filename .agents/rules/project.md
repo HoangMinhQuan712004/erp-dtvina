@@ -23,6 +23,8 @@ The product is "DT Vina ERP" and the mark is a dark rounded square with a white 
 
 `dtvGoodsReceipt` (Phiếu nhập kho, `server/project/dtvina/goods/`) is the paper a person writes. Confirming it makes the server write and approve a core voucher in the same transaction (`hidden.ts`): a purchase invoice with `updateStock` when there is a supplier, a stock entry when there is none. Stock, the progress of the order and the debt are that voucher's; the slip keeps no figure of its own. The right asked for is the one on the slip. A hidden voucher is read with a query, never through `DocumentService`, which does not read a type that is switched off. The server acts with every right, so its calls run with a request memory of their own (`asServer`).
 
+Slips are numbered `PN-{YYYY}-{#####}` (in) and `PX-{YYYY}-{#####}` (out). Each hidden invoice rounds its own amounts, so the slip that completes an order adds a "Làm tròn" row on the company's round-off account and the debt equals the order's total (`withRounding` in `receipt.ts`). It does so only when every slip took the order's prices and the quantities add up to the order's. The core refuses a negative discount, so do not try that way.
+
 ## Files that belong to this repository
 
 - `server/features/project.ts`, `server/project/**`, `client/project/**`, this file.

@@ -39,7 +39,7 @@ export function goodsReceiptType(): DocumentType {
     title: 'dtvGoods.dtvGoodsReceipt.title',
     subsystem: STOCK_SUBSYSTEM,
     numbering: {
-      pattern: 'PNK-{YYYY}-{#####}',
+      pattern: 'PN-{YYYY}-{#####}',
       reset: 'year',
       dateField: 'postingDate',
     },

@@ -4,6 +4,7 @@ import { createAppTest } from '@nocobase/app-testing/server';
 import type { Knex } from 'knex';
 import { expect, vi } from 'vitest';
 
+import { readCompany } from '../../server/accounting/company.js';
 import { approvalServiceToken } from '../../server/approval/service.js';
 import { documentServiceToken } from '../../server/documents/service.js';
 import { featuresServiceToken } from '../../server/features/service.js';
@@ -818,7 +819,24 @@ test('lần nhập cuối bù phần làm tròn: nợ bằng đúng tổng đơn
   expect(await figuresOf(app, w, vat.x)).toMatchObject({
     payable: vat.total,
     orderStatus: 'completed',
+    averageRate: 1005,
   });
+  // The difference is no VAT: a row of its own, on the company's round-off account.
+  const knex = await connectionOf(app).client<Knex>();
+  const rows = (await knex('purchase_invoice_taxes as t')
+    .join('purchase_invoices as i', 'i.id', 't.document_id')
+    .where({ 'i.supplier': vat.x.supplier, 't.charge_type': 'actual' })
+    .select('t.*')) as Row[];
+  const { roundOffAccount } = await readCompany(connectionOf(app));
+  expect(roundOffAccount).toBeTruthy();
+  expect(
+    rows.map((row) => [
+      row.account_head,
+      row.add_deduct_tax,
+      Number(row.tax_amount),
+      Boolean(row.vat_deductible),
+    ]),
+  ).toEqual([[roundOffAccount, 'add', 2, false]]);
   await cancelled(w, vat.slips[1]);
   await received(w, [{ itemId: vat.item, qty: 1 }], vat.order);
   expect((await figuresOf(app, w, vat.x)).payable).toBe(vat.total);

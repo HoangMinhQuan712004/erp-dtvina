@@ -33,7 +33,7 @@ export interface HiddenInvoice extends Pick<
   readonly type: HiddenType;
 }
 
-const IN_FORCE = ['approved', 'active', 'completed'];
+export const IN_FORCE = ['approved', 'active', 'completed'];
 
 /**
  * Runs `work` in the open transaction, as the server, for the person who took the step on the slip. What this caller may do
