@@ -6,7 +6,7 @@
  * processes. It holds what every write of a person or of the app leaves behind: the newest audit row of the two
  * categories writes go to (every document, catalog record, role, assignment and setting is audited, in the write's own
  * transaction), and the tables that change without one: stock bins (reposting), work items, todos, approvals, record
- * marks, the organisation's version, the roles' revisions and who holds them. The company's day is part of the key, and
+ * marks, the organisation's version, when the roles were last written and who holds them. The company's day is part of the key, and
  * an answer is made again after {@link LIFETIME_MS} whatever the stamp says (due times pass without a write).
  */
 import type { DatabaseConnection } from '@nocobase/db';

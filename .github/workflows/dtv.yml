@@ -135,7 +135,8 @@ jobs:
           printf '%s\n' \
             tests/**/project-*.test.* \
             tests/server/{push-worker,public-asset-cache}.test.ts \
-            tests/client/{module-map,client-routes,page-permission-titles,theme-contrast}.test.* \
+            tests/client/{module-map,client-routes,page-permission-titles}.test.* \
+            tests/client/{theme-contrast,status-palette,tone-palette}.test.* \
             tests/client/{settings-home,app-title,rebrand-superbase,brand-logo-cache}.test.* \
             tests/client/{login-page,vi-copy-english,plugin-vi-overrides}.test.* \
             tests/project/{superb-logo,bootstrap-loading,startup-load}.test.ts \
