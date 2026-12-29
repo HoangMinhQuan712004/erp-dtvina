@@ -1,5 +1,4 @@
-import type { AppClientRouteIcon } from '@nocobase/app-client/plugins';
-import { PackageCheck, PackageMinus } from 'lucide-react';
+import { PackageCheck, PackageMinus, type LucideIcon } from 'lucide-react';
 
 import {
   ISSUE_KEY,
@@ -12,7 +11,7 @@ import {
 export interface SlipKind {
   readonly key: SlipType;
   readonly path: string;
-  readonly icon: AppClientRouteIcon;
+  readonly icon: LucideIcon;
   /** `dtvGoods.<words>`. */
   readonly words: 'receipt' | 'issue';
   readonly order: 'purchaseOrder' | 'salesOrder';

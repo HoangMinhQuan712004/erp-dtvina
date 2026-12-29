@@ -1,4 +1,3 @@
-import type { AuthorizationContext } from '@nocobase/app-plugin-authorization/server';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import type { Application } from '@nocobase/app-server/application';
@@ -141,7 +140,7 @@ export async function lineFacts(
 
 export const lineFactsRoutes: AppApiRouteContribution<Application> =
   defineApiRoutes((app) => {
-    const router = new Hono<{ Variables: { authz: AuthorizationContext } }>();
+    const router = new Hono();
     const auth = app.container.resolve(authenticationToken);
     const authz = app.container.resolve(authorizationToken);
     const PATH = '/dtv/goods/lineFacts';

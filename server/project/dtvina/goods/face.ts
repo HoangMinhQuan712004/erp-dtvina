@@ -1,6 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
-import type { AuthorizationContext } from '@nocobase/app-plugin-authorization/server';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import type { Application } from '@nocobase/app-server/application';
@@ -85,8 +84,8 @@ const moving = new AsyncLocalStorage<{ type: string; id: string }>();
 /** The step of a slip, known while it runs as what moves the order on. */
 export const namingSlip =
   (type: string, handler: PostingStepHandler): PostingStepHandler =>
-  (tx, step) =>
-    moving.run({ type, id: step.id }, () => handler(tx, step));
+  (tx, step, plan) =>
+    moving.run({ type, id: step.id }, () => handler(tx, step, plan));
 
 /** Begins the reference of a stock entry behind a slip: the mark that keeps it out of the lists of stock entries. */
 const MARK = `${DTV_GOODS_RECEIPT}:`;
@@ -291,7 +290,7 @@ export function wearSlips(services: {
 /** The slip behind which a voucher was written; null for any other voucher, and for a slip the person may not open. */
 export const slipOfRoutes: AppApiRouteContribution<Application> =
   defineApiRoutes((app) => {
-    const router = new Hono<{ Variables: { authz: AuthorizationContext } }>();
+    const router = new Hono();
     const auth = app.container.resolve(authenticationToken);
     const authz = app.container.resolve(authorizationToken);
     const PATH = '/dtv/goods/slipOf';
