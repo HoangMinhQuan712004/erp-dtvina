@@ -18,6 +18,24 @@ export const dtvinaZh = {
         purchaseOrderItemId: '订单行',
       },
     },
+    dtvGoodsIssue: {
+      title: '出库单',
+      lines: { items: '出库货物' },
+      fields: {
+        postingDate: '出库日期',
+        customerId: '客户',
+        salesOrderId: '销售订单',
+        warehouseId: '出库仓库',
+        address: '送货地址',
+        remarks: '备注',
+        totalAmount: '总金额',
+        itemId: '货物',
+        qty: '数量',
+        rate: '单价',
+        vatPercent: '增值税 (%)',
+        salesOrderItemId: '订单行',
+      },
+    },
   },
   docs: {
     errors: {

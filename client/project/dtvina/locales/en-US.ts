@@ -18,6 +18,24 @@ export const dtvinaEn = {
         purchaseOrderItemId: 'Order line',
       },
     },
+    dtvGoodsIssue: {
+      title: 'Goods issue slip',
+      lines: { items: 'Goods issued' },
+      fields: {
+        postingDate: 'Issued on',
+        customerId: 'Customer',
+        salesOrderId: 'Sales order',
+        warehouseId: 'From warehouse',
+        address: 'Delivery address',
+        remarks: 'Notes',
+        totalAmount: 'Total',
+        itemId: 'Item',
+        qty: 'Quantity',
+        rate: 'Unit price',
+        vatPercent: 'VAT (%)',
+        salesOrderItemId: 'Order line',
+      },
+    },
   },
   docs: {
     errors: {

@@ -18,6 +18,24 @@ export const dtvinaVi = {
         purchaseOrderItemId: 'Dòng đơn mua',
       },
     },
+    dtvGoodsIssue: {
+      title: 'Phiếu xuất kho',
+      lines: { items: 'Hàng xuất' },
+      fields: {
+        postingDate: 'Ngày xuất',
+        customerId: 'Khách hàng',
+        salesOrderId: 'Đơn hàng',
+        warehouseId: 'Kho xuất',
+        address: 'Địa chỉ giao',
+        remarks: 'Ghi chú',
+        totalAmount: 'Tổng tiền',
+        itemId: 'Hàng',
+        qty: 'Số lượng',
+        rate: 'Đơn giá',
+        vatPercent: 'Thuế GTGT (%)',
+        salesOrderItemId: 'Dòng đơn hàng',
+      },
+    },
   },
   docs: {
     errors: {

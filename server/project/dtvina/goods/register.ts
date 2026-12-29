@@ -5,10 +5,14 @@ import { postingServiceToken } from '../../../accounting/posting.js';
 import { documentRegistryToken } from '../../../documents/registry.js';
 import { documentServiceToken } from '../../../documents/service.js';
 import { guardHidden, type GoodsDeps } from './hidden.js';
+import { issueRules, issueStep } from './issue.js';
 import { receiptRules, receiptStep } from './receipt.js';
 import {
+  DTV_GOODS_ISSUE,
   DTV_GOODS_RECEIPT,
+  GOODS_ISSUES,
   GOODS_RECEIPTS,
+  goodsIssueType,
   goodsReceiptType,
 } from './types.js';
 
@@ -22,9 +26,12 @@ export function registerGoodsSlips(
   const posting = container.resolve(postingServiceToken);
   const connection = () => container.resolve(databaseManagerToken).connection();
   return [
-    ...guardHidden({ ...deps, connection }, [GOODS_RECEIPTS]),
+    ...guardHidden({ ...deps, connection }, [GOODS_RECEIPTS, GOODS_ISSUES]),
     registry.add(goodsReceiptType()),
     documents.useRules(DTV_GOODS_RECEIPT, receiptRules()),
     posting.useStepHandler(DTV_GOODS_RECEIPT, receiptStep(deps)),
+    registry.add(goodsIssueType()),
+    documents.useRules(DTV_GOODS_ISSUE, issueRules()),
+    posting.useStepHandler(DTV_GOODS_ISSUE, issueStep(deps)),
   ];
 }

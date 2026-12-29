@@ -23,6 +23,8 @@ The product is "DT Vina ERP" and the mark is a dark rounded square with a white 
 
 `dtvGoodsReceipt` (Phiếu nhập kho, `server/project/dtvina/goods/`) is the paper a person writes. Confirming it makes the server write and approve a core voucher in the same transaction (`hidden.ts`): a purchase invoice with `updateStock` when there is a supplier, a stock entry when there is none. Stock, the progress of the order and the debt are that voucher's; the slip keeps no figure of its own. The right asked for is the one on the slip. A hidden voucher is read with a query, never through `DocumentService`, which does not read a type that is switched off. The server acts with every right, so its calls run with a request memory of their own (`asServer`).
 
+`dtvGoodsIssue` (Phiếu xuất kho) is the same the other way: a sales invoice with `updateStock`, so stock, the delivered quantity and the debt of the customer. It always has a customer. Money paid ahead for the order comes off by itself, then money paid ahead for none (`allocateAdvancesAutomatically`); money paid for another order never does. The credit limit and every other check by role read the person who confirms, not the server's rights.
+
 Slips are numbered `PN-{YYYY}-{#####}` (in) and `PX-{YYYY}-{#####}` (out). What both share is in `slip.ts`:
 
 - A slip of an order takes the order's price and VAT as they stand when it is confirmed; what was typed is replaced. To change a price, correct the order. A line the order no longer has is refused, on save and on confirming.

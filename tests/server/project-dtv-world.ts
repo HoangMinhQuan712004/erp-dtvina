@@ -11,6 +11,7 @@ import { expect } from 'vitest';
 
 import { PROJECT_CEILING } from '../../server/features/project.js';
 import { payableEntries } from '../../server/purchasing/payables.js';
+import { receivableEntries } from '../../server/sales/receivables.js';
 import { usableParts } from '../../server/stock/usable.js';
 import {
   call,
@@ -35,6 +36,10 @@ export const DTV_CONFIG = {
 };
 
 export const RECEIPT = 'dtvGoodsReceipt';
+export const ISSUE = 'dtvGoodsIssue';
+/** What each slip takes its lines from. */
+const SOURCE = { [RECEIPT]: 'purchaseOrder', [ISSUE]: 'salesOrder' } as const;
+type SlipType = keyof typeof SOURCE;
 type TestApp = Parameters<typeof signIn>[0];
 
 export interface DtvWorld {
@@ -114,6 +119,59 @@ export const newItem = (w: DtvWorld, extra: Row = {}): Promise<string> =>
     extra,
   );
 
+export const newCustomer = (
+  w: DtvWorld,
+  values: Row = {},
+  extra: Row = {},
+): Promise<string> =>
+  create(w.admin, 'customer', { name: named('Cơ khí'), ...values }, extra);
+
+/** What a person picks on a line of the short order form: the VAT the setup made. */
+export async function lineVat(app: Application, rate: number): Promise<string> {
+  const knex = await connectionOf(app).client<Knex>();
+  const row = (await knex('item_tax_templates')
+    .where({ name: `Thuế GTGT ${rate}%` })
+    .first()) as Row | undefined;
+  expect(row).toBeDefined();
+  return String(row?.id);
+}
+
+/**
+ * A VAT template of the selling side, on the whole order. Copied from the one the setup made, in the database: with Kế toán
+ * off the core cannot make one (its rules for the sales template are not told that nobody chooses an account).
+ */
+export async function salesVat(
+  app: Application,
+  rate: number,
+  includedInPrintRate = false,
+): Promise<string> {
+  const knex = await connectionOf(app).client<Knex>();
+  const [head, line] = [
+    'sales_taxes_and_charges_templates',
+    'sales_taxes_and_charges',
+  ];
+  const made = (await knex(head)
+    .where({ name: 'Thuế GTGT 10%' })
+    .first()) as Row;
+  const row = (await knex(line).where({ document_id: made.id }).first()) as Row;
+  const id = randomUUID();
+  await knex(head).insert({
+    ...made,
+    id,
+    code: named('T'),
+    name: named(`VAT bán ${rate}`),
+    is_default: false,
+  });
+  await knex(line).insert({
+    ...row,
+    id: randomUUID(),
+    document_id: id,
+    rate,
+    included_in_print_rate: includedInPrintRate,
+  });
+  return id;
+}
+
 export const newSupplier = (w: DtvWorld): Promise<string> =>
   create(w.admin, 'supplier', { name: named('Thép Bắc') });
 
@@ -131,25 +189,21 @@ export interface Order {
   readonly lines: readonly string[];
 }
 
-/** An approved purchase order, VAT 10 % on all of it unless `values` say otherwise. */
-export async function ordered(
+async function approvedOrder(
   app: Application,
   w: DtvWorld,
-  supplier: string,
+  type: 'purchaseOrder' | 'salesOrder',
   rows: readonly Row[],
-  values: Row = {},
+  values: Row,
 ): Promise<Order> {
   const id = ok(
     await call(
       w.admin,
-      '/documents/purchaseOrder/records',
+      `/documents/${type}/records`,
       send({
         values: {
-          supplier,
           transactionDate: TODAY,
-          scheduleDate: TODAY,
           setWarehouse: w.warehouse,
-          taxesAndCharges: w.vat10,
           ...values,
         },
         lines: { items: rows.map((values) => ({ values })) },
@@ -157,22 +211,53 @@ export async function ordered(
     ),
     201,
   );
-  ok(await step(w.admin, 'purchaseOrder', id, 'submit'), 200);
+  ok(await step(w.admin, type, id, 'submit'), 200);
   const knex = await connectionOf(app).client<Knex>();
-  const lines = (await knex('purchase_order_items')
+  const lines = (await knex(
+    type === 'purchaseOrder' ? 'purchase_order_items' : 'sales_order_items',
+  )
     .where({ document_id: id })
     .orderBy('sort')
     .select('id')) as { id: string }[];
   return { id, lines: lines.map((line) => line.id) };
 }
 
+/** An approved purchase order, VAT 10 % on all of it unless `values` say otherwise. */
+export const ordered = (
+  app: Application,
+  w: DtvWorld,
+  supplier: string,
+  rows: readonly Row[],
+  values: Row = {},
+): Promise<Order> =>
+  approvedOrder(app, w, 'purchaseOrder', rows, {
+    supplier,
+    scheduleDate: TODAY,
+    taxesAndCharges: w.vat10,
+    ...values,
+  });
+
+/** An approved sales order, with no VAT unless `values` name a template (`salesVat`). */
+export const sold = (
+  app: Application,
+  w: DtvWorld,
+  customer: string,
+  rows: readonly Row[],
+  values: Row = {},
+): Promise<Order> =>
+  approvedOrder(app, w, 'salesOrder', rows, {
+    customer,
+    deliveryDate: TODAY,
+    ...values,
+  });
+
 export interface SlipLine extends Row {
   /** Index of the order line this one takes from. */
   readonly from?: number;
 }
 
-/** Writes a draft slip: of an order when `order` is given, else of goods that come with none. */
-export function draft(
+function draftOf(
+  type: SlipType,
   session: Session,
   w: DtvWorld,
   rows: readonly SlipLine[],
@@ -181,17 +266,17 @@ export function draft(
 ): Promise<Reply> {
   return call(
     session,
-    `/documents/${RECEIPT}/records`,
+    `/documents/${type}/records`,
     send({
       values: { postingDate: TODAY, warehouseId: w.warehouse, ...values },
-      ...(order ? { sources: [{ type: 'purchaseOrder', id: order.id }] } : {}),
+      ...(order ? { sources: [{ type: SOURCE[type], id: order.id }] } : {}),
       lines: {
         items: rows.map(({ from = 0, ...row }) => ({
           values: row,
           ...(order
             ? {
                 source: {
-                  type: 'purchaseOrder',
+                  type: SOURCE[type],
                   id: order.id,
                   lineId: order.lines[from],
                 },
@@ -203,17 +288,35 @@ export function draft(
   );
 }
 
+type DraftArgs =
+  Parameters<typeof draftOf> extends [SlipType, ...infer Rest] ? Rest : never;
+
+/** Writes a draft slip of goods in: of an order when one is given, else of goods that come with none. */
+export const draft = (...args: DraftArgs): Promise<Reply> =>
+  draftOf(RECEIPT, ...args);
+
+/** The same for goods out. */
+export const issueDraft = (...args: DraftArgs): Promise<Reply> =>
+  draftOf(ISSUE, ...args);
+
+const confirmed =
+  (type: SlipType) =>
+  async (
+    w: DtvWorld,
+    rows: readonly SlipLine[],
+    order?: Order,
+    values: Row = {},
+  ): Promise<string> => {
+    const id = ok(await draftOf(type, w.admin, w, rows, order, values), 201);
+    ok(await step(w.admin, type, id, 'submit'), 200);
+    return id;
+  };
+
 /** Writes a slip and confirms it: what the button "Nhập kho" does. */
-export async function received(
-  w: DtvWorld,
-  rows: readonly SlipLine[],
-  order?: Order,
-  values: Row = {},
-): Promise<string> {
-  const id = ok(await draft(w.admin, w, rows, order, values), 201);
-  ok(await step(w.admin, RECEIPT, id, 'submit'), 200);
-  return id;
-}
+export const received = confirmed(RECEIPT);
+
+/** What the button "Xuất kho" does. */
+export const issued = confirmed(ISSUE);
 
 export interface Figures {
   stock: number;
@@ -222,7 +325,9 @@ export interface Figures {
   promised: number;
   received?: number;
   orderStatus?: string;
+  delivered?: number;
   payable?: number;
+  receivable?: number;
   prepaid?: number;
 }
 
@@ -235,6 +340,8 @@ export async function figuresOf(
     readonly warehouse?: string;
     readonly purchaseOrder?: string;
     readonly supplier?: string;
+    readonly salesOrder?: string;
+    readonly customer?: string;
   },
 ): Promise<Figures> {
   const connection = connectionOf(app);
@@ -288,6 +395,34 @@ export async function figuresOf(
     figures.payable = of('debt') + of('unbilled');
     figures.prepaid = of('prepaid');
   }
+  if (x.salesOrder) {
+    const lines = (await knex('sales_order_items').where({
+      document_id: x.salesOrder,
+      item_code: x.item,
+    })) as Row[];
+    figures.delivered = lines.reduce(
+      (total, line) => total + Number(line.delivered_qty ?? 0),
+      0,
+    );
+    const head = (await knex('sales_orders')
+      .where({ id: x.salesOrder })
+      .first()) as Row;
+    figures.orderStatus = String(head.status);
+  }
+  if (x.customer) {
+    const entries = await receivableEntries(connection, {
+      today: TODAY,
+      companyCurrency: 'VND',
+      customer: x.customer,
+      visible: true,
+    });
+    const of = (kind: string) =>
+      entries
+        .filter((entry) => entry.kind === kind)
+        .reduce((total, entry) => total + entry.outstandingBase, 0);
+    figures.receivable = of('debt');
+    figures.prepaid = -of('advance') || 0;
+  }
   return figures;
 }
 
@@ -300,6 +435,8 @@ export async function traces(
   for (const table of [
     'purchase_invoices',
     'purchase_invoice_items',
+    'sales_invoices',
+    'sales_invoice_items',
     'stock_entries',
     'stock_ledger_entries',
     'gl_entries',
@@ -311,9 +448,17 @@ export async function traces(
   return out;
 }
 
-export const slipRow = async (app: Application, id: string): Promise<Row> => {
+export const slipRow = async (
+  app: Application,
+  id: string,
+  type: SlipType = RECEIPT,
+): Promise<Row> => {
   const knex = await connectionOf(app).client<Knex>();
-  return (await knex('dtv_goods_receipts').where({ id }).first()) as Row;
+  return (await knex(
+    type === RECEIPT ? 'dtv_goods_receipts' : 'dtv_goods_issues',
+  )
+    .where({ id })
+    .first()) as Row;
 };
 
 /** A signed-in person with the rights given, each over every record. */

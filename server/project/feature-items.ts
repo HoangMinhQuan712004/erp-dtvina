@@ -14,7 +14,7 @@ export const DTV_FEATURES: readonly FeatureDefinition[] = [
     parent: 'stock',
     projectOnly: true,
     needs: ['stock'],
-    types: ['dtvGoodsReceipt'],
+    types: ['dtvGoodsReceipt', 'dtvGoodsIssue'],
     apiPaths: [],
     permissions: [],
     settingsGroups: [],
