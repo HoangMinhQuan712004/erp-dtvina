@@ -25,6 +25,8 @@ export const dtvinaEn = {
         'Slip {{number}} wrote this voucher. Cancel slip {{number}} and the voucher goes with it.',
       ACCOUNTING_DTV_NOT_ROUNDING:
         'With this slip the debt would differ from the order by {{difference}}, and not because of rounding. The taxes or the total of the order changed after an earlier slip: cancel the earlier slips of this order and write them again.',
+      ACCOUNTING_DTV_NO_VAT_TEMPLATE:
+        'The item of this line has a VAT template of its own, and no template says {{rate}}%. Choose a rate there is one for, or ask an administrator to add a {{rate}}% template.',
       ACCOUNTING_DTV_ROUND_OFF_ACCOUNT:
         'The company has no "Round-off account", so the last slip of the order cannot be confirmed. Declare it on the Company page (usually 811).',
     },

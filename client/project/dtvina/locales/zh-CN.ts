@@ -25,6 +25,8 @@ export const dtvinaZh = {
         '此凭证由单据 {{number}} 生成。请取消单据 {{number}},此凭证会随之取消。',
       ACCOUNTING_DTV_NOT_ROUNDING:
         '确认此单后,欠款与订单总额相差 {{difference}},且并非四舍五入所致。订单的税或总额在之前的单据之后有变动:请取消并重做该订单之前的单据。',
+      ACCOUNTING_DTV_NO_VAT_TEMPLATE:
+        '此行物料有自己的税率模板,且没有 {{rate}}% 的模板。请选择已有的税率,或请管理员添加 {{rate}}% 的模板。',
       ACCOUNTING_DTV_ROUND_OFF_ACCOUNT:
         '公司尚未设置“舍入科目”,无法确认订单的最后一张单据。请在公司页面设置该科目(通常为 811)。',
     },

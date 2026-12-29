@@ -22,6 +22,8 @@ import { MASTER_ERRORS } from './master-errors.js';
 import { STOCK_ERRORS } from '../stock/error-reasons.js';
 import { MANUFACTURING_ERRORS } from '../manufacturing/error-reasons.js';
 import { ASSET_STOCK_ERRORS } from '../assets/stock-link-names.js';
+// Project edition: dtvina, the refusals of its own papers.
+import { DTV_ERRORS } from '../project/error-reasons.js';
 
 /**
  * The refusals of the accounting rules, each with a reason of its own (`ACCOUNTING_<NAME>`), which the client translates
@@ -246,6 +248,7 @@ export const ACCOUNTING_ERRORS = {
   ...ASSET_STOCK_ERRORS,
   // The bank transaction, the reconciliation tool, the clearance date, the rules and the statement import (B15): `ACCOUNTING_BANK_*`.
   ...BANK_ERRORS,
+  ...DTV_ERRORS,
 } as const;
 
 export type AccountingErrorReason = keyof typeof ACCOUNTING_ERRORS;

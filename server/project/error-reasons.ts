@@ -1,0 +1,13 @@
+/**
+ * The refusals of this project's own papers, joined to `ACCOUNTING_ERRORS` (`server/accounting/errors.ts`) with the category
+ * the API answers with. Their words are in `client/project/dtvina/locales/`, under `docs.errors`.
+ */
+export const DTV_ERRORS = {
+  /** A voucher the server wrote for a slip was cancelled by itself. */
+  ACCOUNTING_DTV_HIDDEN_VOUCHER: 'FAILED_PRECONDITION',
+  /** The last slip of an order would leave a debt that differs from the order by more than rounding. */
+  ACCOUNTING_DTV_NOT_ROUNDING: 'FAILED_PRECONDITION',
+  ACCOUNTING_DTV_ROUND_OFF_ACCOUNT: 'FAILED_PRECONDITION',
+  /** The item has a VAT template of its own, and none says the VAT of the line. */
+  ACCOUNTING_DTV_NO_VAT_TEMPLATE: 'INVALID_ARGUMENT',
+} as const;

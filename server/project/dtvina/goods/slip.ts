@@ -259,20 +259,23 @@ const worthOf = (rows: readonly Row[]): number =>
   rows.reduce((sum, row) => sum + numberOf(row.qty) * numberOf(row.rate), 0);
 
 /**
- * The part of a fixed charge of the whole order this slip carries. Counted from what had moved before and after it, so the
- * parts of all slips add up to the charge whatever the rounding.
+ * The part this slip carries of what the other slips left of an amount of the whole order (its discount, a freight charge),
+ * by what the goods are worth. The last slip takes the rest, so the parts add up whatever the rounding, and whatever was
+ * corrected on the order or cancelled in between.
  */
-function shareOf(
+function partOf(
   side: Side,
   order: OrderView,
   rows: readonly Row[],
-  amount: number,
+  left: number,
 ): number {
-  const whole = worth(order, (line) => line.qty);
-  if (!whole || !amount) return 0;
-  const before = worth(order, (line) => line[side.orders.moved]);
-  const upTo = (money: number) => roundTo((amount * money) / whole, places());
-  return roundTo(upTo(before + worthOf(rows)) - upTo(before), places());
+  const waiting =
+    worth(order, (line) => line.qty) -
+    worth(order, (line) => line[side.orders.moved]);
+  const here = worthOf(rows);
+  return here >= waiting - 1e-6
+    ? left
+    : roundTo((left * here) / waiting, places());
 }
 
 const signed = (tax: Row): number =>
@@ -306,6 +309,8 @@ interface Standing {
   readonly id: string;
   readonly totalAmount: number;
   readonly discount: number;
+  /** The fixed charges among the tax rows, by the place of the row: the voucher keeps the order's rows in their order. */
+  readonly charges: ReadonlyMap<number, number>;
 }
 
 async function standingSlips(
@@ -331,6 +336,16 @@ async function standingSlips(
       slips.map((slip) => String(slip.hiddenId)),
     )
     .execute<Row>();
+  const taxes = await tx.query
+    .selectFrom(`${INVOICE[side.kind]}Taxes`)
+    .select(['documentId', 'chargeType', 'taxAmount'])
+    .where(
+      'documentId',
+      'in',
+      vouchers.map((voucher) => String(voucher.id)),
+    )
+    .orderBy('sort')
+    .execute<Row>();
   const discounts = new Map(
     vouchers.map((row) => [String(row.id), numberOf(row.discountAmount)]),
   );
@@ -338,15 +353,20 @@ async function standingSlips(
     id: String(slip.id),
     totalAmount: numberOf(slip.totalAmount),
     discount: discounts.get(String(slip.hiddenId)) ?? 0,
+    charges: new Map(
+      taxes
+        .filter((tax) => tax.documentId === slip.hiddenId)
+        .flatMap((tax, index) =>
+          tax.chargeType === 'actual'
+            ? [[index, numberOf(tax.taxAmount)] as const]
+            : [],
+        ),
+    ),
   }));
 }
 
 const INVOICE = { purchase: 'purchaseInvoice', sales: 'salesInvoice' } as const;
 
-/**
- * The discount this slip carries, by what the goods are worth: a part of what the other slips left of it, so the last one
- * takes the rest, whatever was corrected on the order or cancelled in between.
- */
 function discountShare(
   side: Side,
   order: OrderView,
@@ -357,13 +377,7 @@ function discountShare(
   const left =
     roundTo(numberOf(whole.discountAmount), places()) -
     standing.reduce((sum, slip) => sum + slip.discount, 0);
-  const waiting =
-    worth(order, (line) => line.qty) -
-    worth(order, (line) => line[side.orders.moved]);
-  const here = worthOf(rows);
-  if (!(left > 0) || !(here > 0)) return {};
-  const discountAmount =
-    here >= waiting - 1e-6 ? left : roundTo((left * here) / waiting, places());
+  const discountAmount = left > 0 ? partOf(side, order, rows, left) : 0;
   return discountAmount ? { ...whole, discountAmount } : {};
 }
 
@@ -411,9 +425,10 @@ function taxesOf(
   side: Side,
   order: OrderView | null,
   rows: readonly Row[],
+  standing: readonly Standing[],
 ): Row[] {
   if (!order) return vatOfLines(side, rows);
-  return order.taxes.map((tax) => ({
+  return order.taxes.map((tax, index) => ({
     chargeType: tax.chargeType,
     rowId: tax.rowId ?? null,
     accountHead: tax.accountHead,
@@ -429,7 +444,17 @@ function taxesOf(
     includedInPrintRate: Boolean(tax.includedInPrintRate),
     rate: tax.rate,
     ...(tax.chargeType === 'actual'
-      ? { taxAmount: shareOf(side, order, rows, numberOf(tax.taxAmount)) }
+      ? {
+          taxAmount: partOf(
+            side,
+            order,
+            rows,
+            standing.reduce(
+              (left, slip) => left - (slip.charges.get(index) ?? 0),
+              numberOf(tax.taxAmount),
+            ),
+          ),
+        }
       : {}),
   }));
 }
@@ -442,6 +467,7 @@ async function templateOf(
   tx: DatabaseConnection,
   side: Side,
   row: Row,
+  index: number,
   day: string,
 ): Promise<string | null> {
   const item = await tx.query
@@ -476,7 +502,12 @@ async function templateOf(
     )
       return String(id);
   }
-  return null;
+  throw new AccountingError(
+    'ACCOUNTING_DTV_NO_VAT_TEMPLATE',
+    `Line ${index + 1}: no VAT template says ${numberOf(row.vatPercent)} %.`,
+    cell(index, 'vatPercent'),
+    { rate: numberOf(row.vatPercent) },
+  );
 }
 
 async function moneyOf(
@@ -490,11 +521,11 @@ async function moneyOf(
   const byItem = (await readSettings(tx)).addTaxesFromItemTaxTemplate;
   const day = dateText(slip.postingDate) ?? '9999-12-31';
   const lines: { orderLine: Row | null; values: Row }[] = [];
-  for (const row of rows) {
+  for (const [index, row] of rows.entries()) {
     const orderLine = lineOf(side, order, row) ?? null;
     const itemTaxTemplate =
       text(orderLine?.itemTaxTemplate) ??
-      (byItem ? await templateOf(tx, side, row, day) : null);
+      (byItem ? await templateOf(tx, side, row, index, day) : null);
     lines.push({
       orderLine,
       values: {
@@ -511,7 +542,7 @@ async function moneyOf(
   }
   return {
     discount: order ? discountShare(side, order, rows, standing) : {},
-    taxes: taxesOf(side, order, rows),
+    taxes: taxesOf(side, order, rows, standing),
     lines,
   };
 }
@@ -574,14 +605,14 @@ async function buildVoucher(
     await moneyOf(tx, side, slip, rows, order, standing),
   );
   const total = await totalOf(tx, side, voucher);
-  if (!order || !(await completes(tx, side, order, rows, standing)))
-    return { voucher, total };
+  const moved = order ? [...(await rowsOf(tx, side, standing)), ...rows] : [];
+  if (!order || !completes(side, order, moved)) return { voucher, total };
   const owed = standing.reduce((sum, one) => sum + one.totalAmount, total);
   const left = roundTo(numberOf(order.head.grandTotal) - owed, places());
   if (!left) return { voucher, total };
-  // Every voucher rounds each of its lines, each of its tax rows and its discount once.
-  const most =
-    (standing.length + 1) * (order.lines.length + order.taxes.length + 1);
+  // Every voucher rounds each of its lines, each of its tax rows and its discount once, by half a đồng at most; so does the
+  // order, which has no more of any than the slips together.
+  const most = moved.length + (standing.length + 1) * (order.taxes.length + 1);
   if (Math.abs(left) > most)
     return { voucher, total, refusal: notRounding(-left) };
   const account = (await readCompany(tx)).roundOffAccount;
@@ -631,34 +662,55 @@ const notRounding = (difference: number): AccountingError =>
     { difference },
   );
 
-/** Whether nothing of the order is left to move once this slip stands. */
-async function completes(
+const rowsOf = async (
   tx: DatabaseConnection,
   side: Side,
-  order: OrderView,
-  rows: readonly Row[],
-  standing: readonly Standing[],
-): Promise<boolean> {
-  const earlier = standing.length
-    ? await tx.query
+  slips: readonly Standing[],
+): Promise<Row[]> =>
+  slips.length
+    ? tx.query
         .selectFrom(side.slipItems)
         .select([side.orderLineId, 'qty'])
         .where(
           'documentId',
           'in',
-          standing.map((slip) => slip.id),
+          slips.map((slip) => slip.id),
         )
         .execute<Row>()
     : [];
-  return order.lines.every(
+
+/** Whether the rows, of every slip that stands and of this one, leave nothing of the order to move. */
+const completes = (
+  side: Side,
+  order: OrderView,
+  rows: readonly Row[],
+): boolean =>
+  order.lines.every(
     (line) =>
       Math.abs(
-        [...earlier, ...rows]
+        rows
           .filter((row) => text(row[side.orderLineId]) === String(line.id))
           .reduce((sum, row) => sum + numberOf(row.qty), 0) -
           numberOf(line.qty),
       ) < 1e-6,
   );
+
+/** An order on hold, closed or cancelled since the slip was saved. The core says so too, in the words of the hidden invoice. */
+function assertOrderOpen(order: OrderView): void {
+  const { status, number } = order.head;
+  if (status === 'paused')
+    throw new DocumentError(
+      'SOURCE_PAUSED',
+      `${text(number)} is on hold.`,
+      undefined,
+      undefined,
+      { number },
+    );
+  if (!['approved', 'active', 'completed'].includes(String(status)))
+    throw new DocumentError(
+      'SOURCE_NOT_READY',
+      `${text(number)} is not an order in force.`,
+    );
 }
 
 /**
@@ -725,6 +777,7 @@ export const slipStep =
     const orderId = text(slip[side.orderId]);
     const order = orderId ? await readOrder(tx, side, orderId) : null;
     if (order) {
+      assertOrderOpen(order);
       // The order may have been corrected since the slip was saved.
       pricedByOrder(side, order, rows);
       for (const row of rows)
