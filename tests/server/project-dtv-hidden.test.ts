@@ -497,13 +497,51 @@ test('chuỗi có dấu ở giữa vẫn lưu, vẫn hiện trong danh sách, t�
     true,
     false,
   ]);
-  // A copy starts with no reference number, so not even one of the server's own paper takes the mark along.
-  const of = await call(
-    w.admin,
-    `/documents/stockEntry/records/${hidden}/duplicate`,
-    send({}),
-  );
-  expect([of.status, of.body.data?.referenceNo ?? null]).toEqual([201, null]);
+});
+
+test('không ai nhân bản hay sửa đổi được phiếu kho ngầm, kể cả khi phiếu đã hủy', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const item = await newItem(w);
+  const slip = await received(w, [{ itemId: item, qty: 5, rate: 1000 }]);
+  const row = await slipRow(app, slip);
+  const hidden = String(row.hidden_id);
+  const keeper = await personWith(app, testApp, w, {
+    stockEntry: ['view', 'create', 'duplicate', 'group.cost.edit'],
+  });
+  const at = `/documents/stockEntry/records/${hidden}`;
+  const knex = await connectionOf(app).client<Knex>();
+  const papers = async () => (await knex('stock_entries').select('id')).length;
+  const before = await papers();
+  const refusedAll = async () => {
+    for (const session of [w.admin, keeper])
+      for (const reply of [
+        await call(session, `${at}/duplicate`, send({})),
+        await call(session, `${at}/amendDraft`),
+        await call(
+          session,
+          '/documents/stockEntry/records',
+          send({
+            values: {
+              stockEntryType: 'stock-entry-type-receipt',
+              postingDate: TODAY,
+            },
+            amendedFrom: hidden,
+          }),
+        ),
+      ]) {
+        expect(refused(reply)).toEqual([400, 'ACCOUNTING_DTV_HIDDEN_COPY']);
+        expect(
+          (reply.body.error as { metadata?: Row } | undefined)?.metadata,
+        ).toMatchObject({ number: row.number });
+      }
+  };
+  await refusedAll();
+  expect((await step(w.admin, RECEIPT, slip, 'cancel')).status).toBe(200);
+  await refusedAll();
+  expect(await papers()).toBe(before);
 });
 
 test('nhập Excel phiếu kho có dấu của máy chủ bị từ chối, dòng khác vẫn nhận', async ({

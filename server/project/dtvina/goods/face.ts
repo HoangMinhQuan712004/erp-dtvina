@@ -54,7 +54,8 @@ import {
  * - A step of work whose paper is closed is not offered or made: nobody could take it. Nor do the boards draw a step whose paper
  *   has no page here (`PAGELESS`).
  * - The files of debts and reports are taken out by who may take the slips out, and are written as figures.
- * - A stock entry behind a slip is out of the lists, the search and the pages of stock entries, whose type stays open.
+ * - A stock entry behind a slip is out of the lists, the search and the pages of stock entries, whose type stays open, and
+ *   nobody copies or amends it.
  * - `GET /dtv/goods/slipOf` answers the slip of a voucher, for a link that still names the voucher
  *   (`client/project/dtvina/slip-forward.tsx`).
  */
@@ -249,6 +250,7 @@ export function wearSlips(services: {
   const viewScope = documents.viewScope.bind(documents);
   const related = documents.related.bind(documents);
   const create = documents.create.bind(documents);
+  const copyOf = documents['copyOf'].bind(documents);
   // Every change of owner, unit or order ends here, in its own transaction, for one record or for many.
   const chain = documents['chain'];
   const recompute = chain.recompute.bind(chain);
@@ -330,6 +332,18 @@ export function wearSlips(services: {
       );
     return create(...args);
   };
+  // A copy and an amendment, its form and its saving, all read their source here, after the right to it was asked.
+  documents['copyOf'] = async (...args) => {
+    const copy = await copyOf(...args);
+    if (args[1].key === 'stockEntry' && copy.source.referenceNo === MARK)
+      throw new AccountingError(
+        'ACCOUNTING_DTV_HIDDEN_COPY',
+        `This paper belongs to slip ${String(copy.source.number)} and is not copied: write a new slip.`,
+        undefined,
+        { number: copy.source.number },
+      );
+    return copy;
+  };
   documents.related = async (caller, type, id) => {
     const found = await related(caller, type, id);
     const off = await closed();
@@ -380,7 +394,13 @@ export function wearSlips(services: {
   };
   return () => {
     chain.recompute = recompute;
-    Object.assign(documents, { create, roleScope, viewScope, related });
+    Object.assign(documents, {
+      create,
+      copyOf,
+      roleScope,
+      viewScope,
+      related,
+    });
     numbering.issue = issue;
     work.steps = steps;
     process.settle = settle;

@@ -114,6 +114,8 @@ export const dtvinaEn = {
         'With this slip the debt would differ from the order by {{difference}}, and not because of rounding. The taxes or the total of the order changed after an earlier slip: cancel the earlier slips of this order and write them again.',
       ACCOUNTING_DTV_NO_VAT_TEMPLATE:
         'The item of this line has a VAT template of its own, and no template says {{rate}}%. Choose a rate there is one for, or ask an administrator to add a {{rate}}% template.',
+      ACCOUNTING_DTV_HIDDEN_COPY:
+        'This paper belongs to receipt slip {{number}}, so it is not copied or amended. Write a new receipt slip.',
       ACCOUNTING_DTV_REFERENCE_RESERVED:
         'This reference number is kept for the application. Type another one.',
       ACCOUNTING_DTV_SLIP_PAID:

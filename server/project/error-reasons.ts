@@ -14,4 +14,6 @@ export const DTV_ERRORS = {
   ACCOUNTING_DTV_NO_VAT_TEMPLATE: 'INVALID_ARGUMENT',
   /** A person typed the reference number the server marks its own stock entries with. */
   ACCOUNTING_DTV_REFERENCE_RESERVED: 'INVALID_ARGUMENT',
+  /** A stock entry behind a slip is copied or amended as if it were a paper of its own. */
+  ACCOUNTING_DTV_HIDDEN_COPY: 'FAILED_PRECONDITION',
 } as const;

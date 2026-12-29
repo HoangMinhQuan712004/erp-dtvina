@@ -114,6 +114,8 @@ export const dtvinaVi = {
         'Nhập hoặc xuất phiếu này thì nợ lệch {{difference}} đồng so với tổng đơn, không phải do làm tròn. Đơn đã đổi thuế hoặc tổng tiền sau lần trước: hủy và lập lại các phiếu trước của đơn này.',
       ACCOUNTING_DTV_NO_VAT_TEMPLATE:
         'Vật tư ở dòng này có mẫu thuế riêng, và chưa có mẫu thuế nào ghi {{rate}}%. Chọn mức thuế đã có, hoặc nhờ quản trị thêm mẫu thuế {{rate}}%.',
+      ACCOUNTING_DTV_HIDDEN_COPY:
+        'Phiếu này thuộc phiếu nhập kho {{number}} nên không sao chép hay sửa đổi được. Hãy lập phiếu nhập kho mới.',
       ACCOUNTING_DTV_REFERENCE_RESERVED:
         'Số tham chiếu này dành riêng cho phần mềm. Hãy ghi số khác.',
       ACCOUNTING_DTV_SLIP_PAID:
