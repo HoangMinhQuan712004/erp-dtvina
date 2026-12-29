@@ -47,11 +47,12 @@ import { RouteLeaveBoundary } from '../routing/route-leave-boundary.js';
 import { PageBreadcrumbProvider } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { LayoutHeader } from './components/layout-header.js';
-import { ShellSidebar, SINGLE_COLUMN } from '../project/dtvina/shell/index.js';
 import {
-  AppSidebarProvider,
-  AppSidebarToggle,
-} from './components/app-sidebar.js';
+  ShellSidebar,
+  ShellSidebarToggle,
+  SINGLE_COLUMN,
+} from '../project/dtvina/shell/index.js';
+import { AppSidebarProvider } from './components/app-sidebar.js';
 import { HeaderActions } from './components/header-actions.js';
 import { ModuleRail } from './components/module-rail.js';
 import { NavigationMenu } from './components/navigation-menu.js';
@@ -489,6 +490,7 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
                   {/* Application change: the template's sidebar footer (`AppSidebarFooter`: "AI + NocoBase", the slogan and the
               version) is removed at the owner's request. See .agents/rules/shell.md#sidebar-footer. */}
                   <ShellSidebar
+                    wide={workspace}
                     label={navigationLabel}
                     rail={railElement}
                     module={workspace ? undefined : moduleElement}
@@ -501,7 +503,8 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
                     <LayoutHeader className='sticky top-0 z-40 justify-between gap-1 md:gap-3'>
                       {/* Takes the header's free width, so the trail can measure whether every level fits (tablet layout). */}
                       <div className='flex min-w-0 flex-1 items-center md:gap-2'>
-                        <AppSidebarToggle
+                        <ShellSidebarToggle
+                          wide={workspace}
                           secondary={secondary}
                           phone={phoneCurrent}
                         />

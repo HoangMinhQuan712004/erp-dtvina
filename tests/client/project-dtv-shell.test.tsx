@@ -11,10 +11,10 @@ import {
   authenticationClientToken,
 } from '@nocobase/app-plugin-authentication/client';
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useNavigate } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const held = vi.hoisted(() => {
   const value = process.env.VITEST;
@@ -35,6 +35,7 @@ import { DtvSidebar } from '../../client/project/dtvina/shell/dtv-sidebar.js';
 import { DtvMenu } from '../../client/project/dtvina/shell/dtv-menu.js';
 import {
   ShellSidebar,
+  ShellSidebarToggle,
   SINGLE_COLUMN,
 } from '../../client/project/dtvina/shell/index.js';
 import {
@@ -349,9 +350,28 @@ describe('the menu on screen', () => {
   });
 });
 
-describe('the way to search', () => {
-  const show = () =>
-    renderWithApp(
+describe('the side of the shell on screen', () => {
+  const show = async (wide = false) => {
+    // Wide enough for the column to stand beside the page.
+    vi.stubGlobal('innerWidth', 1440);
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    Element.prototype.scrollIntoView ??= () => {};
+    const Go = () => {
+      const navigate = useNavigate();
+      return (
+        <button type='button' onClick={() => void navigate('/work')}>
+          go
+        </button>
+      );
+    };
+    return renderWithApp(
       <AuthenticationProvider>
         <SidebarPreferenceProvider
           value={createAppSidebarPreferenceStore('/main')}
@@ -362,12 +382,15 @@ describe('the way to search', () => {
           >
             <CommandPaletteProvider>
               <AppSidebarProvider secondary>
-                <DtvSidebar
+                <ShellSidebar
                   label='Menu'
                   rail={null}
                   module={undefined}
                   phone={null}
+                  wide={wide}
                 />
+                <ShellSidebarToggle secondary wide={wide} />
+                <Go />
               </AppSidebarProvider>
             </CommandPaletteProvider>
           </RouteTreeProvider>
@@ -385,26 +408,57 @@ describe('the way to search', () => {
         },
       },
     );
+  };
+  const button = (name: string) => screen.queryByRole('button', { name });
+  const { open: openIt, collapse, close } = viVN.navigation;
 
-  it('stands over the menu beside the page, and says its keys', async () => {
-    // Wide enough for the column to stand beside the page.
-    vi.stubGlobal('innerWidth', 1440);
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-      },
-    );
-    Element.prototype.scrollIntoView ??= () => {};
+  /** What the browser keeps of the column, beside the groups of the menu. */
+  const preference = () =>
+    Object.keys(localStorage).filter((key) => !key.startsWith('dtv.menu'));
+
+  beforeEach(() => localStorage.clear());
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('has search over the menu beside the page, and says its keys', async () => {
     await show();
     const search = screen.getByRole('button', { name: 'Tìm kiếm' });
     expect(search).toHaveTextContent('Ctrl K');
     expect(search).toHaveAttribute('aria-keyshortcuts', 'Control+K Meta+K');
     await userEvent.click(search);
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
-    vi.unstubAllGlobals();
+  });
+
+  it('is a column that the button in the header puts away', async () => {
+    await show();
+    expect(
+      screen.getByRole('complementary', { name: 'Menu' }),
+    ).toBeInTheDocument();
+    expect(button(openIt)).toBeNull();
+    await userEvent.click(button(collapse)!);
+    expect(preference()).toHaveLength(1);
+  });
+
+  it('leaves the width to a page that needs it, and opens over it', async () => {
+    await show(true);
+    expect(screen.queryByRole('complementary')).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Menu' })).toBeNull();
+    await userEvent.click(button(openIt)!);
+    const sheet = await screen.findByRole('dialog', { name: 'Menu' });
+    expect(
+      within(sheet).getByRole('navigation', { name: 'Menu' }),
+    ).toBeInTheDocument();
+    await userEvent.click(within(sheet).getByRole('button', { name: close }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // How the person left the column of the other pages is not touched.
+    expect(preference()).toEqual([]);
+  });
+
+  it('closes over that page once another is open', async () => {
+    await show(true);
+    await userEvent.click(button(openIt)!);
+    await screen.findByRole('dialog', { name: 'Menu' });
+    screen.getByText('go').click();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });
 

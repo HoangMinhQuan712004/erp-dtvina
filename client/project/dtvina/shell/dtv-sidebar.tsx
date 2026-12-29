@@ -35,13 +35,17 @@ import { DtvMenu } from './dtv-menu.js';
 
 /**
  * The side of the shell at DT Vina, in the place of the core's rail and column (`client/layouts/app-layout.tsx`): one column,
- * beside the page from the width the core docks its own (1280px), in a sheet from the left below that, and on a phone in the
- * sheet the core slides up. Its ground is solid (`--sidebar`): the page stands beside it, so there is nothing under it to
+ * beside the page from the width the core docks its own (1280px), in a sheet from the left below that and over a page that takes
+ * the whole width, and on a phone in the sheet the core slides up. Its ground is solid (`--sidebar`): the page stands beside it, so there is nothing under it to
  * show through.
  */
-export function DtvSidebar(
-  props: ComponentProps<typeof AppSidebar>,
-): ReactElement {
+export function DtvSidebar({
+  wide = false,
+  ...props
+}: ComponentProps<typeof AppSidebar> & {
+  /** The page takes the whole width: the menu is a sheet, whatever the width. */
+  readonly wide?: boolean;
+}): ReactElement {
   const { label, module } = props;
   const { t } = useTranslation();
   const { isMobile, setOpenMobile } = useSidebar();
@@ -84,7 +88,7 @@ export function DtvSidebar(
       />
     );
 
-  if (!drawer.docked)
+  if (wide || !drawer.docked)
     return (
       <Sheet open={drawer.open} onOpenChange={setOpen}>
         <SheetContent
