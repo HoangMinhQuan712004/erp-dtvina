@@ -12,6 +12,9 @@ const errorOf = (error) => ({
   message: String(error?.message ?? error),
   name: String(error?.name ?? 'Error'),
   ...(error?.diff ? { diff: String(error.diff) } : {}),
+  // Of an error of the file system.
+  ...(error?.code ? { code: String(error.code) } : {}),
+  ...(error?.path ? { path: String(error.path) } : {}),
 });
 
 const titleOf = (task) =>

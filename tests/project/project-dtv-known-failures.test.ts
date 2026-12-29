@@ -4,7 +4,11 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { problemsOf, rewritten } from '../../scripts/dtv-known-failures.mjs';
+import {
+  problemsOf,
+  rewritten,
+  warningsOf,
+} from '../../scripts/dtv-known-failures.mjs';
 
 /**
  * The step of the CI (.github/workflows/dtv.yml) that tells a failure of ours from one the core brought along. It must
@@ -75,6 +79,7 @@ const judge = (
     unhandled?: readonly object[];
     exitCode?: number;
     dialect?: string;
+    tmp?: string;
   } = {},
 ): string[] => {
   const { unhandled = [], ...rest } = extra;
@@ -327,6 +332,102 @@ describe('a test that did not run', () => {
   });
 });
 
+/** The folder of the application under test is deleted while the server still writes its last file. */
+describe('a folder of the test application that could not be deleted', () => {
+  const tmp = '/tmp';
+  const FOLDER = '/tmp/nocobase-test-app-GhonqE/storage/print/templates';
+  const busy = (extra: object = {}) =>
+    thrown(`ENOTEMPTY: directory not empty, rmdir '${FOLDER}'`, {
+      code: 'ENOTEMPTY',
+      path: FOLDER,
+      ...extra,
+    });
+  const run = (tests: readonly Test[], ...errors: readonly object[]) => {
+    const files = [fileOf(tests, { errors })];
+    return {
+      problems: judge(files, { known: [], tmp }),
+      warnings: warningsOf({ report: { files, unhandled: [] }, root, tmp }),
+    };
+  };
+  const green = [passed('opens'), passed('shuts')];
+
+  it.each([
+    ['ENOTEMPTY', FOLDER],
+    ['EBUSY', FOLDER],
+    ['EBUSY', '/tmp/nocobase-test-app-GhonqE'],
+  ])('is a warning when every test passed: %s at %s', (code, path) => {
+    const { problems, warnings } = run(green, busy({ code, path }));
+    expect(problems).toEqual([]);
+    only(warnings, FILE, 'ENOTEMPTY');
+  });
+
+  it('is a warning on Windows too, where the path is written the other way', () => {
+    const files = [
+      fileOf(green, {
+        errors: [
+          busy({
+            code: 'EBUSY',
+            path: 'E:\\tmp\\nocobase-test-app-a1\\writes.sqlite',
+          }),
+        ],
+      }),
+    ];
+    expect(judge(files, { known: [], tmp: 'E:\\tmp' })).toEqual([]);
+  });
+
+  it.each([
+    ['another code', { code: 'EACCES' }],
+    ['no code', { code: undefined }],
+    ['no path', { path: undefined }],
+    ['another folder', { path: '/tmp/other/storage' }],
+    ['a folder of ours', { path: '/work/app/nocobase-test-app-a1/x' }],
+    ['a way out of it', { path: '/tmp/nocobase-test-app-a1/../../work' }],
+  ])('is red with %s', (_what, extra) => {
+    const { problems, warnings } = run(green, busy(extra));
+    only(problems, 'Could not be loaded', FILE);
+    expect(warnings).toEqual([]);
+  });
+
+  it.each([
+    ['no test ran', []],
+    ['a test was skipped', [...green, left('locks')]],
+    ['a test never started', [...green, left('locks', 'pending')]],
+    ['a test failed', [...green, failed('locks', thrown('no key'))]],
+  ])('is red when %s', (_what, tests) => {
+    const { problems, warnings } = run(tests, busy());
+    expect(problems.join('\n')).toContain('Could not be loaded');
+    expect(warnings).toEqual([]);
+  });
+
+  it('is red when a test failed that the list knows: not every one passed', () => {
+    const files = [fileOf([asKnown], { errors: [busy()] })];
+    only(judge(files, { tmp }), 'Could not be loaded');
+  });
+
+  it('does not excuse another error of the file, of a group of it or of the run', () => {
+    only(run(green, busy(), thrown('no database')).problems, 'no database');
+    only(
+      judge(
+        [
+          fileOf(green, {
+            suites: [{ suite: 'the map', errors: [busy()] }],
+          }),
+        ],
+        { known: [], tmp },
+      ),
+      'A hook failed',
+    );
+    only(
+      judge([fileOf(green, { errors: [busy()] })], {
+        known: [],
+        tmp,
+        unhandled: [thrown('lost promise')],
+      }),
+      'lost promise',
+    );
+  });
+});
+
 describe('writing the list again', () => {
   it('takes the words and the difference of the run, keeps the reason and adds no test', () => {
     const report = {
@@ -431,6 +532,30 @@ describe('the command over a real run', () => {
       'the door > turns',
     ])
       expect(red.output).toContain(words);
+  }, 120_000);
+
+  it('ends well, with a warning, when only the folder of the application stayed behind', () => {
+    const stays = (test: string) => `
+      import { tmpdir } from 'node:os';
+      import { join } from 'node:path';
+      afterAll(() => {
+        const path = join(tmpdir(), 'nocobase-test-app-a1', 'storage');
+        throw Object.assign(new Error('ENOTEMPTY: not empty'), {
+          code: 'ENOTEMPTY',
+          path,
+        });
+      });
+      ${test}`;
+    const green = run(stays(`it('opens', () => { expect(1).toBe(1); });`));
+    expect(green.output).toContain('::warning::');
+    expect(green.output).toContain('1 test files; 0 known failures');
+    expect(green.status).toBe(0);
+
+    const red = run(
+      stays(`it('opens', () => {}); it.skip('closes', () => {});`),
+    );
+    expect(red.output).toContain('Could not be loaded');
+    expect(red.status).toBe(1);
   }, 120_000);
 
   it('ends badly when Vitest wrote no report', () => {

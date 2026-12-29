@@ -8,7 +8,8 @@
  * It fails for a failure that is not listed; for a listed test that fails with other words or another difference
  * (something of ours broke inside it); for a listed test of these files that is green or gone, so that the list always
  * describes the core; for a test that did not run, unless the list says the core leaves it out; for a hook that failed;
- * and for a file that was asked for and gave no result.
+ * and for a file that was asked for and gave no result. The one thing it only warns of is a folder of the application under
+ * test that could not be deleted at the end of a file whose every test passed (`stayedBehind`).
  *
  * An entry with `"on": "postgres"` (or `"sqlite"`) is of the runs on that database only: the same test can fail with
  * another difference on each.
@@ -17,6 +18,8 @@
  * change with `git diff` before it is committed: only what was meant may be there.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import { pathToFileURL } from 'node:url';
 
@@ -56,6 +59,33 @@ function partingOf(found = [], listed = []) {
   return `line ${index + 1}: "${found[index] ?? 'nothing'}", and the list says "${listed[index] ?? 'nothing'}"`;
 }
 
+/**
+ * The server of a test may still write a file while its folder is deleted: the error is of the file, after its last test, and
+ * says nothing of what was tested. Only for these two codes, only inside that folder, and only when every test of the file
+ * ran and passed.
+ */
+const stayedBehind = (error, tests, tmp) => {
+  if (!['ENOTEMPTY', 'EBUSY'].includes(error.code) || !error.path) return false;
+  const slashes = (text) =>
+    path.posix.normalize(String(text).replaceAll('\\', '/'));
+  return (
+    slashes(error.path).startsWith(`${slashes(tmp)}/nocobase-test-app-`) &&
+    tests.length > 0 &&
+    tests.every(({ state }) => state === 'passed')
+  );
+};
+
+/** What the job says and does not fail for. */
+export const warningsOf = ({ report, root, tmp = tmpdir() }) =>
+  report.files.flatMap(({ file, errors, tests }) =>
+    errors
+      .filter((error) => stayedBehind(error, tests, tmp))
+      .map(
+        (error) =>
+          `Every test passed, and its folder could not be deleted: ${file}: ${wordsOf(error, root)}`,
+      ),
+  );
+
 const isOn = (entry, dialect) => !entry.on || entry.on === dialect;
 
 /** What is wrong with a run, in words; nothing when only the listed failures are there. */
@@ -66,6 +96,7 @@ export function problemsOf({
   exitCode,
   root,
   dialect = 'sqlite',
+  tmp = tmpdir(),
 }) {
   const problems = [];
   const listed = new Map();
@@ -86,6 +117,7 @@ export function problemsOf({
       problems.push(`No test in it ran: ${file}`);
     for (const error of errors) {
       explained = true;
+      if (stayedBehind(error, tests, tmp)) continue;
       problems.push(`Could not be loaded: ${file}: ${wordsOf(error, root)}`);
     }
     for (const { suite, errors: broken } of suites)
@@ -185,6 +217,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
       root,
       dialect,
     });
+    for (const warning of warningsOf({ report, root }))
+      console.log(`::warning::${warning}`);
     // `::error` puts the line on the summary page of the run.
     for (const problem of problems) console.log(`::error::${problem}`);
     const here = known.filter(
