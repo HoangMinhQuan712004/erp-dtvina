@@ -19,12 +19,18 @@ import { buildFilter } from '@nocobase/repository-input';
 import { Hono } from 'hono';
 import { z } from 'zod';
 
-import type { DocumentRegistry } from '../../../documents/registry.js';
+import type { PostingStepHandler } from '../../../accounting/posting.js';
+import type { AssignmentService } from '../../../assignment/service.js';
+import {
+  parseDocKey,
+  type DocumentRegistry,
+} from '../../../documents/registry.js';
 import { documentServiceToken } from '../../../documents/service.js';
 import type { DocumentService } from '../../../documents/service.js';
 import { isSystemWrite } from '../../../documents/system-write.js';
 import type { Closed } from '../../../features/closed.js';
 import type { NumberingService } from '../../../numbering/service.js';
+import type { ProcessEngine } from '../../../process/engine.js';
 import { callerOf } from '../../../routes/documents.js';
 import { HIDDEN_TABLES, type HiddenType } from './hidden.js';
 import {
@@ -42,6 +48,9 @@ import {
  *   history of a customer and every export read number and owner from the voucher, so they say the slip's.
  * - A closed type is nobody's to view, which would empty the debts. On the paths of figures (`FIGURES`) the vouchers are read
  *   with the rights on the slips, and their money with the rights on the money of the orders.
+ * - The log of an order says the slip moved it on, not the voucher.
+ * - The voucher is not listed beside its slip among the related papers of an order, not even as one the person may not see.
+ * - A step of work whose paper is closed is not offered or made: nobody could take it.
  * - A stock entry behind a slip is out of the lists, the search and the pages of stock entries, whose type stays open.
  * - `GET /dtv/goods/slipOf` answers the slip of a voucher, for a link that still names the voucher
  *   (`client/project/dtvina/slip-forward.tsx`).
@@ -70,10 +79,19 @@ export const makingFor = <T>(
   make: () => Promise<T>,
 ): Promise<T> => wearing.run({ type, number: slip.number }, make);
 
+/** The slip whose step is being taken. */
+const moving = new AsyncLocalStorage<{ type: string; id: string }>();
+
+/** The step of a slip, known while it runs as what moves the order on. */
+export const namingSlip =
+  (type: string, handler: PostingStepHandler): PostingStepHandler =>
+  (tx, step) =>
+    moving.run({ type, id: step.id }, () => handler(tx, step));
+
 /** Begins the reference of a stock entry behind a slip: the mark that keeps it out of the lists of stock entries. */
 const MARK = `${DTV_GOODS_RECEIPT}:`;
 
-/** The voucher is its slip's owner's, unit's and followers', whoever confirmed the slip. */
+/** The voucher is its slip's owner's, unit's and followers', whoever confirmed the slip, and follows it when they change. */
 export async function belongsToSlip(
   tx: DatabaseConnection,
   type: HiddenType,
@@ -91,6 +109,40 @@ export async function belongsToSlip(
     })
     .where('id', '=', id)
     .execute();
+}
+
+const SLIPS = [
+  { type: DTV_GOODS_RECEIPT, table: GOODS_RECEIPTS },
+  { type: DTV_GOODS_ISSUE, table: GOODS_ISSUES },
+] as const;
+
+/** The vouchers of the slips among these documents, belonging to whom the slips belong to now. */
+async function followSlips(
+  tx: DatabaseConnection,
+  keys: readonly string[],
+): Promise<void> {
+  const documents = keys.map((key) => parseDocKey(key));
+  for (const { type, table } of SLIPS) {
+    const ids = documents.flatMap((one) => (one.type === type ? [one.id] : []));
+    if (!ids.length) continue;
+    const slips = await tx.query
+      .selectFrom(table)
+      .select([
+        'id',
+        'number',
+        'ownerId',
+        'unitId',
+        'scopeUsers',
+        'scopeUnits',
+        'hiddenType',
+        'hiddenId',
+      ])
+      .where('id', 'in', [...new Set(ids)])
+      .where('hiddenId', 'is not', null)
+      .execute<SlipFace & { hiddenType: HiddenType; hiddenId: string }>();
+    for (const { hiddenType, hiddenId, ...slip } of slips)
+      await belongsToSlip(tx, hiddenType, hiddenId, slip);
+  }
 }
 
 /** Whose rights open the figures of a closed paper: the slip's to see it, the order's to see its money. */
@@ -130,13 +182,21 @@ export const figuresMiddleware: AppHttpMiddleware<Application> =
 export function wearSlips(services: {
   readonly documents: DocumentService;
   readonly numbering: NumberingService;
+  readonly work: AssignmentService;
+  readonly process: ProcessEngine;
   readonly registry: DocumentRegistry;
   readonly closed: () => Promise<Closed>;
 }): () => void {
-  const { documents, numbering, registry, closed } = services;
+  const { documents, numbering, work, process, registry, closed } = services;
   const roleScope = documents.roleScope.bind(documents);
   const viewScope = documents.viewScope.bind(documents);
+  const related = documents.related.bind(documents);
+  // Every change of owner, unit or order ends here, in its own transaction, for one record or for many.
+  const chain = documents['chain'];
+  const recompute = chain.recompute.bind(chain);
   const issue = numbering.issue.bind(numbering);
+  const steps = work.steps.bind(work);
+  const settle = process.settle.bind(process);
 
   /** The slip or order whose rights answer for a closed paper here; undefined where nothing answers for it. */
   const through = async (type: string, kind: 'slip' | 'order') => {
@@ -181,16 +241,52 @@ export function wearSlips(services: {
           root: { kind: 'group', logic: 'and', items: [scope.root, own.root] },
         };
   };
+  documents.related = async (caller, type, id) => {
+    const found = await related(caller, type, id);
+    const off = await closed();
+    if (!off.has('dtvPapers')) return found;
+    const shown = (item: { readonly type: string }) =>
+      !off.types.has(item.type);
+    return {
+      ...found,
+      ancestors: found.ancestors.filter(shown),
+      descendants: found.descendants.filter(shown),
+    };
+  };
+  work.steps = async (sourceType) => {
+    const found = await steps(sourceType);
+    const off = await closed();
+    return off.has('dtvPapers')
+      ? found.filter(
+          (step) =>
+            !off.types.has(step.targetType) && !off.types.has(step.sourceType),
+        )
+      : found;
+  };
+  process.settle = (tx, keys, cause) => {
+    const slip = moving.getStore();
+    // The number is the slip's already.
+    return settle(
+      tx,
+      keys,
+      slip && cause && cause.type in HIDDEN_TABLES
+        ? { ...cause, ...slip }
+        : cause,
+    );
+  };
+  chain.recompute = async (tx, keys) => {
+    const written = await recompute(tx, keys);
+    await followSlips(tx, keys);
+    return written;
+  };
   return () => {
-    Object.assign(documents, { roleScope, viewScope });
+    chain.recompute = recompute;
+    Object.assign(documents, { roleScope, viewScope, related });
     numbering.issue = issue;
+    work.steps = steps;
+    process.settle = settle;
   };
 }
-
-const SLIPS = [
-  { type: DTV_GOODS_RECEIPT, table: GOODS_RECEIPTS },
-  { type: DTV_GOODS_ISSUE, table: GOODS_ISSUES },
-] as const;
 
 /** The slip behind which a voucher was written; null for any other voucher, and for a slip the person may not open. */
 export const slipOfRoutes: AppApiRouteContribution<Application> =

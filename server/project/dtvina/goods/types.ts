@@ -45,6 +45,8 @@ interface SlipShape {
   readonly order: typeof PURCHASE_ORDER | typeof SALES_ORDER;
   /** What the order keeps of a line that has moved; the core writes it when the hidden invoice takes effect. */
   readonly moved: string;
+  /** The money of the slip is that of its order: the buying price, or the selling price. */
+  readonly money: 'cost' | 'price';
   readonly fields?: DocumentTypeDefinition['fields'];
 }
 
@@ -95,8 +97,8 @@ function slipType(shape: SlipShape): DocumentType {
     },
     fieldGroups: [
       {
-        key: 'cost',
-        title: 'docs.groups.cost',
+        key: shape.money,
+        title: `docs.groups.${shape.money}`,
         highRisk: true,
         fields: ['totalAmount'],
         lines: { items: ['rate', 'vatPercent'] },
@@ -179,6 +181,7 @@ export const goodsReceiptType = (): DocumentType =>
     party: 'supplier',
     order: PURCHASE_ORDER,
     moved: 'receivedQty',
+    money: 'cost',
   });
 
 export const goodsIssueType = (): DocumentType =>
@@ -191,5 +194,6 @@ export const goodsIssueType = (): DocumentType =>
     party: 'customer',
     order: SALES_ORDER,
     moved: 'deliveredQty',
+    money: 'price',
     fields: { address: field(DTV_GOODS_ISSUE)('address', { type: 'text' }) },
   });

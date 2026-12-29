@@ -9,7 +9,15 @@ import type { Application } from '@nocobase/app-server/application';
 import type { Knex } from 'knex';
 import { expect } from 'vitest';
 
+import type { DocumentCaller } from '../../server/documents/service.js';
+import { documentServiceToken } from '../../server/documents/service.js';
+import { asSystemWrite } from '../../server/documents/system-write.js';
+import { DocumentError } from '../../server/documents/values.js';
 import { PROJECT_CEILING } from '../../server/features/project.js';
+import {
+  HIDDEN_TABLES,
+  type HiddenType,
+} from '../../server/project/dtvina/goods/hidden.js';
 import { payableEntries } from '../../server/purchasing/payables.js';
 import { receivableEntries } from '../../server/sales/receivables.js';
 import { usableParts } from '../../server/stock/usable.js';
@@ -49,6 +57,41 @@ export interface DtvWorld {
   readonly warehouse: string;
   /** VAT 10 % on the whole order. */
   readonly vat10: string;
+}
+
+/**
+ * Cancels a hidden voucher by itself, as the core could on its own. A person cannot name an invoice that way: its type is
+ * closed.
+ */
+export async function cancelBehind(
+  app: Application,
+  type: HiddenType,
+  id: string,
+): Promise<Reply> {
+  const { ownerId } = await connectionOf(app)
+    .query.selectFrom(HIDDEN_TABLES[type])
+    .select(['ownerId'])
+    .where('id', '=', id)
+    .executeTakeFirstOrThrow<{ ownerId: string }>();
+  const server = {
+    userId: ownerId,
+    authz: { authorize: () => Promise.resolve({ effect: 'permit' }) },
+  } as unknown as DocumentCaller;
+  try {
+    await asSystemWrite([type], () =>
+      app.container
+        .resolve(documentServiceToken)
+        .cancel(server, type, id, 'thử hủy thẳng'),
+    );
+    return { status: 200, body: {} };
+  } catch (error) {
+    if (!(error instanceof DocumentError)) throw error;
+    const { reason, message, metadata } = error;
+    return {
+      status: 400,
+      body: { error: { reason, message, ...(metadata ? { metadata } : {}) } },
+    };
+  }
 }
 
 export const named = (word: string): string =>
@@ -461,7 +504,10 @@ export const slipRow = async (
     .first()) as Row;
 };
 
-/** A signed-in person with the rights given, each over every record; `settings:<id>` names an item of the settings. */
+/**
+ * A signed-in person with the rights given, each over every record, or over their own with `<type>@personal`; `settings:<id>`
+ * names an item of the settings.
+ */
 export async function personWith(
   app: Application,
   testApp: TestApp,
@@ -493,13 +539,16 @@ export async function personWith(
             actions: actions.map((action) => ({ action })),
           }
         : {
-            resource: { type: 'composite', id: `doc.${type}` },
+            resource: { type: 'composite', id: `doc.${type.split('@')[0]}` },
             actions: actions.map((action) => ({
               action,
               // Creating reads no record, so its grant has no scope of records.
               policy: {
                 type: 'composite',
-                scopes: action === 'create' ? {} : { records: 'erp.all' },
+                scopes:
+                  action === 'create'
+                    ? {}
+                    : { records: `erp.${type.split('@')[1] ?? 'all'}` },
               },
             })),
           },

@@ -247,7 +247,7 @@ describe('a slip of an order', () => {
       lines: {
         items: [
           {
-            values: { itemId: 'i1', qty: '2', purchaseOrderItemId: 'l1' },
+            values: { itemId: 'i1', qty: 2, purchaseOrderItemId: 'l1' },
             source: { type: 'purchaseOrder', id: 'o1', lineId: 'l1' },
           },
         ],
@@ -301,13 +301,15 @@ describe('a refusal', () => {
   });
 
   it('with no field at all is said too', async () => {
-    refusal = { reason: 'SOMETHING_NEW' };
+    refusal = { reason: 'ACCOUNTING_DTV_NOT_ROUNDING' };
     await show(RECEIPT_KIND, '?source=purchaseOrder:o1');
     await quantity();
     await userEvent
       .setup()
       .click(screen.getByRole('button', { name: /Lưu nháp/u }));
-    expect(await screen.findByText(form.saveFailed)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/hủy và lập lại các phiếu trước/u),
+    ).toBeInTheDocument();
   });
 
   it('keeps to its cell what the slip shows', () => {

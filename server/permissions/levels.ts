@@ -82,13 +82,16 @@ interface SubsystemTable {
 
 export const LEVEL_TABLE: Readonly<Record<LevelSubsystem, SubsystemTable>> = {
   sales: {
-    work: ['quotation', 'salesOrder', 'deliveryNote', 'salesInvoice'],
-    addEdit: { customer: 'own' },
-    viewOnly: [
-      'customerGroup',
-      'priceList',
-      'salesTaxesAndChargesTemplate',
+    // Project edition: dtvina, the goods slips (here, in Mua hàng and in Kho).
+    work: [
+      'quotation',
+      'salesOrder',
+      'deliveryNote',
+      'salesInvoice',
+      'dtvGoodsIssue',
     ],
+    addEdit: { customer: 'own' },
+    viewOnly: ['customerGroup', 'priceList', 'salesTaxesAndChargesTemplate'],
     sources: [],
     reports: { id: 'sales.reports', action: 'view' },
     anchors: ['quotation', 'salesInvoice'],
@@ -99,13 +102,10 @@ export const LEVEL_TABLE: Readonly<Record<LevelSubsystem, SubsystemTable>> = {
       'purchaseOrder',
       'purchaseReceipt',
       'purchaseInvoice',
+      'dtvGoodsReceipt',
     ],
     addEdit: { supplier: 'own' },
-    viewOnly: [
-      'supplierGroup',
-      'priceList',
-      'purchaseTaxesAndChargesTemplate',
-    ],
+    viewOnly: ['supplierGroup', 'priceList', 'purchaseTaxesAndChargesTemplate'],
     sources: [],
     reports: { id: 'purchasing.reports', action: 'view' },
     anchors: ['materialRequest', 'purchaseInvoice'],
@@ -114,6 +114,8 @@ export const LEVEL_TABLE: Readonly<Record<LevelSubsystem, SubsystemTable>> = {
     work: [
       'stockEntry',
       'stockReconciliation',
+      'dtvGoodsReceipt',
+      'dtvGoodsIssue',
       'deliveryNote',
       'purchaseReceipt',
       'manufactureTransfer',
@@ -260,7 +262,10 @@ const addWanted = (
   scope: DataScopeValue | null,
 ) => {
   const current = into.get(action);
-  if (current === undefined || (RANK[scope ?? ''] ?? 0) > (RANK[current ?? ''] ?? 0))
+  if (
+    current === undefined ||
+    (RANK[scope ?? ''] ?? 0) > (RANK[current ?? ''] ?? 0)
+  )
     into.set(action, scope);
 };
 
@@ -450,8 +455,7 @@ function withIdentity(
 ): void {
   if (homeOf(type.key) !== 'purchasing' || !actions.size) return;
   if (!type.fieldGroups.some((item) => item.key === 'identity')) return;
-  if (!groups.has('identity'))
-    groups.set('identity', groupLevelFor(actions));
+  if (!groups.has('identity')) groups.set('identity', groupLevelFor(actions));
 }
 
 /** "Sửa" where the person writes the type, "Xem" where they only read it. */
@@ -641,10 +645,7 @@ export function deriveLevels(
     states[key] = { level, scope: level === 'none' ? null : scope };
   }
   const given = new Map(
-    LEVEL_SUBSYSTEMS.map((key) => [
-      key,
-      contribution(types, key, states[key]),
-    ]),
+    LEVEL_SUBSYSTEMS.map((key) => [key, contribution(types, key, states[key])]),
   );
   const expected = union(given.values());
   const subsystems = {} as Record<LevelSubsystem, DerivedSubsystem>;
@@ -697,7 +698,11 @@ export function deriveLevels(
       for (const side of MONEY_SIDES)
         rows[`${type.key}:${side}`] = {
           actions: sideHeld(type, own, side),
-          expected: sideHeld(type, { actions: wanted, groups: own.groups }, side),
+          expected: sideHeld(
+            type,
+            { actions: wanted, groups: own.groups },
+            side,
+          ),
         };
       continue;
     }
@@ -886,10 +891,12 @@ function applyTypes(
       actions = paymentWanted(tableActionsOf(type), sides, scope);
     } else
       actions = new Map(
-        rows.get('')!.actions.map((action) => [
-          action,
-          action === 'create' ? null : scope,
-        ]),
+        rows
+          .get('')!
+          .actions.map((action) => [
+            action,
+            action === 'create' ? null : scope,
+          ]),
       );
     const groups = new Map(held.groups);
     for (const [group, sees] of Object.entries(priceGroups(prices))) {

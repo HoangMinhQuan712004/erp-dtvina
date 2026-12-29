@@ -23,6 +23,7 @@ import {
   type Row,
 } from './accounting-fx-world.js';
 import {
+  cancelBehind,
   draft,
   DTV_CONFIG,
   dtvWorld,
@@ -1063,12 +1064,22 @@ test('chứng từ ngầm không hủy thẳng được, chỉ hủy qua phiếu
     const slip = await slipRow(app, id);
     expect(slip.hidden_type).toBe(type);
     const before = await figuresOf(app, w, { item, supplier });
-    const refused = await step(w.admin, type, String(slip.hidden_id), 'cancel');
-    expect(refusalOf(refused)).toMatchObject({
-      status: 400,
+    const hidden = String(slip.hidden_id);
+    const guarded = {
       reason: 'ACCOUNTING_DTV_HIDDEN_VOUCHER',
       metadata: { number: slip.number },
-    });
+    };
+    // The type of an invoice is closed; that of a stock entry is open, so there the guard itself answers the person.
+    expect(
+      refusalOf(await step(w.admin, type, hidden, 'cancel')),
+    ).toMatchObject(
+      type === 'stockEntry'
+        ? { status: 400, ...guarded }
+        : { status: 404, reason: 'FEATURE_OFF' },
+    );
+    expect(refusalOf(await cancelBehind(app, type, hidden))).toMatchObject(
+      guarded,
+    );
     expect(await figuresOf(app, w, { item, supplier })).toEqual(before);
     await cancelled(w, id);
     expect((await figuresOf(app, w, { item })).stock).toBe(0);

@@ -10,6 +10,12 @@ tests/server/features*.test.ts
 tests/server/accounting-invoice*.test.ts
 !tests/server/*-performance*.test.ts
 
+# Task 6: the slips among the levels of a role, and closed types.
+tests/server/role-levels.test.ts
+tests/server/role-page.test.ts
+tests/server/money-sides.test.ts
+tests/server/work-steps.test.ts
+
 # Task 3: whatever reads every registered type or every switch.
 tests/server/documents-indexes.test.ts
 tests/server/company-type-scale.test.ts

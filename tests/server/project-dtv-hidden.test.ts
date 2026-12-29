@@ -4,6 +4,8 @@ import { createAppTest } from '@nocobase/app-testing/server';
 import type { Knex } from 'knex';
 import { expect, vi } from 'vitest';
 
+import { closedBy } from '../../server/features/closed.js';
+import { PROJECT_CEILING } from '../../server/features/project.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import {
   call,
@@ -85,6 +87,16 @@ const closedIn = (value: unknown, ids: readonly string[] = []): string[] => {
   return [...CLOSED, ...ids].filter((word) => found.has(word));
 };
 
+/** Where in an answer a value stands. */
+const pathsTo = (value: unknown, wanted: string, path = ''): string[] =>
+  value === wanted
+    ? [path]
+    : value && typeof value === 'object'
+      ? Object.entries(value).flatMap(([key, inner]) =>
+          pathsTo(inner, wanted, `${path}/${key}`),
+        )
+      : [];
+
 const refused = (reply: Reply) => [reply.status, reply.body.error?.reason];
 
 async function bought(app: Application, w: DtvWorld, qty = 10, rate = 1000) {
@@ -124,7 +136,7 @@ async function delivered(app: Application, w: DtvWorld) {
   };
 }
 
-test('bảy loại giấy của lõi đóng hẳn: 404 và không có trong tìm kiếm, quyền, Excel, mẫu in, đánh số', async ({
+test('bảy loại giấy của lõi đóng hẳn: đọc hay ghi đều 404', async ({
   app,
   testApp,
 }) => {
@@ -141,6 +153,13 @@ test('bảy loại giấy của lõi đóng hẳn: 404 và không có trong tìm
       ),
     ]).toEqual([type, 404, 'FEATURE_OFF']);
   }
+});
+
+test('bảy loại đã đóng không có trong tìm kiếm, quyền, Excel, mẫu in, đánh số', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
   const { number, hidden } = await bought(app, w);
   for (const path of [
     '/documents',
@@ -212,7 +231,7 @@ test('nợ khách, giấy tờ của khách và hàng đã bán gọi đúng s�
   const w = await world(app, testApp);
   const { customer, number, hidden, item } = await delivered(app, w);
   const rights = {
-    [ISSUE]: ['view', 'group.cost.view'],
+    [ISSUE]: ['view', 'group.price.view'],
     salesOrder: ['view', 'group.price.view'],
     customer: ['view'],
     'settings:sales.reports': ['view'],
@@ -325,12 +344,26 @@ test('chứng từ liên quan của đơn là phiếu, không phải hóa đơn 
     ['purchaseOrder', one],
     ['salesOrder', two],
   ] as const) {
-    const page = await read(
+    const page = (await read(
       w.admin,
       `/documents/${type}/records/${x.order.id}/page`,
+    )) as { related: { ancestors: unknown[]; descendants: unknown[] } };
+    // Not even as "a paper you may not see". The progress of the order keeps the core's names for its two parts.
+    const { ancestors, descendants } = page.related;
+    expect([type, closedIn([ancestors, descendants])]).toEqual([type, []]);
+    // The history and the log of the order say the slip moved it, and the invoice behind it is named nowhere.
+    expect([type, pathsTo(page, x.hidden)]).toEqual([type, []]);
+    const causes = pathsTo(page, x.slip).filter((path) =>
+      path.endsWith('/cause/id'),
     );
-    expect([type, closedIn(page, [x.hidden])]).toEqual([type, []]);
-    expect(strings(page)).toContain(x.number);
+    expect(causes).toEqual(
+      pathsTo(page, x.number)
+        .filter((path) => path.endsWith('/cause/number'))
+        .map((path) => path.replace(/number$/u, 'id')),
+    );
+    if (type === 'salesOrder') expect(causes.length).toBeGreaterThan(0);
+    expect(JSON.stringify(page)).not.toContain('"forbidden":true');
+    expect(strings(descendants)).toContain(x.number);
   }
   const knex = await connectionOf(app).client<Knex>();
   const events = (await knex('audit_events').where({
@@ -452,24 +485,29 @@ async function vouchers(app: Application): Promise<Row[]> {
   return out;
 }
 
-test('phần không đóng vẫn chạy: phiếu kho tay, trả tiền qua API, bảo trì máy', async ({
+test('phần không đóng vẫn mở: phiếu kho tay, trả tiền qua API, thẻ công việc, bảo trì máy', async ({
   app,
   testApp,
 }) => {
   const w = await world(app, testApp);
-  for (const type of [
-    'stockEntry',
-    'paymentEntry',
-    'jobCard',
-    'assetMaintenance',
-    'assetMaintenanceLog',
-    'maintenanceTeam',
-    'workOrder',
-    'manufactureTransfer',
-    'manufactureEntry',
-  ])
+  for (const type of ['stockEntry', 'paymentEntry', 'salesOrder'])
     expect([
       type,
       (await call(w.admin, `/documents/${type}/records`)).status,
     ]).toEqual([type, 200]);
+  // The setup of this world leaves production and assets off, so what the ceiling alone closes is read from the list.
+  const { types } = closedBy(PROJECT_CEILING);
+  for (const type of [
+    'jobCard',
+    'workOrder',
+    'manufactureTransfer',
+    'manufactureEntry',
+    'asset',
+    'assetMaintenance',
+    'assetMaintenanceLog',
+    'maintenanceTeam',
+  ])
+    expect([type, types.has(type)]).toEqual([type, false]);
+  for (const type of CLOSED)
+    expect([type, types.has(type)]).toEqual([type, true]);
 });

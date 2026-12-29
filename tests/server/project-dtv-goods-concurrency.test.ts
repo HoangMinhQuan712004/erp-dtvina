@@ -16,6 +16,7 @@ import {
   type Row,
 } from './accounting-fx-world.js';
 import {
+  cancelBehind,
   draft,
   DTV_CONFIG,
   dtvWorld,
@@ -322,8 +323,13 @@ test('nhập và hủy hai phiếu khác nhau của một đơn cùng lúc: số
       purchaseOrder: order.id,
     });
     expect(figures).toMatchObject({ stock: 7, received: 7, incoming: 3 });
-    // 7 of the 10 ordered, with their VAT: a number, not the total the slip says of itself.
-    expect(figures.payable).toBe(7739);
+    // 7 of the 10 ordered with their VAT are 7738.5. Taken while the slip of 3 (3316.5, written 3317) stands, the slip of 7
+    // is the last of the order and owes what is left of 11055; taken after it is gone, it is rounded by itself.
+    const [last, alone] = [7738, 7739];
+    expect(
+      // SQLite does not say which of the two went first.
+      onPostgres ? [swapped ? alone : last] : [last, alone],
+    ).toContain(figures.payable);
   });
 });
 
@@ -344,7 +350,10 @@ test('hủy phiếu trong lúc người khác hủy thẳng hóa đơn ngầm: k
     const hidden = String((await slipRow(app, id)).hidden_id);
     const [slip, direct] = await inOrder(
       swapped,
-      [cancel(w, RECEIPT, id), cancel(w, 'purchaseInvoice', hidden)],
+      [
+        cancel(w, RECEIPT, id),
+        () => cancelBehind(app, 'purchaseInvoice', hidden),
+      ],
       (a, b) => together(app, entry('purchaseInvoice', hidden), a, b),
     );
     ok(slip, 200);

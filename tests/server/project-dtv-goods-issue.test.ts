@@ -18,6 +18,7 @@ import {
   type Row,
 } from './accounting-fx-world.js';
 import {
+  cancelBehind,
   DTV_CONFIG,
   dtvWorld,
   figuresOf,
@@ -690,13 +691,11 @@ test('hóa đơn bán ngầm không hủy thẳng được, chỉ hủy qua phi�
   const slip = await slipRow(app, id, ISSUE);
   const x = { item, customer, salesOrder: order.id };
   const before = await figuresOf(app, w, x);
-  const refused = await step(
-    w.admin,
-    'salesInvoice',
-    String(slip.hidden_id),
-    'cancel',
+  const hidden = String(slip.hidden_id);
+  expect((await step(w.admin, 'salesInvoice', hidden, 'cancel')).status).toBe(
+    404,
   );
-  expect(refused.status).toBe(400);
+  const refused = await cancelBehind(app, 'salesInvoice', hidden);
   expect(refused.body.error).toMatchObject({
     reason: 'ACCOUNTING_DTV_HIDDEN_VOUCHER',
     metadata: { number: slip.number },
