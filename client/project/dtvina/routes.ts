@@ -4,6 +4,7 @@ import type {
 } from '@nocobase/app-client/plugins';
 import { createElement } from 'react';
 
+import { underTest } from '../../../server/features/project.js';
 import { registerSlipEntries } from './create-menu.js';
 import { slipRoutes } from './goods/routes.js';
 import type { HiddenVoucher } from './slip-forward.js';
@@ -150,6 +151,16 @@ function slipPages(
       : route,
   );
 }
+
+/**
+ * The routes before the application knows what is off: an address that is not there then is sent to the first page, so a link to a
+ * slip, or a reload on one, needs its page already. It waits for the answer as every page a switch could remove does
+ * (`isSwitchableRoute`). The core's tests read the core's tree.
+ */
+export const withEarlySlips = (
+  routes: readonly AppClientRegisteredRoute[],
+): readonly AppClientRegisteredRoute[] =>
+  underTest ? routes : slipPages(routes);
 
 /** `open`, the routes of what is on, with our first page and the way from a closed paper to the slips. Nothing changes in the core's edition. */
 export function withSlipForwards(

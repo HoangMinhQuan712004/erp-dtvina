@@ -44,10 +44,14 @@ import {
   placeOf,
 } from '../../client/project/dtvina/shell/menu.js';
 import { RouteTreeProvider } from '../../client/routing/route-context.js';
-import { openRoutes } from '../../client/routing/feature-routes.js';
+import {
+  isSwitchableRoute,
+  openRoutes,
+} from '../../client/routing/feature-routes.js';
 import {
   buildPageNavigation,
   buildRouteNavigation,
+  matchRouteTree,
   routeKey,
   type RouteNavigationItem,
 } from '../../client/routing/route-navigation.js';
@@ -58,18 +62,14 @@ import packageMetadata from '../../package.json' with { type: 'json' };
 
 process.env.VITEST = held;
 
-const open = withSettingsShell(
-  openRoutes(
-    resolveAppClientContributions([
-      {
-        packageName: '@nocobase/app-template-default',
-        source: 'application',
-        routes: createApplicationRoutes({}),
-      },
-    ]).routes,
-    PROJECT_CEILING,
-  ),
-);
+const tree = resolveAppClientContributions([
+  {
+    packageName: '@nocobase/app-template-default',
+    source: 'application',
+    routes: createApplicationRoutes({}),
+  },
+]).routes;
+const open = withSettingsShell(openRoutes(tree, PROJECT_CEILING));
 const all = (
   routes: readonly AppClientRegisteredRoute[],
 ): AppClientRegisteredRoute[] =>
@@ -204,6 +204,33 @@ describe('what the menu holds', () => {
 
   it('is the side of the shell', () => {
     expect([SINGLE_COLUMN, ShellSidebar]).toEqual([true, DtvSidebar]);
+  });
+});
+
+describe('the address of a slip', () => {
+  // A page opened by its address is looked for before the application knows what is off; one not found goes to the first page.
+  it('is there before the answer of what is off, and waits for it', () => {
+    const early = openRoutes(tree, []);
+    for (const path of [
+      '/stock/goods-receipts',
+      '/stock/goods-receipts/new',
+      '/stock/goods-receipts/abc',
+      '/stock/goods-issues/abc',
+    ]) {
+      const [page, later] = [early, open].map((routes) =>
+        matchRouteTree(routes, path)?.at(-1),
+      );
+      expect([path, page?.route.name]).toEqual([path, later?.route.name]);
+      expect(page?.route.name).toContain('dtvGoods');
+      // `ClientRoute` draws such a page only once the answer is there.
+      expect(isSwitchableRoute(page!.route)).toBe(true);
+    }
+    // Nothing else of ours, and nothing in the menu, stands there before.
+    expect(
+      all(early)
+        .map((route) => route.name)
+        .filter((name) => /dtv/iu.test(name) && !/^dtvGoods/u.test(name)),
+    ).toEqual([]);
   });
 });
 

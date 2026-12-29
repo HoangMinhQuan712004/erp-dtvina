@@ -10,7 +10,7 @@ import {
   FEATURE_KEYS,
   type FeatureKey,
 } from '../../server/features/manifest.js';
-import { withSlipForwards } from '../project/dtvina/routes.js';
+import { withEarlySlips, withSlipForwards } from '../project/dtvina/routes.js';
 
 /**
  * Application change (.agents/rules/features.md, "Phần client"): the one place a part switched off leaves the client. Its
@@ -181,7 +181,8 @@ export function openRoutes(
   routes: readonly AppClientRegisteredRoute[],
   disabled: readonly FeatureKey[],
 ): readonly AppClientRegisteredRoute[] {
-  if (!disabled.length) return routes;
+  // Project edition: dtvina, the pages of the slips are there before the answer of what is off.
+  if (!disabled.length) return withEarlySlips(routes);
   // Project edition: dtvina, the addresses of hidden vouchers open their slips.
   return withSlipForwards(prune(routes, testOf(disabled)), routes, disabled);
 }
