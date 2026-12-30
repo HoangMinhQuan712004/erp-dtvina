@@ -1,5 +1,7 @@
 import { readAppClientRuntimeConfig } from '@nocobase/app-client/runtime';
 
+import { LIGHT_ONLY } from '../project/dtvina/light-only';
+
 // Shared preference helpers for normal client startup and the React provider.
 export function themeStorageKeys(base: string): {
   mode: string;
@@ -8,7 +10,8 @@ export function themeStorageKeys(base: string): {
   const path = base.replace(/^\/+|\/+$/g, '');
   const scope = path ? encodeURIComponent(path) : '%2F';
   return {
-    mode: `nocobase:${scope}:theme:color-scheme`,
+    // Project edition: dtvina. A key of its own: a dark choice kept before is never read, here or by next-themes.
+    mode: `nocobase:${scope}:theme:${LIGHT_ONLY ? 'light-only' : 'color-scheme'}`,
     preset: `nocobase:${scope}:theme:preset`,
   };
 }
@@ -69,7 +72,7 @@ export function readThemeDefaults(presets: readonly string[]): {
     typeof app === 'object' && app !== null
       ? (app as Record<string, unknown>)
       : {};
-  const mode = values.defaultColorScheme;
+  const mode = LIGHT_ONLY ? 'light' : values.defaultColorScheme;
   const preset = values.defaultTheme;
   return {
     mode:

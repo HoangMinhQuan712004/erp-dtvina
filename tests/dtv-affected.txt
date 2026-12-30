@@ -20,3 +20,8 @@ tests/server/work-steps.test.ts
 tests/server/documents-indexes.test.ts
 tests/server/company-type-scale.test.ts
 tests/client/features.test.tsx
+
+# The application is always light here: the core's own colour modes still work under test.
+tests/client/client-theme.test.tsx
+tests/client/theme-preferences.test.ts
+tests/client/personal-appearance.test.tsx

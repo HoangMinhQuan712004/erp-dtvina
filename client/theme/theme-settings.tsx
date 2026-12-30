@@ -12,6 +12,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from '#components/ui/dropdown-menu';
+import { LIGHT_ONLY } from '../project/dtvina/light-only';
 import { useThemePreset } from './theme-context';
 import { themePresets } from './theme-presets';
 
@@ -51,6 +52,8 @@ export function ThemeSettings({
 
   const choices = (
     <>
+      {/* Project edition: dtvina. No colour mode to choose; not indented, so a merge stays clean. */}
+      {LIGHT_ONLY ? null : (<>
       <DropdownMenuRadioGroup
         value={theme}
         onValueChange={(value) => setTheme(String(value))}
@@ -69,6 +72,7 @@ export function ThemeSettings({
         ))}
       </DropdownMenuRadioGroup>
       <DropdownMenuSeparator />
+      </>)}
       <DropdownMenuRadioGroup
         value={preset}
         onValueChange={(value) => {

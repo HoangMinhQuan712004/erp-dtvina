@@ -6,6 +6,7 @@ import { useId, type ReactElement, type ReactNode } from 'react';
 import { cn } from 'cn';
 
 import { useLocaleChange } from '../../layouts/components/use-locale-change.js';
+import { LIGHT_ONLY } from '../../project/dtvina/light-only.js';
 import { useThemePreset } from '../../theme/theme-context.js';
 import { themePresets } from '../../theme/theme-presets.js';
 import { ModePicture, RowsPicture } from './appearance-parts/pictures.js';
@@ -47,6 +48,8 @@ export default function AppearancePage(): ReactElement {
         )}
       >
         <div className='flex min-w-0 flex-col gap-[18px]'>
+          {/* Project edition: dtvina. No colour mode to choose; not indented, so a merge stays clean. */}
+          {LIGHT_ONLY ? null : (
           <Group
             title={t('personal.me.appearance.background')}
             hint={t('personal.me.appearance.thisDevice')}
@@ -69,6 +72,7 @@ export default function AppearancePage(): ReactElement {
               ))
             }
           </Group>
+          )}
           <Group
             title={t('personal.me.appearance.rows')}
             hint={t('personal.me.appearance.thisDevice')}
