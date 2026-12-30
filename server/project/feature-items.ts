@@ -24,13 +24,21 @@ export const DTV_FEATURES: readonly FeatureDefinition[] = [
     printReports: [],
   },
   // The CRM of DT Vina beside the core's quotations and orders. Each part says what is its own (`server/project/dtvina/keys.ts`).
+  // It needs nothing by key, as `dtvPapers`: the core's tests list what goes off with Bán hàng. Its types close with Bán hàng by
+  // `typesNeeding`, its pages because they are in that module; its paths under `dtv/` close with this key alone.
   {
     key: 'dtvCrm',
     kind: 'item',
     parent: 'sales',
     projectOnly: true,
-    needs: ['sales'],
+    needs: [],
     types: CRM_KEYS.flatMap((part) => part.types),
+    typesNeeding: Object.fromEntries(
+      CRM_KEYS.flatMap((part) => part.types).map((type) => [
+        type,
+        ['sales'] as const,
+      ]),
+    ),
     apiPaths: CRM_KEYS.flatMap((part) => part.apiPaths),
     routes: CRM_KEYS.flatMap((part) => part.routes),
     permissions: [],

@@ -101,7 +101,7 @@ it('the ceiling closes the keys of the ceiling and nothing the five subsystems n
   expect(isPathClosed(closed, 'stock/scan')).toBe(false);
 });
 
-it('the CRM closes with its key, and with Bán hàng', () => {
+it('the CRM closes with its key, and its papers with Bán hàng', () => {
   const paths = [
     'dtv/itemSpecs/x',
     'dtv/costing/suggest',
@@ -112,10 +112,13 @@ it('the CRM closes with its key, and with Bán hàng', () => {
   ];
   const open = closedBy(withRequirements(PROJECT_CEILING));
   expect(paths.filter((path) => isPathClosed(open, path))).toEqual([]);
+  const closed = closedBy(withRequirements([...PROJECT_CEILING, 'dtvCrm']));
+  expect(paths.filter((path) => !isPathClosed(closed, path))).toEqual([]);
+  expect(isPathClosed(closed, 'dtv/goods/slipOf')).toBe(false);
+  const types = FEATURES.find(({ key }) => key === 'dtvCrm')?.types ?? [];
   for (const key of ['dtvCrm', 'sales'] as const) {
-    const closed = closedBy(withRequirements([...PROJECT_CEILING, key]));
-    expect(paths.filter((path) => !isPathClosed(closed, path))).toEqual([]);
-    expect(isPathClosed(closed, 'dtv/goods/slipOf')).toBe(false);
+    const off = closedBy(withRequirements([...PROJECT_CEILING, key]));
+    expect(types.filter((type) => !off.types.has(type))).toEqual([]);
   }
 });
 
