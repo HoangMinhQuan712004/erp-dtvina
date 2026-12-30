@@ -4,8 +4,8 @@ export const ACTIVITY_KINDS = [
   'meeting',
   'email',
   'quote',
-  'sample',
-  'visit',
+  'drawing',
+  'survey',
   'aftercare',
   'other',
 ] as const;

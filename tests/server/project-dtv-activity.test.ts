@@ -46,7 +46,7 @@ const plan = (
     PATH,
     send({
       customerId,
-      kind: 'visit',
+      kind: 'survey',
       day: TODAY,
       time: '09:30',
       content: 'Khảo sát nhu cầu',

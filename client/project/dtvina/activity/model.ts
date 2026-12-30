@@ -1,11 +1,11 @@
 import {
+  DraftingCompass,
   Ellipsis,
+  Factory,
   Mail,
-  MapPin,
   Phone,
   Receipt,
   Star,
-  Tag,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -26,8 +26,8 @@ export const KIND_ICONS: Readonly<Record<ActivityKind, LucideIcon>> = {
   meeting: Users,
   email: Mail,
   quote: Receipt,
-  sample: Tag,
-  visit: MapPin,
+  drawing: DraftingCompass,
+  survey: Factory,
   aftercare: Star,
   other: Ellipsis,
 };
