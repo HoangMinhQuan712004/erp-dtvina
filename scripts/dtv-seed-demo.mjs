@@ -1215,6 +1215,7 @@ async function seed(events) {
     } catch (error) {
       throw new Error(
         `${event.ref} (${event.kind}, ${day(event.at)}): ${error.message}`,
+        { cause: error },
       );
     }
   }
