@@ -67,11 +67,15 @@ import {
 } from './model.js';
 import { useOrders } from './use-orders.js';
 
+const load = () => import('./charts.js');
+let loading: ReturnType<typeof load> | undefined;
+/** Both drawings come with one load, so they appear together. */
+const charts = () => (loading ??= load());
 const MonthsChart = lazy(() =>
-  import('./charts.js').then((module) => ({ default: module.MonthsChart })),
+  charts().then((module) => ({ default: module.MonthsChart })),
 );
 const GroupsChart = lazy(() =>
-  import('./charts.js').then((module) => ({ default: module.GroupsChart })),
+  charts().then((module) => ({ default: module.GroupsChart })),
 );
 
 const GROUPS = GROUP_COLORS.length - 1;
