@@ -88,12 +88,12 @@ export const qualityZh = {
   docs: {
     errors: {
       ACCOUNTING_DTV_KCS_FAILED:
-        '质检单 {{number}} 不合格，成品暂时不能入库。请重新检验至合格，或请生产模块“管理”级别的人员打开 {{number}} 并点“放行”。',
+        '质检单 {{number}} 不合格，成品暂时不能入库。请对同一工序重新检验至合格，或请生产模块“管理”级别的人员打开 {{number}} 并点“放行”。',
       ACCOUNTING_DTV_KCS_ORDER:
         '工单 {{number}} 未确认、已关闭或已取消，不能检验。',
       ACCOUNTING_DTV_KCS_NO_DEFECT: '有缺陷的质检单请至少填写一项缺陷。',
       ACCOUNTING_DTV_KCS_NOT_HOLDING:
-        '此质检单已不再阻止工单：已有更新的质检单，或已放行。请刷新页面。',
+        '此质检单已不再阻止工单：该工序已有更新的质检单，或已放行。请刷新页面。',
     },
   },
 };

@@ -285,12 +285,8 @@ function InspectionRecord({ id }: { readonly id: string }): ReactElement {
   const record = read.data?.data.record;
   const orderId = textOf(record?.workOrderId);
   const { order } = useInspectedOrder(orderId);
-  // Only the newest inspection of the order holds its goods back.
-  const holding =
-    order?.latest?.id === id &&
-    order.latest.result === 'fail' &&
-    !order.latest.waived;
-  const steps: RecordStep[] = holding
+  // Only the newest inspection of its operation holds the goods of the order back.
+  const steps: RecordStep[] = order?.holding.includes(id)
     ? [
         ...(order.mayWaive
           ? [
@@ -308,7 +304,10 @@ function InspectionRecord({ id }: { readonly id: string }): ReactElement {
                 key: 'again',
                 label: t('dtvInspection.again'),
                 icon: ClipboardCheck,
-                onSelect: () => void navigate(newInspectionHref(orderId)),
+                onSelect: () =>
+                  void navigate(
+                    newInspectionHref(orderId, textOf(record?.operationId)),
+                  ),
               },
             ]
           : []),

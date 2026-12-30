@@ -27,7 +27,7 @@ import { PRODUCT_ORDERS } from '../../../manufacturing/work-order-products.js';
 import { WORK_ORDER } from '../../../manufacturing/work-order-types.js';
 import { callerOf, translate } from '../../../routes/documents.js';
 import { SALES_ORDER } from '../../../sales/documents.js';
-import { latestInspection } from './gate.js';
+import { holds, latestInspections } from './gate.js';
 import { INSPECTED_ORDERS } from './rules.js';
 import {
   DEFECT_KINDS,
@@ -53,16 +53,20 @@ const OrderSchema = z.object({
   operations: z.array(z.object({ id: z.string(), name: z.string() })),
   /** The customers' orders it is made for, those the person may open. */
   salesOrders: z.array(z.object({ id: z.string(), number: z.string() })),
+  /** What decides: an inspection that holds the order back, else the newest. */
   latest: z
     .object({
       id: z.string(),
       number: z.string(),
+      operationId: Nullable,
       result: z.enum(RESULTS),
       inspectedOn: Nullable,
       waived: z.boolean(),
       canOpen: z.boolean(),
     })
     .nullable(),
+  /** The inspections that hold the order back, one an operation at most. */
+  holding: z.array(z.string()),
   /** The person runs the production: "Cho qua" is theirs. */
   mayWaive: z.boolean(),
   /** The name of the person asking, to begin a new inspection with. */
@@ -159,7 +163,9 @@ async function orderFacts(
       ),
     ],
   );
-  const latest = await latestInspection(connection, id);
+  const inspections = await latestInspections(connection, id);
+  const holding = inspections.filter(holds);
+  const latest = holding[0] ?? inspections[0];
   const user = await columnOf(connection, 'user', 'name', [caller.userId]);
   return {
     id,
@@ -175,10 +181,13 @@ async function orderFacts(
       id: key,
       number: number ?? '',
     })),
-    latest: latest && {
-      ...latest,
-      canOpen: await documents.canView(caller, DTV_INSPECTION, latest.id),
-    },
+    latest: latest
+      ? {
+          ...latest,
+          canOpen: await documents.canView(caller, DTV_INSPECTION, latest.id),
+        }
+      : null,
+    holding: holding.map((inspection) => inspection.id),
     mayWaive: await mayWaive(documents, caller, id),
     me: user.get(caller.userId) ?? '',
   };
@@ -286,7 +295,7 @@ export const qualityRoutes: AppApiRouteContribution<Application> =
         tags: ['Manufacturing'],
         summary: 'What an inspection of a work order begins with',
         description:
-          "The product, the operations, the customers' orders the person may open and the newest confirmed inspection. No money. Needs view on the work order.",
+          "The product, the operations, the customers' orders the person may open and the confirmed inspection that decides: one that holds the order back, else the newest. No money. Needs view on the work order.",
         operationId: 'inspectedDtvWorkOrder',
         responses: { '200': dataResponse(OrderSchema), ...errors },
       }),
@@ -357,8 +366,8 @@ export const qualityRoutes: AppApiRouteContribution<Application> =
             waiveReason: reason,
           };
           await connection().transaction(async (tx) => {
-            const latest = await latestInspection(tx, order);
-            if (latest?.id !== id || latest.result !== 'fail' || latest.waived)
+            const inspections = await latestInspections(tx, order);
+            if (!inspections.some((one) => one.id === id && holds(one)))
               throw new AccountingError(
                 'ACCOUNTING_DTV_KCS_NOT_HOLDING',
                 'This inspection does not hold its work order back.',

@@ -12,37 +12,58 @@ const IN_FORCE = ['approved', 'active', 'completed'];
 export interface LatestInspection {
   readonly id: string;
   readonly number: string;
+  /** Null for an inspection of the order as a whole. */
+  readonly operationId: string | null;
   readonly result: 'pass' | 'fail';
   readonly inspectedOn: string | null;
   /** Failed, and let pass by somebody who runs the production. */
   readonly waived: boolean;
 }
 
-/** The newest confirmed inspection of an order: by the day of the check, then by which was written last. */
-export async function latestInspection(
+/**
+ * The newest confirmed inspection of each operation of an order, and of the order as a whole, the newest first: by the day of the
+ * check, then by which was confirmed last.
+ */
+export async function latestInspections(
   connection: DatabaseConnection,
   workOrderId: string,
-): Promise<LatestInspection | null> {
-  const row = await connection.query
+): Promise<LatestInspection[]> {
+  const rows = await connection.query
     .selectFrom(INSPECTIONS)
-    .select(['id', 'number', 'result', 'inspectedOn', 'waivedAt'])
+    .select([
+      'id',
+      'number',
+      'operationId',
+      'result',
+      'inspectedOn',
+      'waivedAt',
+    ])
     .where('workOrderId', '=', workOrderId)
     .where('status', 'in', IN_FORCE)
     .orderBy('inspectedOn', 'desc')
+    .orderBy('statusChangedAt', 'desc')
     .orderBy('createdAt', 'desc')
     .orderBy('number', 'desc')
-    .limit(1)
-    .executeTakeFirst<Row>();
-  return row
-    ? {
-        id: String(row.id),
-        number: text(row.number) ?? '',
-        result: row.result === 'fail' ? 'fail' : 'pass',
-        inspectedOn: dateText(row.inspectedOn),
-        waived: Boolean(row.waivedAt),
-      }
-    : null;
+    .execute<Row>();
+  const newest = new Map<string | null, LatestInspection>();
+  for (const row of rows) {
+    const operationId = text(row.operationId);
+    if (newest.has(operationId)) continue;
+    newest.set(operationId, {
+      id: String(row.id),
+      number: text(row.number) ?? '',
+      operationId,
+      result: row.result === 'fail' ? 'fail' : 'pass',
+      inspectedOn: dateText(row.inspectedOn),
+      waived: Boolean(row.waivedAt),
+    });
+  }
+  return [...newest.values()];
 }
+
+/** It keeps the finished goods of its order out: one operation that failed is enough, whatever the others did. */
+export const holds = ({ result, waived }: LatestInspection): boolean =>
+  result === 'fail' && !waived;
 
 /** An inspection and an entry of the same order wait for each other, so the entry never misses a failure confirmed beside it. */
 export async function lockOrder(
@@ -66,12 +87,12 @@ export async function checkEntry(
   const workOrderId = text(entry?.workOrderId);
   if (!workOrderId) return;
   await lockOrder(tx, workOrderId);
-  const latest = await latestInspection(tx, workOrderId);
-  if (latest?.result !== 'fail' || latest.waived) return;
+  const failed = (await latestInspections(tx, workOrderId)).find(holds);
+  if (!failed) return;
   throw new AccountingError(
     'ACCOUNTING_DTV_KCS_FAILED',
-    `The inspection ${latest.number} failed: inspect again, or let it pass.`,
+    `The inspection ${failed.number} failed: inspect the same operation again, or let it pass.`,
     undefined,
-    { number: latest.number },
+    { number: failed.number },
   );
 }

@@ -13,6 +13,8 @@ import {
 import { createStandaloneServer } from '../../server/standalone.js';
 import {
   call,
+  connectionOf,
+  create,
   rowOf,
   send,
   step,
@@ -25,6 +27,7 @@ import {
   DTV_CONFIG,
   dtvWorld,
   figuresOf,
+  named,
   newItem,
   ok,
   personWith,
@@ -51,10 +54,23 @@ const INSPECTION = 'dtvInspection';
 interface Plant {
   readonly item: string;
   readonly order: string;
+  readonly operations: readonly string[];
 }
 
-/** A confirmed order for 10 pieces with no operation, its material out in the workshop. */
-async function plant(w: DtvWorld): Promise<Plant> {
+/** A confirmed order for 10 pieces with these operations, or none, its material out in the workshop. */
+async function plant(
+  w: DtvWorld,
+  words: readonly string[] = [],
+): Promise<Plant> {
+  const operations: string[] = [];
+  for (const word of words)
+    operations.push(await create(w.admin, 'operation', { name: named(word) }));
+  const workstationId = words.length
+    ? await create(w.admin, 'workstation', {
+        name: named('Trạm'),
+        hourRate: 60_000,
+      })
+    : null;
   const item = await newItem(w);
   const material = await newItem(w);
   await received(w, [{ itemId: material, qty: 100, rate: 1000 }]);
@@ -63,8 +79,22 @@ async function plant(w: DtvWorld): Promise<Plant> {
       w.admin,
       '/documents/bom/records',
       send({
-        values: { itemId: item, quantity: 10, isActive: true, isDefault: true },
+        values: {
+          itemId: item,
+          quantity: 10,
+          withOperations: words.length > 0,
+          isActive: true,
+          isDefault: true,
+        },
         lines: {
+          operations: operations.map((operationId, index) => ({
+            values: {
+              sequence: index + 1,
+              operationId,
+              workstationId,
+              timeInMins: 30,
+            },
+          })),
           items: [
             {
               values: {
@@ -98,7 +128,7 @@ async function plant(w: DtvWorld): Promise<Plant> {
   );
   ok(await step(w.admin, 'workOrder', order, 'submit'), 200);
   ok(await paper(w, 'manufactureTransfer', order, 10), 200);
-  return { item, order };
+  return { item, order, operations };
 }
 
 /** A paper of the order made and confirmed; the first refusal, when there is one. */
@@ -212,6 +242,97 @@ test('hủy phiếu không đạt thì phiếu trước đó quyết định', a
   ]);
   ok(await step(w.admin, INSPECTION, failed, 'cancel'), 200);
   ok(await paper(w, 'manufactureEntry', p.order, 10), 200);
+});
+
+test('mỗi công đoạn một kết quả: công đoạn khác đạt không gỡ được công đoạn không đạt', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const p = await plant(w, ['Phay', 'Mài']);
+  const rows = await connectionOf(app)
+    .query.selectFrom('workOrderOperations')
+    .select(['id'])
+    .where('documentId', '=', p.order)
+    .orderBy('sort')
+    .execute<Row>();
+  const started = Date.now() - 24 * 3_600_000;
+  const at = (hours: number): string =>
+    new Date(started + hours * 3_600_000).toISOString();
+  // The core asks for the output of every operation first.
+  ok(
+    await call(
+      w.admin,
+      `/dtv/workOrders/${p.order}/output`,
+      send({
+        rows: rows.map((row, index) => ({
+          operationRowId: row.id,
+          qty: 10,
+          employeeName: null,
+          fromTime: at(index),
+          toTime: at(index + 1),
+        })),
+      }),
+    ),
+    200,
+  );
+  const [first, second] = p.operations;
+  const facts = async () =>
+    (await call(w.admin, `/dtv/inspections/orders/${p.order}`)).body
+      .data as unknown as Row;
+  const held = async () =>
+    expect(reasonOf(await paper(w, 'manufactureEntry', p.order, 2))).toEqual([
+      400,
+      'ACCOUNTING_DTV_KCS_FAILED',
+    ]);
+
+  const failed = await inspected(
+    w,
+    p.order,
+    { ...FAILED, operationId: first },
+    [DEFECT],
+  );
+  await inspected(w, p.order, { operationId: second });
+  await inspected(w, p.order);
+  await held();
+  expect(await facts()).toMatchObject({
+    latest: { id: failed, operationId: first, result: 'fail' },
+    holding: [failed],
+  });
+
+  // Two hold: letting one pass leaves the other.
+  const other = await inspected(
+    w,
+    p.order,
+    { ...FAILED, operationId: second },
+    [DEFECT],
+  );
+  expect([...((await facts()).holding as string[])].sort()).toEqual(
+    [failed, other].sort(),
+  );
+  ok(await waive(w.admin, other, 'Khách đồng ý nhận'), 200);
+  await held();
+  expect((await facts()).holding).toEqual([failed]);
+
+  await inspected(w, p.order, { operationId: first });
+  expect((await facts()).holding).toEqual([]);
+  ok(await paper(w, 'manufactureEntry', p.order, 2), 200);
+  expect(await stockOf(app, w, p)).toBe(2);
+});
+
+test('cùng ngày thì phiếu xác nhận sau quyết định, dù viết trước', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const p = await plant(w);
+  const early = ok(await draft(w.admin, p.order, FAILED, [DEFECT]), 201);
+  await inspected(w, p.order);
+  ok(await step(w.admin, INSPECTION, early, 'submit'), 200);
+  expect(reasonOf(await paper(w, 'manufactureEntry', p.order, 10))).toEqual([
+    400,
+    'ACCOUNTING_DTV_KCS_FAILED',
+  ]);
 });
 
 test('cho qua cần quyền Quản lý ở Sản xuất và lý do; phiếu không đạt sau đó lại chặn', async ({

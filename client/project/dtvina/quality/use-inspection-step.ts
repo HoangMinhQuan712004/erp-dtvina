@@ -11,7 +11,7 @@ import { INSPECTION, newInspectionHref, useInspectedOrder } from './model.js';
 import { LatestInspection } from './result.js';
 
 /**
- * "Kiểm chất lượng" in the head of a work order, and the result of its newest inspection beside its state
+ * "Kiểm chất lượng" in the head of a work order, and the result of the inspection that decides beside its state
  * (`client/pages/manufacturing/work-order/record-drawer.tsx`). Only in this edition: elsewhere nothing is asked and nothing drawn.
  */
 export function useInspectionStep(orderId: string): {
@@ -34,7 +34,13 @@ export function useInspectionStep(orderId: string): {
               key: 'dtvInspection',
               label: t('dtvInspection.make'),
               icon: ClipboardCheck,
-              onSelect: () => void navigate(newInspectionHref(orderId)),
+              onSelect: () =>
+                void navigate(
+                  newInspectionHref(
+                    orderId,
+                    order.holding.length ? order.latest?.operationId : null,
+                  ),
+                ),
             },
           ]
         : [],

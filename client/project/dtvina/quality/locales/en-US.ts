@@ -90,13 +90,13 @@ export const qualityEn = {
   docs: {
     errors: {
       ACCOUNTING_DTV_KCS_FAILED:
-        'Inspection {{number}} failed, so the finished goods cannot come in yet. Inspect again until it passes, or ask who holds the level Manage in Manufacturing to open {{number}} and press Let pass.',
+        'Inspection {{number}} failed, so the finished goods cannot come in yet. Inspect the same operation again until it passes, or ask who holds the level Manage in Manufacturing to open {{number}} and press Let pass.',
       ACCOUNTING_DTV_KCS_ORDER:
         'Work order {{number}} is not confirmed, or is closed or cancelled, so it cannot be inspected.',
       ACCOUNTING_DTV_KCS_NO_DEFECT:
         'Write at least one defect for an inspection with defective goods.',
       ACCOUNTING_DTV_KCS_NOT_HOLDING:
-        'This inspection does not hold the order back any more: there is a newer one, or it was let pass. Reload the page.',
+        'This inspection does not hold the order back any more: there is a newer one of the same operation, or it was let pass. Reload the page.',
     },
   },
 };

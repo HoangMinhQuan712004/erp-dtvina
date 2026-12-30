@@ -492,13 +492,13 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
             quietWithoutStep: true,
             stateSteps: (current: RecordPageContextValue) => {
               const order = textOf(current.bundle.record.id);
+              if (atWork) return [];
               if (
-                atWork ||
                 !(WORKING_STATUSES as readonly string[]).includes(
                   textOf(current.bundle.record.status),
                 )
               )
-                return [];
+                return dtv.steps(current.bundle.record, []) ?? [];
               const steps = [
                 ...(writes(TRANSFER_KEY) && needsMaterial(current.bundle.record)
                   ? [

@@ -94,13 +94,13 @@ export const qualityVi = {
   docs: {
     errors: {
       ACCOUNTING_DTV_KCS_FAILED:
-        'Phiếu {{number}} kiểm không đạt nên chưa nhập được thành phẩm. Kiểm lại cho đạt, hoặc nhờ người có mức Quản lý ở Sản xuất mở phiếu {{number}} và bấm Cho qua.',
+        'Phiếu {{number}} kiểm không đạt nên chưa nhập được thành phẩm. Kiểm lại đúng công đoạn đó cho đạt, hoặc nhờ người có mức Quản lý ở Sản xuất mở phiếu {{number}} và bấm Cho qua.',
       ACCOUNTING_DTV_KCS_ORDER:
         'Lệnh {{number}} chưa xác nhận, đã đóng hoặc đã hủy nên không kiểm được.',
       ACCOUNTING_DTV_KCS_NO_DEFECT:
         'Ghi ít nhất một lỗi cho phiếu có hàng lỗi.',
       ACCOUNTING_DTV_KCS_NOT_HOLDING:
-        'Phiếu này không còn chặn lệnh: đã có phiếu mới hơn, hoặc đã được cho qua. Tải lại trang.',
+        'Phiếu này không còn chặn lệnh: công đoạn đó đã có phiếu mới hơn, hoặc đã được cho qua. Tải lại trang.',
     },
   },
 };

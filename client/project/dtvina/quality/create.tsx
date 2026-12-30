@@ -71,7 +71,7 @@ interface Typed {
   readonly defects?: readonly DefectRow[];
 }
 
-/** "Phiếu KCS mới", from a work order (`?order=`) or with one chosen here. Saving confirms it: an inspection is done once it is written. */
+/** "Phiếu KCS mới", from a work order (`?order=`, `&operation=`) or with one chosen here. Saving confirms it: an inspection is done once it is written. */
 export default function CreateInspectionPage(): ReactElement {
   const { t, i18n } = useTranslation();
   const api = useApiClient();
@@ -83,7 +83,7 @@ export default function CreateInspectionPage(): ReactElement {
   const day = useMemo(() => today(), []);
   const [typed, setTyped] = useState<Typed>({
     orderId: params.get('order') ?? '',
-    operationId: '',
+    operationId: params.get('operation') ?? '',
     inspectedOn: day,
     checkedQty: '',
     failedQty: '',

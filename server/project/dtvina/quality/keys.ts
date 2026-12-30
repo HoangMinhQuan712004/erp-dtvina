@@ -5,7 +5,7 @@ export const QUALITY_KEYS = {
   apiPaths: ['dtv/inspections'],
   routes: ['dtvInspections', 'dtvDefects'],
   errors: {
-    /** Finished goods come in while the newest inspection of the work order failed and nobody let it pass. */
+    /** Finished goods come in while the newest inspection of an operation of the work order failed and nobody let it pass. */
     ACCOUNTING_DTV_KCS_FAILED: 'FAILED_PRECONDITION',
     /** The work order inspected is a draft, closed or cancelled. */
     ACCOUNTING_DTV_KCS_ORDER: 'FAILED_PRECONDITION',

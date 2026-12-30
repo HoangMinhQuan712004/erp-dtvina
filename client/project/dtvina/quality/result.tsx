@@ -26,7 +26,7 @@ export function ResultBadge({
   );
 }
 
-/** The newest inspection of a work order beside its state; it opens the inspection for who may read it. */
+/** The inspection that decides for a work order beside its state; it opens the inspection for who may read it. */
 export function LatestInspection({
   latest,
 }: {

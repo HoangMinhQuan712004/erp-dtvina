@@ -4,8 +4,15 @@ export const INSPECTION = 'dtvInspection';
 export const INSPECTIONS_PATH = '/manufacturing/inspections';
 export const inspectionHref = (id: string): string =>
   `${INSPECTIONS_PATH}/${encodeURIComponent(id)}`;
-export const newInspectionHref = (orderId: string): string =>
-  `${INSPECTIONS_PATH}/new?order=${encodeURIComponent(orderId)}`;
+/** With the operation to inspect again: only an inspection of the same one takes a failure away. */
+export const newInspectionHref = (
+  orderId: string,
+  operationId?: string | null,
+): string =>
+  `${INSPECTIONS_PATH}/new?${new URLSearchParams({
+    order: orderId,
+    ...(operationId ? { operation: operationId } : {}),
+  }).toString()}`;
 
 /** As the server has them (`server/project/dtvina/quality/types.ts`). */
 export const DEFECT_KINDS = ['broken', 'overdue', 'spec', 'dirty'] as const;
@@ -29,13 +36,17 @@ export interface InspectedOrder {
     readonly id: string;
     readonly number: string;
   }[];
+  /** An inspection that holds the order back, else the newest. */
   readonly latest: {
     readonly id: string;
     readonly number: string;
+    readonly operationId: string | null;
     readonly result: Result;
     readonly waived: boolean;
     readonly canOpen: boolean;
   } | null;
+  /** The inspections that hold the order back. */
+  readonly holding: readonly string[];
   readonly mayWaive: boolean;
   readonly me: string;
 }
