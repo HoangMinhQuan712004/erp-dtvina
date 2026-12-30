@@ -16,7 +16,7 @@ import {
   type AppClientRegisteredRoute,
 } from '@nocobase/app-client/plugins';
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import type { ComponentType } from 'react';
 import { expect, it, vi } from 'vitest';
 
@@ -88,9 +88,12 @@ it.each(PAGES)('%s is a page with its name', async (name, path, title) => {
       })),
     },
   );
-  expect(
-    await screen.findByRole('heading', { level: 1, name: title }),
-  ).toBeInTheDocument();
+  // Asked anew each time: a page may draw its name while its type is read, and again with the list.
+  await waitFor(() =>
+    expect(
+      screen.getByRole('heading', { level: 1, name: title }),
+    ).toBeInTheDocument(),
+  );
 });
 
 it('goes with its key', () => {

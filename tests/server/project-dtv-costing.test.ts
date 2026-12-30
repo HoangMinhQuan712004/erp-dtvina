@@ -115,15 +115,11 @@ test('năm nhóm chi phí của một sản phẩm 2,2 kg, khớp số tính tay
   expect(priceOf(378_200, 20)).toBe(453_800); // 453.840
 });
 
+/**
+ * A product with an approved bill, declared as `scripts/dtv-seed-demo.mjs` does: with the short forms a bill always may have
+ * operations, and an hour of a station is one figure.
+ */
 async function billed(w: DtvWorld): Promise<string> {
-  ok(
-    await call(
-      w.admin,
-      '/settings/manufacturing',
-      send({ enableOperationsAndJobCards: true }, 'PUT'),
-    ),
-    200,
-  );
   const item = await newItem(w);
   const material = await create(w.admin, 'item', {
     name: named('Thép tấm'),
@@ -133,7 +129,7 @@ async function billed(w: DtvWorld): Promise<string> {
   });
   const workstationId = await create(w.admin, 'workstation', {
     name: named('Bàn nguội'),
-    hourRateLabour: 60_000,
+    hourRate: 60_000,
   });
   const operationId = await create(w.admin, 'operation', {
     name: named('Làm sạch'),
@@ -147,11 +143,12 @@ async function billed(w: DtvWorld): Promise<string> {
         values: {
           itemId: item,
           quantity: 10,
-          uomId: w.uom,
           withOperations: true,
+          isActive: true,
+          isDefault: true,
         },
         lines: {
-          items: [{ values: { itemId: material, qty: 20, uomId: w.uom } }],
+          items: [{ values: { itemId: material, qty: 20 } }],
           operations: [
             {
               values: {
