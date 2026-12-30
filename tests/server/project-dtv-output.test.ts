@@ -404,6 +404,29 @@ test('làm xong mà xưởng thiếu nguyên liệu: lệnh nói thiếu gì, ph
     qty: 10,
     lacking: [{ itemId: p.material, need: 20, inShop: 0, missing: 20 }],
   });
+  // A unit counted whole: nobody issues a third of a cutter.
+  const { query } = connectionOf(app);
+  const uom = await create(w.admin, 'uom', {
+    name: named('Chiếc'),
+    wholeNumber: true,
+  });
+  const needing = async (uomId: string, qty: number): Promise<void> => {
+    await query
+      .updateTable('items')
+      .set({ uom: uomId })
+      .where('id', '=', p.material)
+      .execute();
+    await query
+      .updateTable('workOrderItems')
+      .set({ requiredStockQty: qty })
+      .where('documentId', '=', p.order)
+      .execute();
+  };
+  await needing(uom, 19.32);
+  expect((await waits(w, p)).held?.lacking).toMatchObject([
+    { need: 20, inShop: 0, missing: 20 },
+  ]);
+  await needing(w.uom, 20);
   const refused = await paper(w, 'manufactureEntry', p, 10);
   expect(refusal(refused)).toMatchObject({
     status: 400,

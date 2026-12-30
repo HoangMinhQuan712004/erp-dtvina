@@ -14,6 +14,7 @@ export const orderVi = {
     openRequest: 'Mở đề xuất mua',
     issued: 'Xuất kho',
     states: {
+      shipShared: 'Kho có {{onHand}} {{uom}}, đủ để xuất.',
       ship: 'Cần xuất kho',
       short: 'Thiếu hàng',
       making: 'Đang sản xuất',
@@ -35,8 +36,6 @@ export const orderVi = {
       service:
         'Đây là dịch vụ, không lấy hàng trong kho. Làm xong thì xuất kho để tính tiền khách.',
       short: 'Cần {{left}} {{uom}}, kho có {{onHand}}, thiếu {{missing}}.',
-      shortHeld:
-        'Cần {{left}} {{uom}}, kho có {{onHand}} nhưng {{held}} đã dành cho việc khác tới hạn trước, thiếu {{missing}}.',
       make: 'Hàng này xưởng tự làm: lập lệnh sản xuất.',
       makeRest:
         'Xưởng đang làm {{covered}}{{paper}}, còn {{rest}} chưa có lệnh: lập thêm lệnh sản xuất.',
@@ -82,10 +81,11 @@ export const orderVi = {
         workOrder: 'một lệnh sản xuất',
       },
       waitsTitle: 'Chờ hàng về',
+      shared: '{{item}}: kho có {{onHand}} {{uom}}, đủ để xuất.',
+      moreOne: 'Đề xuất mua thêm {{qty}} {{uom}}',
+      moreMany: 'Đề xuất mua thêm {{count}} loại',
       waits:
         '{{item}}: cần {{need}} {{uom}}, kho có {{onHand}}, thiếu {{short}}.',
-      waitsHeld:
-        '{{item}}: cần {{need}} {{uom}}, kho có {{onHand}} nhưng {{others}} đã dành cho việc khác tới hạn trước, thiếu {{short}}.',
       thenReceive: 'Không cần mua thêm, nhận hàng về là làm được.',
       thenOrder:
         'Không cần đề xuất thêm. Mua hàng đặt nhà cung cấp, hàng về là làm được.',
@@ -136,6 +136,13 @@ export const orderVi = {
         waits: '{{count}} loại chờ hàng về',
         buy: '{{count}} loại phải mua',
       },
+    },
+    rivals: {
+      earlier:
+        '{{paper}} hẹn trước cũng cần {{qty}}: xuất ở đây thì phiếu đó phải chờ hàng về.',
+      own: '{{paper}} cũng cần {{qty}} và có hàng mua riêng trong kho: xuất ở đây thì phiếu đó phải chờ hàng về.',
+      many: '{{papers}} cũng cần: xuất ở đây thì các phiếu đó phải chờ hàng về.',
+      more: '{{count}} phiếu khác',
     },
     waiting: {
       short: '{{paper}} vẫn thiếu {{lacks}}.',

@@ -43,6 +43,7 @@ import { numberOf } from '../../purchasing/model.js';
 import { useSettled } from '../../purchasing/shared-hooks.js';
 import { WORK_ORDER_PATH } from '../work-order/model.js';
 import { groupTone } from './group-tone.js';
+import { useFirstLines } from '../../../project/dtvina/order/first-lines.js';
 
 export interface MakeLine {
   readonly lineId: string;
@@ -161,6 +162,8 @@ export function WorkOrderMakeBox({
       setChecked(false);
     }
   };
+  // Project edition: dtvina, what is missing is ticked and filled in.
+  useFirstLines(orderId, box && tickable, leftOf, set);
   const tick = (line: MakeLine, on: boolean): void => {
     const next = { ...picked };
     if (on) {

@@ -67,7 +67,10 @@ export function useOrderParts(
             ? { ...item, hint: t(`dtvOrder.menu.hints.${item.key}`) }
             : item,
         );
-      if (!canBuy || !next?.lines.some((line) => line.step === 'buy'))
+      if (
+        !canBuy ||
+        !next?.lines.some((line) => line.bought && line.uncovered > 0)
+      )
         return kept;
       const goods: RecordCreateItem = {
         key: 'dtvBuyGoods',

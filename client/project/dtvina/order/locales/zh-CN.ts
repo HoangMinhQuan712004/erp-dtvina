@@ -14,6 +14,7 @@ export const orderZh = {
     openRequest: '打开采购申请',
     issued: '出库',
     states: {
+      shipShared: '库存 {{onHand}} {{uom}}，足够出库。',
       ship: '待出库',
       short: '缺货',
       making: '生产中',
@@ -34,8 +35,6 @@ export const orderZh = {
       ship: '仓库有足够的 {{left}} {{uom}}。请出库给客户。',
       service: '这是服务，不从仓库取货。完成后开出库单向客户计费。',
       short: '需要 {{left}} {{uom}}，库存 {{onHand}}，缺 {{missing}}。',
-      shortHeld:
-        '需要 {{left}} {{uom}}，库存 {{onHand}}，其中 {{held}} 已留给更早到期的工作，缺 {{missing}}。',
       make: '此产品由车间生产：请开工单。',
       makeRest:
         '车间正在生产 {{covered}}{{paper}}，还有 {{rest}} 没有工单：请再开工单。',
@@ -80,9 +79,10 @@ export const orderZh = {
         workOrder: '一张工单',
       },
       waitsTitle: '等待到货',
+      shared: '{{item}}：库存 {{onHand}} {{uom}}，足够出库。',
+      moreOne: '再申请采购 {{qty}} {{uom}}',
+      moreMany: '再申请采购 {{count}} 种',
       waits: '{{item}}：需要 {{need}} {{uom}}，库存 {{onHand}}，缺 {{short}}。',
-      waitsHeld:
-        '{{item}}：需要 {{need}} {{uom}}，库存 {{onHand}}，其中 {{others}} 已留给更早到期的工作，缺 {{short}}。',
       thenReceive: '无需再买，收货后即可开工。',
       thenOrder: '无需再申请。采购下单并到货后即可开工。',
       thenMade: '无需再买，车间完成后即可使用。',
@@ -128,6 +128,13 @@ export const orderZh = {
         waits: '{{count}} 种等待到货',
         buy: '{{count}} 种需要采购',
       },
+    },
+    rivals: {
+      earlier:
+        '{{paper}} 交期更早，也需要 {{qty}}：在此出库后，该单据需等待到货。',
+      own: '{{paper}} 也需要 {{qty}}，且库存中有专为其采购的货物：在此出库后，该单据需等待到货。',
+      many: '{{papers}} 也需要：在此出库后，这些单据需等待到货。',
+      more: '另外 {{count}} 张单据',
     },
     waiting: {
       short: '{{paper}} 仍缺 {{lacks}}。',

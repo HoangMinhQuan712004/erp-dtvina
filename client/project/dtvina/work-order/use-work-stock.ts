@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { createElement, Fragment, type ReactNode } from 'react';
+import { createElement, type ReactNode } from 'react';
 
 import type { RecordPageContextValue } from '#components/record-page/context';
 
@@ -50,14 +50,15 @@ export function useWorkStock({ bundle: { record } }: RecordPageContextValue): {
     cell: (row, column, drawn) => {
       const held = materials.find((one) => one.itemId === textOf(row.itemId));
       if (column !== 'issued' || !held) return drawn;
+      // A box of its own: the cell lays what is loose in it side by side, and the two figures ran into each other.
       return createElement(
-        Fragment,
-        null,
+        'span',
+        { className: 'grid w-full min-w-0 gap-1' },
         drawn,
         createElement(
           'small',
           {
-            className: `block text-13 ${held.missing > 0 ? 'text-destructive' : held.short > 0 ? 'text-tone-amber-foreground' : 'text-muted-foreground'}`,
+            className: `block text-13 ${held.short <= 0 ? 'text-muted-foreground' : held.missing > 0 ? 'text-destructive' : 'text-tone-amber-foreground'}`,
           },
           t('dtvOrder.work.inStock', {
             qty: formatAmount(String(held.onHand), i18n.language),

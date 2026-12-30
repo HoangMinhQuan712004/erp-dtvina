@@ -8,7 +8,13 @@ import {
   PRODUCTS,
 } from '../../../manufacturing/work-order-products.js';
 import { usableParts } from '../../../stock/usable.js';
-import { shareOut, type Demand, type Share, type Supply } from './share.js';
+import {
+  shareOut,
+  type Demand,
+  type Reserved,
+  type Share,
+  type Supply,
+} from './share.js';
 
 type Row = Record<string, unknown>;
 
@@ -22,7 +28,7 @@ const OPEN_ORDERS = ['approved', 'active'];
 /** Not confirmed yet, a work order takes nothing and makes nothing for the core; here it is work somebody planned. */
 const UNCONFIRMED = ['draft', 'returned', 'review'];
 const LIVE_WORK = [...UNCONFIRMED, 'approved', 'active', 'paused'];
-const DROPPED_REQUESTS = ['cancelled', 'closed', 'rejected'];
+const DROPPED_REQUESTS = ['cancelled', 'rejected'];
 
 export interface OrderLine {
   readonly id: string;
@@ -369,7 +375,11 @@ async function openRequests(
   tx: DatabaseConnection,
   lines: readonly OrderLine[],
   work: ReadonlyMap<string, WorkOrder>,
-): Promise<{ readonly requests: Request[]; readonly drafts: Row[] }> {
+): Promise<{
+  /** The closed ones too: nothing more is coming for them, but what came in is still for whoever asked. */
+  readonly requests: Request[];
+  readonly drafts: Row[];
+}> {
   const heads = (
     await tx.query
       .selectFrom('materialRequests')
@@ -444,7 +454,8 @@ export async function balanceOf(
 ): Promise<Balance> {
   const lines = await openLines(tx);
   const { orders: work, needs, shops } = await openWork(tx);
-  const { requests, drafts } = await openRequests(tx, lines, work);
+  const { requests: asked, drafts } = await openRequests(tx, lines, work);
+  const requests = asked.filter(({ status }) => status !== 'closed');
   const settings = await tx.query
     .selectFrom('manufacturingSettings')
     .select(['defaultWipWarehouseId'])
@@ -529,19 +540,38 @@ export async function balanceOf(
   // ---------------------------------------------------------------------------------------------------------- what there is
   const requestTags = new Map(requests.map((one) => [one.id, one.tags]));
   const numbers = new Map(requests.map((one) => [one.id, one.number]));
-  const purchases = (
-    await rowsIn(
-      tx,
-      'purchaseOrderItems',
-      ['documentId', 'itemCode', 'materialRequest'],
+  const askedTags = new Map(asked.map((one) => [one.id, one.tags]));
+  const purchases = new Map<string, Set<string>>();
+  const reserved = new Map<string, Map<string, Reserved>>();
+  for (const row of await rowsIn(
+    tx,
+    'purchaseOrderItems',
+    [
+      'documentId',
+      'itemCode',
       'materialRequest',
-      [...requestTags.keys()],
-    )
-  ).reduce((tags, row) => {
-    const key = `${String(row.documentId)}|${String(row.itemCode)}`;
-    const own = requestTags.get(String(row.materialRequest)) ?? [];
-    return tags.set(key, new Set([...(tags.get(key) ?? []), ...own]));
-  }, new Map<string, Set<string>>());
+      'receivedQty',
+      'conversionFactor',
+    ],
+    'materialRequest',
+    [...askedTags.keys()],
+  )) {
+    const item = String(row.itemCode);
+    const tags = askedTags.get(String(row.materialRequest)) ?? new Set();
+    if (!tags.size) continue;
+    const key = `${String(row.documentId)}|${item}`;
+    purchases.set(key, new Set([...(purchases.get(key) ?? []), ...tags]));
+    // Counted by the slips that took it in, less those cancelled since.
+    const came = roundTo(
+      numberOf(row.receivedQty) * (numberOf(row.conversionFactor) || 1),
+      6,
+    );
+    if (came <= EPSILON) continue;
+    const whose = [...tags].sort().join('|');
+    const own = reserved.get(item) ?? new Map<string, Reserved>();
+    own.set(whose, { tags, qty: (own.get(whose)?.qty ?? 0) + came });
+    reserved.set(item, own);
+  }
   const none: ReadonlySet<string> = new Set();
   const supplies = new Map<string, Supply[]>();
   const put = (item: string, supply: Supply): void => {
@@ -658,7 +688,9 @@ export async function balanceOf(
     });
   }
   const share = (item: string): Share[] =>
-    shareOut(supplies.get(item) ?? [], demands.get(item) ?? []);
+    shareOut(supplies.get(item) ?? [], demands.get(item) ?? [], [
+      ...(reserved.get(item)?.values() ?? []),
+    ]);
 
   // What no work order makes yet needs its material all the same: said before anybody presses "Lập lệnh sản xuất".
   const toMake = new Map<string, number>();

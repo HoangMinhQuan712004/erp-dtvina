@@ -2,7 +2,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 
 import { numberOf, roundTo } from '../../../accounting/posting-math.js';
 import { text } from '../../../accounting/records.js';
-import { upWhole } from '../../../catalogs/uom.js';
+import { upWhole, wholeUnitsOf } from '../../../catalogs/uom.js';
 import {
   ORDER_OPEN,
   readOrder,
@@ -73,8 +73,11 @@ export interface NextLine {
   readonly left: number;
   /** In the warehouse the line is delivered from. */
   readonly onHand: number;
-  /** Of `onHand`, what somebody due earlier is to have. */
+  /** Of `onHand`, what others need as well (`rivals`). */
   readonly held: number;
+  readonly rivals: Share['rivals'];
+  /** Bought to be sold: no BOM and no work order. */
+  readonly bought: boolean;
   readonly missing: number;
   /** What nobody makes or buys yet: the quantity the next step is for. */
   readonly uncovered: number;
@@ -114,10 +117,14 @@ export interface MaterialNeed {
   /** What others are to have before, and who. */
   readonly held: number;
   readonly holders: Share['holders'];
-  /** Not in the warehouse now: `missing`, and what is on its way. */
+  /** More than the warehouse holds: an issue of all of it would not pass. */
   readonly short: number;
-  /** Nobody was asked to buy it. */
+  /** What of the need the stock does not cover once everybody has theirs; more than `short` where others need the same stock. */
+  readonly unserved: number;
+  /** Nobody was asked to buy it, counted for everybody together. */
   readonly missing: number;
+  /** Who needs the same stock, where there is not enough for all. */
+  readonly rivals: Share['rivals'];
   /** What brings the part on its way. */
   readonly papers: readonly NextPaper[];
 }
@@ -190,7 +197,9 @@ export function needOf(
     coming: share.coming,
     held: share.held,
     holders: share.holders,
-    short: roundTo(need - share.fromStock, 6),
+    short: Math.max(roundTo(need - share.onHand, 6), 0),
+    unserved: roundTo(need - share.fromStock, 6),
+    rivals: share.rivals,
     missing: upWhole(share.missing, item?.whole ?? false),
     papers: papersOf(balance, itemId, share),
   };
@@ -199,7 +208,13 @@ export function needOf(
 /** The materials of a work order (`workTag`) or of what an order still needs made (`orderTag`), the short ones first. */
 export function materialsOf(balance: Balance, key: string): MaterialNeed[] {
   const rank = (need: MaterialNeed): number =>
-    need.missing > EPSILON ? 0 : need.short > EPSILON ? 1 : 2;
+    need.short > EPSILON
+      ? need.missing > EPSILON
+        ? 0
+        : 1
+      : need.unserved > EPSILON
+        ? 2
+        : 3;
   return [...balance.shares]
     .flatMap(([itemId, shares]) =>
       shares
@@ -239,6 +254,8 @@ function lineNext(
       step: 'service',
       onHand: 0,
       held: 0,
+      rivals: [],
+      bought: false,
       missing: 0,
       uncovered: 0,
       take: roundTo(line.left / line.factor, 6),
@@ -260,7 +277,8 @@ function lineNext(
     ),
     6,
   );
-  const ready = share.fromStock;
+  // What is there can go out, whoever else needs it: the slip would pass, so no screen says it is missing.
+  const ready = Math.min(line.left, here);
   const missing = roundTo(line.left - ready, 6);
   const works = [...balance.work.values()].filter(
     ({ makes }) => (makes.get(line.id) ?? 0) > EPSILON,
@@ -293,7 +311,9 @@ function lineNext(
     ...base,
     step,
     onHand: here,
-    held: missing > EPSILON ? roundTo(here - ready, 6) : 0,
+    held: share.rivals.length ? roundTo(here - share.fromStock, 6) : 0,
+    rivals: share.rivals,
+    bought: !line.hasBom && !works.length,
     missing,
     uncovered: upWhole(share.missing, item?.whole ?? false),
     take: roundTo(ready / line.factor, 6),
@@ -467,7 +487,10 @@ async function namesOf(
   itemIds: readonly string[],
   uomId: string | null,
 ): Promise<{
-  readonly items: ReadonlyMap<string, { name: string; uom: string }>;
+  readonly items: ReadonlyMap<
+    string,
+    { name: string; uom: string; whole: boolean }
+  >;
   readonly uom: string;
 }> {
   if (!itemIds.length) return { items: new Map(), uom: '' };
@@ -476,6 +499,10 @@ async function namesOf(
     .select(['id', 'name', 'uom'])
     .where('id', 'in', [...itemIds])
     .execute<Row>();
+  const whole = await wholeUnitsOf(
+    tx,
+    items.flatMap((row) => text(row.uom) ?? []),
+  );
   const uoms = new Map(
     (
       await tx.query.selectFrom('uoms').select(['id', 'name']).execute<Row>()
@@ -488,6 +515,7 @@ async function namesOf(
         {
           name: text(row.name) ?? '',
           uom: uoms.get(text(row.uom) ?? '') ?? '',
+          whole: whole.has(text(row.uom) ?? ''),
         },
       ]),
     ),
@@ -572,11 +600,19 @@ export async function workNext(
             6,
           ),
           uom: names.uom,
-          lacking: [...lacking.values()].map((row) => ({
-            ...row,
-            itemName: names.items.get(row.itemId)?.name ?? '',
-            uom: names.items.get(row.itemId)?.uom ?? '',
-          })),
+          lacking: [...lacking.values()].map((row) => {
+            const item = names.items.get(row.itemId);
+            // Nobody issues a third of a cutter: 133,32 is 134.
+            const need = upWhole(row.need, item?.whole ?? false);
+            return {
+              itemId: row.itemId,
+              itemName: item?.name ?? '',
+              uom: item?.uom ?? '',
+              need,
+              inShop: row.inShop,
+              missing: roundTo(need - row.inShop, 6),
+            };
+          }),
         }
       : null,
   };
@@ -615,7 +651,7 @@ export async function allShortages(
       const needs = shares
         .filter(({ demand }) => !(demand.lineId && made.has(demand.lineId)))
         .map((share) => ({ share, need: needOf(balance, itemId, share) }))
-        .filter(({ need }) => need.short > EPSILON);
+        .filter(({ need }) => need.unserved > EPSILON);
       if (!needs.length) return [];
       const sum = (of: (need: MaterialNeed) => number): number =>
         roundTo(
@@ -628,8 +664,10 @@ export async function allShortages(
           itemId,
           itemName: first.itemName,
           uom: first.uom,
-          short: sum(({ short }) => short),
-          coming: sum(({ short, missing }) => Math.max(short - missing, 0)),
+          short: sum(({ unserved }) => unserved),
+          coming: sum(({ unserved, missing }) =>
+            Math.max(unserved - missing, 0),
+          ),
           missing: sum(({ missing }) => missing),
           papers: [
             ...new Map(
@@ -644,7 +682,7 @@ export async function allShortages(
             type: demand.type,
             id: demand.id,
             number: demand.number,
-            qty: need.short,
+            qty: need.unserved,
           })),
         },
       ];

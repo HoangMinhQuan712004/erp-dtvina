@@ -143,6 +143,44 @@ function Steps({
       true,
     );
   };
+  /** Enough for this order, and not for all that need it: buying or making more is offered beside the way out. */
+  const moreOf = ({ action, lines }: StepGroup): ReactElement | null => {
+    const open =
+      action === 'ship' ? lines.filter((line) => line.uncovered > 0) : [];
+    const bought = open.filter((line) => line.bought);
+    return (
+      <>
+        {bought.length && canBuy ? (
+          <PendingButton
+            type='button'
+            size='sm'
+            variant='outline'
+            className={BUTTON}
+            busy={request.busy}
+            onClick={() => void request.ask({ kind: 'goods' })}
+          >
+            {bought.length === 1
+              ? t('dtvOrder.short.moreOne', {
+                  qty: figure(bought[0].uncovered),
+                  uom: bought[0].uom.toLocaleLowerCase(),
+                })
+              : t('dtvOrder.short.moreMany', { count: bought.length })}
+          </PendingButton>
+        ) : null}
+        {open.length > bought.length && canMake ? (
+          <Button
+            type='button'
+            size='sm'
+            variant='outline'
+            className={BUTTON}
+            onClick={() => setMaking(true)}
+          >
+            {t('dtvOrder.make')}
+          </Button>
+        ) : null}
+      </>
+    );
+  };
   return (
     <>
       {groups.map((group) => (
@@ -166,6 +204,7 @@ function Steps({
           </div>
           <div className='flex flex-wrap items-center gap-2 @max-xl/record:w-full'>
             {earlyOf(group.lines)}
+            {moreOf(group)}
             {buttonOf(group)}
           </div>
           {group.action === 'make' ? (

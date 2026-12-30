@@ -11,6 +11,8 @@ import {
   awaitedOf,
   missingOf,
   missingWords,
+  sharedOf,
+  sharedWords,
   type MaterialNeed,
 } from './model.js';
 import { useRequest } from './use-request.js';
@@ -41,13 +43,49 @@ export function MaterialsShort({
     formatAmount(String(value), i18n.language);
   const missing = missingOf(materials);
   const awaited = awaitedOf(materials);
-  if (!missing.length && !awaited.length)
+  const shared = sharedOf(materials);
+  // Enough for this one and not for all: more may be bought, but it is not what the person has to do.
+  const more = missing.length ? [] : shared.filter((row) => row.missing > 0);
+  const alsoNeeded = shared.length ? (
+    <div
+      data-slot='dtv-materials-shared'
+      className='flex w-full flex-wrap items-start gap-x-4 gap-y-2 text-sm'
+    >
+      <ul className='grid min-w-0 flex-1 basis-72 gap-0.5'>
+        {shared.map((row) => (
+          <li key={row.itemId} className='break-words'>
+            {sharedWords(row, t, figure)}
+          </li>
+        ))}
+      </ul>
+      {more.length && canBuy ? (
+        <PendingButton
+          type='button'
+          size='sm'
+          variant='outline'
+          className='pointer-coarse:min-h-11 @max-xl/record:w-full'
+          busy={request.busy}
+          onClick={() => void request.ask(ask)}
+        >
+          {more.length > 1
+            ? t('dtvOrder.short.moreMany', { count: more.length })
+            : t('dtvOrder.short.moreOne', {
+                qty: figure(more[0].missing),
+                uom: more[0].uom.toLocaleLowerCase(),
+              })}
+        </PendingButton>
+      ) : null}
+    </div>
+  ) : null;
+  const plenty = !missing.length && !awaited.length;
+  if (plenty && !alsoNeeded)
     return enough && materials.length ? (
       <p className='flex w-full items-center gap-1.5 text-sm text-tone-green-foreground'>
         <CircleCheck aria-hidden className='size-4 shrink-0' />
         {enough}
       </p>
     ) : null;
+  if (plenty) return alsoNeeded;
   return (
     <div
       role={missing.length ? 'alert' : 'status'}
@@ -115,6 +153,7 @@ export function MaterialsShort({
           <AwaitedButtons papers={awaited.flatMap(({ papers }) => papers)} />
         </div>
       ) : null}
+      {alsoNeeded}
     </div>
   );
 }

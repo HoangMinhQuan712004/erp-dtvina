@@ -85,6 +85,15 @@ const Holder = z.object({
   number: name,
   qty: z.number(),
 });
+const Rivals = z.array(
+  z.object({
+    type: z.enum(['workOrder', 'salesOrder']),
+    id: name,
+    number: name,
+    need: z.number(),
+    earlier: z.boolean(),
+  }),
+);
 const Late = z.object({
   due: z.string(),
   days: z.number(),
@@ -120,6 +129,8 @@ const Material = z.object({
   held: z.number(),
   holders: z.array(Holder),
   short: z.number(),
+  unserved: z.number(),
+  rivals: Rivals,
   missing: z.number(),
   papers: z.array(Paper),
 });
@@ -136,6 +147,8 @@ const Next = z.object({
       left: z.number(),
       onHand: z.number(),
       held: z.number(),
+      rivals: Rivals,
+      bought: z.boolean(),
       missing: z.number(),
       uncovered: z.number(),
       take: z.number(),
@@ -234,7 +247,11 @@ interface PaperRef {
 type Hide = <T extends PaperRef>(paper: T) => T;
 
 const refsOf = (materials: readonly MaterialNeed[]): PaperRef[] =>
-  materials.flatMap(({ holders, papers }) => [...holders, ...papers]);
+  materials.flatMap(({ holders, papers, rivals }) => [
+    ...holders,
+    ...papers,
+    ...rivals,
+  ]);
 const hidden = (
   materials: readonly MaterialNeed[],
   hide: Hide,
@@ -243,6 +260,7 @@ const hidden = (
     ...row,
     holders: row.holders.map(hide),
     papers: row.papers.map(hide),
+    rivals: row.rivals.map(hide),
   }));
 
 /** What a sales order, a work order and all of them together wait for, and the requests to buy made from them. */
@@ -320,7 +338,10 @@ export const orderRoutes: AppApiRouteContribution<Application> =
           const found = await orderNext(connection(), orderId);
           if (found.lines.length) {
             const hide = await shown(caller, [
-              ...found.lines.flatMap(({ paper }) => paper ?? []),
+              ...found.lines.flatMap(({ paper, rivals }) => [
+                ...(paper ? [paper] : []),
+                ...rivals,
+              ]),
               ...refsOf(found.materials),
             ]);
             return {
@@ -329,6 +350,7 @@ export const orderRoutes: AppApiRouteContribution<Application> =
               lines: found.lines.map((line) => ({
                 ...line,
                 paper: line.paper && hide(line.paper),
+                rivals: line.rivals.map(hide),
               })),
               materials: hidden(found.materials, hide),
             };

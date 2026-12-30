@@ -25,6 +25,15 @@ export interface Late {
   readonly days: number;
   readonly delivery: boolean;
 }
+/** Somebody who needs the same stock, where there is not enough for all. */
+export interface Rival {
+  readonly type: 'workOrder' | 'salesOrder';
+  readonly id: string | null;
+  readonly number: string | null;
+  readonly need: number;
+  /** Due before this one; else what is there was bought for it. */
+  readonly earlier: boolean;
+}
 export interface NextLine {
   readonly lineId: string;
   readonly itemName: string;
@@ -33,6 +42,9 @@ export interface NextLine {
   readonly left: number;
   readonly onHand: number;
   readonly held: number;
+  readonly rivals: readonly Rival[];
+  /** Bought to be sold, not made here. */
+  readonly bought: boolean;
   readonly missing: number;
   readonly uncovered: number;
   /** In the unit of the order line. */
@@ -164,6 +176,36 @@ export const lateWords = (
     days: number(late.days),
   });
 
+/** How many of them a sentence names. */
+const RIVALS = 2;
+/**
+ * "DBH-2026-00023 hẹn trước cũng cần 300: xuất ở đây thì đơn đó phải chờ hàng về.": the stock is there and may go out, and this says
+ * whom that leaves waiting. Nothing where nobody else needs it.
+ */
+export function rivalWords(
+  rivals: readonly Rival[],
+  t: Translate,
+  number: (value: number) => string,
+): string {
+  const words = (key: string, values?: Record<string, unknown>): string =>
+    t(`dtvOrder.rivals.${key}`, values);
+  const name = (rival: Rival): string =>
+    rival.number ?? t(`dtvOrder.waiting.${rival.type}`);
+  const [first] = rivals;
+  if (!first) return '';
+  if (rivals.length === 1)
+    return words(first.earlier ? 'earlier' : 'own', {
+      paper: name(first),
+      qty: number(first.need),
+    });
+  const said = rivals
+    .slice(0, RIVALS)
+    .map((rival) => `${name(rival)} (${number(rival.need)})`);
+  if (rivals.length > RIVALS)
+    said.push(words('more', { count: rivals.length - RIVALS }));
+  return words('many', { papers: said.join(', ') });
+}
+
 /** What stands in the way of one line, in whole sentences: how much, why, and what to do. */
 export function sentencesOf(
   line: NextLine,
@@ -187,17 +229,24 @@ export function sentencesOf(
         : '')
     : '';
   const covered = number(line.covered);
-  const short = words(line.held > 0 ? 'shortHeld' : 'short', {
-    left: number(line.left),
-    onHand: number(line.onHand),
-    held: number(line.held),
-    missing: number(line.missing),
-  });
+  const others = rivalWords(line.rivals, t, number);
+  const short = [
+    words('short', {
+      left: number(line.left),
+      onHand: number(line.onHand),
+      missing: number(line.missing),
+    }),
+    ...(others ? [others] : []),
+  ].join(' ');
   const rest = number(line.uncovered);
   const said: string[] = [];
   switch (line.step) {
     case 'ship':
-      said.push(words('ship', { left: number(line.left) }));
+      said.push(
+        ...(others
+          ? [words('shipShared', { onHand: number(line.onHand) }), others]
+          : [words('ship', { left: number(line.left) })]),
+      );
       break;
     case 'service':
       said.push(words('service'));
@@ -269,9 +318,12 @@ export interface MaterialNeed {
   readonly coming: number;
   readonly held: number;
   readonly holders: readonly PaperPart[];
-  /** Not in the warehouse now. */
+  /** More than the warehouse holds. */
   readonly short: number;
-  /** Of it, what nobody was asked to buy. */
+  /** What the stock does not cover once everybody has theirs. */
+  readonly unserved: number;
+  readonly rivals: readonly Rival[];
+  /** Of that, what nobody was asked to buy. */
   readonly missing: number;
   readonly papers: readonly NextPaper[];
 }
@@ -289,16 +341,18 @@ export const partPath = (part: PaperPart): string | undefined =>
 
 export const missingOf = (
   materials: readonly MaterialNeed[],
-): readonly MaterialNeed[] => materials.filter((row) => row.missing > 0);
+): readonly MaterialNeed[] =>
+  materials.filter((row) => row.short > 0 && row.missing > 0);
+/** All there, but others need it too. */
+export const sharedOf = (
+  materials: readonly MaterialNeed[],
+): readonly MaterialNeed[] =>
+  materials.filter((row) => row.short <= 0 && row.unserved > 0);
 /** Not there yet, and nothing left to ask for. */
 export const awaitedOf = (
   materials: readonly MaterialNeed[],
 ): readonly MaterialNeed[] =>
   materials.filter((row) => row.short > 0 && row.missing <= 0);
-
-/** Part of a material in the warehouse goes to somebody due earlier: said, or "kho có 128, thiếu 20" of a need of 134 adds up to nothing. */
-const spokenFor = (row: MaterialNeed): number =>
-  Math.max(Math.round((row.onHand - (row.need - row.short)) * 1e6) / 1e6, 0);
 
 /** "Dao phay: cần 134, kho có 128, thiếu 6." and, after the papers, whether that is the end of it. Never "đủ": it is not there. */
 export function awaitedWords(
@@ -306,23 +360,39 @@ export function awaitedWords(
   t: Translate,
   number: (value: number) => string,
 ): { readonly have: string; readonly then: string } {
-  const others = spokenFor(row);
   const has = (type: NextPaper['type']): boolean =>
     row.papers.some((paper) => paper.type === type);
   return {
-    have: t(`dtvOrder.short.${others > 0 ? 'waitsHeld' : 'waits'}`, {
-      item: row.itemName,
-      need: number(row.need),
-      uom: row.uom.toLocaleLowerCase(),
-      onHand: number(row.onHand),
-      others: number(others),
-      short: number(row.short),
-    }),
+    have: [
+      t('dtvOrder.short.waits', {
+        item: row.itemName,
+        need: number(row.need),
+        uom: row.uom.toLocaleLowerCase(),
+        onHand: number(row.onHand),
+        short: number(row.short),
+      }),
+      ...(row.rivals.length ? [rivalWords(row.rivals, t, number)] : []),
+    ].join(' '),
     then: t(
       `dtvOrder.short.${has('materialRequest') ? 'thenOrder' : has('purchaseOrder') ? 'thenReceive' : 'thenMade'}`,
     ),
   };
 }
+
+/** "Thép SKD11: kho có 284,8 kg, đủ để xuất. DBH-2026-00023 hẹn trước cũng cần 300: …" */
+export const sharedWords = (
+  row: MaterialNeed,
+  t: Translate,
+  number: (value: number) => string,
+): string =>
+  [
+    t('dtvOrder.short.shared', {
+      item: row.itemName,
+      onHand: number(row.onHand),
+      uom: row.uom.toLocaleLowerCase(),
+    }),
+    rivalWords(row.rivals, t, number),
+  ].join(' ');
 
 /** "Đang về 40 theo §, hẹn 30/12/2026, trễ 2 ngày.": what a paper brings; `name` is where the paper is called. */
 export function paperWords(

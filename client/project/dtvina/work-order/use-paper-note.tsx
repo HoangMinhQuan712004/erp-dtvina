@@ -24,8 +24,9 @@ export function usePaperNote(
   if (!next) return undefined;
   if (!issue)
     return next.held ? <ShopLacks next={next} orderId={orderId} /> : undefined;
+  // Enough for this order but not for all is said too: the issue passes, and somebody else then waits.
+  if (!next.materials.some((row) => row.unserved > 0)) return undefined;
   const short = next.materials.filter((row) => row.short > 0);
-  if (!short.length) return undefined;
   return (
     <div className='grid gap-2'>
       <MaterialsShort

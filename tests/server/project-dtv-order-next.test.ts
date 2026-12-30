@@ -251,7 +251,7 @@ test('PO chưa về được tính là đang mua, kèm số và ngày cần hàn
   expect(paper?.date).toBeTruthy();
 });
 
-test('hai đơn chờ một món: tồn thuộc đơn tới hạn trước', async ({
+test('hai đơn chờ một món, không đơn nào mua riêng: cả hai xuất được, đơn sau nói đơn trước cũng cần và mời mua thêm', async ({
   app,
   testApp,
 }) => {
@@ -270,14 +270,28 @@ test('hai đơn chờ một món: tồn thuộc đơn tới hạn trước', asy
     step: 'ship',
     left: 10,
     missing: 0,
+    uncovered: 0,
+    rivals: [],
   });
+  // The slip would pass, so nothing is said to be missing; what both need together is.
   expect(await only(w.admin, late.id)).toMatchObject({
-    step: 'buy',
+    step: 'ship',
     onHand: 10,
-    held: 10,
-    missing: 10,
-    ready: 0,
+    missing: 0,
+    ready: 10,
+    uncovered: 10,
+    bought: true,
+    rivals: [{ type: 'salesOrder', id: soon.id, need: 10, earlier: true }],
   });
+  expect(await shortage(w.admin, steel)).toMatchObject({
+    short: 10,
+    missing: 10,
+    wanted: [{ id: late.id, qty: 10 }],
+  });
+  const asked = await ask(w.admin, late.id, { kind: 'goods' });
+  expect(
+    (await linesOf(app, String(asked.id))).map(({ qty }) => Number(qty)),
+  ).toEqual([10]);
 });
 
 test('hàng có định mức: lập lệnh, rồi lệnh đang làm và số công đoạn', async ({
@@ -577,6 +591,118 @@ test('đề xuất điều chuyển kho không phải là hàng đang mua', asyn
   });
 });
 
+test('hàng mua riêng cho một đơn, nhập từng phần rồi đủ: lệnh của đơn đó đủ, đơn hẹn trước mới là đơn thiếu', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const [flange, metal] = [await newItem(w), await newItem(w)];
+  await bomOf(w, flange, { [metal]: 100 });
+  await received(w, [{ itemId: metal, qty: 50, rate: 1000 }]);
+  const customer = await newCustomer(w);
+  const orderOf = (qty: number, deliveryDate: string) =>
+    sold(app, w, customer, [{ itemCode: flange, qty, rate: 9000 }], {
+      deliveryDate,
+    });
+  const soon = await orderOf(300, '2098-01-01');
+  const mine = await orderOf(184, '2099-01-01');
+  // Asked for on the page of the order, before there is a work order.
+  const asked = await ask(w.admin, mine.id, {
+    kind: 'materials',
+    lines: [mine.lines[0]],
+  });
+  const [line] = await connectionOf(app)
+    .query.selectFrom('materialRequestItems')
+    .select(['id', 'qty'])
+    .where('documentId', '=', String(asked.id))
+    .execute<Row>();
+  expect(Number(line.qty)).toBe(184);
+  ok(await step(w.admin, 'materialRequest', String(asked.id), 'submit'), 200);
+  const purchase = await create(
+    w.admin,
+    'purchaseOrder',
+    {
+      supplier: await newSupplier(w),
+      transactionDate: TODAY,
+      scheduleDate: TODAY,
+      setWarehouse: w.warehouse,
+      taxesAndCharges: w.vat10,
+    },
+    {
+      sources: [{ type: 'materialRequest', id: asked.id }],
+      lines: {
+        items: [
+          {
+            values: {
+              itemCode: metal,
+              qty: 184,
+              rate: 1000,
+              materialRequest: asked.id,
+              materialRequestItem: line.id,
+            },
+          },
+        ],
+      },
+    },
+  );
+  ok(await step(w.admin, 'purchaseOrder', purchase, 'submit'), 200);
+  const rows = await connectionOf(app)
+    .query.selectFrom('purchaseOrderItems')
+    .select(['id'])
+    .where('documentId', '=', purchase)
+    .execute<Row>();
+  const from = { id: purchase, lines: rows.map(({ id }) => String(id)) };
+  const made = await call(
+    w.admin,
+    '/manufacturing/workOrders/make',
+    send({
+      lines: [{ lineId: mine.lines[0], qty: 184, seen: 0 }],
+      mode: 'each',
+      send: true,
+    }),
+  );
+  expect([made.status, made.body.error]).toEqual([200, undefined]);
+  const [{ id: work }] = made.body.data as unknown as { id: string }[];
+  const need = async () => (await workNext(w.admin, work)).materials[0];
+
+  // 84 of its 184 came in: those are its own, and the 50 that were there are for the order due earlier.
+  await received(w, [{ itemId: metal, qty: 84 }], from);
+  expect(await need()).toMatchObject({
+    need: 184,
+    onHand: 134,
+    short: 50,
+    unserved: 100,
+    missing: 0,
+    rivals: [{ type: 'salesOrder', id: soon.id, need: 300, earlier: true }],
+    papers: [{ type: 'purchaseOrder', id: purchase, qty: 100 }],
+  });
+
+  await received(w, [{ itemId: metal, qty: 100 }], from);
+  expect(await need()).toMatchObject({
+    need: 184,
+    onHand: 234,
+    short: 0,
+    unserved: 0,
+    missing: 0,
+    rivals: [],
+  });
+  expect(await shortage(w.admin, metal)).toMatchObject({
+    short: 250,
+    missing: 250,
+    wanted: [{ type: 'salesOrder', id: soon.id, qty: 250 }],
+  });
+
+  // A part issued, what is left of its own stays its own.
+  ok(await issueMaterial(app, w, work, metal, 100), 200);
+  expect(await need()).toMatchObject({ need: 84, unserved: 0, rivals: [] });
+  ok(await issueMaterial(app, w, work, metal, 84), 200);
+  expect((await next(w.admin, soon.id)).materials[0]).toMatchObject({
+    need: 300,
+    onHand: 50,
+    missing: 250,
+  });
+});
+
 test('nhập kho xong: lệnh nào chờ hàng này, còn thiếu gì, hay đã đủ để xuất cho xưởng', async ({
   app,
   testApp,
@@ -788,6 +914,60 @@ test('chia một món: tồn cho ai cần trước, hàng đã đề xuất cho 
     // The purchase of 6 was made for the other, so it holds them although it is needed later.
     { key: 'soon', fromStock: 10, missing: 2, held: 6 },
     { key: 'late', fromStock: 3, missing: 1, held: 10 },
+  ]);
+});
+
+test('hàng mua riêng đã nhập là của người đã đề xuất, tới khi xuất đủ; phần còn lại theo ngày hẹn', () => {
+  const demand = (key: string, due: string, need: number): Demand => ({
+    key,
+    type: 'workOrder',
+    id: key,
+    number: key,
+    lineId: null,
+    warehouse: null,
+    need,
+    due,
+    tags: new Set([key]),
+  });
+  const supply = (kind: Supply['kind'], qty: number, tag = ''): Supply => ({
+    kind,
+    warehouse: 'A',
+    qty,
+    date: null,
+    paper: null,
+    tags: new Set(tag ? [tag] : []),
+  });
+  const got = (stock: number, need: number, coming = 0) =>
+    shareOut(
+      [
+        supply('stock', stock),
+        ...(coming ? [supply('buying', coming, 'late')] : []),
+      ],
+      [demand('soon', '2027-01-01', 300), demand('late', '2027-02-01', need)],
+      [{ tags: new Set(['late']), qty: 185 }],
+    ).map(({ fromStock, missing, rivals }) => [
+      fromStock,
+      missing,
+      rivals.map(({ number, earlier }) => [number, earlier]),
+    ]);
+  expect(got(285, 185)).toEqual([
+    [100, 200, [['late', false]]],
+    [185, 0, []],
+  ]);
+  // 100 of its 185 were issued: the 85 left are still its own.
+  expect(got(185, 85)).toEqual([
+    [100, 200, [['late', false]]],
+    [85, 0, []],
+  ]);
+  // It needs 285 and 100 of them are still to come for it: 185 of what is there is its own, no more.
+  expect(got(285, 285, 100)).toEqual([
+    [100, 200, [['late', false]]],
+    [185, 0, [['soon', true]]],
+  ]);
+  // Its own was issued already and the rest is on its way: what lies there goes by the day.
+  expect(got(100, 100, 100)).toEqual([
+    [100, 200, []],
+    [0, 0, [['soon', true]]],
   ]);
 });
 

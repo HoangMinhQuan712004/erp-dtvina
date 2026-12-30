@@ -14,6 +14,7 @@ export const orderEn = {
     openRequest: 'Open purchase request',
     issued: 'Issued',
     states: {
+      shipShared: '{{onHand}} {{uom}} in the warehouse, enough to issue.',
       ship: 'To issue',
       short: 'Short of goods',
       making: 'In production',
@@ -36,8 +37,6 @@ export const orderEn = {
         'This is a service, nothing leaves the warehouse. Once done, issue it to charge the customer.',
       short:
         '{{left}} {{uom}} needed, {{onHand}} in stock, {{missing}} missing.',
-      shortHeld:
-        '{{left}} {{uom}} needed, {{onHand}} in stock but {{held}} kept for work due earlier, {{missing}} missing.',
       make: 'The workshop makes this item: make a work order.',
       makeRest:
         'The workshop is making {{covered}}{{paper}}; {{rest}} have no work order yet: make another one.',
@@ -84,10 +83,11 @@ export const orderEn = {
         workOrder: 'a work order',
       },
       waitsTitle: 'Waiting for goods',
+      shared: '{{item}}: {{onHand}} {{uom}} in the warehouse, enough to issue.',
+      moreOne: 'Request {{qty}} {{uom}} more',
+      moreMany: 'Request more of {{count}} kinds',
       waits:
         '{{item}}: {{need}} {{uom}} needed, {{onHand}} in the warehouse, {{short}} short.',
-      waitsHeld:
-        '{{item}}: {{need}} {{uom}} needed, {{onHand}} in the warehouse but {{others}} is for others due earlier, {{short}} short.',
       thenReceive: 'Nothing more to buy, work can go on once it is received.',
       thenOrder:
         'Nothing more to ask for. Purchasing orders it, and work can go on once it is in.',
@@ -138,6 +138,13 @@ export const orderEn = {
         waits: '{{count}} waiting for goods',
         buy: '{{count}} to buy',
       },
+    },
+    rivals: {
+      earlier:
+        '{{paper}} is due earlier and needs {{qty}} too: issue it here and that one waits for goods.',
+      own: '{{paper}} needs {{qty}} too and some of it was bought for it: issue it here and that one waits for goods.',
+      many: '{{papers}} need it too: issue it here and they wait for goods.',
+      more: '{{count}} more',
     },
     waiting: {
       short: '{{paper}} still misses {{lacks}}.',

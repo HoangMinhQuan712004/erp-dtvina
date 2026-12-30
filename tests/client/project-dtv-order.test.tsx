@@ -28,7 +28,6 @@ import { FeaturesContext } from '../../client/lib/features.js';
 import viVN from '../../client/locales/vi-VN.js';
 import { plainWords } from '../../client/project/dtvina/locales/plain-words.js';
 import {
-  awaitedWords,
   groupsOf,
   missingWords,
   sentencesOf,
@@ -38,6 +37,7 @@ import {
   type NextLine,
   type OrderNext,
 } from '../../client/project/dtvina/order/model.js';
+import { missingLines } from '../../client/project/dtvina/order/first-lines.js';
 import { OrderNextSteps } from '../../client/project/dtvina/order/next-steps.js';
 import {
   oneIssueColumn,
@@ -54,6 +54,8 @@ const line = (values: Partial<NextLine>): NextLine => ({
   left: 3636,
   onHand: 807,
   held: 0,
+  rivals: [],
+  bought: true,
   missing: 2829,
   uncovered: 2829,
   take: 807,
@@ -77,6 +79,8 @@ const metal: MaterialNeed = {
   held: 0,
   holders: [],
   short: 74,
+  unserved: 74,
+  rivals: [],
   missing: 34,
   papers: [],
 };
@@ -177,7 +181,14 @@ describe('what an order waits for', () => {
       lines: [make],
       materials: [
         metal,
-        { ...metal, itemId: 'm2', itemName: 'Túi', short: 0, missing: 0 },
+        {
+          ...metal,
+          itemId: 'm2',
+          itemName: 'Túi',
+          short: 0,
+          unserved: 0,
+          missing: 0,
+        },
       ],
     };
     await show();
@@ -204,7 +215,7 @@ describe('what an order waits for', () => {
       step: 'lines',
       makes: true,
       lines: [make],
-      materials: [{ ...metal, short: 0, missing: 0 }],
+      materials: [{ ...metal, short: 0, unserved: 0, missing: 0 }],
     };
     const { unmount } = await show();
     expect(
@@ -282,15 +293,50 @@ describe('what an order waits for', () => {
     );
   });
 
-  it('says what others due earlier take of the stock, so that the figures add up', () => {
-    const words = (key: string, values?: Record<string, unknown>): string =>
-      `${key} ${JSON.stringify(values)}`;
-    const said = (row: Partial<MaterialNeed>) =>
-      awaitedWords({ ...metal, missing: 0, ...row }, words, String);
-    expect(said({ onHand: 128, short: 6 }).have).toContain('short.waits ');
-    const held = said({ onHand: 128, short: 26 }).have;
-    expect(held).toContain('short.waitsHeld');
-    expect(held).toContain('"others":"20"');
+  it('of stock that is there never says it is missing: who else needs it, and more can be bought', async () => {
+    const rival = {
+      type: 'salesOrder',
+      id: 'o9',
+      number: 'DBH-23',
+      need: 300,
+      earlier: true,
+    } as const;
+    next = {
+      step: 'lines',
+      makes: true,
+      lines: [line({ step: 'make', itemName: 'Mặt bích', uncovered: 100 })],
+      materials: [
+        {
+          ...metal,
+          itemName: 'Thép',
+          uom: 'Kg',
+          need: 184.8,
+          onHand: 284.8,
+          short: 0,
+          unserved: 184.8,
+          missing: 115.2,
+          rivals: [rival],
+        },
+      ],
+    };
+    await show();
+    expect(
+      await screen.findByText(
+        'Thép: kho có 284,8 kg, đủ để xuất. DBH-23 hẹn trước cũng cần 300: xuất ở đây thì phiếu đó phải chờ hàng về.',
+      ),
+    ).toBeInTheDocument();
+    expect(document.querySelector('[role="alert"]')).toBeNull();
+    await userEvent
+      .setup()
+      .click(
+        await screen.findByRole('button', {
+          name: 'Đề xuất mua thêm 115,2 kg',
+        }),
+      );
+    await screen.findByText('/purchasing/material-requests/r1');
+    expect(sent.map((call) => call.json)).toEqual([
+      { kind: 'materials', lines: ['l1'] },
+    ]);
   });
 
   it('says when the work cannot be done by its day', () => {
@@ -392,6 +438,28 @@ describe('what an order waits for', () => {
     expect(
       stateOf({ step: 'done', makes: false, lines: [], materials: [] }),
     ).toBeUndefined();
+  });
+});
+
+describe('a new box of work orders', () => {
+  it('ticks what is missing, by that quantity, and nothing that is not', () => {
+    const at = (lineId: string, uncovered: number, bought = false) => ({
+      lineId,
+      uncovered,
+      bought,
+    });
+    expect(
+      missingLines(
+        [at('a', 24), at('b', 0), at('c', 9, true), at('d', 50), at('e', 5)],
+        new Map([
+          ['a', 60],
+          ['b', 10],
+          ['c', 10],
+          // No more than the box still offers.
+          ['d', 30],
+        ]),
+      ),
+    ).toEqual({ a: '24', d: '30' });
   });
 });
 
