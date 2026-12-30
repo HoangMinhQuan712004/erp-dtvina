@@ -168,3 +168,22 @@ export async function installProjectMasters(
   }
   return { itemGroups, locations };
 }
+
+const WORKSHOP = ['Kho sản xuất dở dang', 'Kho xưởng'] as const;
+
+/**
+ * The warehouse of the workshop, by the word everybody here says and every screen uses. The core names it when it makes the
+ * company's warehouses, so this runs right after; a name a person gave, or a "Kho xưởng" already there, is left alone.
+ */
+export async function nameWorkshop(query: QueryAdapter): Promise<void> {
+  const [old, name] = WORKSHOP;
+  const have = await existing(query, 'warehouses');
+  const id = defaultId('warehouse', old);
+  if (have.get(old) !== id || have.has(name)) return;
+  const { code, searchText } = row('warehouse', name, new Date());
+  await query
+    .updateTable('warehouses')
+    .set({ name, code, searchText, updatedAt: new Date() })
+    .where('id', '=', id)
+    .execute();
+}

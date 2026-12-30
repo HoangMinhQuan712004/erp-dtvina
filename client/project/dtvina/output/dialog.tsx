@@ -29,6 +29,8 @@ import { refusalData } from '#lib/refusal-metadata';
 import { NumberCell } from '../../../pages/accounting/invoices/number-cell.js';
 import { formatAmount, textOf } from '../../../pages/catalogs/form-model.js';
 import { useCatalogRows } from '../../../pages/stock/catalog-rows.js';
+import { useWorkNext } from '../order/use-order-next.js';
+import { NotIssued } from '../work-order/shop.js';
 import {
   bodyOf,
   lastEndOf,
@@ -89,7 +91,14 @@ export default function OutputDialog({
     useMemo(() => lastEndOf(record), [record]),
     useLastEnd(textOf(record.id), namesOf(operations, typed)),
   );
-  const rows = sheetOf(operations, typed, now, lastEnd);
+  const next = useWorkNext(textOf(record.id), record.status);
+  const enough = new Map(
+    (next?.issued?.goods ?? []).map((good) => [
+      good.productId ?? '',
+      good.enough,
+    ]),
+  );
+  const rows = sheetOf(operations, typed, now, lastEnd, enough);
   const written = rows.filter(({ qty }) => qty > 0);
   const wrong = rows.filter(({ problem }) => problem).length;
 
@@ -174,7 +183,7 @@ export default function OutputDialog({
   }
 
   // Its times are worked out again for all of the quantities, so it is another sheet than the one on screen.
-  const whole = sheetOf(operations, wholeSheet(typed), now, lastEnd);
+  const whole = sheetOf(operations, wholeSheet(typed), now, lastEnd, enough);
 
   return (
     <FormDialog
@@ -224,6 +233,7 @@ export default function OutputDialog({
       }
     >
       <div className='grid gap-3'>
+        {next ? <NotIssued next={next} orderId={textOf(record.id)} /> : null}
         {refused && !refused.id ? (
           <Alert variant='destructive'>
             <AlertTitle>{refused.text}</AlertTitle>

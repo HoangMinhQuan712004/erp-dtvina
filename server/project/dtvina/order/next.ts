@@ -4,9 +4,21 @@ import { numberOf, roundTo } from '../../../accounting/posting-math.js';
 import { text } from '../../../accounting/records.js';
 import { upWhole } from '../../../catalogs/uom.js';
 import {
+  ORDER_OPEN,
+  readOrder,
+} from '../../../manufacturing/material-common.js';
+import {
   directPredecessors,
   longestPath,
 } from '../../../manufacturing/operation-graph.js';
+import { slicesOf } from '../../../manufacturing/work-order-products.js';
+import {
+  enoughFor,
+  nothingIssued,
+  receivable,
+  takesMaterial,
+  type Lacking,
+} from '../output/material.js';
 import {
   balanceOf,
   orderTag,
@@ -429,10 +441,66 @@ export async function orderNext(
   };
 }
 
+async function namesOf(
+  tx: DatabaseConnection,
+  itemIds: readonly string[],
+  uomId: string | null,
+): Promise<{
+  readonly items: ReadonlyMap<string, { name: string; uom: string }>;
+  readonly uom: string;
+}> {
+  if (!itemIds.length) return { items: new Map(), uom: '' };
+  const items = await tx.query
+    .selectFrom('items')
+    .select(['id', 'name', 'uom'])
+    .where('id', 'in', [...itemIds])
+    .execute<Row>();
+  const uoms = new Map(
+    (
+      await tx.query.selectFrom('uoms').select(['id', 'name']).execute<Row>()
+    ).map((row) => [String(row.id), text(row.name) ?? '']),
+  );
+  return {
+    items: new Map(
+      items.map((row) => [
+        String(row.id),
+        {
+          name: text(row.name) ?? '',
+          uom: uoms.get(text(row.uom) ?? '') ?? '',
+        },
+      ]),
+    ),
+    uom: uoms.get(uomId ?? '') ?? '',
+  };
+}
+
 export interface WorkNext {
   /** The material it still has to take, the short ones first; none for one on hold or over. */
   readonly materials: readonly MaterialNeed[];
   readonly late: Late | null;
+  /** What was issued to it, by finished good; null when it takes no material from a warehouse. */
+  readonly issued: {
+    readonly none: boolean;
+    readonly goods: readonly {
+      readonly productId: string | null;
+      /** The pieces the material in the workshop is enough for, of `total`. */
+      readonly enough: number;
+      readonly total: number;
+    }[];
+  } | null;
+  /** Pieces made and not taken in for which the workshop lacks material; null when nothing holds them. */
+  readonly held: {
+    readonly qty: number;
+    readonly uom: string;
+    readonly lacking: readonly {
+      readonly itemId: string;
+      readonly itemName: string;
+      readonly uom: string;
+      readonly need: number;
+      readonly inShop: number;
+      readonly missing: number;
+    }[];
+  } | null;
 }
 
 /** What an unfinished work order waits for. */
@@ -444,9 +512,52 @@ export async function workNext(
   const work = balance.work.get(workOrderId);
   const days =
     (await progressOf(tx, [workOrderId])).get(workOrderId)?.days ?? 0;
+  const order = await readOrder(tx, workOrderId);
+  const goods = slicesOf(order);
+  const takes = goods.filter(takesMaterial);
+  const waiting = ORDER_OPEN.includes(text(order.head.status) ?? '')
+    ? goods.map(receivable).filter(({ lacking }) => lacking.length)
+    : [];
+  const lacking = new Map<string, Lacking>();
+  for (const one of waiting.flatMap((each) => each.lacking)) {
+    const had = lacking.get(one.itemId);
+    lacking.set(one.itemId, {
+      itemId: one.itemId,
+      need: roundTo(one.need + (had?.need ?? 0), 6),
+      inShop: roundTo(one.inShop + (had?.inShop ?? 0), 6),
+      missing: roundTo(one.missing + (had?.missing ?? 0), 6),
+    });
+  }
+  const names = await namesOf(tx, [...lacking.keys()], text(order.head.uomId));
   return {
     materials: materialsOf(balance, workTag(workOrderId)),
     late: work ? lateOf(balance, work, days) : null,
+    issued: takes.length
+      ? {
+          none: takes.every(nothingIssued),
+          goods: await Promise.all(
+            takes.map(async (good) => ({
+              productId: good.productId ?? null,
+              enough: await enoughFor(tx, good),
+              total: numberOf(good.head.qty),
+            })),
+          ),
+        }
+      : null,
+    held: lacking.size
+      ? {
+          qty: roundTo(
+            waiting.reduce((sum, { qty }) => sum + qty, 0),
+            6,
+          ),
+          uom: names.uom,
+          lacking: [...lacking.values()].map((row) => ({
+            ...row,
+            itemName: names.items.get(row.itemId)?.name ?? '',
+            uom: names.items.get(row.itemId)?.uom ?? '',
+          })),
+        }
+      : null,
   };
 }
 

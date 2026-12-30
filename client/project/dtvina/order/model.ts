@@ -321,6 +321,28 @@ export interface OrderMaterials {
 export interface WorkNext {
   readonly materials: readonly MaterialNeed[];
   readonly late: Late | null;
+  /** The pieces the material issued is enough for, by finished good; null for an order that takes none. */
+  readonly issued: {
+    readonly none: boolean;
+    readonly goods: readonly {
+      readonly productId: string | null;
+      readonly enough: number;
+      readonly total: number;
+    }[];
+  } | null;
+  /** Pieces made that cannot be taken in, for want of material in the workshop. */
+  readonly held: {
+    readonly qty: number;
+    readonly uom: string;
+    readonly lacking: readonly {
+      readonly itemId: string;
+      readonly itemName: string;
+      readonly uom: string;
+      readonly need: number;
+      readonly inShop: number;
+      readonly missing: number;
+    }[];
+  } | null;
 }
 
 /** One item of `GET /api/dtv/shortages`: over every open order and work order. */

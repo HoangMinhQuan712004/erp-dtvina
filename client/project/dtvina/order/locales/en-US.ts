@@ -91,6 +91,15 @@ export const orderEn = {
     work: {
       enough:
         'All materials are in stock. Issue materials to the workshop: they leave the warehouse for this work order.',
+      issue: 'Issue materials to the workshop',
+      notIssued: 'No material was issued to the workshop for this work order',
+      partIssued:
+        'The material issued is enough for {{enough}} of {{total}} only',
+      firstOnly:
+        'The first operation can still be recorded. From the second on, only as many pieces as the material issued is enough for.',
+      shopShort: 'The workshop is short of material',
+      cannotReceive: '{{qty}} {{uom}} are made but cannot be received yet:',
+      lack: '{{item}}: {{need}} {{uom}} needed, {{inShop}} in the workshop, {{missing}} missing',
       issueHint: 'Move the materials from the warehouse to the workshop',
       kindsShort: '{{count}} kinds: {{enough}} in stock, {{short}} missing',
       kindsEnough: '{{count}} kinds, all in stock',
@@ -108,6 +117,14 @@ export const orderEn = {
       missing: '{{qty}} still to request',
       asked: 'All requested',
       failed: 'What is missing could not be read. Reload the page.',
+    },
+    quotations: {
+      take: 'Take goods from a quotation',
+      more: 'Take more from a quotation',
+      taken: 'Taken from {{numbers}}',
+      spent: 'Quotation {{number}} is all on',
+      gone: 'Nothing is left of quotation {{number}}: it is on {{orders}}.',
+      nothing: 'Nothing is left of quotation {{number}}.',
     },
     menu: {
       rawMaterial: 'Request to buy materials',

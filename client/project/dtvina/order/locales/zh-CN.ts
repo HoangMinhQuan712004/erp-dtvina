@@ -87,6 +87,14 @@ export const orderZh = {
     },
     work: {
       enough: '仓库原料充足。向车间发料：把物料从仓库送到车间生产此工单。',
+      issue: '向车间发料',
+      notIssued: '此工单尚未向车间发料',
+      partIssued: '已发原料只够生产 {{total}} 件中的 {{enough}} 件',
+      firstOnly:
+        '第一道工序仍可记录。从第二道工序起，只能记录已发原料够做的件数。',
+      shopShort: '车间仓原料不足',
+      cannotReceive: '已完成 {{qty}} {{uom}}，但还不能成品入库：',
+      lack: '{{item}}：需要 {{need}} {{uom}}，车间现有 {{inShop}}，缺 {{missing}}',
       issueHint: '把物料从仓库送到车间生产此工单',
       kindsShort: '{{count}} 种：{{enough}} 种库存充足，{{short}} 种不足',
       kindsEnough: '{{count}} 种，库存充足',
@@ -104,6 +112,14 @@ export const orderZh = {
       missing: '还需申请 {{qty}}',
       asked: '已全部申请',
       failed: '未能读取缺料情况。请重新加载页面。',
+    },
+    quotations: {
+      take: '从报价单取货品',
+      more: '再从报价单取货品',
+      taken: '已取自 {{numbers}}',
+      spent: '报价单 {{number}} 已全部在',
+      gone: '报价单 {{number}} 已无可取货品：已在 {{orders}}。',
+      nothing: '报价单 {{number}} 已无可取货品。',
     },
     menu: {
       rawMaterial: '申请采购原料',

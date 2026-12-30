@@ -27,6 +27,7 @@ import {
 import { sliceOfRow } from '../../../manufacturing/work-order-products.js';
 import { WORK_ORDER } from '../../../manufacturing/work-order-types.js';
 import { asServer } from '../goods/hidden.js';
+import { enoughFor, nothingIssued } from './material.js';
 
 /** What was made at one operation of a work order. */
 export interface OutputRow {
@@ -139,6 +140,21 @@ async function writeOne(
         left: Math.max(roundTo(left - held, 6), 0),
       },
     );
+  // The first operation, most often the programming of the machine, needs no material yet.
+  if (order.operations[0]?.id !== operation.id) {
+    const enough = await enoughFor(tx, order);
+    if (over(done + made, enough)) {
+      const none = nothingIssued(order);
+      throw new AccountingError(
+        none
+          ? 'ACCOUNTING_DTV_OUTPUT_NO_MATERIAL'
+          : 'ACCOUNTING_DTV_OUTPUT_MATERIAL',
+        'More is written than the material issued to the work order is enough for.',
+        undefined,
+        { enough, total: numberOf(order.head.qty) },
+      );
+    }
+  }
   const sequence =
     operation.sequence === null ? null : numberOf(operation.sequence);
   for (const before of previousRows(order, sequence)) {

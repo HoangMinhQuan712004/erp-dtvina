@@ -105,6 +105,9 @@ const MONEY: Readonly<Record<string, ((core: Loader) => Loader) | undefined>> =
     },
   };
 
+/** Finished goods of a work order: the draft already there, or what the workshop lacks, before the form (`work-order/entry-page.tsx`). */
+const ENTRY_NEW = 'manufacturingEntriesNew';
+
 /** The core's name of the list of machines, in the menu, the trail and the head of a drawer: said as our menu says it. */
 const MACHINES_NAMED: ReadonlySet<unknown> = new Set([
   'accounting.asset.title',
@@ -161,6 +164,20 @@ function guarded(
       return { ...route, componentLoader: () => import('./home/index.js') };
     const money = MONEY[route.name];
     if (money && load) return { ...route, componentLoader: money(load) };
+    if (route.name === ENTRY_NEW && load)
+      return {
+        ...route,
+        componentLoader: async () => {
+          const [form, { EntryNew }] = await Promise.all([
+            load(),
+            import('./work-order/entry-page.js'),
+          ]);
+          return {
+            default: () =>
+              createElement(EntryNew, null, createElement(form.default)),
+          };
+        },
+      };
     if (route.name === REQUESTS && load)
       return {
         ...route,

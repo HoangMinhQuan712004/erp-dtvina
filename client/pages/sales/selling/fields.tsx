@@ -95,6 +95,8 @@ import { useAvailability } from './availability.js';
 import { CreditOverBox, CreditUsage } from './credit-box.js';
 import { unbilledOf, type CreditStatus } from './credit-status.js';
 import { TakeQuotationLines } from './take-quotation.js';
+// Project edition: dtvina, a quotation is offered only while something of it is left.
+import { QuotationLines } from '../../../project/dtvina/order/quotation-lines.js';
 import { useSalesDefaults } from './defaults.js';
 import { useDefaultWarehouse } from './use-default-warehouse.js';
 import { useOwnWarehouses } from './use-own-warehouses.js';
@@ -2859,8 +2861,8 @@ export function SellingFields({
               </div>
             ) : null}
             {shortOrder && !quotesOff && onChange ? (
-              <TakeQuotationLines
-                short
+              <QuotationLines
+                orderId={textOf(record?.id)}
                 draft={draft}
                 description={description}
                 onChange={onChange}

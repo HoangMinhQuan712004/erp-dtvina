@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { QueryAdapter } from '@nocobase/db';
 
 import { underTest } from '../../features/project.js';
-import { installProjectMasters } from '../../project/masters.js';
+import { installProjectMasters, nameWorkshop } from '../../project/masters.js';
 import { BANKS, PROVINCES, UNIT_CONVERSIONS, UNITS } from './data.js';
 
 /**
@@ -447,6 +447,8 @@ export async function installCompanyMasters(
         .where(field, 'is', null)
         .execute();
   }
+  // Project edition: dtvina
+  if (!underTest) await nameWorkshop(query);
 
   const lists = await existingNames(query, 'priceLists');
   count.priceLists = 0;

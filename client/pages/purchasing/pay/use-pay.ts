@@ -15,6 +15,7 @@ import {
   type PayPreview,
   type PaySource,
 } from './model.js';
+import { followAmount } from '../../../project/dtvina/cash/follow-amount.js';
 
 export type Choice = 'overdue' | 'week' | 'all' | '';
 
@@ -257,6 +258,8 @@ export function usePayData(
       const next = { ...held, amount };
       onChange(next);
       latest.current = next;
+      // Project edition: dtvina, the one order ticked takes the amount.
+      if (followAmount(next, side ?? held.mode, onChange)) return;
       // Money ahead for orders is typed per order; an amount spreads over invoices only.
       if ((side ?? held.mode) === 'orders' || toNumber(amount) <= 0) return;
       const rate = held.exchangeRate ? toNumber(held.exchangeRate) : 0;

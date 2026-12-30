@@ -38,9 +38,11 @@ import {
   workNext,
   type MaterialNeed,
 } from './next.js';
+import { openQuotations } from './quotations.js';
 import { orderMaterials, requestFor, type Asked } from './requests.js';
 
 const SALES_ORDER = 'salesOrder';
+const QUOTATION = 'quotation';
 /** A paused, closed or cancelled order waits for nobody. */
 const OPEN: readonly unknown[] = ['approved', 'active', 'completed'];
 const id = z.string().min(1).max(64);
@@ -54,6 +56,7 @@ const Lines = z
       .optional(),
   })
   .strict();
+const OfCustomer = z.object({ customer: id, except: id.optional() }).strict();
 const Body = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('goods') }).strict(),
   z
@@ -82,6 +85,26 @@ const Late = z.object({
   due: z.string(),
   days: z.number(),
   delivery: z.boolean(),
+});
+const Issued = z.object({
+  none: z.boolean(),
+  goods: z.array(
+    z.object({ productId: name, enough: z.number(), total: z.number() }),
+  ),
+});
+const Held = z.object({
+  qty: z.number(),
+  uom: z.string(),
+  lacking: z.array(
+    z.object({
+      itemId: z.string(),
+      itemName: z.string(),
+      uom: z.string(),
+      need: z.number(),
+      inShop: z.number(),
+      missing: z.number(),
+    }),
+  ),
 });
 const Material = z.object({
   itemId: z.string(),
@@ -162,6 +185,20 @@ const Shortages = z.array(
     coming: z.number(),
     missing: z.number(),
     wanted: z.array(Holder),
+  }),
+);
+const Quotations = z.array(
+  z.object({
+    id: z.string(),
+    number: name,
+    customerName: name,
+    date: name,
+    validTill: name,
+    total: z.number().optional(),
+    left: z.array(z.string()),
+    orders: z.array(
+      z.object({ type: z.literal(SALES_ORDER), id: name, number: name }),
+    ),
   }),
 );
 const Made = z.object({ id: name, number: name, made: z.boolean() });
@@ -338,11 +375,16 @@ export const orderRoutes: AppApiRouteContribution<Application> =
         tags: ['Manufacturing'],
         summary: 'What a work order waits for',
         description:
-          'Each material: needed, on hand, held for others, coming and by which paper, short of the warehouse now (`short`) and what nobody was asked to buy (`missing`), the short ones first (none for an order on hold or over); and `late` when the operations left cannot be done, eight hours a day but Sunday, by the day of delivery, or else by the end the order itself says. Needs view on the work order.',
+          'Each material: needed, on hand, held for others, coming and by which paper, short of the warehouse now (`short`) and what nobody was asked to buy (`missing`), the short ones first (none for an order on hold or over); and `late` when the operations left cannot be done, eight hours a day but Sunday, by the day of delivery, or else by the end the order itself says; how many pieces the material issued is enough for (`issued`); and what the workshop lacks to take in the pieces already made (`held`). Needs view on the work order.',
         operationId: 'getDtvWorkOrderNext',
         responses: {
           '200': dataResponse(
-            z.object({ materials: z.array(Material), late: Late.nullable() }),
+            z.object({
+              materials: z.array(Material),
+              late: Late.nullable(),
+              issued: Issued.nullable(),
+              held: Held.nullable(),
+            }),
           ),
           ...errors,
         },
@@ -353,13 +395,14 @@ export const orderRoutes: AppApiRouteContribution<Application> =
         const caller = callerOf(context);
         const data = await translate(async () => {
           await documents().get(caller, WORK_ORDER, workOrderId);
-          const { materials, late } = await workNext(connection(), workOrderId);
+          const found = await workNext(connection(), workOrderId);
+          const { materials } = found;
           return {
+            ...found,
             materials: hidden(
               materials,
               await shown(caller, refsOf(materials)),
             ),
-            late,
           };
         });
         return context.json({ data });
@@ -395,6 +438,46 @@ export const orderRoutes: AppApiRouteContribution<Application> =
             found.flatMap(({ wanted }) => wanted),
           );
           return found.map((row) => ({ ...row, wanted: row.wanted.map(hide) }));
+        });
+        return context.json({ data });
+      },
+    );
+    router.get(
+      '/dtv/orders/quotations',
+      describeRoute({
+        tags: ['Sales'],
+        summary: 'The quotations of a customer an order can take from',
+        description:
+          'The newest fifty confirmed ones, neither lost nor replaced, that the caller may view: the lines something is left of (`left`, counting orders not confirmed too, but the one named in `except`) and the orders that took from it. `total` is left out without the right to its price.',
+        operationId: 'listDtvOrderQuotations',
+        responses: { '200': dataResponse(Quotations), ...errors },
+      }),
+      apiValidator('query', OfCustomer),
+      async (context) => {
+        const { customer, except } = context.req.valid('query');
+        const caller = callerOf(context);
+        const data = await translate(async () => {
+          const found = await openQuotations(
+            connection(),
+            customer,
+            except ?? null,
+          );
+          const seen = await documents().viewable(
+            caller,
+            QUOTATION,
+            found.map((row) => row.id),
+          );
+          const priced = await documents().seesTotal(caller, QUOTATION);
+          const mine = found.filter((row) => seen.has(row.id));
+          const hide = await shown(
+            caller,
+            mine.flatMap(({ orders }) => orders),
+          );
+          return mine.map(({ total, ...row }) => ({
+            ...row,
+            ...(priced ? { total } : {}),
+            orders: row.orders.map(hide),
+          }));
         });
         return context.json({ data });
       },

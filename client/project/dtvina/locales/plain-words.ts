@@ -1,4 +1,5 @@
 import { underTest } from '../../../../server/features/project.js';
+import { REFUSAL_PATH, REFUSALS } from './plain-errors.js';
 
 /**
  * Nobody at DT Vina writes an invoice, a delivery note or a purchase receipt in this application: goods come in on a "Phiếu
@@ -6,7 +7,8 @@ import { underTest } from '../../../../server/features/project.js';
  * strings, so the words are changed here, once, for the whole language, and not screen by screen.
  *
  * The side of the business is read from where a string lives: in the words of selling an invoice is a slip of goods out, in
- * those of buying one of goods in, elsewhere just a slip. A sentence the rules make clumsy is written out in `SENTENCES`.
+ * those of buying one of goods in, elsewhere just a slip. A sentence the rules make clumsy is written out in `SENTENCES`, and a
+ * refusal that did not say what to do next in `REFUSALS`.
  *
  * A page is also named here as the menu names it (`dtvMenu.rows`): "Đề xuất mua hàng", "PO mua hàng".
  */
@@ -96,6 +98,61 @@ export const REAL_INVOICE = new RegExp(
 const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
   {
     'vi-VN': {
+      // The warehouse of the workshop, by its one name; pages with nothing on them yet say where to begin.
+      'manufacturingShort.wo.wip': 'Kho xưởng',
+      'manufacturingShort.view.wip': 'Kho xưởng',
+      'manufacturingShort.paper.workshopLeft': 'Kho xưởng chỉ còn {{qty}}',
+      'manufacturingShort.paper.workshopNone': 'Kho xưởng không còn món này',
+      'recordPage.again.materialRequest.closed.label': 'Mở lại đề xuất',
+      'recordPage.again.materialRequest.closed.text':
+        'Đề xuất mở lại thì đặt mua tiếp được phần còn thiếu.',
+      'recordPage.again.materialRequest.paused.label': 'Tiếp tục đề xuất',
+      'recordPage.again.materialRequest.paused.text':
+        'Đề xuất hoạt động trở lại: đặt mua tiếp được phần còn thiếu.',
+      'sales.returns.pick.empty':
+        'Chưa có phiếu xuất kho nào còn hàng để trả. Chỉ trả được hàng đã xuất kho.',
+      'sales.returns.list.empty.description':
+        'Khách trả hàng thì mở phiếu xuất kho đã xác nhận, bấm Trả hàng.',
+      'sales.screens.links.empty': 'Chưa có chứng từ nào lập từ chứng từ này.',
+      'sales.screens.take.empty':
+        'Không có báo giá nào còn dùng được. Lập báo giá trước, hoặc thêm hàng thẳng vào đơn.',
+      'sales.screens.order.empty.title': 'Chưa có đơn hàng',
+      'sales.screens.order.empty.description':
+        'Khách đặt hàng thì bấm Lập đơn bán, hoặc mở báo giá đã xác nhận rồi lập đơn từ đó.',
+      'sales.screens.delivery.empty.description':
+        'Khi giao hàng, mở đơn hàng rồi bấm Xuất kho giao khách.',
+      'sales.screens.takeOrder.empty':
+        'Không có đơn hàng nào còn chờ xuất kho. Đơn phải được xác nhận thì mới hiện ở đây.',
+      'sales.screens.takeOrder.nothing':
+        'Các đơn này đã xuất kho đủ, không còn dòng nào để lấy. Chọn đơn khác.',
+      'salesCollect.empty.description':
+        'Khách trả tiền thì lập phiếu thu ở đây, hoặc bấm Thu tiền trên phiếu xuất kho.',
+      'purchasingPay.empty.title': 'Chưa có phiếu chi',
+      'purchasingPay.empty.description':
+        'Trả tiền nhà cung cấp thì lập phiếu chi ở đây.',
+      'purchasingPay.payables.empty.description':
+        'Phiếu nhập kho chưa trả tiền sẽ hiện ở đây.',
+      'purchasingReturns.list.empty.description':
+        'Trả hàng cho nhà cung cấp thì mở phiếu nhập kho đã xác nhận, bấm Trả hàng.',
+      'purchasingReturns.pick.empty':
+        'Chưa có phiếu nhập kho nào còn hàng để trả. Chỉ trả được hàng đã nhập kho.',
+      'purchasingScreens.request.take.nothing':
+        'Không có đề xuất nào còn dòng cần mua của nhà cung cấp này. Thêm hàng thẳng vào PO.',
+      'purchasingScreens.links.empty':
+        'Chưa có chứng từ nào lập từ chứng từ này.',
+      'purchasingScreens.order.empty.title': 'Chưa có PO mua hàng',
+      'purchasingScreens.order.empty.description':
+        'Mở đề xuất mua hàng đã xác nhận rồi bấm Lập đơn mua, hoặc lập PO ngay ở đây.',
+      'purchasingScreens.receipt.empty.description':
+        'Hàng về thì mở PO mua hàng, bấm Nhập kho.',
+      'manufacturingScreens.fromOrder.workOrder.empty':
+        'Đơn này không còn hàng nào để lập lệnh: hàng đã có lệnh đủ số, hoặc chưa có định mức mặc định. Chưa có định mức thì lập ở trang Định mức BOM.',
+      'manufacturingScreens.fromOrder.rawMaterial.empty':
+        'Không tính được nguyên liệu vì hàng của đơn chưa có định mức mặc định. Lập định mức ở trang Định mức BOM trước.',
+      'manufacturingScreens.workOrder.empty.description':
+        'Mở đơn hàng rồi bấm Lập lệnh sản xuất, hoặc tạo lệnh ngay ở đây từ một định mức đang dùng.',
+      'manufacturingScreens.paper.list.empty':
+        'Chưa có phiếu nào. Mở một lệnh sản xuất để lập.',
       // The groups of the menu (`dtvMenu.groups`), so that the trail over a page says the same.
       'navigation.home': 'Trang đầu',
       'catalogs.modules.sales.title': 'CRM',
@@ -114,6 +171,9 @@ const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
       'accounting.assetRepair.options.repairStatus.pending': 'Đang sửa',
       'accounting.assetRepair.options.repairStatus.completed': 'Đã sửa xong',
       // The buttons and the column of an order (`client/project/dtvina/order/`).
+      'shortForms.order.fromQuotation': 'Lấy hàng từ báo giá',
+      'sales.screens.take.nothing':
+        'Báo giá vừa chọn không còn hàng để lấy: đã nằm hết ở đơn hàng khác. Mở báo giá, xem tab Chứng từ để biết đơn nào.',
       'shortForms.view.makeDelivery': 'Xuất kho giao khách',
       'manufacturingScreens.fromOrder.workOrder.title': 'Lập lệnh sản xuất',
       'sales.screens.order.deliveredColumn': 'Đã xuất kho',
@@ -153,12 +213,61 @@ const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
         'Đơn mua, đề nghị thanh toán, phiếu kho: mở ra xem, duyệt một lần cho nhiều phiếu.',
     },
     'en-US': {
+      // The warehouse of the workshop, by its one name; pages with nothing on them yet say where to begin.
+      'manufacturingShort.wo.wip': 'Workshop',
+      'manufacturingShort.view.wip': 'Workshop',
+      'manufacturingShort.paper.workshopLeft':
+        'The workshop has only {{qty}} left',
+      'manufacturingShort.paper.workshopNone': 'None left in the workshop',
+      'sales.returns.pick.empty':
+        'No issue slip has goods left to return. Only goods already issued can come back.',
+      'sales.returns.list.empty.description':
+        'When a customer returns goods, open the confirmed issue slip and press Return.',
+      'sales.screens.links.empty': 'Nothing was made from this paper yet.',
+      'sales.screens.take.empty':
+        'There is no quotation to take from. Make one first, or add the goods to the order directly.',
+      'sales.screens.order.empty.description':
+        'Make an order when a customer orders, or from a confirmed quotation.',
+      'sales.screens.delivery.empty.description':
+        'To deliver, open the sales order and press Issue goods to customer.',
+      'sales.screens.takeOrder.empty':
+        'No order waits for goods. An order shows here once it is confirmed.',
+      'sales.screens.takeOrder.nothing':
+        'These orders are issued in full, no line is left. Choose another order.',
+      'salesCollect.empty.description':
+        'Make a receipt here when a customer pays, or from the issue slip.',
+      'purchasingPay.empty.description':
+        'Make a payment here when a supplier is paid.',
+      'purchasingPay.payables.empty.description':
+        'Receipt slips not paid yet show here.',
+      'purchasingReturns.list.empty.description':
+        'To return goods to a supplier, open the confirmed receipt slip and press Return.',
+      'purchasingReturns.pick.empty':
+        'No receipt slip has goods left to return. Only goods already received can go back.',
+      'purchasingScreens.request.take.nothing':
+        'No request has a line left to buy from this supplier. Add the goods to the order directly.',
+      'purchasingScreens.links.empty': 'Nothing was made from this paper yet.',
+      'purchasingScreens.order.empty.description':
+        'Open a confirmed purchase request and make the order from it, or make one here.',
+      'purchasingScreens.receipt.empty.description':
+        'When goods arrive, open the purchase order and receive from it.',
+      'manufacturingScreens.fromOrder.workOrder.empty':
+        'Nothing on this order needs a work order: the goods have one for the whole quantity, or have no default BOM yet. Make the BOM on the BOM page.',
+      'manufacturingScreens.fromOrder.rawMaterial.empty':
+        'The materials cannot be counted: the goods of this order have no default BOM. Make it on the BOM page first.',
+      'manufacturingScreens.workOrder.empty.description':
+        'Open a sales order and press Make work order, or make one here from a BOM in use.',
+      'manufacturingScreens.paper.list.empty':
+        'Nothing yet. Open a work order to make one.',
       'navigation.home': 'Home',
       'catalogs.modules.sales.title': 'CRM',
       'moduleMap.fixedAssets': 'Machines',
       'sales.screens.order.status.toDeliverAndBill': 'To issue',
       'sales.screens.order.update.progress': '{{delivered}} issued',
       'salesCollect.payables.unbilledLead': 'Ordered, not issued yet',
+      'shortForms.order.fromQuotation': 'Take goods from a quotation',
+      'sales.screens.take.nothing':
+        'Nothing is left of the quotation chosen: other orders have it all. Open the quotation, its related papers name them.',
       'shortForms.view.makeDelivery': 'Issue goods to customer',
       'manufacturingScreens.fromOrder.workOrder.title': 'Make work order',
       'sales.screens.order.deliveredColumn': 'Issued',
@@ -186,12 +295,58 @@ const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
       'assetsOwn.homeText': 'Machines, repairs and maintenance.',
     },
     'zh-CN': {
+      // The warehouse of the workshop, by its one name; pages with nothing on them yet say where to begin.
+      'manufacturingShort.wo.wip': '车间仓库',
+      'manufacturingShort.view.wip': '车间仓库',
+      'manufacturingShort.paper.workshopLeft': '车间仓库只剩 {{qty}}',
+      'manufacturingShort.paper.workshopNone': '车间仓库已无此物料',
+      'sales.returns.pick.empty':
+        '没有可退货的出库单。只有已出库的货物才能退回。',
+      'sales.returns.list.empty.description':
+        '客户退货时，请打开已确认的出库单并点“退货”。',
+      'sales.screens.links.empty': '尚未从此单据生成其他单据。',
+      'sales.screens.take.empty':
+        '没有可用的报价单。请先新建报价单，或直接在订单上添加货品。',
+      'sales.screens.order.empty.description':
+        '客户下单时新建订单，或从已确认的报价单生成。',
+      'sales.screens.delivery.empty.description':
+        '交货时，请打开订单并点“出库给客户”。',
+      'sales.screens.takeOrder.empty':
+        '没有待出库的订单。订单确认后才会显示在这里。',
+      'sales.screens.takeOrder.nothing':
+        '这些订单已全部出库，没有可取的行。请选择其他订单。',
+      'salesCollect.empty.description':
+        '客户付款时在此新建收款单，或从出库单收款。',
+      'purchasingPay.empty.description': '向供应商付款时在此新建付款单。',
+      'purchasingPay.payables.empty.description':
+        '未付款的入库单会显示在这里。',
+      'purchasingReturns.list.empty.description':
+        '向供应商退货时，请打开已确认的入库单并点“退货”。',
+      'purchasingReturns.pick.empty':
+        '没有可退货的入库单。只有已入库的货物才能退回。',
+      'purchasingScreens.request.take.nothing':
+        '没有申请包含该供应商待采购的行。请直接在采购订单上添加货品。',
+      'purchasingScreens.links.empty': '尚未从此单据生成其他单据。',
+      'purchasingScreens.order.empty.description':
+        '打开已确认的采购申请生成采购订单，或在此直接新建。',
+      'purchasingScreens.receipt.empty.description':
+        '货物到达时，请打开采购订单并点“入库”。',
+      'manufacturingScreens.fromOrder.workOrder.empty':
+        '此订单没有需要开工单的货品：已有足量工单，或还没有默认物料清单。没有清单时请先在物料清单页面新建。',
+      'manufacturingScreens.fromOrder.rawMaterial.empty':
+        '无法计算原料：此订单的货品没有默认物料清单。请先在物料清单页面新建。',
+      'manufacturingScreens.workOrder.empty.description':
+        '打开订单并点“开工单”，或在此从在用的物料清单新建。',
+      'manufacturingScreens.paper.list.empty': '还没有单据。请打开工单新建。',
       'navigation.home': '首页',
       'catalogs.modules.sales.title': '客户关系',
       'moduleMap.fixedAssets': '设备',
       'sales.screens.order.status.toDeliverAndBill': '待出库',
       'sales.screens.order.update.progress': '已出库 {{delivered}}',
       'salesCollect.payables.unbilledLead': '已下单，未出库',
+      'shortForms.order.fromQuotation': '从报价单取货品',
+      'sales.screens.take.nothing':
+        '所选报价单已无可取货品：已全部在其他订单上。请打开报价单，在相关单据中查看是哪张订单。',
       'shortForms.view.makeDelivery': '出库给客户',
       'manufacturingScreens.fromOrder.workOrder.title': '开工单',
       'sales.screens.order.deliveredColumn': '已出库',
@@ -221,6 +376,13 @@ const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
       'assetsOwn.homeText': '设备清单、维修和保养。',
     },
   };
+
+/** Where a language stands in `REFUSALS`. */
+const AT: Readonly<Record<Language, 0 | 1 | 2>> = {
+  'vi-VN': 0,
+  'en-US': 1,
+  'zh-CN': 2,
+};
 
 const sideOf = (root: string): Side =>
   /^sale/u.test(root) ? 'out' : /^purchas/u.test(root) ? 'in' : 'any';
@@ -262,6 +424,7 @@ export function plainWords<T>(resource: T, language: Language): T {
     if (typeof value === 'string')
       return (
         SENTENCES[language][path] ??
+        REFUSALS[REFUSAL_PATH.exec(path)?.[1] ?? '']?.[AT[language]] ??
         (REAL_INVOICE.test(path) ? value : said(value, language, side))
       );
     if (Array.isArray(value))

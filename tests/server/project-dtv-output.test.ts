@@ -4,6 +4,7 @@ import type { Application } from '@nocobase/app-server/application';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { expect, vi } from 'vitest';
 
+import type { WorkNext } from '../../server/project/dtvina/order/next.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import {
   call,
@@ -46,13 +47,18 @@ const world = (
 
 interface Plant {
   readonly item: string;
+  readonly material: string;
   readonly order: string;
   /** The rows of its two operations, in their order. */
   readonly rows: readonly string[];
 }
 
-/** A confirmed order for 10 pieces through two operations, its material in the warehouse. */
-async function plant(app: Application, w: DtvWorld): Promise<Plant> {
+/** A confirmed order for 10 pieces through two operations, the material of `issuedFor` pieces out in the workshop. */
+async function plant(
+  app: Application,
+  w: DtvWorld,
+  issuedFor = 10,
+): Promise<Plant> {
   const item = await newItem(w);
   const material = await newItem(w);
   await received(w, [{ itemId: material, qty: 100, rate: 1000 }]);
@@ -128,7 +134,15 @@ async function plant(app: Application, w: DtvWorld): Promise<Plant> {
     .orderBy('sort')
     .execute<Row>();
   expect(rows).toHaveLength(2);
-  return { item, order, rows: rows.map((row) => String(row.id)) };
+  const made = {
+    item,
+    material,
+    order,
+    rows: rows.map(({ id }) => String(id)),
+  };
+  if (issuedFor)
+    ok(await paper(w, 'manufactureTransfer', made, issuedFor), 200);
+  return made;
 }
 
 const HOUR = 3_600_000;
@@ -216,7 +230,6 @@ test('ghi một phần, ghi hết, rồi nhập thành phẩm xong lệnh; chỉ
   expect(await done(app, p)).toEqual([4, 3]);
   expect(await cards(app, p)).toEqual(['approved', 'approved']);
 
-  ok(await paper(w, 'manufactureTransfer', p, 10), 200);
   expect((await paper(w, 'manufactureEntry', p, 10)).body.error?.reason).toBe(
     'ACCOUNTING_MFG_PAPER_OPERATIONS_NOT_DONE',
   );
@@ -323,4 +336,81 @@ test('người chỉ được xem lệnh, hoặc không thấy lệnh, thì khô
   const stranger = await personWith(app, testApp, w, { item: ['view'] });
   expect([403, 404]).toContain((await write(stranger, p, [4], 0)).status);
   expect(await done(app, p)).toEqual([0, 0]);
+});
+
+const waits = async (w: DtvWorld, { order }: Plant): Promise<WorkNext> => {
+  const reply = await call(w.admin, `/dtv/workOrders/${order}/next`);
+  expect([reply.status, reply.body.error]).toEqual([200, undefined]);
+  return reply.body.data as unknown as WorkNext;
+};
+
+test('chưa xuất nguyên liệu thì chỉ ghi được công đoạn đầu; xuất tới đâu ghi tới đó', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const p = await plant(app, w, 0);
+  expect((await waits(w, p)).issued).toEqual({
+    none: true,
+    goods: [{ productId: null, enough: 0, total: 10 }],
+  });
+  const second = (qty: number, hour: number) =>
+    write(w.admin, { ...p, rows: [p.rows[1]] }, [qty], hour);
+  // The first operation, the programming of the machine, needs no material.
+  ok(await write(w.admin, p, [10], 0), 200);
+  expect(refusal(await second(4, 2))).toMatchObject({
+    status: 400,
+    reason: 'ACCOUNTING_DTV_OUTPUT_NO_MATERIAL',
+  });
+  expect(await done(app, p)).toEqual([10, 0]);
+
+  ok(await paper(w, 'manufactureTransfer', p, 4), 200);
+  expect((await waits(w, p)).issued).toEqual({
+    none: false,
+    goods: [{ productId: null, enough: 4, total: 10 }],
+  });
+  const refused = await second(5, 2);
+  expect(refusal(refused)).toEqual({
+    status: 400,
+    reason: 'ACCOUNTING_DTV_OUTPUT_MATERIAL',
+    field: 'rows.0.qty',
+  });
+  expect(
+    (refused.body.error as unknown as { metadata: Row }).metadata,
+  ).toMatchObject({ enough: 4, total: 10 });
+  ok(await second(4, 2), 200);
+
+  ok(await paper(w, 'manufactureTransfer', p, 6), 200);
+  ok(await second(6, 4), 200);
+  expect(await done(app, p)).toEqual([10, 10]);
+  // All of it is made and the workshop has the material: nothing holds the finished goods.
+  expect((await waits(w, p)).held).toBeNull();
+});
+
+test('làm xong mà xưởng thiếu nguyên liệu: lệnh nói thiếu gì, phiếu nhập thành phẩm bị chặn', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const p = await plant(app, w, 0);
+  // Written before this rule was here: both operations are done and nothing was issued.
+  await connectionOf(app)
+    .query.updateTable('workOrderOperations')
+    .set({ completedQty: 10, status: 'completed' })
+    .where('documentId', '=', p.order)
+    .execute();
+  expect((await waits(w, p)).held).toMatchObject({
+    qty: 10,
+    lacking: [{ itemId: p.material, need: 20, inShop: 0, missing: 20 }],
+  });
+  const refused = await paper(w, 'manufactureEntry', p, 10);
+  expect(refusal(refused)).toMatchObject({
+    status: 400,
+    reason: 'ACCOUNTING_DTV_ENTRY_NO_MATERIAL',
+  });
+  expect((await figuresOf(app, w, { item: p.item })).stock).toBe(0);
+  ok(await paper(w, 'manufactureTransfer', p, 10), 200);
+  expect((await waits(w, p)).held).toBeNull();
+  ok(await paper(w, 'manufactureEntry', p, 10), 200);
+  expect((await figuresOf(app, w, { item: p.item })).stock).toBe(10);
 });

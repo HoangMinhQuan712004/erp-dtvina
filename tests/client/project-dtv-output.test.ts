@@ -189,6 +189,27 @@ describe('the sheet of output', () => {
     );
   });
 
+  it('holds every operation but the first to the material issued', () => {
+    const issued = (
+      pieces: number,
+      typed: Parameters<typeof sheetOf>[1] = {},
+    ) =>
+      sheetOf(
+        operationsOf(order([4, 2])),
+        typed,
+        NOW,
+        0,
+        new Map([['', pieces]]),
+      );
+    expect(issued(5).map(({ qty }) => qty)).toEqual([6, 3]);
+    expect(issued(0).map(({ qty }) => qty)).toEqual([6, 0]);
+    expect(issued(5, { r2: { qty: '4' } })[1].problem).toEqual({
+      key: 'material',
+      left: 3,
+    });
+    expect(issued(10).map(({ qty }) => qty)).toEqual([6, 8]);
+  });
+
   it('writes one name down the sheet until another is typed', () => {
     const typed = { r1: { qty: '4', who: 'Tổ 1 ' }, r3: { who: 'Tổ 2' } };
     expect(sheet([0, 0, 0], typed).map(({ who }) => who)).toEqual([

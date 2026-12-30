@@ -9,6 +9,7 @@ import { formatAmount, textOf } from '../../../pages/catalogs/form-model.js';
 import { lateWords } from '../order/model.js';
 import { MaterialsShort } from '../order/materials-short.js';
 import { useWorkNext } from '../order/use-order-next.js';
+import { ShopLacks } from './shop.js';
 
 /**
  * Over a confirmed work order (`client/pages/manufacturing/work-order/record-drawer.tsx`): that it cannot be done by its day, and
@@ -23,7 +24,8 @@ export function WorkNextFrame({
   const { id, status } = page.bundle.record;
   const orderId = textOf(id);
   const next = useWorkNext(orderId, status);
-  if (!next || (!next.late && !next.materials.length)) return null;
+  if (!next || (!next.late && !next.held && !next.materials.length))
+    return null;
   return (
     <div data-slot='dtv-work-next' className='grid gap-2'>
       {next.late ? (
@@ -40,9 +42,10 @@ export function WorkNextFrame({
           )}
         </p>
       ) : null}
+      <ShopLacks next={next} orderId={orderId} />
       <MaterialsShort
         materials={next.materials}
-        enough={t('dtvOrder.work.enough')}
+        enough={next.held ? undefined : t('dtvOrder.work.enough')}
         of={`dtv/workOrders/${encodeURIComponent(orderId)}`}
         ask={{}}
       />

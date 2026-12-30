@@ -90,6 +90,15 @@ export const orderVi = {
     work: {
       enough:
         'Đủ nguyên liệu trong kho. Xuất nguyên liệu cho xưởng: đưa vật tư từ kho vào xưởng để làm lệnh này.',
+      issue: 'Xuất nguyên liệu cho xưởng',
+      notIssued: 'Lệnh này chưa xuất nguyên liệu cho xưởng',
+      partIssued: 'Nguyên liệu đã xuất chỉ đủ làm {{enough}} trên {{total}}',
+      firstOnly:
+        'Công đoạn đầu vẫn ghi được. Từ công đoạn thứ hai, chỉ ghi được số cái mà nguyên liệu đã xuất đủ làm.',
+      shopShort: 'Kho xưởng thiếu nguyên liệu',
+      cannotReceive:
+        'Đã làm xong {{qty}} {{uom}} nhưng chưa nhập thành phẩm được:',
+      lack: '{{item}}: cần {{need}} {{uom}}, xưởng đang có {{inShop}}, thiếu {{missing}}',
       issueHint: 'Đưa vật tư từ kho vào xưởng để làm lệnh này',
       kindsShort:
         '{{count}} loại: {{enough}} loại đủ trong kho, {{short}} loại thiếu',
@@ -108,6 +117,14 @@ export const orderVi = {
       missing: 'Còn phải đề xuất {{qty}}',
       asked: 'Đã đề xuất đủ',
       failed: 'Chưa đọc được hàng đang thiếu. Tải lại trang.',
+    },
+    quotations: {
+      take: 'Lấy hàng từ báo giá',
+      more: 'Lấy thêm từ báo giá',
+      taken: 'Đã lấy từ {{numbers}}',
+      spent: 'Báo giá {{number}} đã nằm hết ở',
+      gone: 'Báo giá {{number}} không còn hàng để lấy: đã nằm ở {{orders}}.',
+      nothing: 'Báo giá {{number}} không còn hàng để lấy.',
     },
     menu: {
       rawMaterial: 'Đề xuất mua nguyên liệu',

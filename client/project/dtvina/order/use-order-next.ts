@@ -41,15 +41,22 @@ export function useOrderNext(
 
 const TO_MAKE: readonly unknown[] = ['approved', 'active'];
 
-/** What a confirmed work order waits for; nothing for a draft, a finished one, or in the core's edition. */
-export function useWorkNext(id: string, status: unknown): WorkNext | undefined {
+/**
+ * What a confirmed work order waits for; nothing for a draft, a finished one, or in the core's edition, and null when it could not be
+ * read: the page then goes on without it.
+ */
+export function useWorkNext(
+  id: string,
+  status: unknown,
+): WorkNext | null | undefined {
   const ours = useFeatureOff('dtvPapers');
-  return useListData<{ data: WorkNext }>(
+  const active = ours && id !== '' && TO_MAKE.includes(status);
+  const read = useListData<{ data: WorkNext }>(
     `dtv/workOrders/${encodeURIComponent(id)}/next`,
-    {
-      active: ours && id !== '' && TO_MAKE.includes(status),
-      keepPreviousData: true,
-      scopes: SCOPES,
-    },
-  ).data?.data;
+    { active, keepPreviousData: true, scopes: SCOPES },
+  );
+  if (!active) return undefined;
+  return read.data?.data ?? (read.error === undefined ? undefined : null);
 }
+
+export const waitsFor = (status: unknown): boolean => TO_MAKE.includes(status);

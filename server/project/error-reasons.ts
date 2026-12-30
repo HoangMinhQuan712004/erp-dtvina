@@ -25,6 +25,12 @@ export const DTV_ERRORS = {
   ACCOUNTING_DTV_OUTPUT_LEFT: 'FAILED_PRECONDITION',
   /** More is written at an operation than the one before it handed on. */
   ACCOUNTING_DTV_OUTPUT_BEFORE: 'FAILED_PRECONDITION',
+  /** Nothing was issued to the work order, and an operation after the first is written. */
+  ACCOUNTING_DTV_OUTPUT_NO_MATERIAL: 'FAILED_PRECONDITION',
+  /** More is written at an operation after the first than the material issued is enough for. */
+  ACCOUNTING_DTV_OUTPUT_MATERIAL: 'FAILED_PRECONDITION',
+  /** Finished goods are taken in of a work order nothing was issued to. */
+  ACCOUNTING_DTV_ENTRY_NO_MATERIAL: 'FAILED_PRECONDITION',
   /** One person or team is written at two places at once. */
   ACCOUNTING_DTV_OUTPUT_OVERLAP: 'FAILED_PRECONDITION',
   ...CRM_ERRORS,

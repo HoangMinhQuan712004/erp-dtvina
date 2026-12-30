@@ -22,6 +22,7 @@ import type { CatalogDraft } from '../../catalogs/form-model.js';
 import { restoreLines } from './restore-lines.js';
 import { tickedOf, writeTicks } from './ticks.js';
 import { KindTabs, OrderPicker } from './pickers.js';
+import { firstPicks } from '../../../project/dtvina/work-order/first-picks.js';
 import { PaperFields } from './fields.js';
 import {
   kindOf,
@@ -181,7 +182,16 @@ function PaperCreate({
       eyebrow={t(`manufacturingScreens.paper.title.${type}`)}
       title={title}
       description={description}
-      initial={initial}
+      // Project edition: dtvina, what the warehouse holds in full opens ticked.
+      {...firstPicks(
+        short &&
+          type === 'manufactureTransfer' &&
+          kind !== 'return' &&
+          !refused,
+        description,
+        initial,
+        overview.error ? [] : overview.data?.data.materials,
+      )}
       headAction={
         short && type === 'manufactureTransfer'
           ? () => (

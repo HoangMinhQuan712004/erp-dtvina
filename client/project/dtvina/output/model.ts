@@ -26,6 +26,10 @@ export interface Operation {
   readonly minutes: number;
   /** The operations right before, by their row. */
   readonly previous: readonly string[];
+  /** The first of its good: it needs no material yet. */
+  readonly first: boolean;
+  /** Its row of `products`, of an order of several. */
+  readonly productId: string;
 }
 
 const linesOf = (record: Row, key: string): readonly Row[] =>
@@ -57,7 +61,7 @@ export function operationsOf(record: Row): Operation[] {
           previousSteps: textOf(row.previousSteps),
         },
       })),
-    ).map(({ key, previous }) => {
+    ).map(({ key, previous }, index) => {
       const row = byId.get(key);
       const progress = progressOf(
         previous.map((before) => byId.get(before)),
@@ -76,6 +80,8 @@ export function operationsOf(record: Row): Operation[] {
         left: progress.remaining,
         minutes: qty ? numberOf(row?.timeInMins) / qty : 0,
         previous,
+        first: index === 0,
+        productId: textOf(product?.id),
       };
     });
   });
@@ -101,7 +107,7 @@ export interface SheetRow extends Operation {
   readonly from: string;
   readonly to: string;
   readonly problem?:
-    | { readonly key: 'left'; readonly left: number }
+    | { readonly key: 'left' | 'material'; readonly left: number }
     | { readonly key: 'before'; readonly left: number; readonly before: string }
     /** `short`: no minute is left for it since the last output, so a person has to say when it was done. */
     | { readonly key: 'time' | 'short' };
@@ -152,7 +158,8 @@ export const namesOf = (
     .sort();
 
 /**
- * The sheet as it stands. A quantity not typed is all the operation may do now, given what is written at those before it. Times
+ * The sheet as it stands. A quantity not typed is all the operation may do now, given what is written at those before it and the
+ * material in the workshop. Times
  * not typed follow one another by the standard minutes up to now, in the hours of work (`times.ts`). They never begin before `lastEnd`, when the order or anybody on
  * the sheet was last written, on this order or another, and are drawn closer to fit, down to a minute each: the core refuses a name
  * at two places at once. What has no minute left is for a person to say (`short`).
@@ -162,6 +169,8 @@ export function sheetOf(
   typed: TypedRows,
   now: number,
   lastEnd: number,
+  /** The pieces the material issued is enough for, by good (`productId`); nothing said, all of them. */
+  enough: ReadonlyMap<string, number> = new Map(),
 ): SheetRow[] {
   const people = peopleAt(operations, typed);
   const written = new Map<string, number>();
@@ -179,16 +188,27 @@ export function sheetOf(
         slowest = key;
       }
     }
+    const issued = operation.first
+      ? Number.POSITIVE_INFINITY
+      : round(
+          (enough.get(operation.productId) ?? Number.POSITIVE_INFINITY) -
+            done -
+            lost,
+        );
     const typedQty = typed[id]?.qty;
     const qty =
-      typedQty === undefined ? Math.min(left, room) : numberOf(typedQty);
+      typedQty === undefined
+        ? Math.min(left, room, issued)
+        : numberOf(typedQty);
     written.set(id, qty);
     const problem: SheetRow['problem'] =
       qty > left + 1e-9
         ? { key: 'left', left }
-        : qty > room + 1e-9
-          ? { key: 'before', left: room, before: slowest }
-          : undefined;
+        : qty > issued + 1e-9
+          ? { key: 'material', left: issued }
+          : qty > room + 1e-9
+            ? { key: 'before', left: room, before: slowest }
+            : undefined;
     return { operation, qty, problem };
   });
 

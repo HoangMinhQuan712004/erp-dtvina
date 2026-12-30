@@ -10,6 +10,7 @@ import {
   type Shortage,
   type WorkNext,
 } from '../../server/project/dtvina/order/next.js';
+import type { OpenQuotation } from '../../server/project/dtvina/order/quotations.js';
 import type { OrderMaterials } from '../../server/project/dtvina/order/requests.js';
 import {
   shareOut,
@@ -425,7 +426,6 @@ test('lệnh sản xuất thiếu nguyên liệu: nói thiếu, đề xuất đ�
     itemId: flange,
     bomId,
     qty: 60,
-    plannedStartDate: '2098-01-01',
     expectedEndDate: '2098-02-01',
   });
   const [need] = (await workNext(w.admin, early)).materials;
@@ -663,4 +663,66 @@ test('chỉ ai được lập đề xuất mua hàng mới hỏi và tạo đư�
   expect(
     (await call(stranger, `/dtv/orders/${order.id}/next`)).status,
   ).toBeGreaterThanOrEqual(403);
+});
+
+test('báo giá để lấy hàng: còn dòng nào, đơn nào đã lấy, đơn đang viết không tính', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const customer = await newCustomer(w);
+  const items = [await newItem(w), await newItem(w)];
+  const rows = items.map((itemCode) => ({ itemCode, qty: 2, rate: 1000 }));
+  const quotation = await create(
+    w.admin,
+    'quotation',
+    { customer, transactionDate: TODAY, validTill: '2099-01-01' },
+    { lines: { items: rows.map((values) => ({ values })) } },
+  );
+  const open = async (except = '') => {
+    const query = new URLSearchParams({ customer, ...(except && { except }) });
+    const reply = await call(
+      w.admin,
+      `/dtv/orders/quotations?${query.toString()}`,
+    );
+    expect([reply.status, reply.body.error]).toEqual([200, undefined]);
+    return reply.body.data as unknown as OpenQuotation[];
+  };
+  // Not confirmed yet: nothing to take from.
+  expect(await open()).toEqual([]);
+  ok(await step(w.admin, 'quotation', quotation, 'submit'), 200);
+  const lines = (
+    await connectionOf(app)
+      .query.selectFrom('quotationItems')
+      .select(['id'])
+      .where('documentId', '=', quotation)
+      .orderBy('sort')
+      .execute<Row>()
+  ).map(({ id }) => String(id));
+  expect(await open()).toMatchObject([
+    { id: quotation, total: 4000, left: lines, orders: [] },
+  ]);
+
+  const source = { type: 'quotation', id: quotation };
+  const order = await create(
+    w.admin,
+    'salesOrder',
+    {
+      customer,
+      transactionDate: TODAY,
+      deliveryDate: TODAY,
+      setWarehouse: w.warehouse,
+    },
+    {
+      sources: [source],
+      lines: {
+        items: [{ values: rows[0], source: { ...source, lineId: lines[0] } }],
+      },
+    },
+  );
+  // A draft counts as well, but not for itself.
+  expect(await open()).toMatchObject([
+    { left: [lines[1]], orders: [{ type: 'salesOrder', id: order }] },
+  ]);
+  expect(await open(order)).toMatchObject([{ left: lines, orders: [] }]);
 });
