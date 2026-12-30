@@ -1,0 +1,202 @@
+# DT Vina: the Docker image of the demo, kept as a file of the run. The VPS downloads it and loads it; nothing is pushed to
+# a registry. The image is saved only after it installed on an empty PostgreSQL and took the sample data.
+# (GitHub offers the manual run once this file is on the default branch.)
+name: DT Vina image
+
+on:
+  push:
+    tags: ['demo-*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dtv-image
+  cancel-in-progress: true
+
+env:
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
+
+defaults:
+  run:
+    # `bash` here means `bash --noprofile --norc -eo pipefail`.
+    shell: bash
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out without the screen reviews
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/storage/ui-workflow/
+      - name: Read the Node version from the Dockerfile
+        id: node
+        run: |
+          version=$(sed -n 's/^ARG NODE_VERSION=//p' Dockerfile)
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "SHA=$(git rev-parse --short=8 HEAD)" >> "$GITHUB_ENV"
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ steps.node.outputs.version }}
+          package-manager-cache: false
+      - name: Set up pnpm (the version of package.json)
+        id: pnpm
+        run: |
+          corepack enable
+          pnpm --version
+          echo "store=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - name: Cache the pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm.outputs.store }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      # `pnpm build` needs their `dist` first, which a clean checkout does not have.
+      - name: Build the workspace packages
+        run: pnpm --filter './packages/**' build
+      - name: Build the image
+        # The project's own script, on this checkout: it builds `dist/` here, repairs its `imports` and packs it
+        # (DIST=prebuilt). A build inside Docker would leave that repair out.
+        run: bash scripts/deploy/build-image.sh
+        env:
+          ERP_BUILD_DIR: ${{ github.workspace }}
+          # Node takes a quarter of the memory for its heap, too little for the client bundle.
+          NODE_OPTIONS: --max-old-space-size=5120
+
+      - name: Look for what must not be in the image
+        run: |
+          docker run --rm --user 0 --entrypoint sh "superbai/erp:$SHA" -c \
+            'find / -xdev \( -name config.yml -o -name ".env" -o -name ".env.*" -o -name .git -o -name ui-workflow \)' \
+            > "$RUNNER_TEMP/found"
+          # A package may ship a file of such a name (an example of its own); it is shown, and only ours fails.
+          echo "Inside packages:"; grep /node_modules/ "$RUNNER_TEMP/found" || true
+          echo "Elsewhere:"; ! grep -v /node_modules/ "$RUNNER_TEMP/found"
+
+      - name: Start it on an empty PostgreSQL
+        # As on the VPS: new-env.sh makes the passwords, which live and die with this job, and compose.yml starts all.
+        run: |
+          sudo ERP_TAG="$SHA" bash scripts/deploy/new-env.sh demo 13400
+          compose=(sudo docker compose -p erp-demo -f deploy/compose.yml --env-file /srv/erp/demo/.env)
+          "${compose[@]}" up -d --quiet-pull
+          app=$("${compose[@]}" ps -aq app)
+          started=$SECONDS
+          until curl -fs http://127.0.0.1:13400/main/api/healthz | grep -q '"ok":true'; do
+            if [ "$(docker inspect -f '{{.RestartCount}}' "$app")" != 0 ] || [ $((SECONDS - started)) -gt 900 ]; then
+              echo "::error::The application did not start"
+              exit 1
+            fi
+            sleep 3
+          done
+          echo "Healthy after $((SECONDS - started)) s"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:13400/main/)" = 200
+          sql() { "${compose[@]}" exec -T db psql -U erp -d erp -v ON_ERROR_STOP=1 -Atc "$1"; }
+          ran=$(sql "select count(*) from __nocobase_migrations where package_name = 'erp2'")
+          written=$(ls database/main/migrations/*.ts | wc -l)
+          echo "Migrations of the application: $ran of $written"
+          echo "Tables: $(sql "select count(*) from information_schema.tables where table_schema = 'public'")"
+          test "$ran" = "$written"
+
+      - name: Declare a company and put the sample data in
+        # The script runs inside the image, because the VPS has no Node.
+        run: |
+          cat > "$RUNNER_TEMP/company.mjs" <<'EOF'
+          const base = process.env.DTV_SEED_URL;
+          let cookie = '';
+          const post = async (path, body) => {
+            const response = await fetch(`${base}/api${path}`, {
+              method: 'POST',
+              headers: {
+                'content-type': 'application/json',
+                origin: new URL(base).origin,
+                'Idempotency-Key': `${Date.now()}.${crypto.randomUUID()}`,
+                cookie,
+              },
+              body: JSON.stringify(body),
+            });
+            const text = await response.text();
+            if (!response.ok) throw new Error(`${path}: ${response.status} ${text.slice(0, 1000)}`);
+            cookie = response.headers.getSetCookie().map((one) => one.split(';')[0]).join('; ') || cookie;
+          };
+          await post('/auth/sign-in/email', {
+            email: process.env.DTV_SEED_EMAIL,
+            password: process.env.DTV_SEED_PASSWORD,
+          });
+          // The sample data goes back 183 days, so the financial year has to hold that day.
+          const year = new Date(Date.now() - 184 * 86_400_000).getUTCFullYear();
+          await post('/erp/setup', {
+            companyName: 'DT Vina',
+            taxId: null,
+            address: null,
+            fiscalYearStart: `${year}-01-01`,
+            industries: ['manufacturing'],
+            primaryIndustry: null,
+            employeesBand: 'over10',
+            revenueBand: null,
+            capitalOver3: null,
+            selfBooked: false,
+            incomeTaxBasis: null,
+            regime: null,
+            valuationMethod: 'Moving Average',
+            valuationPeriodKind: null,
+            vatMethod: 'deduction',
+            enable: ['purchasing', 'purchaseOrdering', 'sales', 'stock', 'manufacturing', 'fixedAssets'],
+          });
+          console.log('Company declared.');
+          EOF
+          export DTV_SEED_URL=http://127.0.0.1:13400/main
+          DTV_SEED_EMAIL=$(sudo sed -n 's/^INITIAL_ADMIN_EMAIL=//p' /srv/erp/demo/.env)
+          DTV_SEED_PASSWORD=$(sudo sed -n 's/^INITIAL_ADMIN_PASSWORD=//p' /srv/erp/demo/.env)
+          export DTV_SEED_EMAIL DTV_SEED_PASSWORD
+          for script in "$RUNNER_TEMP/company.mjs" "$PWD/scripts/dtv-seed-demo.mjs"; do
+            docker run --rm --network host -e DTV_SEED_URL -e DTV_SEED_EMAIL -e DTV_SEED_PASSWORD \
+              -v "$script:/run.mjs:ro" "superbai/erp:$SHA" node /run.mjs
+          done
+
+      - name: The log of the application
+        if: failure()
+        run: |
+          sudo docker compose -p erp-demo -f deploy/compose.yml --env-file /srv/erp/demo/.env ps -a || true
+          sudo docker compose -p erp-demo -f deploy/compose.yml --env-file /srv/erp/demo/.env logs --tail 200 || true
+
+      - name: Pack
+        run: |
+          mkdir "$RUNNER_TEMP/out"
+          image="$RUNNER_TEMP/out/superbai-erp-$SHA.tar.zst"
+          kit="$RUNNER_TEMP/out/dtv-demo-kit-$SHA.tar.gz"
+          docker save "superbai/erp:$SHA" | zstd -T0 -16 -q -o "$image"
+          # backup.sh and restore.sh call backup-lib.sh and bucket-copy.mjs beside them.
+          tar -czf "$kit" deploy/compose.yml deploy/config.example.yml scripts/deploy/new-env.sh scripts/deploy/backup*.sh \
+            scripts/deploy/restore.sh scripts/deploy/bucket-copy.mjs scripts/dtv-seed-demo.mjs
+          {
+            docker image ls "superbai/erp:$SHA" --format 'Image {{.Repository}}:{{.Tag}}: {{.Size}} (store: '"$(docker info -f '{{.Driver}}')"')'
+            echo
+            (cd "$RUNNER_TEMP/out" && du -h --apparent-size -- * && sha256sum -- *) | sed 's/^/    /'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      # The free storage of the account is about 500 MB, hence three days.
+      - name: Keep the image
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-${{ env.SHA }}
+          path: ${{ runner.temp }}/out/*.tar.zst
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
+      - name: Keep the files that go with it
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kit-${{ env.SHA }}
+          path: ${{ runner.temp }}/out/*.tar.gz
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
