@@ -56,7 +56,9 @@ describe('the slips on the page of a role', () => {
     const ours = (types: readonly string[]) =>
       types.filter((type) => type.startsWith('dtv'));
     const given = ours(LEVEL_TABLE.sales.work);
-    expect(given).toContain('dtvCosting');
+    expect(given).toEqual(
+      expect.arrayContaining(['dtvCosting', 'dtvContract']),
+    );
     expect(ours(BLOCKS.sales.documents.flatMap((row) => row.types))).toEqual(
       given,
     );

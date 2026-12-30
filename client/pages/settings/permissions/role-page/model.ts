@@ -95,6 +95,7 @@ export const BLOCKS: Readonly<Record<Column, Block>> = {
       // Project edition: dtvina, the goods slips (here, in Mua hàng and in Kho) and the papers of the CRM.
       paper('dtvGoodsIssue'),
       paper('dtvCosting'),
+      paper('dtvContract'),
     ],
     lists: [
       list('customer', 'addEdit'),

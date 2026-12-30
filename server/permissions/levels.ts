@@ -83,7 +83,7 @@ interface SubsystemTable {
 export const LEVEL_TABLE: Readonly<Record<LevelSubsystem, SubsystemTable>> = {
   sales: {
     // Project edition: dtvina, the goods slips (here, in Mua hàng and in Kho) and the papers of the CRM.
-    work: ['quotation', 'salesOrder', 'deliveryNote', 'salesInvoice', 'dtvGoodsIssue', 'dtvCosting'],
+    work: ['quotation', 'salesOrder', 'deliveryNote', 'salesInvoice', 'dtvGoodsIssue', 'dtvCosting', 'dtvContract'],
     addEdit: { customer: 'own' },
     viewOnly: [
       'customerGroup',
