@@ -90,6 +90,20 @@ describe('the pages', () => {
   const open = openRoutes(tree, PROJECT_CEILING);
   const names = named(open);
 
+  it('of the machines are named as the menu does, in the trail too', () => {
+    for (const name of ['accountingAssets', 'accountingAssetsRecord']) {
+      const route = all(open).find((one) => one.name === name);
+      const titles = [
+        route?.navigation,
+        route?.breadcrumb,
+        route?.presentation,
+      ].flatMap((part) => (part as { title?: unknown })?.title ?? []);
+      expect(titles.length).toBeGreaterThan(0);
+      for (const title of titles)
+        expect([name, title]).toEqual([name, 'dtvMenu.rows.machines']);
+    }
+  });
+
   it('of the closed papers and of job cards are gone', () => {
     const before = named(tree);
     for (const name of [
@@ -387,6 +401,21 @@ describe('the words', () => {
     expect(slipsOnly(saying(plainWords(enUS, 'en-US'), en))).toEqual([]);
     const zh = /发票|开票/u;
     expect(slipsOnly(saying(plainWords(zhCN, 'zh-CN'), zh))).toEqual([]);
+  });
+
+  it('name the pages of buying as the menu does', () => {
+    const vi = plainWords(viVN, 'vi-VN');
+    const { request, order } = vi.purchasingScreens;
+    expect([request.title, order.title]).toEqual([
+      vi.dtvMenu.rows.requests,
+      vi.dtvMenu.rows.purchaseOrders,
+    ]);
+    expect(request.newTitle).toBe('Đề xuất mua hàng mới');
+    expect(saying(vi, /yêu cầu vật tư/iu)).toEqual([]);
+    const en = plainWords(enUS, 'en-US');
+    expect(en.purchasingScreens.request.title).toBe(en.dtvMenu.rows.requests);
+    const zh = plainWords(zhCN, 'zh-CN');
+    expect(zh.purchasingScreens.request.title).toBe(zh.dtvMenu.rows.requests);
   });
 
   it('keep a real invoice as it is written', () => {

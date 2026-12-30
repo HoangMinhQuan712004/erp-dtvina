@@ -105,6 +105,23 @@ const MONEY: Readonly<Record<string, ((core: Loader) => Loader) | undefined>> =
     },
   };
 
+/** The core's name of the list of machines, in the menu, the trail and the head of a drawer: said as our menu says it. */
+const MACHINES_NAMED: ReadonlySet<unknown> = new Set([
+  'accounting.asset.title',
+  'stockShort.board.add',
+]);
+function machinesNamed(
+  route: AppClientRegisteredRoute,
+): AppClientRegisteredRoute {
+  let named = route;
+  for (const part of ['navigation', 'breadcrumb', 'presentation'] as const) {
+    const at = named[part] as { readonly title?: unknown } | undefined;
+    if (MACHINES_NAMED.has(at?.title))
+      named = { ...named, [part]: { ...at, title: 'dtvMenu.rows.machines' } };
+  }
+  return named;
+}
+
 /** The type stays open: only the record of a slip forwards. */
 const STOCK_ENTRY = 'stockEntriesRecord';
 
@@ -169,7 +186,7 @@ function guarded(
     const machines = MACHINE_PAGES[route.name];
     return route.children || machines
       ? {
-          ...route,
+          ...(machines ? machinesNamed(route) : route),
           ...(machines ? { componentLoader: machines } : {}),
           ...(route.children ? { children: guarded(route.children) } : {}),
         }

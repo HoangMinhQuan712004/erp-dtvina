@@ -339,7 +339,11 @@ function ScreenRecord({
           ? {
               value: 'info',
               label: t(view.tab.labelKey),
-              count: tabContext.movementCount,
+              // Project edition: dtvina, the number of movements stands on the tab of movements only.
+              count:
+                view.tab.labelKey === 'accounting.assetScreen.movementsTab'
+                  ? tabContext.movementCount
+                  : undefined,
               content: (page: RecordPageContextValue) =>
                 view.tab.main(page, description),
             }

@@ -97,6 +97,21 @@ describe('a repair', () => {
   });
 });
 
+it('the card of a machine has no tab of movements, and the name of the menu', async () => {
+  const { MACHINE_SCREEN } =
+    await import('../../client/project/dtvina/machines/screens.js');
+  expect(MACHINE_SCREEN.shortTitleKey).toBe('dtvMenu.rows.machines');
+  expect(MACHINE_SCREEN.view?.tab.labelKey).toBe(
+    'manufacturingShort.machine.tab',
+  );
+  const tabs = MACHINE_SCREEN.extraTabs?.({
+    t: (key: string) => key,
+    booksOff: true,
+    machines: true,
+  } as never);
+  expect(tabs?.map(({ value }) => value)).toEqual([]);
+});
+
 it('the pages of machines and repairs are ours', () => {
   expect(Object.keys(MACHINE_PAGES).sort()).toEqual([
     'accountingAssetRepairs',

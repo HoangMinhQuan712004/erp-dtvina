@@ -10,7 +10,10 @@ import {
   createBody,
   textOf,
 } from '../../../pages/catalogs/form-model.js';
-import { MachineActions } from '../../../pages/manufacturing/short/machine.js';
+import {
+  MachineActions,
+  MachineWork,
+} from '../../../pages/manufacturing/short/machine.js';
 import { MachineButtons, MachineNotice } from './machine-panel.js';
 import { MachineRepairFields } from './repair-form.js';
 import { partsOf, repairBody } from './repair.js';
@@ -20,9 +23,17 @@ const stateOf = (record: Readonly<Record<string, unknown>>): ReactElement => (
   <MachineState id={textOf(record.id)} status={textOf(record.assetStatus)} />
 );
 
+/** A machine is not moved here, and its work is what the card opens on. */
+const LEFT_OUT: readonly string[] = ['movements', 'machineWork'];
+
 /** Danh sách máy: the core's card, with the state of the machine, "Báo hỏng" and the orders that wait for it. */
 export const MACHINE_SCREEN: ScreenConfig = {
   ...ASSET_SCREEN,
+  shortTitleKey: 'dtvMenu.rows.machines',
+  extraTabs: (context) =>
+    (ASSET_SCREEN.extraTabs?.(context) ?? []).filter(
+      ({ value }) => !LEFT_OUT.includes(value),
+    ),
   listCells: { ...ASSET_SCREEN.listCells, assetStatus: stateOf },
   cardParts: {
     ...ASSET_CARD,
@@ -40,6 +51,14 @@ export const MACHINE_SCREEN: ScreenConfig = {
       : stateOf(record),
   view: ASSET_SCREEN.view && {
     ...ASSET_SCREEN.view,
+    tab: {
+      labelKey: 'manufacturingShort.machine.tab',
+      main: (page) => (
+        <div data-slot='view-main'>
+          <MachineWork by='asset' id={textOf(page.bundle.record.id)} />
+        </div>
+      ),
+    },
     left: (page, description) => (
       <>
         <MachineNotice id={textOf(page.bundle.record.id)} />

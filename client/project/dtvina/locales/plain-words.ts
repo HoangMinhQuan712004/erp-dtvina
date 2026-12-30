@@ -7,6 +7,8 @@ import { underTest } from '../../../../server/features/project.js';
  *
  * The side of the business is read from where a string lives: in the words of selling an invoice is a slip of goods out, in
  * those of buying one of goods in, elsewhere just a slip. A sentence the rules make clumsy is written out in `SENTENCES`.
+ *
+ * A page is also named here as the menu names it (`dtvMenu.rows`): "Đề xuất mua hàng", "PO mua hàng".
  */
 type Language = 'vi-VN' | 'en-US' | 'zh-CN';
 type Side = 'out' | 'in' | 'any';
@@ -33,6 +35,7 @@ const RULES: Readonly<Record<Language, readonly Rule[]>> = {
     ],
     [/phiếu giao(?: hàng)?/giu, same('phiếu xuất kho')],
     [/phiếu nhận(?: hàng)?/giu, same('phiếu nhập kho')],
+    [/yêu cầu vật tư/giu, same('đề xuất mua hàng')],
   ],
   'en-US': [
     [/\bsales invoice(s?)\b/giu, same('issue slip$1')],
@@ -46,6 +49,7 @@ const RULES: Readonly<Record<Language, readonly Rule[]>> = {
       { out: 'issuing', in: 'receiving', any: 'moving goods' },
     ],
     [/\binvoice(s?)\b/giu, same('slip$1')],
+    [/\bmaterial request(s?)\b/giu, same('purchase request$1')],
   ],
   'zh-CN': [
     [/销售发票/gu, same('出库单')],
@@ -54,14 +58,15 @@ const RULES: Readonly<Record<Language, readonly Rule[]>> = {
     [/(?:采购)?收货单/gu, same('入库单')],
     [/开(?:具)?发?票/gu, { out: '出库', in: '入库', any: '开单' }],
     [/发票/gu, { out: '出库单', in: '入库单', any: '单据' }],
+    [/物料申请/gu, same('采购申请')],
   ],
 };
 
 /** A string holding none of these is left as it is without trying the rules: the languages have tens of thousands. */
 const NAMED: Readonly<Record<Language, RegExp>> = {
-  'vi-VN': /h(?:oá|óa) đơn|phiếu (?:giao|nhận)/iu,
-  'en-US': /invoic|delivery note|purchase receipt/iu,
-  'zh-CN': /票|出货单|送货单|交货单|收货单/u,
+  'vi-VN': /h(?:oá|óa) đơn|phiếu (?:giao|nhận)|yêu cầu vật tư/iu,
+  'en-US': /invoic|delivery note|purchase receipt|material request/iu,
+  'zh-CN': /票|出货单|送货单|交货单|收货单|物料申请/u,
 };
 
 /**
@@ -122,6 +127,20 @@ const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
       'salesCollect.modes.orders': 'Đặt cọc theo đơn hàng',
       'shortForms.view.advanceReceipt': 'Thu đặt cọc',
       'purchasingPay.title': 'Phiếu chi',
+      // Mua hàng, by the names of the menu.
+      'purchasingScreens.request.new': 'Lập đề xuất',
+      'purchasingScreens.order.title': 'PO mua hàng',
+      'purchasingScreens.order.kind': 'PO mua hàng',
+      'purchasingScreens.order.newTitle': 'PO mua hàng mới',
+      'shortForms.titles.purchaseOrder': 'PO mua hàng mới',
+      'purchasingDocs.order.title': 'PO mua hàng',
+      'purchasingPay.supplierPage.types.purchaseOrder': 'PO mua hàng',
+      'purchasingScreens.invoice.sources.order': 'PO mua hàng',
+      'accounting.paymentEntry.options.referenceDoctype.purchaseOrder':
+        'PO mua hàng',
+      // A machine is not moved here.
+      'features.parts.fixedAssetsNoBooks': 'Máy, Sửa chữa, Bảo trì',
+      'assetsOwn.homeText': 'Danh sách máy, sửa chữa và bảo trì.',
       'loginPage.slides.approve.body':
         'Đơn mua, đề nghị thanh toán, phiếu kho: mở ra xem, duyệt một lần cho nhiều phiếu.',
     },
@@ -149,6 +168,8 @@ const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
       'salesCollect.title': 'Receipts',
       'salesCollect.modes.orders': 'Deposits on orders',
       'shortForms.view.advanceReceipt': 'Take a deposit',
+      'features.parts.fixedAssetsNoBooks': 'Machines, Repairs, Maintenance',
+      'assetsOwn.homeText': 'Machines, repairs and maintenance.',
     },
     'zh-CN': {
       'navigation.home': '首页',
@@ -178,6 +199,8 @@ const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
       'salesCollect.modes.orders': '订单定金',
       'shortForms.view.advanceReceipt': '收定金',
       'purchasingPay.title': '付款单',
+      'features.parts.fixedAssetsNoBooks': '设备、维修、保养',
+      'assetsOwn.homeText': '设备清单、维修和保养。',
     },
   };
 

@@ -64,7 +64,8 @@ interface Typed {
   readonly operationId: string;
   readonly inspectedOn: string;
   readonly inspector?: string;
-  readonly checkedQty: string;
+  /** Until it is typed, all of the order. */
+  readonly checkedQty?: string;
   readonly failedQty: string;
   readonly result?: Result;
   readonly note: string;
@@ -85,7 +86,6 @@ export default function CreateInspectionPage(): ReactElement {
     orderId: params.get('order') ?? '',
     operationId: params.get('operation') ?? '',
     inspectedOn: day,
-    checkedQty: '',
     failedQty: '',
     note: '',
   });
@@ -106,6 +106,7 @@ export default function CreateInspectionPage(): ReactElement {
   const draft: InspectionDraft = {
     ...typed,
     inspector: typed.inspector ?? order?.me ?? '',
+    checkedQty: typed.checkedQty ?? (order?.qty ? String(order.qty) : ''),
     result,
     // One line to begin with, for all of what failed.
     defects: typed.defects ?? [
@@ -310,7 +311,7 @@ export default function CreateInspectionPage(): ReactElement {
                 id='dtv-kcs-checked'
                 label={label('checkedQty')}
                 unit='number'
-                value={typed.checkedQty}
+                value={draft.checkedQty}
                 invalid={Boolean(problem('checkedQty'))}
                 onChange={(checkedQty) => set({ checkedQty })}
               />
@@ -323,7 +324,7 @@ export default function CreateInspectionPage(): ReactElement {
                   String(
                     Math.max(
                       0,
-                      numberOf(typed.checkedQty) - numberOf(typed.failedQty),
+                      numberOf(draft.checkedQty) - numberOf(typed.failedQty),
                     ),
                   ),
                   i18n.language,
