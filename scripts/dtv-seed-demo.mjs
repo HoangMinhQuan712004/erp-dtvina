@@ -5,7 +5,7 @@
  *   DTV_SEED_URL=https://<máy>/main DTV_SEED_EMAIL=… DTV_SEED_PASSWORD=… node scripts/dtv-seed-demo.mjs
  *
  *   --them   chạy cả khi app đã có đơn hàng (cũng dùng để chạy tiếp sau khi dừng giữa chừng)
- *   --crm    chỉ thêm phần CRM (hồ sơ khách, lịch làm việc) vào app đã có dữ liệu mẫu đợt nền; không đụng đơn, phiếu, kho
+ *   --crm    chỉ thêm phần CRM (hồ sơ khách, lịch, thông số, giá thành) vào app đã có dữ liệu mẫu đợt nền; không đụng đơn, phiếu, kho
  *   --dem    chỉ đếm, không ghi gì
  *   --tinh   chỉ kiểm kế hoạch (tồn, số giao), không gọi app
  *
@@ -760,6 +760,112 @@ const ACTIVITIES = [
     'KCN Đình Trám, Bắc Giang',
     'Nghiệm thu thử khuôn đột dập lá đồng tại nhà máy khách',
   ],
+];
+
+/** thành phẩm: [bản vẽ, phiên bản, vật liệu, dung sai, độ nhám, độ cứng, xử lý bề mặt, khối lượng một đơn vị (kg)] */
+const SPECS = {
+  tam: [
+    'DTV-A61-0220',
+    'Rev B',
+    'Nhôm A6061 T6',
+    '±0,02',
+    'Ra 1,6',
+    '',
+    'Anod đen 15µm',
+    2.2,
+  ],
+  truc: [
+    'DTV-S304-0420',
+    'Rev A',
+    'Inox SUS304',
+    'h6',
+    'Ra 0,8',
+    '',
+    'Mài tròn',
+    4.1,
+  ],
+  chay: [
+    'DTV-SKD-0032',
+    'Rev C',
+    'Thép SKD11',
+    '±0,005',
+    'Ra 0,4',
+    '58 đến 62 HRC',
+    'Tôi chân không',
+    0.57,
+  ],
+  vo: [
+    'DTV-A75-0120',
+    'Rev A',
+    'Nhôm A7075',
+    '±0,02',
+    'Ra 1,6',
+    '',
+    'Anod đen 12µm',
+    1.1,
+  ],
+  bich: [
+    'DTV-SCM-0180',
+    'Rev B',
+    'Thép SCM440',
+    '±0,02',
+    'Ra 1,6',
+    '28 đến 32 HRC',
+    'Nhuộm đen',
+    5.6,
+  ],
+  khuon: [
+    'DTV-KD-3T01',
+    'Rev D',
+    'Thép SKD11, S45C',
+    '±0,01',
+    'Ra 0,8',
+    '58 đến 62 HRC',
+    'Tôi chân không',
+    285,
+  ],
+  doga: [
+    'DTV-JIG-0024',
+    'Rev A',
+    'Nhôm A6061, POM',
+    '±0,02',
+    'Ra 1,6',
+    '',
+    'Anod tự nhiên',
+    24,
+  ],
+  bang: [
+    'DTV-BT-3000',
+    'Rev B',
+    'Nhôm định hình, S45C',
+    '±0,5',
+    '',
+    '',
+    'Sơn tĩnh điện',
+    160,
+  ],
+  cum: [
+    'DTV-PP-0002',
+    'Rev A',
+    'Nhôm A6061',
+    '±0,05',
+    'Ra 1,6',
+    '',
+    'Anod tự nhiên',
+    95,
+  ],
+  pskd: ['', '', 'Thép SKD11', '±1', '', '', '', 1],
+  ps45: ['', '', 'Thép S45C', '±1', '', '', '', 1],
+};
+
+/** [ngày, thành phẩm, số lượng tính giá, ghi chú, nháp?]; các dòng chi phí do app gợi ý từ định mức. */
+const COSTINGS = [
+  [-60, 'tam', 500, 'Giá cho đơn lặp lại hằng quý của khách FDI'],
+  [-46, 'chay', 2000, 'Đã gồm nhiệt luyện gia công ngoài'],
+  [-31, 'truc', 300, 'Tính theo phôi Ø45x430'],
+  [-18, 'bich', 300, 'Tính theo phôi Ø185x38'],
+  [-6, 'vo', 500, 'Chờ chốt giá nhôm A7075 đợt tới', true],
+  [-2, 'khuon', 1, 'Chờ khách duyệt bản vẽ sau khi đổi bán kính góc', true],
 ];
 
 /** Phiếu cũ hơn chừng này ngày đã được trả tiền, sau 30 ngày kể từ phiếu. */
@@ -1537,10 +1643,63 @@ async function seedActivities(customer) {
   }
 }
 
-/** Bảng tính giá (luồng A): điền khi biết tên trường của `dtvCosting`. `at` có `customer` và `item`, mã trong tệp này → id của app. */
-async function seedCostings(_at) {}
+const hasType = async (key) =>
+  (await call('/documents')).some((type) => type.key === key);
 
-/** Hợp đồng (luồng C): điền khi biết tên trường của `dtvContract`. `at` như trên. */
+/** Thông số kỹ thuật: chỉ ghi cho thành phẩm chưa ai điền gì. Đi trước bảng tính giá, vì điện, nước, mặt bằng chia theo khối lượng. */
+async function seedSpecs(item) {
+  const names = [
+    'drawing',
+    'revision',
+    'material',
+    'tolerance',
+    'roughness',
+    'hardness',
+    'surface',
+    'measure',
+  ];
+  for (const [code, row] of Object.entries(SPECS)) {
+    if (!item[code]) continue;
+    const path = `/dtv/itemSpecs/${item[code]}`;
+    const held = await call(path);
+    if (names.some((name) => held[name] != null)) continue;
+    await call(
+      path,
+      Object.fromEntries(names.map((name, at) => [name, row[at] || null])),
+      'PUT',
+    );
+    count('dtvItemSpecs');
+  }
+}
+
+/** Bảng tính giá thành: app gợi ý năm nhóm chi phí từ định mức, như khi bấm nút trên màn. */
+async function seedCostings(item) {
+  for (const [index, [at, code, lot, note, draft]] of COSTINGS.entries()) {
+    if (!item[code]) continue;
+    await paper(
+      'dtvCosting',
+      no('TG', index + 1),
+      async () => {
+        const { lines } = await call('/dtv/costing/suggest', {
+          itemId: item[code],
+        });
+        return {
+          values: {
+            name: `Giá thành ${nameOf(code)}`,
+            itemId: item[code],
+            postingDate: day(at),
+            lot,
+            note,
+          },
+          lines: { items: lines.map((values) => ({ values })) },
+        };
+      },
+      draft,
+    );
+  }
+}
+
+/** Hợp đồng (luồng C): điền khi biết tên trường của `dtvContract`. `at` có `customer` và `item`: mã trong tệp này → id của app. */
 async function seedContracts(_at) {}
 
 /** Phần thêm của đợt 1, trên khách và mặt hàng app đã có; thiếu cái nào thì bỏ qua cái đó. */
@@ -1564,7 +1723,11 @@ async function seedCrm() {
   };
   await seedProfiles(at.customer);
   await seedActivities(at.customer);
-  await seedCostings(at);
+  // Cùng một luồng làm ra: có loại này thì có cả thông số.
+  if (await hasType('dtvCosting')) {
+    await seedSpecs(at.item);
+    await seedCostings(at.item);
+  } else console.log('App chưa có bảng tính giá: bỏ qua.');
   await seedContracts(at);
   console.log('Phần CRM xong.');
 }
@@ -1574,15 +1737,19 @@ async function tallyCrm() {
   const rows = await call(
     `/dtv/activities?from=${day(START)}&to=${day(-START)}`,
   );
-  const by = {};
-  for (const row of rows) by[row.status] = (by[row.status] ?? 0) + 1;
-  console.log(
-    `${'Lịch làm việc'.padEnd(22)}${String(rows.length).padStart(4)}   ${Object.entries(
-      by,
-    )
-      .map(([status, many]) => `${status} ${many}`)
-      .join(', ')}`,
-  );
+  const say = (title, papers) => {
+    const by = {};
+    for (const { status } of papers) by[status] = (by[status] ?? 0) + 1;
+    const parts = Object.entries(by).map(
+      ([status, many]) => `${status} ${many}`,
+    );
+    console.log(
+      `${title.padEnd(22)}${String(papers.length).padStart(4)}   ${parts.join(', ')}`,
+    );
+  };
+  say('Lịch làm việc', rows);
+  if (await hasType('dtvCosting'))
+    say('Bảng tính giá', await all('dtvCosting'));
 }
 
 // ------------------------------------------------------------------------------------------------------------------ đếm
