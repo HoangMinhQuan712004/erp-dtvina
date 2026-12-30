@@ -3,6 +3,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 import type { PartyReach } from '../documents/party-reach.js';
 import { numberOf, precisionOf, roundTo } from '../accounting/posting-math.js';
 import { flag, text } from '../accounting/records.js';
+import { customersOfUnbilled } from '../project/dtvina/unbilled.js';
 import { inChunks } from '../purchasing/payables.js';
 import {
   addTo,
@@ -184,10 +185,14 @@ export async function receivableSummary(
   for (const [customer, figures] of byCustomer)
     byCustomer.set(customer, roundFigures(figures, places));
   // A share of an order left to invoice has fractions; money is told in the currency's own decimals.
+  // Project edition: dtvina. With no filter, orders of customers who owe nothing yet count too.
+  const asked = await customersOfUnbilled(connection, input, [
+    ...byCustomer.keys(),
+  ]);
   const unbilled = new Map(
-    [
-      ...(await unbilledByCustomer(connection, [...byCustomer.keys()])),
-    ].map(([customer, amount]) => [customer, roundTo(amount, places)]),
+    [...(await unbilledByCustomer(connection, asked))].map(
+      ([customer, amount]) => [customer, roundTo(amount, places)],
+    ),
   );
   const rounded = roundFigures(total, places);
   return {

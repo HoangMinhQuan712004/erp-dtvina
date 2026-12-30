@@ -275,6 +275,39 @@ test('nợ khách, giấy tờ của khách và hàng đã bán gọi đúng s�
   expect(strings(papers)).not.toContain(number);
 });
 
+test('đã đặt, chưa xuất kho: cộng cả khách có đơn mà chưa có nợ', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const totals = async (session: Session, query = '') =>
+    ((await read(session, `/sales/receivables${query}`)) as { totals: Row })
+      .totals;
+  // Somebody who owes, so that the order below is what the box would miss.
+  await delivered(app, w);
+  const before = await totals(w.admin);
+  const customer = await newCustomer(w);
+  await sold(app, w, customer, [
+    { itemCode: await newItem(w), qty: 10, rate: 1000 },
+  ]);
+  // Only this box moves: the debt and the number of customers who owe stay.
+  expect(await totals(w.admin)).toEqual({
+    ...before,
+    unbilled: Number(before.unbilled) + 10_000,
+  });
+  // Under a filter it is of the customers listed, as in the core.
+  expect(await totals(w.admin, `?customer=${customer}`)).toMatchObject({
+    unbilled: 0,
+    customers: 0,
+  });
+  // Who reads only their own orders is not told of the others'.
+  const seller = await personWith(app, testApp, w, {
+    'salesOrder@personal': ['view', 'group.price.view'],
+    'settings:sales.reports': ['view'],
+  });
+  expect((await totals(seller)).unbilled).toBe(0);
+});
+
 test('phiếu nhập không có nhà cung cấp không hiện thành một phiếu kho riêng', async ({
   app,
   testApp,
