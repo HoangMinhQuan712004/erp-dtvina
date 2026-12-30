@@ -60,6 +60,8 @@ export const contractEn = {
       saved: '{{number}} saved',
       saveFailed: 'The contract was not saved. Try again.',
       saveFirstFailed: 'The draft was not saved, so nothing more was done.',
+      loadFailed: 'The contract form could not be loaded.',
+      retry: 'Try again',
       quotationFailed: 'This quotation could not be read.',
     },
     print: {
@@ -70,6 +72,13 @@ export const contractEn = {
       vi: 'Vietnamese',
       en: 'English',
       failed: 'The contract could not be read for printing.',
+    },
+  },
+  docs: {
+    errors: {
+      ACCOUNTING_DTV_CONTRACT_NO_ITEMS: 'The contract has no item line.',
+      ACCOUNTING_DTV_CONTRACT_QUOTATION:
+        'Quotation {{number}} is lost, replaced or no longer in force, so this contract cannot be signed. Make a contract from another quotation.',
     },
   },
 };

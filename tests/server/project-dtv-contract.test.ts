@@ -1,12 +1,14 @@
 // @vitest-environment node
 import type { Application } from '@nocobase/app-server/application';
 import { createAppTest } from '@nocobase/app-testing/server';
+import type { Knex } from 'knex';
 import { expect, vi } from 'vitest';
 
 import { dongInEnglish } from '../../server/project/dtvina/contract/words.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import {
   call,
+  connectionOf,
   send,
   step,
   TODAY,
@@ -285,6 +287,31 @@ test('không có quyền giá thì không thấy số tiền; không có quyền
   expect(
     (await call(blind, `/dtv/contracts/start?quotation=${quotation}`)).status,
   ).toBe(404);
+});
+
+test('báo giá đã báo mất sau khi lập hợp đồng: không ký được nữa', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const quotation = await quoted(w, await newCustomer(w), [
+    { itemCode: await newItem(w), qty: 1, rate: 100_000 },
+  ]);
+  const id = ok(await fromQuotation(w.admin, quotation), 201);
+  // Set in the table: how the core marks a quotation lost or replaced is its own.
+  const knex = await connectionOf(app).client<Knex>();
+  for (const change of [{ is_lost: true }, { is_superseded: true }]) {
+    await knex('quotations').where({ id: quotation }).update(change);
+    const refused = await step(w.admin, CONTRACT, id, 'submit');
+    expect([refused.status, refused.body.error?.reason]).toEqual([
+      400,
+      'ACCOUNTING_DTV_CONTRACT_QUOTATION',
+    ]);
+    await knex('quotations')
+      .where({ id: quotation })
+      .update({ is_lost: false, is_superseded: false });
+  }
+  ok(await step(w.admin, CONTRACT, id, 'submit'), 200);
 });
 
 test('số tiền bằng chữ tiếng Anh', () => {

@@ -75,5 +75,11 @@ export const costingEn = {
       saveFirst: 'Save the estimate before making a quotation.',
     },
   },
-  docs: { errors: { DTV_COSTING_NO_LINES: 'The estimate has no cost line.' } },
+  docs: {
+    errors: {
+      ACCOUNTING_DTV_COSTING_NO_LINES: 'The estimate has no cost line.',
+      ACCOUNTING_DTV_COSTING_ZERO:
+        'The cost comes to 0, so there is no price to quote. Fill in the cost lines and save first.',
+    },
+  },
 };

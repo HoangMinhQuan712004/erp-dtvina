@@ -1,11 +1,12 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
+import { AccountingError } from '../../../accounting/errors.js';
 import { numberOf } from '../../../accounting/posting-math.js';
-import { dateText, text } from '../../../accounting/records.js';
+import { dateText, flag, text } from '../../../accounting/records.js';
 import type { DocumentRules } from '../../../documents/rules.js';
 import { DocumentError } from '../../../documents/values.js';
-import { amountOf, figuresOf, termsOfQuotation } from './quotation.js';
-import { FIGURES } from './types.js';
+import { amountOf, figuresOf, isReady, termsOfQuotation } from './quotation.js';
+import { CONTRACTS, FIGURES } from './types.js';
 
 type Row = Record<string, unknown>;
 
@@ -35,6 +36,33 @@ async function fillUnits(
     .execute<Row>();
   const units = new Map(items.map((item) => [String(item.id), item.uom]));
   for (const row of bare) row.uom = units.get(String(row.itemId)) ?? null;
+}
+
+/** Before a contract is signed: its quotation may have been lost or replaced since the draft was made. */
+export async function checkQuotation(
+  tx: DatabaseConnection,
+  id: string,
+): Promise<void> {
+  const contract = await tx.query
+    .selectFrom(CONTRACTS)
+    .select(['quotation'])
+    .where('id', '=', id)
+    .executeTakeFirst<Row>();
+  const quotation = text(contract?.quotation);
+  if (!quotation) return;
+  const head = await tx.query
+    .selectFrom('quotations')
+    .select(['number', 'status', 'isLost', 'isSuperseded'])
+    .where('id', '=', quotation)
+    .executeTakeFirst<Row>();
+  if (head && isReady(head) && !flag(head.isSuperseded)) return;
+  const number = text(head?.number) ?? '';
+  throw new AccountingError(
+    'ACCOUNTING_DTV_CONTRACT_QUOTATION',
+    `The quotation ${number} is lost, replaced or no longer in force.`,
+    'quotation',
+    { number },
+  );
 }
 
 /** What a save fills in: the lines and the figures of the quotation, or the figures of the lines written by hand. */

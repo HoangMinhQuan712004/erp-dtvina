@@ -72,7 +72,9 @@ export function ItemSpecsTab({
     if (saving || wrong || !dirty) return;
     setSaving(true);
     try {
-      await api.request({
+      const { data: saved } = await api.request<{
+        data: Omit<Specs, 'editable'>;
+      }>({
         path,
         method: 'PUT',
         json: {
@@ -82,7 +84,12 @@ export function ItemSpecsTab({
           measure: measure === '' ? null : Number(measure),
         },
       });
-      announceDataChange({ scopes: [path] });
+      // What was typed goes with what the server kept of it, in one draw.
+      announceDataChange({
+        scopes: [path],
+        results: { [path]: { data: { ...saved, editable: true } } },
+      });
+      setTyped({});
       toaster.show({ type: 'success', title: t('dtvItemSpecs.saved') });
     } catch {
       toaster.show({ type: 'error', title: t('dtvItemSpecs.saveFailed') });
@@ -108,7 +115,7 @@ export function ItemSpecsTab({
               id={`dtv-specs-${name}`}
               value={valueOf(name)}
               maxLength={140}
-              readOnly={!specs.editable}
+              readOnly={!specs.editable || saving}
               onChange={(event) => set(name, event.target.value)}
             />
           </FormField>
@@ -124,7 +131,7 @@ export function ItemSpecsTab({
             unit='number'
             value={measure}
             invalid={wrong}
-            readOnly={!specs.editable}
+            readOnly={!specs.editable || saving}
             onChange={(value) => set('measure', value)}
           />
         </FormField>

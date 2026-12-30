@@ -119,7 +119,7 @@ export const costingType = (): DocumentType =>
       rules: {
         submit: async ({ lineCount }) =>
           (await lineCount('items')) > 0 || {
-            code: 'DTV_COSTING_NO_LINES',
+            code: 'ACCOUNTING_DTV_COSTING_NO_LINES',
             field: 'lines',
             message: 'The estimate has no line.',
           },

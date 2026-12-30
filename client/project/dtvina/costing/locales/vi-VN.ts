@@ -76,6 +76,11 @@ export const costingVi = {
     },
   },
   docs: {
-    errors: { DTV_COSTING_NO_LINES: 'Bảng tính giá chưa có dòng chi phí nào.' },
+    errors: {
+      ACCOUNTING_DTV_COSTING_NO_LINES:
+        'Bảng tính giá chưa có dòng chi phí nào.',
+      ACCOUNTING_DTV_COSTING_ZERO:
+        'Giá thành đang bằng 0 nên chưa lập được báo giá. Điền các dòng chi phí rồi lưu trước.',
+    },
   },
 };

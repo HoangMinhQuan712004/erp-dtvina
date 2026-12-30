@@ -60,6 +60,8 @@ export const contractVi = {
       saved: 'Đã lưu {{number}}',
       saveFailed: 'Chưa lưu được hợp đồng. Thử lại.',
       saveFirstFailed: 'Chưa lưu được nháp nên chưa làm tiếp.',
+      loadFailed: 'Chưa tải được mẫu hợp đồng.',
+      retry: 'Thử lại',
       quotationFailed: 'Chưa lấy được báo giá này.',
     },
     print: {
@@ -70,6 +72,13 @@ export const contractVi = {
       vi: 'Tiếng Việt',
       en: 'Tiếng Anh',
       failed: 'Chưa đọc được hợp đồng để in.',
+    },
+  },
+  docs: {
+    errors: {
+      ACCOUNTING_DTV_CONTRACT_NO_ITEMS: 'Hợp đồng chưa có dòng hàng nào.',
+      ACCOUNTING_DTV_CONTRACT_QUOTATION:
+        'Báo giá {{number}} đã báo mất, đã được thay hoặc không còn hiệu lực, nên không ký được hợp đồng này. Lập hợp đồng từ báo giá khác.',
     },
   },
 };

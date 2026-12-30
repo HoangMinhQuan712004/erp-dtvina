@@ -334,8 +334,14 @@ function CostingRecord({ id }: { readonly id: string }): ReactElement {
             <Button
               variant='outline'
               // The price is made of what is saved.
-              disabled={dirty}
-              title={dirty ? t('dtvCosting.quote.saveFirst') : undefined}
+              disabled={dirty || !(numberOf(record.unitCost) > 0)}
+              title={
+                dirty
+                  ? t('dtvCosting.quote.saveFirst')
+                  : numberOf(record.unitCost) > 0
+                    ? undefined
+                    : t('docs.errors.ACCOUNTING_DTV_COSTING_ZERO')
+              }
               onClick={() => setQuoting(true)}
             >
               <FileText aria-hidden />

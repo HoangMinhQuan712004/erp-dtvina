@@ -13,6 +13,7 @@ import { databaseManagerToken } from '@nocobase/db';
 import { Hono } from 'hono';
 import { z } from 'zod';
 
+import { AccountingError } from '../../../accounting/errors.js';
 import { todayOf } from '../../../accounting/invoice-build.js';
 import { numberOf } from '../../../accounting/posting-math.js';
 import { text } from '../../../accounting/records.js';
@@ -201,6 +202,11 @@ export const costingRoutes: AppApiRouteContribution<Application> =
             );
           const unitCost = numberOf(costing.unitCost);
           const rate = priceOf(unitCost, margin);
+          if (!(rate > 0))
+            throw new AccountingError(
+              'ACCOUNTING_DTV_COSTING_ZERO',
+              'The estimate comes to nothing, so it makes no price.',
+            );
           return connection().transaction((tx) =>
             documents().join(tx, async () => {
               const made = await documents().create(caller, 'quotation', {

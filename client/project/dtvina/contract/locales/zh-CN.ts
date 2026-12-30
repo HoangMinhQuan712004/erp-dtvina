@@ -60,6 +60,8 @@ export const contractZh = {
       saved: '已保存 {{number}}',
       saveFailed: '合同未保存，请重试。',
       saveFirstFailed: '草稿未保存，因此没有继续。',
+      loadFailed: '无法加载合同表单。',
+      retry: '重试',
       quotationFailed: '无法读取该报价单。',
     },
     print: {
@@ -70,6 +72,13 @@ export const contractZh = {
       vi: '越南语',
       en: '英语',
       failed: '无法读取要打印的合同。',
+    },
+  },
+  docs: {
+    errors: {
+      ACCOUNTING_DTV_CONTRACT_NO_ITEMS: '合同没有商品明细。',
+      ACCOUNTING_DTV_CONTRACT_QUOTATION:
+        '报价单 {{number}} 已丢单、已被替换或不再有效，因此无法签署此合同。请根据其他报价单制作合同。',
     },
   },
 };

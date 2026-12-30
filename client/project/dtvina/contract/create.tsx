@@ -11,6 +11,7 @@ import { HeadTile } from '#components/head-tile';
 import { RouteDrawer } from '#components/route-drawer';
 import { useShortLineWidth } from '#components/short-line-drawer';
 import { Alert, AlertTitle } from '#components/ui/alert';
+import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useDraftWording } from '#hooks/use-draft-wording';
@@ -249,7 +250,9 @@ export default function ContractCreatePage(): ReactElement {
           `docs.errors.${(started.error as { reason?: string } | null)?.reason}`,
           { defaultValue: t('dtvContract.form.quotationFailed') },
         )
-      : undefined;
+      : described.error && !description
+        ? t('dtvContract.form.loadFailed')
+        : undefined;
   return (
     <RouteDrawer
       title={title}
@@ -270,6 +273,16 @@ export default function ContractCreatePage(): ReactElement {
               <CircleAlert />
               <AlertTitle>{refused}</AlertTitle>
             </Alert>
+            <Button
+              variant='outline'
+              className='mt-3 pointer-coarse:min-h-11'
+              onClick={() => {
+                if (described.error) described.reload();
+                if (started.error) started.reload();
+              }}
+            >
+              {t('dtvContract.form.retry')}
+            </Button>
           </div>
         ) : (
           <fieldset ref={rootRef} disabled={busy} className='contents'>

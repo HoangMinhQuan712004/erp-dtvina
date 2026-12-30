@@ -135,7 +135,7 @@ export const contractType = (): DocumentType =>
       rules: {
         submit: async ({ lineCount }) =>
           (await lineCount('items')) > 0 || {
-            code: 'DTV_CONTRACT_NO_ITEMS',
+            code: 'ACCOUNTING_DTV_CONTRACT_NO_ITEMS',
             field: 'lines',
             message: 'The contract has no item line.',
           },

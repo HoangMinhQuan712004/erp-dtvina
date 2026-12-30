@@ -35,6 +35,10 @@ export interface QuotationTerms {
 
 const READY: readonly unknown[] = ['approved', 'active', 'completed', 'closed'];
 
+/** A quotation a contract may stand on: confirmed and not lost. */
+export const isReady = (head: Row): boolean =>
+  READY.includes(head.status) && !flag(head.isLost);
+
 const round = (value: number): number => roundTo(value, precisionOf('VND'));
 
 /**
@@ -64,7 +68,7 @@ export async function termsOfQuotation(
       `Quotation ${id} was not found.`,
       'quotation',
     );
-  if (!READY.includes(head.status) || flag(head.isLost))
+  if (!isReady(head))
     throw new DocumentError(
       'SOURCE_NOT_READY',
       `Quotation ${id} is not approved, or is lost.`,

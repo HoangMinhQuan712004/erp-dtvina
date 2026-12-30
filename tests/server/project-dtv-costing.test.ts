@@ -255,6 +255,28 @@ test('từ định mức ra bảng tính giá rồi ra báo giá nháp; không c
     (await call(w.admin, `/dtv/costing/${id}/quotations`)).body.data,
   ).toMatchObject([{ id: quotation, margin: 25 }]);
 
+  const empty = ok(
+    await call(
+      w.admin,
+      '/documents/dtvCosting/records',
+      send({
+        values: { name: 'Bảng trống', itemId: item, postingDate: TODAY, lot },
+      }),
+    ),
+    201,
+  );
+  const nothing = await call(
+    w.admin,
+    `/dtv/costing/${empty}/quote`,
+    send({ customerId: await newCustomer(w), margin: 25, qty: 1 }),
+  );
+  expect([nothing.status, nothing.body.error?.reason]).toEqual([
+    400,
+    'ACCOUNTING_DTV_COSTING_ZERO',
+  ]);
+  const unsigned = await step(w.admin, 'dtvCosting', empty, 'submit');
+  expect(unsigned.body.error?.reason).toBe('ACCOUNTING_DTV_COSTING_NO_LINES');
+
   const blind = await personWith(app, testApp, w, {
     dtvCosting: ['view', 'create', 'update'],
     quotation: ['view', 'create'],

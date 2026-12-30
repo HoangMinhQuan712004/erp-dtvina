@@ -74,5 +74,11 @@ export const costingZh = {
       saveFirst: '请先保存核算表，再制作报价单。',
     },
   },
-  docs: { errors: { DTV_COSTING_NO_LINES: '核算表没有成本明细。' } },
+  docs: {
+    errors: {
+      ACCOUNTING_DTV_COSTING_NO_LINES: '核算表没有成本明细。',
+      ACCOUNTING_DTV_COSTING_ZERO:
+        '成本为 0，无法制作报价单。请先填写成本明细并保存。',
+    },
+  },
 };
