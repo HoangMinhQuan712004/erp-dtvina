@@ -11,6 +11,9 @@
  *            đợt nền
  *   --kcs    chỉ thêm phiếu KCS cho các lệnh của dữ liệu mẫu; lệnh thứ sáu để lại một phiếu không đạt, còn chặn nhập thành phẩm
  *   --thuchi chỉ thêm phần thu chi (tài khoản ngân hàng, đặt cọc, thu và trả một phần) vào app đã có dữ liệu mẫu
+ *   --vaitro chỉ đặt sáu vai trò và sáu tài khoản mẫu để khách xem, rồi đăng nhập từng tài khoản để kiểm. Không bao giờ chạy kèm khi đổ
+ *            đủ bộ: bản khách dùng thật không được có sẵn tài khoản. Cần thêm DTV_SEED_STAFF_PASSWORD; tài khoản đã có thì giữ mật khẩu
+ *            của nó. Cùng --dem thì chỉ đăng nhập và kiểm
  *   --dem    chỉ đếm, không ghi gì
  *   --tinh   chỉ kiểm kế hoạch (tồn, số giao), không gọi app
  *
@@ -2112,6 +2115,429 @@ async function seedCash() {
   }
 }
 
+// ------------------------------------------------------------------------------------------------------------ vai trò mẫu
+
+const NHOM = ['sales', 'purchasing', 'stock', 'manufacturing', 'assets'];
+const [KHONG, XEM, LAM, QUAN_LY] = ['none', 'view', 'work', 'manage'];
+const MUC = [KHONG, XEM, LAM, QUAN_LY];
+/**
+ * Mã vai: [vai, phòng, mã phòng, người giữ (tên bịa), mức ở Bán hàng, Mua hàng, Kho, Sản xuất, Tài sản, mức Thu, mức Trả, thấy giá bán,
+ * thấy giá mua]. Phạm vi luôn là cả công ty, để ai vào cũng có dữ liệu. Mã vai cũng là phần đầu của email.
+ */
+const ROLES = {
+  giamdoc: [
+    'Giám đốc',
+    'Ban giám đốc',
+    'ban-giam-doc',
+    'Vũ Đình Khải',
+    [QUAN_LY, QUAN_LY, QUAN_LY, QUAN_LY, QUAN_LY],
+    [QUAN_LY, QUAN_LY],
+    [true, true],
+  ],
+  kinhdoanh: [
+    'Kinh doanh',
+    'Phòng Kinh doanh',
+    'phong-kinh-doanh',
+    'Đỗ Thu Hiền',
+    [LAM, KHONG, XEM, XEM, KHONG],
+    [XEM, KHONG],
+    [true, false],
+  ],
+  muahang: [
+    'Mua hàng',
+    'Phòng Mua hàng',
+    'phong-mua-hang',
+    'Phan Quốc Toản',
+    [KHONG, LAM, XEM, KHONG, KHONG],
+    [KHONG, XEM],
+    [false, true],
+  ],
+  thukho: [
+    'Thủ kho',
+    'Phòng Giao nhận',
+    'phong-giao-nhan',
+    'Bùi Văn Lực',
+    [XEM, XEM, LAM, XEM, KHONG],
+    [KHONG, KHONG],
+    [false, false],
+  ],
+  quandoc: [
+    'Quản đốc',
+    'Phòng Sản xuất',
+    'phong-san-xuat',
+    'Ngô Hữu Thắng',
+    [XEM, KHONG, XEM, QUAN_LY, LAM],
+    [KHONG, KHONG],
+    [false, false],
+  ],
+  ketoan: [
+    'Kế toán',
+    'Phòng Kế toán',
+    'phong-ke-toan',
+    'Lương Thị Mai',
+    [XEM, XEM, XEM, XEM, XEM],
+    [QUAN_LY, QUAN_LY],
+    [true, true],
+  ],
+};
+const emailOf = (key) => `${key}@dtvina.superbai.vip`;
+/** Mức ở một phân hệ của một vai. */
+const levelOf = (key, group) => ROLES[key][4][NHOM.indexOf(group)];
+const atLeast = (level, least) => MUC.indexOf(level) >= MUC.indexOf(least);
+
+/** Đúng như màn Vai trò gửi lên. */
+function levelsOf(key) {
+  const [, , , , levels, money, [sell, buy]] = ROLES[key];
+  const scoped = (level) => ({
+    level,
+    scope: level === KHONG ? null : 'erp.all',
+  });
+  const sides = ['collect', 'pay'].filter((_, at) => money[at] !== KHONG);
+  const [low, high] = [...money].sort(
+    (a, b) => MUC.indexOf(a) - MUC.indexOf(b),
+  );
+  return {
+    prices: { sell, buy },
+    subsystems: {
+      ...Object.fromEntries(
+        NHOM.map((group, at) => [group, scoped(levels[at])]),
+      ),
+      money: {
+        ...scoped(high),
+        sides,
+        ...(sides.length === 2 && low !== high
+          ? { sideLevels: { collect: money[0], pay: money[1] } }
+          : {}),
+      },
+    },
+  };
+}
+
+/** Chỗ vai đang có khác bảng; rỗng là đúng. */
+function levelGaps(key, held) {
+  const wanted = levelsOf(key);
+  const gaps = [];
+  for (const side of ['sell', 'buy'])
+    if (held.prices[side] !== wanted.prices[side]) gaps.push(`giá ${side}`);
+  const plain = ({ level, scope, sides = [], sideLevels = {} }) =>
+    JSON.stringify([
+      level,
+      level === KHONG ? null : scope,
+      level === KHONG ? [] : [...sides].sort(),
+      sideLevels.collect ?? level,
+      sideLevels.pay ?? level,
+    ]);
+  for (const [group, state] of Object.entries(wanted.subsystems)) {
+    const now = held.subsystems[group];
+    const sided = group === 'money' ? now : { ...now, sides: [] };
+    if (plain(sided) !== plain(state)) {
+      const differing = now.differing?.length ? ` (${now.differing})` : '';
+      gaps.push(`${group}: ${now.level}${differing}`);
+    }
+  }
+  return gaps;
+}
+
+/** Mọi dòng của "Cài đặt hệ thống" về Không, trừ báo cáo: chúng đi theo mức của phân hệ. */
+const REPORT_ROWS = [
+  'salesReports',
+  'purchasingReports',
+  'stockLedger',
+  'assetsReports',
+];
+const settingRows = (held) =>
+  Object.entries(held.items ?? {})
+    .filter(([row, { level }]) => !REPORT_ROWS.includes(row) && level !== KHONG)
+    .map(([row]) => row);
+
+const staffProblems = [];
+
+/** Tạo hoặc sửa một vai cho đúng bảng; trả về mã của vai trong app. */
+async function seedRole(key, roles) {
+  const [title] = ROLES[key];
+  const found = roles.find(
+    (role) =>
+      role.key === key ||
+      (typeof role.title === 'string' && same(role.title, title)),
+  );
+  if (found && !found.editable)
+    throw new Error(`Vai ${title} đã có và app không cho sửa.`);
+  let role;
+  if (found) role = await call(`/erp/permissions/roles/${found.key}`);
+  else {
+    role = await call('/erp/permissions/roles', {
+      key,
+      title,
+      description: 'Vai trò mẫu để xem thử.',
+    });
+    count('vai trò');
+  }
+  const extra = settingRows(role.levels);
+  if (levelGaps(key, role.levels).length || extra.length) {
+    role = await call(
+      `/erp/permissions/roles/${role.key}/levels`,
+      {
+        expectedRevision: role.revision,
+        ...levelsOf(key),
+        ...(extra.length
+          ? { items: Object.fromEntries(extra.map((row) => [row, KHONG])) }
+          : {}),
+      },
+      'PUT',
+    );
+    if (found) count('vai trò sửa lại');
+  }
+  // Ghi xong mà app đọc lại ra mức khác: vẫn làm nốt, rồi báo cùng bước kiểm.
+  const gaps = levelGaps(key, role.levels);
+  if (gaps.length)
+    staffProblems.push(
+      `Vai ${title} đã ghi mà app đọc lại khác bảng: ${gaps.join(', ')}`,
+    );
+  return role.key;
+}
+
+/** Tài khoản theo email: đã có thì giữ mật khẩu của nó. */
+async function seedPerson(key, password) {
+  const [, , , name] = ROLES[key];
+  const email = emailOf(key);
+  const { holder, available, deleted } = (
+    await call(`/erp/users/availability?email=${encodeURIComponent(email)}`)
+  ).email;
+  if (deleted)
+    throw new Error(
+      `${email} là của một tài khoản đã xoá, app giữ chỗ email đó.`,
+    );
+  if (available) {
+    const { id } = await call('/erp/users', { name, email, password });
+    count('tài khoản');
+    return id;
+  }
+  if (!holder)
+    throw new Error(`${email} đã có mà tài khoản chạy script không được xem.`);
+  if (!same(holder.name, name))
+    await call(`/erp/users/${holder.id}`, { name }, 'PATCH');
+  return holder.id;
+}
+
+async function seedStaff(password) {
+  const roles = await call('/erp/permissions/roles');
+  const roleKeys = {};
+  for (const key of Object.keys(ROLES))
+    roleKeys[key] = await seedRole(key, roles);
+  const units = await call('/org/units');
+  const roots = units.filter((unit) => !unit.parentId);
+  for (const [key, [, title, code]] of Object.entries(ROLES)) {
+    const person = await seedPerson(key, password);
+    // Một người một vai trong sáu vai này; gỡ trước rồi gán, gán lại cũng không sao.
+    for (const other of Object.keys(ROLES))
+      if (other !== key)
+        await call(`/erp/permissions/roles/${roleKeys[other]}/users`, {
+          remove: [person],
+        });
+    await call(`/erp/permissions/roles/${roleKeys[key]}/users`, {
+      add: [person],
+    });
+    let unit = units.find((one) => same(one.title, title))?.id;
+    if (!unit) {
+      unit = code;
+      await call('/org/units', {
+        id: code,
+        title,
+        // Công ty đã vẽ cây có một gốc thì phòng nằm dưới gốc đó.
+        parentId: roots.length === 1 ? roots[0].id : null,
+      });
+      count('phòng');
+    }
+    await call(`/org/units/${encodeURIComponent(unit)}/members`, {
+      userIds: [person],
+      primary: true,
+    });
+  }
+}
+
+/** [tên, loại, các phân hệ có loại này, có phải nguồn mà Kho "Làm" được xem không]. */
+const PAPERS = [
+  ['Báo giá', 'quotation', ['sales']],
+  ['Đơn hàng', 'salesOrder', ['sales'], true],
+  ['Hợp đồng', 'dtvContract', ['sales']],
+  ['Bảng tính giá', 'dtvCosting', ['sales']],
+  ['Phiếu xuất kho', 'dtvGoodsIssue', ['sales', 'stock']],
+  ['Đề xuất mua hàng', 'materialRequest', ['purchasing']],
+  ['PO mua hàng', 'purchaseOrder', ['purchasing'], true],
+  ['Phiếu nhập kho', 'dtvGoodsReceipt', ['purchasing', 'stock']],
+  ['Phiếu kho khác', 'stockEntry', ['stock']],
+  ['Lệnh sản xuất', 'workOrder', ['manufacturing'], true],
+  ['Nhập thành phẩm', 'manufactureEntry', ['stock', 'manufacturing']],
+  ['Phiếu KCS', 'dtvInspection', ['manufacturing']],
+  ['Máy', 'asset', ['assets']],
+  ['Sửa chữa máy', 'assetRepair', ['assets']],
+];
+/** [tên, loại, ô tiền, giá phải thấy: 0 bán, 1 mua]. Tiền của bảng tính giá là giá vốn. */
+const FIGURES = [
+  ['Tiền đơn hàng', 'salesOrder', 'grandTotal', 0],
+  ['Tiền PO mua hàng', 'purchaseOrder', 'grandTotal', 1],
+  ['Tiền phiếu xuất', 'dtvGoodsIssue', 'totalAmount', 0],
+  ['Tiền bảng tính giá', 'dtvCosting', 'unitCost', 1],
+];
+/** Quyền ngoài chứng từ mà mức của phân hệ cho; có gì khác là vào được Cài đặt hệ thống. */
+const BESIDE = new Set([
+  'sales.reports:view',
+  'purchasing.reports:view',
+  'stock.ledger:read',
+  'assets.reports:view',
+  'erp.print:print',
+  // Của mọi tài khoản, không phải cài đặt của công ty.
+  'erp.assistant:use',
+  'personalApiKeys:create',
+]);
+
+/** App cho ba lần đăng nhập trong mười giây. */
+async function signInAs(email, password) {
+  for (let tries = 0; ; tries += 1) {
+    cookie = '';
+    try {
+      await call('/auth/sign-in/email', { email, password });
+      return;
+    } catch (error) {
+      if (error.status !== 429 || tries === 5) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 11_000));
+    }
+  }
+}
+
+/** Những gì một tài khoản làm được, và phải làm được theo bảng: tên dòng → [thật, đúng]. */
+async function reachOf(key) {
+  const [, , , , , money, prices] = ROLES[key];
+  const held = new Map(
+    (await call('/documents')).map((type) => [type.key, new Set(type.actions)]),
+  );
+  const can = (type, action) => held.get(type)?.has(action) ?? false;
+  const shown = (view, create) => (create ? 'lập' : view ? 'xem' : '-');
+  const rows = [];
+  for (const [title, type, groups, source] of PAPERS) {
+    const some = (least) =>
+      groups.some((group) => atLeast(levelOf(key, group), least));
+    rows.push([
+      title,
+      shown(can(type, 'view'), can(type, 'create')),
+      shown(
+        some(XEM) || (source && atLeast(levelOf(key, 'stock'), LAM)),
+        some(LAM),
+      ),
+    ]);
+  }
+  for (const [at, [title, side]] of [
+    ['Phiếu thu', 'collect'],
+    ['Phiếu chi', 'pay'],
+  ].entries()) {
+    const does = (action) =>
+      can('paymentEntry', action) &&
+      (can('paymentEntry', side) || can('paymentEntry', `${side}_${action}`));
+    rows.push([
+      title,
+      shown(does('view'), does('create')),
+      shown(atLeast(money[at], XEM), atLeast(money[at], LAM)),
+    ]);
+  }
+
+  for (const [title, type, field, price] of FIGURES) {
+    if (!can(type, 'view')) {
+      rows.push([title, '-', '-']);
+      continue;
+    }
+    const [first] = (await call(`/documents/${type}/records?limit=1`)).items;
+    const record =
+      first && (await call(`/documents/${type}/records/${first.id}`));
+    rows.push([
+      title,
+      !record ? 'chưa có phiếu' : record[field] == null ? 'ẩn' : 'thấy',
+      !record ? 'chưa có phiếu' : prices[price] ? 'thấy' : 'ẩn',
+    ]);
+  }
+
+  const does = (title, real, right) =>
+    rows.push([title, real ? 'được' : '-', right ? 'được' : '-']);
+  const working = (group, least) => atLeast(levelOf(key, group), least);
+  does('Lập lịch với khách', can('customer', 'update'), working('sales', LAM));
+  does(
+    'Ghi sản lượng',
+    can('workOrder', 'update'),
+    working('manufacturing', LAM),
+  );
+  does(
+    'Cho qua phiếu KCS',
+    can('workOrder', 'cancel') && can('dtvInspection', 'view'),
+    working('manufacturing', QUAN_LY),
+  );
+  does('Báo hỏng máy', can('assetRepair', 'create'), working('assets', LAM));
+  const book = await call(`/dtv/cash/book?from=${day(0)}&to=${day(0)}`).then(
+    () => true,
+    (error) => {
+      if (error.status === 403) return false;
+      throw error;
+    },
+  );
+  does(
+    'Sổ quỹ',
+    book,
+    money.every((level) => atLeast(level, XEM)) && prices.every(Boolean),
+  );
+  const { unrestricted, permissions } = await call(
+    '/authorization/permissions',
+  );
+  const settings = permissions
+    .filter(({ resource }) =>
+      ['settings', 'user', 'agents'].includes(resource.type),
+    )
+    .flatMap(({ resource, actions }) =>
+      actions.map((action) => `${resource.id}:${action}`),
+    )
+    .filter((right) => !BESIDE.has(right));
+  rows.push([
+    'Cài đặt hệ thống',
+    unrestricted ? 'mọi quyền' : settings.length ? settings.join(' ') : '-',
+    '-',
+  ]);
+  return rows;
+}
+
+/** Đăng nhập từng tài khoản rồi so với bảng. */
+async function checkStaff(password) {
+  const keys = Object.keys(ROLES);
+  const table = new Map();
+  const problems = [...staffProblems];
+  for (const key of keys) {
+    const [title] = ROLES[key];
+    try {
+      await signInAs(emailOf(key), password);
+    } catch (error) {
+      problems.push(
+        `${title} (${emailOf(key)}) không đăng nhập được: ${error.message}. Tài khoản có từ trước thì giữ mật khẩu cũ của nó.`,
+      );
+      continue;
+    }
+    for (const [row, real, right] of await reachOf(key)) {
+      const cells = table.get(row) ?? {};
+      // Một ô dài thì để dòng lỗi bên dưới nói đủ.
+      cells[key] = real === right ? real : `${real.slice(0, 9)} !`;
+      table.set(row, cells);
+      if (real !== right)
+        problems.push(
+          `${title}, ${row}: thật là "${real}", bảng là "${right}"`,
+        );
+    }
+    await call('/auth/sign-out', {});
+  }
+  const line = (cells) =>
+    console.log(cells.map((cell, at) => cell.padEnd(at ? 15 : 20)).join(''));
+  line(['', ...keys.map((key) => ROLES[key][0])]);
+  for (const [row, cells] of table)
+    line([row, ...keys.map((key) => cells[key] ?? '?')]);
+  if (problems.length)
+    throw new Error(`Vai trò không đúng bảng:\n${problems.join('\n')}`);
+  console.log('Sáu vai trò đúng bảng.');
+}
+
 // ------------------------------------------------------------------------------------------------------------------ đếm
 
 const TYPES = {
@@ -2259,7 +2685,18 @@ async function main() {
   const { DTV_SEED_EMAIL: email, DTV_SEED_PASSWORD: password } = process.env;
   if (!base || !email || !password)
     throw new Error('Cần DTV_SEED_URL, DTV_SEED_EMAIL và DTV_SEED_PASSWORD.');
-  await call('/auth/sign-in/email', { email, password });
+  const staffPassword = process.env.DTV_SEED_STAFF_PASSWORD;
+  if (flags.has('--vaitro') && !staffPassword)
+    throw new Error(
+      '--vaitro cần DTV_SEED_STAFF_PASSWORD, mật khẩu chung của sáu tài khoản mẫu.',
+    );
+  await signInAs(email, password);
+  if (flags.has('--vaitro')) {
+    if (!flags.has('--dem')) await seedStaff(staffPassword);
+    console.log('Vừa tạo:', JSON.stringify(made));
+    await checkStaff(staffPassword);
+    return;
+  }
   if (flags.has('--crm')) {
     if (!flags.has('--dem')) await seedCrm();
     console.log('Vừa tạo:', JSON.stringify(made));
