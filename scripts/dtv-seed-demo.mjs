@@ -5,6 +5,7 @@
  *   DTV_SEED_URL=https://<máy>/main DTV_SEED_EMAIL=… DTV_SEED_PASSWORD=… node scripts/dtv-seed-demo.mjs
  *
  *   --them   chạy cả khi app đã có đơn hàng (cũng dùng để chạy tiếp sau khi dừng giữa chừng)
+ *   --crm    chỉ thêm phần CRM (hồ sơ khách, lịch làm việc) vào app đã có dữ liệu mẫu đợt nền; không đụng đơn, phiếu, kho
  *   --dem    chỉ đếm, không ghi gì
  *   --tinh   chỉ kiểm kế hoạch (tồn, số giao), không gọi app
  *
@@ -508,6 +509,259 @@ const QUOTES = [
   [-1, 30, 'binhminh', { pskd: 120 }, true],
 ];
 
+/** khách: [tên tắt, hạng, tình trạng]: trading đang giao dịch, prospect tiềm năng, stopped ngừng */
+const PROFILES = {
+  hanwool: ['Hanwool', 5, 'trading'],
+  minhtri: ['Minh Trí', 4, 'trading'],
+  daesung: ['Daesung', 5, 'trading'],
+  kyoshin: ['Kyoshin', 4, 'trading'],
+  hoanglong: ['Hoàng Long', 3, 'trading'],
+  anphat: ['An Phát', 4, 'trading'],
+  samhwa: ['SamHwa', 4, 'trading'],
+  donga: ['Đông Á', 4, 'trading'],
+  jinwoo: ['Jinwoo', 5, 'trading'],
+  thanglong: ['Thăng Long', 3, 'trading'],
+  sunrise: ['Sunrise', 4, 'trading'],
+  tienson: ['Tiên Sơn', 3, 'prospect'],
+  phucthinh: ['Phúc Thịnh', 3, 'prospect'],
+  tantien: ['Tân Tiến', 2, 'stopped'],
+  binhminh: ['Bình Minh', 3, 'prospect'],
+};
+
+const PHONE = 'Qua điện thoại';
+const EMAIL = 'Qua email';
+const OFFICE = 'Văn phòng DT Vina';
+/**
+ * [ngày, giờ, khách, loại việc, nơi, nội dung, kết quả]. Có kết quả: đã làm; `null`: hủy; bỏ trống: còn là kế hoạch. Khách và nội
+ * dung cùng nhau nhận ra một lịch khi chạy lại, nên một khách không có hai lịch trùng nội dung.
+ */
+const ACTIVITIES = [
+  [
+    -43,
+    '09:00',
+    'sunrise',
+    'meeting',
+    'KCN Bá Thiện, Vĩnh Phúc',
+    'Gặp phòng mua hàng bàn giá vỏ hộp cảm biến và tấm gá đỡ',
+    'Khách đề nghị giảm 5%, thống nhất giữ giá và giao làm hai đợt',
+  ],
+  [
+    -38,
+    '14:00',
+    'hoanglong',
+    'call',
+    PHONE,
+    'Hỏi nhu cầu phôi SKD11 và thanh S45C tháng tới',
+    'Khách cần khoảng 150 kg SKD11 và 500 kg S45C, nhận hàng tại xưởng',
+  ],
+  [
+    -34,
+    '10:00',
+    'phucthinh',
+    'survey',
+    'KCN Bình Xuyên, Vĩnh Phúc',
+    'Kiểm tra tình trạng máy ép trước khi bảo trì',
+    'Ghi nhận 3 hạng mục cần thay, khách muốn làm vào ngày nghỉ',
+  ],
+  [
+    -29,
+    '08:30',
+    'minhtri',
+    'drawing',
+    EMAIL,
+    'Làm rõ dung sai, vật liệu của trục dẫn hướng Ø40x420',
+    'Khách gửi bản vẽ PDF và STEP, chốt dung sai lắp ghép h6',
+  ],
+  [
+    -26,
+    '15:00',
+    'tienson',
+    'quote',
+    EMAIL,
+    'Gửi báo giá sửa chữa máy dập 60 tấn',
+    'Khách đã nhận, đang so sánh với một nhà cung cấp khác',
+  ],
+  [
+    -23,
+    '09:30',
+    'daesung',
+    'meeting',
+    'KCN Quang Châu, Bắc Giang',
+    'Họp rà soát đơn chày dập và kế hoạch giao từng đợt',
+    'Thống nhất hai đợt giao, đợt đầu 120 cái',
+  ],
+  [
+    -19,
+    '13:30',
+    'jinwoo',
+    'aftercare',
+    PHONE,
+    'Hỏi chất lượng lô đồ gá kiểm tra bo mạch đã giao',
+    'Đạt, khách đề nghị dán tem QR theo lô',
+  ],
+  [
+    -16,
+    '10:30',
+    'kyoshin',
+    'quote',
+    EMAIL,
+    'Gửi báo giá hai bộ đồ gá kiểm tra bo mạch',
+    'Khách xem xong sẽ trình giám đốc, hẹn trả lời trong tháng',
+  ],
+  [
+    -14,
+    '09:00',
+    'anphat',
+    'survey',
+    'KCN Khai Quang, Vĩnh Phúc',
+    'Khảo sát vị trí lắp cụm gắp đặt khí nén, đo mặt bằng',
+    'Đã đo kích thước, chụp ảnh hiện trạng, thống nhất nhịp máy',
+  ],
+  [
+    -12,
+    '16:00',
+    'tantien',
+    'call',
+    PHONE,
+    'Hỏi kế hoạch lấy thép thanh trong quý',
+    'Khách tạm ngừng nhập hàng, hẹn liên hệ lại sau',
+  ],
+  [
+    -9,
+    '14:30',
+    'thanglong',
+    'meeting',
+    OFFICE,
+    'Khách sang xem xưởng và quy trình đo bích nối',
+    null,
+  ],
+  [
+    -7,
+    '08:30',
+    'donga',
+    'drawing',
+    'Họp trực tuyến',
+    'Chốt bản vẽ băng tải con lăn 3m, vị trí cảm biến',
+    'Khách đồng ý sửa bản vẽ lên phiên bản mới, thêm một cảm biến cuối băng',
+  ],
+  [
+    -5,
+    '11:00',
+    'sunrise',
+    'email',
+    EMAIL,
+    'Gửi hồ sơ năng lực và phiếu đo CMM của lô vỏ hộp',
+    'Khách lưu hồ sơ nhà cung cấp, không yêu cầu bổ sung',
+  ],
+  [
+    -3,
+    '09:30',
+    'samhwa',
+    'drawing',
+    'Phòng kỹ thuật SamHwa',
+    'Đề xuất đổi bán kính góc trong của khuôn đột dập để giảm giá',
+    'Khách đồng ý, yêu cầu gửi lại bản vẽ trước khi cắt dây',
+  ],
+  // Đã qua ngày mà chưa ghi kết quả: màn lịch nhắc.
+  [
+    -2,
+    '15:30',
+    'hanwool',
+    'call',
+    PHONE,
+    'Hỏi nhu cầu gia công tấm gá đỡ quý tới',
+  ],
+  [
+    0,
+    '08:00',
+    'daesung',
+    'call',
+    PHONE,
+    'Xác nhận lịch giao 80 chày dập còn lại',
+    'Khách đồng ý nhận trong tuần sau, báo trước một ngày',
+  ],
+  [
+    0,
+    '14:00',
+    'binhminh',
+    'meeting',
+    OFFICE,
+    'Gặp chủ xưởng bàn giá phôi SKD11 cắt theo kích thước',
+  ],
+  [
+    0,
+    '16:00',
+    'kyoshin',
+    'call',
+    PHONE,
+    'Gọi lại hỏi ý kiến về báo giá đồ gá kiểm tra',
+  ],
+  [
+    1,
+    '09:00',
+    'jinwoo',
+    'meeting',
+    'KCN Yên Phong, Bắc Ninh',
+    'Trao đổi tiến độ vỏ hộp cảm biến và đơn tháng tới',
+  ],
+  [
+    1,
+    '14:30',
+    'minhtri',
+    'aftercare',
+    PHONE,
+    'Hỏi chất lượng 40 trục dẫn hướng giao đợt đầu',
+  ],
+  [
+    4,
+    '10:00',
+    'phucthinh',
+    'quote',
+    EMAIL,
+    'Gửi báo giá bảo trì định kỳ máy ép cả năm',
+  ],
+  [
+    7,
+    '09:00',
+    'anphat',
+    'drawing',
+    'Họp trực tuyến',
+    'Duyệt phương án cụm gắp đặt khí nén 2 trục',
+  ],
+  [
+    11,
+    '08:30',
+    'tienson',
+    'survey',
+    'KCN Khai Quang, Vĩnh Phúc',
+    'Kiểm tra máy dập trước khi sửa chữa',
+  ],
+  [
+    16,
+    '15:00',
+    'hoanglong',
+    'email',
+    EMAIL,
+    'Gửi bảng đối chiếu công nợ và lịch giao thép thanh',
+  ],
+  [
+    22,
+    '10:00',
+    'hanwool',
+    'other',
+    'KCN Yên Phong, Bắc Ninh',
+    'Dự buổi đánh giá nhà cung cấp hằng năm của khách',
+  ],
+  [
+    33,
+    '09:30',
+    'samhwa',
+    'meeting',
+    'KCN Đình Trám, Bắc Giang',
+    'Nghiệm thu thử khuôn đột dập lá đồng tại nhà máy khách',
+  ],
+];
+
 /** Phiếu cũ hơn chừng này ngày đã được trả tiền, sau 30 ngày kể từ phiếu. */
 const PAID_AFTER = 50;
 
@@ -685,8 +939,11 @@ async function call(path, body, method = body === undefined ? 'GET' : 'POST') {
   }
   if (!response.ok) {
     const { reason, message, fieldViolations } = reply.error ?? {};
-    throw new Error(
-      `${method} ${path}: ${response.status} ${reason ?? ''} ${message ?? ''} ${JSON.stringify(fieldViolations ?? '')}`,
+    throw Object.assign(
+      new Error(
+        `${method} ${path}: ${response.status} ${reason ?? ''} ${message ?? ''} ${JSON.stringify(fieldViolations ?? '')}`,
+      ),
+      { status: response.status },
     );
   }
   return reply.data ?? reply;
@@ -1219,7 +1476,113 @@ async function seed(events) {
       );
     }
   }
-  console.log('Chứng từ xong. Vừa tạo:', JSON.stringify(made));
+  console.log('Chứng từ xong.');
+}
+
+// --------------------------------------------------------------------------------------------------------------- phần CRM
+
+/** Đọc một đường của phần CRM; `undefined` khi app là bản cũ chưa có phần đó, hoặc đang tắt nó. */
+async function ifThere(path) {
+  try {
+    const reply = await call(path);
+    return Array.isArray(reply) ? reply : undefined;
+  } catch (error) {
+    if (error.status === 404) return undefined;
+    throw error;
+  }
+}
+const calendar = () => ifThere(`/dtv/activities?from=${day(0)}&to=${day(0)}`);
+
+/** Chủ nhật thì dời ra xa hôm nay một ngày; hôm nay và ngày mai giữ nguyên. */
+const workday = (n) =>
+  Math.abs(n) > 1 && new Date(`${day(n)}T00:00:00Z`).getUTCDay() === 0
+    ? n + Math.sign(n)
+    : n;
+
+/** Tên tắt, hạng, tình trạng: chỉ ghi cho khách chưa ai điền gì. */
+async function seedProfiles(customer) {
+  for (const [key, [shortName, grade, standing]] of Object.entries(PROFILES)) {
+    if (!customer[key]) continue;
+    const path = `/dtv/customers/${customer[key]}`;
+    const held = await call(path);
+    if (held.shortName || held.grade || held.standing) continue;
+    await call(path, { shortName, grade, standing }, 'PUT');
+    count('dtvCustomerProfile');
+  }
+}
+
+/** Lịch làm việc: có rồi thì chỉ ghi nốt kết quả hay hủy, nếu lần trước dừng giữa chừng. Người phụ trách là người chạy script. */
+async function seedActivities(customer) {
+  const held = {};
+  for (const [at, time, key, kind, place, content, result] of ACTIVITIES) {
+    const customerId = customer[key];
+    if (!customerId) continue;
+    held[key] ??= await call(`/dtv/activities?customerId=${customerId}`);
+    let row = held[key].find((one) => same(one.content, content));
+    if (!row) {
+      row = await call('/dtv/activities', {
+        customerId,
+        kind,
+        day: day(workday(at)),
+        time,
+        place,
+        content,
+      });
+      count('dtvActivity');
+    }
+    if (row.status !== 'planned' || result === undefined) continue;
+    const path = `/dtv/activities/${row.id}`;
+    if (result === null) await call(`${path}/cancel`, {});
+    else await call(`${path}/done`, { result, day: row.day, time: row.time });
+  }
+}
+
+/** Bảng tính giá (luồng A): điền khi biết tên trường của `dtvCosting`. `at` có `customer` và `item`, mã trong tệp này → id của app. */
+async function seedCostings(_at) {}
+
+/** Hợp đồng (luồng C): điền khi biết tên trường của `dtvContract`. `at` như trên. */
+async function seedContracts(_at) {}
+
+/** Phần thêm của đợt 1, trên khách và mặt hàng app đã có; thiếu cái nào thì bỏ qua cái đó. */
+async function seedCrm() {
+  if (!(await calendar())) {
+    console.log('App chưa có phần CRM (đợt 1): bỏ qua hồ sơ khách và lịch.');
+    return;
+  }
+  const idsOf = async (type, names) => {
+    const rows = await rowsOf(type);
+    return Object.fromEntries(
+      Object.entries(names).flatMap(([key, [name]]) => {
+        const id = rows.find((row) => same(row.name, name))?.id;
+        return id ? [[key, id]] : [];
+      }),
+    );
+  };
+  const at = {
+    customer: await idsOf('customer', CUSTOMERS),
+    item: await idsOf('item', ITEMS),
+  };
+  await seedProfiles(at.customer);
+  await seedActivities(at.customer);
+  await seedCostings(at);
+  await seedContracts(at);
+  console.log('Phần CRM xong.');
+}
+
+async function tallyCrm() {
+  if (!(await calendar())) return;
+  const rows = await call(
+    `/dtv/activities?from=${day(START)}&to=${day(-START)}`,
+  );
+  const by = {};
+  for (const row of rows) by[row.status] = (by[row.status] ?? 0) + 1;
+  console.log(
+    `${'Lịch làm việc'.padEnd(22)}${String(rows.length).padStart(4)}   ${Object.entries(
+      by,
+    )
+      .map(([status, many]) => `${status} ${many}`)
+      .join(', ')}`,
+  );
 }
 
 // ------------------------------------------------------------------------------------------------------------------ đếm
@@ -1359,6 +1722,12 @@ async function main() {
   if (!base || !email || !password)
     throw new Error('Cần DTV_SEED_URL, DTV_SEED_EMAIL và DTV_SEED_PASSWORD.');
   await call('/auth/sign-in/email', { email, password });
+  if (flags.has('--crm')) {
+    if (!flags.has('--dem')) await seedCrm();
+    console.log('Vừa tạo:', JSON.stringify(made));
+    await tallyCrm();
+    return;
+  }
   if (!flags.has('--dem')) {
     const orders = await rowsOf('salesOrder');
     if (orders.length && !flags.has('--them'))
@@ -1366,7 +1735,10 @@ async function main() {
         `App đã có ${orders.length} đơn hàng nên không đổ dữ liệu mẫu. Chắc chắn muốn thêm thì chạy với --them.`,
       );
     await seed(events);
+    await seedCrm();
+    console.log('Vừa tạo:', JSON.stringify(made));
   }
+  await tallyCrm();
   await tally(events, planned);
 }
 
