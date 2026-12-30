@@ -24,4 +24,4 @@ tests/client/features.test.tsx
 # The application is always light here: the core's own colour modes still work under test.
 tests/client/client-theme.test.tsx
 tests/client/theme-preferences.test.ts
-tests/client/personal-appearance.test.tsx
+# Not personal-appearance.test.tsx: red in the core itself (688576ff), it asks for a group "Color mode" the page calls "Background".
