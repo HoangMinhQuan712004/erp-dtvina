@@ -657,7 +657,8 @@ async function clearFigures(
     Object.fromEntries(
       Object.entries(fields)
         .filter(([, field]) => field.figure)
-        .map(([name]) => [name, 0]),
+        // Project edition: dtvina, a repair: PostgreSQL refuses nought for a yes or no, so no quotation could be approved.
+        .map(([name, field]) => [name, field.type === 'boolean' ? false : 0]),
     );
   for (const [collection, fields, key] of [
     [type.collection, type.fields, 'id'],
