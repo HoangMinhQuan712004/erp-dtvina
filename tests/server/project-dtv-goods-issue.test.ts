@@ -373,6 +373,8 @@ test('xuất vượt số đặt bị từ chối, lời lẽ của phiếu xu�
     reason: 'QUANTITY_EXCEEDED',
     field: 'lines.items.1.qty',
   });
+  // 7 of 10 are out and 2 on the line before; the setup lets 5 % more go.
+  expect(refused.body.error).toMatchObject({ metadata: { left: 1.5 } });
   expect(await traces(app)).toEqual(before);
   expect((await figuresOf(app, w, { item })).stock).toBe(13);
 });

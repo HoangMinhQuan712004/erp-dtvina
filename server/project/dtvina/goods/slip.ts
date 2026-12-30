@@ -743,12 +743,16 @@ async function assertOrderWaits(
     const id = String(line.id);
     const before = numberOf(line[side.orders.moved]) + (taken.get(id) ?? 0);
     const most = numberOf(line.qty) * (1 + allowance / 100);
-    if (before + numberOf(row.qty) > most + 1e-6)
+    if (before + numberOf(row.qty) > most + 1e-6) {
+      const left = roundTo(Math.max(most - before, 0), 6);
       throw new DocumentError(
         'QUANTITY_EXCEEDED',
-        `Line ${index + 1}: at most ${roundTo(Math.max(most - before, 0), 6)} remains on the order.`,
+        `Line ${index + 1}: at most ${left} remains on the order.`,
         cell(index, 'qty'),
+        undefined,
+        { left },
       );
+    }
     taken.set(id, (taken.get(id) ?? 0) + numberOf(row.qty));
   }
 }

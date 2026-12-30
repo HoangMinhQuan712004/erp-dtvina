@@ -235,6 +235,8 @@ test('nhập vượt đơn bị từ chối và không để lại hóa đơn, d
   expect(refused.body.error).toMatchObject({
     reason: 'QUANTITY_EXCEEDED',
     fieldViolations: [{ field: 'lines.items.0.qty' }],
+    // 7 of 10 are in, and the setup lets 5 % more come.
+    metadata: { left: 3.5 },
   });
   expect(await traces(app)).toEqual(before.rows);
   expect(await figuresOf(app, w, x)).toEqual(before.figures);

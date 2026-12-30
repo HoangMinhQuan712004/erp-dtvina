@@ -44,10 +44,10 @@ import {
   orderAsked,
   recordOf,
   slipBody,
-  splitProblems,
   writtenLines,
   type SourceDraft,
 } from './model.js';
+import { useRefusal } from './use-refusal.js';
 
 interface Created {
   readonly id: string;
@@ -140,6 +140,7 @@ function CreateSlip({ kind }: { readonly kind: SlipKind }): ReactElement {
     { active: Boolean(orderId) },
   ).data?.data;
   const problemsText = useFormProblems(description);
+  const refusal = useRefusal(kind, problemsText.server);
   const submission = useSubmission();
   const send = useSendAfterSave(kind.key);
   const width = useShortLineWidth(kind.key, DRAWER_WIDTH.invoice);
@@ -221,10 +222,7 @@ function CreateSlip({ kind }: { readonly kind: SlipKind }): ReactElement {
       );
     } catch (error) {
       settleSubmission(submission, error);
-      const { shown, homeless } = splitProblems(
-        kind,
-        problemsText.server(error, draft),
-      );
+      const { shown, homeless } = refusal(error, draft);
       setProblems(shown);
       setNotices(
         homeless.length || Object.keys(shown).length

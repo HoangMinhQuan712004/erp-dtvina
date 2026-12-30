@@ -101,7 +101,7 @@ const described = (
 
 let prices = true;
 let left = '6';
-let refusal: { reason: string; field?: string } | undefined;
+let refusal: { reason: string; field?: string; metadata?: object } | undefined;
 const sent: ApiCall[] = [];
 
 const api = (call: ApiCall): unknown => {
@@ -156,7 +156,7 @@ const api = (call: ApiCall): unknown => {
           error: {
             code: 400,
             reason: refusal.reason,
-            metadata: { difference: '12' },
+            metadata: refusal.metadata ?? { difference: '12' },
             ...(refusal.field
               ? {
                   fieldViolations: [
@@ -311,6 +311,44 @@ describe('a refusal', () => {
       await screen.findByText(/hủy và lập lại các phiếu trước/u),
     ).toBeInTheDocument();
   });
+
+  it.each([
+    [
+      ISSUE_KIND,
+      'salesOrder',
+      { left: 73.5 },
+      'Dòng này được xuất tối đa 73,5.',
+    ],
+    [
+      RECEIPT_KIND,
+      'purchaseOrder',
+      { left: 3 },
+      'Dòng này được nhập tối đa 3.',
+    ],
+    // A refusal that does not tell how much is left.
+    [ISSUE_KIND, 'salesOrder', {}, ''],
+  ])(
+    'of more than the order waits for says so, and how much may still move',
+    async (kind, order, metadata, room) => {
+      refusal = {
+        reason: 'QUANTITY_EXCEEDED',
+        field: 'lines.items.0.qty',
+        metadata,
+      };
+      await show(kind, `?source=${order}:o1`);
+      await quantity();
+      await userEvent
+        .setup()
+        .click(screen.getByRole('button', { name: /Lưu nháp/u }));
+      await waitFor(() =>
+        expect(document.body.textContent).toContain(
+          `Dòng 1, Số lượng: Vượt số còn lại của đơn.${room && ` ${room}`}`,
+        ),
+      );
+      expect(document.body.textContent).not.toMatch(/chưa hợp lệ|tối đa \{/u);
+      if (!room) expect(document.body.textContent).not.toContain('tối đa');
+    },
+  );
 
   it('keeps to its cell what the slip shows', () => {
     expect(

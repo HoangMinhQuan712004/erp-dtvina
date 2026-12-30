@@ -41,7 +41,8 @@ import {
 import { editedCells } from '../../../pages/stock/entry/model.js';
 import { SlipForm } from './form.js';
 import { ISSUE_KIND, RECEIPT_KIND, type SlipKind } from './kinds.js';
-import { orderNumberOf, splitProblems, writtenLines } from './model.js';
+import { orderNumberOf, writtenLines } from './model.js';
+import { useRefusal } from './use-refusal.js';
 import { SlipViewLeft, SlipViewMain } from './view.js';
 
 interface Edits {
@@ -145,6 +146,7 @@ function SlipRecord({
   );
   const description = useVisibleDescription(kind.key, described.data?.data);
   const problems = useFormProblems(description);
+  const refusal = useRefusal(kind, problems.server);
   const submission = useSubmission();
   const [edits, setEdits] = useState<Edits>();
   const [notices, setNotices] = useState<readonly string[]>([]);
@@ -182,16 +184,13 @@ function SlipRecord({
       if (!saved) return;
     } catch (error) {
       settleSubmission(submission, error);
-      const { shown, homeless } = splitProblems(
-        kind,
-        problems.server(error, edits.draft),
-      );
+      const { shown, homeless } = refusal(error, edits.draft);
       setNotices(homeless);
       throw Object.keys(shown).length ? invalidForm(shown, error) : error;
     }
     setEdits({ ...edits, base: edits.draft });
     announceDataChange({ scopes: [`documents/${kind.key}`] });
-  }, [api, description, edits, id, kind, problems, submission, t]);
+  }, [api, description, edits, id, kind, problems, refusal, submission, t]);
 
   /** Confirming saves what was typed first. A refusal stands at its cell; one with no cell here, at the head of the form. */
   const gate: SubmitGate = {
@@ -215,12 +214,9 @@ function SlipRecord({
     onError: (error) => {
       const page = pageRef.current;
       if (!page || !description || !bundle) return false;
-      const { shown, homeless } = splitProblems(
-        kind,
-        problems.server(
-          error,
-          edits?.draft ?? draftOf(description, bundle.record),
-        ),
+      const { shown, homeless } = refusal(
+        error,
+        edits?.draft ?? draftOf(description, bundle.record),
       );
       const reason = (error as { reason?: string } | null)?.reason ?? '';
       const said = homeless.length
