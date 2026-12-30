@@ -62,7 +62,8 @@ import { ItemKeyFields, ItemLeft } from './left.js';
 import { ItemOverviewTab } from './overview.js';
 
 /** The tabs of the full record this screen keeps as they are. */
-const KEPT_TABS = ['variants', 'lots', 'serials', 'quality'];
+// Project edition: dtvina, the technical data (`client/project/dtvina/item-specs/tabs.ts`).
+const KEPT_TABS = ['variants', 'lots', 'serials', 'quality', 'dtvSpecs'];
 
 /**
  * The record of an item in a project of short forms (chủ dự án 2026-12-22, mock mau-xem-mat-hang): the picture, the stock
