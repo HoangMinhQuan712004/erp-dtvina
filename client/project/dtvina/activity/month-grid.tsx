@@ -1,0 +1,143 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import type { ReactElement } from 'react';
+import { cn } from 'cn';
+
+import { TONE_CLASSES, toneOf } from '#components/tone';
+import { companyToday } from '#lib/company-day';
+import { dayText } from '#lib/day-text';
+
+import type { Activity } from '../../../../server/project/dtvina/activity/kinds.js';
+import { byTime, isLate, monthDays } from './model.js';
+
+const WEEK = [0, 1, 2, 3, 4, 5, 6] as const;
+/** The weekend is narrower where there is room for words, as in the demo. */
+const COLUMNS =
+  'grid grid-cols-7 sm:grid-cols-[repeat(5,minmax(0,1fr))_repeat(2,minmax(0,0.7fr))]';
+
+/**
+ * A month in whole weeks. From 640px a day names its first pieces of work in the colour of who is in charge; on a phone it shows
+ * how many there are, and the day opens them.
+ */
+export function MonthGrid({
+  month,
+  activities,
+  onDay,
+  onOpen,
+}: {
+  readonly month: string;
+  readonly activities: readonly Activity[];
+  readonly onDay: (day: string, count: number) => void;
+  readonly onOpen: (activity: Activity) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const today = companyToday();
+  const sorted = activities.toSorted(byTime);
+  return (
+    <div
+      data-slot='dtv-month'
+      className='overflow-hidden rounded-xl border bg-card'
+    >
+      <div className={cn(COLUMNS, 'border-b bg-muted/40')}>
+        {WEEK.map((at) => (
+          <div
+            key={at}
+            className='truncate px-1 py-2 text-center text-12 font-medium text-muted-foreground sm:px-3 sm:text-left'
+          >
+            <span className='sm:hidden'>
+              {t(`dtvActivity.shortDays.${at}`)}
+            </span>
+            <span className='max-sm:hidden'>
+              {t(`dtvActivity.weekdays.${at}`)}
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className={COLUMNS}>
+        {monthDays(month).map((day) => {
+          const work = sorted.filter((one) => one.day === day);
+          const shown = work.length > 3 ? work.slice(0, 2) : work;
+          const late = work.some((one) => isLate(one, today));
+          return (
+            <div
+              key={day}
+              data-day={day}
+              className={cn(
+                'relative flex min-h-16 min-w-0 flex-col gap-1 border-r border-b p-1 sm:min-h-28 sm:p-1.5',
+                '[&:nth-child(7n)]:border-r-0',
+                day === today && 'bg-primary/5',
+              )}
+            >
+              <button
+                type='button'
+                aria-label={t('dtvActivity.dayLabel', {
+                  day: dayText(day),
+                  count: work.length,
+                })}
+                onClick={() => onDay(day, work.length)}
+                className='absolute inset-0 outline-none hover:bg-hover/60 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset'
+              />
+              <span
+                aria-hidden
+                className={cn(
+                  'pointer-events-none relative grid h-6 min-w-6 place-items-center self-start rounded-full px-1.5 text-13 tabular-nums max-sm:self-center',
+                  day === today
+                    ? 'bg-primary font-semibold text-primary-foreground'
+                    : day.slice(0, 7) === month
+                      ? 'font-medium'
+                      : 'text-muted-foreground/60',
+                )}
+              >
+                {Number(day.slice(8))}
+              </span>
+              {work.length ? (
+                <span
+                  aria-hidden
+                  className={cn(
+                    'pointer-events-none relative self-center rounded-full px-1.5 text-12 font-semibold tabular-nums sm:hidden',
+                    late
+                      ? 'bg-(--status-warning-background) text-(--status-warning)'
+                      : 'bg-primary/10 text-primary',
+                  )}
+                >
+                  {work.length}
+                </span>
+              ) : null}
+              {shown.map((one) => (
+                <button
+                  key={one.id}
+                  type='button'
+                  title={`${one.time} ${t(`dtvActivity.kinds.${one.kind}`)}, ${one.customerName}\n${one.salesUserName}\n${one.content}`}
+                  onClick={() => onOpen(one)}
+                  className={cn(
+                    'relative flex min-w-0 items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-left text-12 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 max-sm:hidden',
+                    one.status === 'planned'
+                      ? cn(
+                          TONE_CLASSES[toneOf(one.salesUserId)].soft,
+                          TONE_CLASSES[toneOf(one.salesUserId)].border,
+                        )
+                      : 'border-transparent bg-muted text-muted-foreground',
+                    one.status === 'cancelled' && 'line-through',
+                    isLate(one, today) && 'border-(--status-warning)',
+                  )}
+                >
+                  <span className='shrink-0 tabular-nums'>{one.time}</span>
+                  <span className='truncate font-medium'>
+                    {one.customerName}
+                  </span>
+                </button>
+              ))}
+              {work.length > shown.length ? (
+                <span
+                  aria-hidden
+                  className='pointer-events-none relative px-1.5 text-12 text-primary max-sm:hidden'
+                >
+                  {t('dtvActivity.more', { count: work.length - shown.length })}
+                </span>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
