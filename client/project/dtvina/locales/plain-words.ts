@@ -101,6 +101,11 @@ const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
       'purchasingPay.home.items.unbilledReceipts': 'Hàng chưa nhập kho',
       'shortForms.view.makeDelivery': 'Xuất kho',
       'purchasingScreens.order.receive': 'Nhập kho',
+      // Job cards have no page: the way out is a button of the order.
+      'accounting.errors.ACCOUNTING_MFG_PAPER_OPERATIONS_NOT_DONE':
+        'Có công đoạn của lệnh chưa làm đủ số lượng này. Bấm Ghi sản lượng trên lệnh trước.',
+      'docs.errors.ACCOUNTING_MFG_PAPER_OPERATIONS_NOT_DONE':
+        'Có công đoạn của lệnh chưa làm đủ số lượng này. Bấm Ghi sản lượng trên lệnh trước.',
       'loginPage.slides.approve.body':
         'Đơn mua, đề nghị thanh toán, phiếu kho: mở ra xem, duyệt một lần cho nhiều phiếu.',
     },
@@ -113,6 +118,10 @@ const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
       'salesCollect.payables.unbilledLead': 'Ordered, not issued yet',
       'shortForms.view.makeDelivery': 'Issue goods',
       'purchasingPay.home.items.unbilledReceipts': 'Goods not received yet',
+      'accounting.errors.ACCOUNTING_MFG_PAPER_OPERATIONS_NOT_DONE':
+        'An operation of the work order has not made this quantity yet. Press Record output on the work order first.',
+      'docs.errors.ACCOUNTING_MFG_PAPER_OPERATIONS_NOT_DONE':
+        'An operation of the work order has not made this quantity yet. Press Record output on the work order first.',
     },
     'zh-CN': {
       'navigation.home': '首页',
@@ -124,6 +133,10 @@ const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
       'shortForms.view.makeDelivery': '出库',
       'purchasingScreens.order.receive': '入库',
       'purchasingPay.home.items.unbilledReceipts': '未入库的货物',
+      'accounting.errors.ACCOUNTING_MFG_PAPER_OPERATIONS_NOT_DONE':
+        '工单有工序尚未完成此数量。请先在工单上点“记录产量”。',
+      'docs.errors.ACCOUNTING_MFG_PAPER_OPERATIONS_NOT_DONE':
+        '工单有工序尚未完成此数量。请先在工单上点“记录产量”。',
     },
   };
 

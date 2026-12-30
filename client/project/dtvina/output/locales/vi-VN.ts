@@ -1,0 +1,39 @@
+/** The words of `client/project/dtvina/output/`. */
+export const outputVi = {
+  dtvOutput: {
+    title: 'Ghi sản lượng',
+    whole: 'Ghi hết các công đoạn',
+    count: 'Ghi {{value}} công đoạn',
+    progress: 'Đã làm {{done}} / {{total}} {{uom}}',
+    done: '{{progress}}, đã xong',
+    qty: 'Số làm lần này',
+    who: 'Người hoặc tổ làm',
+    from: 'Bắt đầu',
+    to: 'Kết thúc',
+    timeOf: '{{name}}, giờ',
+    saved: 'Đã ghi sản lượng',
+    failed: 'Chưa ghi được sản lượng. Thử lại.',
+    wrong: {
+      left: 'Công đoạn này chỉ còn {{left}} cần làm.',
+      before:
+        'Công đoạn trước ({{before}}) mới đủ cho {{left}}. Ghi công đoạn trước thêm đã.',
+      time: 'Giờ bắt đầu phải trước giờ kết thúc.',
+    },
+    refusals: {
+      ACCOUNTING_MFG_JOB_CARD_OVERLAP:
+        'Người hoặc tổ này đã được ghi làm việc khác trong khoảng giờ đó. Đổi giờ hoặc đổi tên.',
+    },
+  },
+  docs: {
+    errors: {
+      ACCOUNTING_DTV_OUTPUT_CLOSED:
+        'Chỉ ghi sản lượng cho lệnh Chưa bắt đầu hoặc Đang làm.',
+      ACCOUNTING_DTV_OUTPUT_OVERLAP:
+        '{{who}} đã được ghi ở lệnh {{order}} từ {{from}} đến {{to}}. Đổi giờ hoặc đổi tên.',
+      ACCOUNTING_DTV_OUTPUT_LEFT:
+        'Công đoạn {{operation}} chỉ còn {{left}} cần làm.',
+      ACCOUNTING_DTV_OUTPUT_BEFORE:
+        'Công đoạn {{operation}} chỉ ghi được thêm {{left}}: công đoạn trước là {{before}} chưa làm nhiều hơn.',
+    },
+  },
+};

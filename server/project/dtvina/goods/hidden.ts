@@ -43,14 +43,15 @@ export interface HiddenInvoice extends Pick<
 export const IN_FORCE = ['approved', 'active', 'completed'];
 
 /**
- * Runs `work` in the open transaction, as the server, for the person who took the step on the slip. What this caller may do
- * is remembered per request under the person's id (`memoizePerRequest`), so it gets a memory of its own: otherwise the rest
- * of the request would believe the person holds every right.
+ * Runs `work` in the open transaction, as the server, for the person who took the step on the slip (or wrote the output of a
+ * work order, `../output/write.ts`). What this caller may do is remembered per request under the person's id
+ * (`memoizePerRequest`), so it gets a memory of its own: otherwise the rest of the request would believe the person holds every
+ * right.
  */
-function asServer<T>(
+export function asServer<T>(
   tx: DatabaseConnection,
-  deps: GoodsDeps,
-  type: HiddenType,
+  documents: () => DocumentService,
+  type: string,
   userId: string,
   work: (caller: DocumentCaller) => Promise<T>,
 ): Promise<T> {
@@ -61,7 +62,7 @@ function asServer<T>(
     } as unknown as DocumentCaller['authz'],
   };
   const run = () =>
-    deps.documents().join(tx, () => asSystemWrite([type], () => work(caller)));
+    documents().join(tx, () => asSystemWrite([type], () => work(caller)));
   const request = requestTelemetryStore.getStore();
   return request
     ? requestTelemetryStore.run({ ...request, memo: new Map() }, run)
@@ -77,7 +78,7 @@ export async function writeHidden(
   slip: SlipFace,
 ): Promise<{ readonly type: HiddenType; readonly id: string }> {
   const { type, ...document } = input;
-  return asServer(tx, deps, type, caller.userId, async (server) => {
+  return asServer(tx, deps.documents, type, caller.userId, async (server) => {
     const made = await makingFor(type, slip, () =>
       deps.documents().create(server, type, document),
     );
@@ -109,7 +110,7 @@ export async function cancelHidden(
   if (!(slip.hiddenType in HIDDEN_TABLES))
     throw new Error(`Unknown hidden voucher type ${slip.hiddenType}.`);
   const type = slip.hiddenType as HiddenType;
-  await asServer(tx, deps, type, caller.userId, (server) =>
+  await asServer(tx, deps.documents, type, caller.userId, (server) =>
     throughSlip.run(slip.hiddenId, () =>
       deps.documents().cancel(server, type, slip.hiddenId, reason),
     ),

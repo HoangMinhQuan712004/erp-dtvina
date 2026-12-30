@@ -18,5 +18,13 @@ export const DTV_ERRORS = {
   ACCOUNTING_DTV_REFERENCE_RESERVED: 'INVALID_ARGUMENT',
   /** A stock entry behind a slip is copied or amended as if it were a paper of its own. */
   ACCOUNTING_DTV_HIDDEN_COPY: 'FAILED_PRECONDITION',
+  /** Output is written on a work order that is not in work. */
+  ACCOUNTING_DTV_OUTPUT_CLOSED: 'FAILED_PRECONDITION',
+  /** More is written at an operation than it still has to make. */
+  ACCOUNTING_DTV_OUTPUT_LEFT: 'FAILED_PRECONDITION',
+  /** More is written at an operation than the one before it handed on. */
+  ACCOUNTING_DTV_OUTPUT_BEFORE: 'FAILED_PRECONDITION',
+  /** One person or team is written at two places at once. */
+  ACCOUNTING_DTV_OUTPUT_OVERLAP: 'FAILED_PRECONDITION',
   ...CRM_ERRORS,
 } as const;

@@ -24,7 +24,16 @@ register([
 const INK = '#1d1d1f';
 const SOFT = '#6e6e73';
 const LINE = '#f0f0f3';
-const FONT = { fontFamily: 'inherit', fontSize: 12, color: SOFT };
+/**
+ * Named, not `inherit`: echarts measures a word with a canvas, which knows no `inherit` and measures another, narrower font, so
+ * the figures of the axis and the last word of the legend were cut.
+ */
+const FONT = {
+  fontFamily:
+    "-apple-system, BlinkMacSystemFont, 'Inter Variable', 'Segoe UI', sans-serif",
+  fontSize: 12,
+  color: SOFT,
+};
 const TOOLTIP = {
   backgroundColor: '#ffffff',
   borderColor: 'rgba(0,0,0,0.08)',
@@ -104,8 +113,9 @@ export function MonthsChart({
     animation: false,
     textStyle: FONT,
     grid: {
-      left: 4,
-      right: 8,
+      // Room besides what is measured: a font that is still loading measures short.
+      left: 12,
+      right: 16,
       top: withProfit ? 40 : 16,
       bottom: 4,
       containLabel: true,
@@ -113,7 +123,7 @@ export function MonthsChart({
     ...(withProfit
       ? {
           legend: {
-            right: 0,
+            right: 12,
             top: 0,
             icon: 'circle',
             itemWidth: 8,

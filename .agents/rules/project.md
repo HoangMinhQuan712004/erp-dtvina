@@ -80,6 +80,10 @@ Slips are numbered `PN-{YYYY}-{#####}` (in) and `PX-{YYYY}-{#####}` (out). What 
 - **Who writes them.** The quick levels of a role (`server/permissions/levels.ts`): Bán hàng holds the issue slip, Mua hàng the receipt slip, Kho both.
 - A refusal that names a cell the slip does not have (a hidden voucher's) is said at the head of the form (`splitProblems`), never swallowed.
 
+## The output of a work order
+
+The pages of job cards are closed (`dtvPapers`), and the core takes no finished good in before every operation is done. So a work order in work has "Ghi sản lượng" (`client/project/dtvina/output/`), the main button until its operations are done. `POST /api/dtv/workOrders/:id/output` (`server/project/dtvina/output/write.ts`) writes and approves one job card for each operation, all of them or none, as the server; the right asked for is update on the work order. The draft card the order's approval made is used first and leaves the rest as `pendingQty`; each later output has a card of its own. The limits are asked before the core is, so a refusal names the operation, or the person, the order and the hours: the core refuses one name at two places at once, on any order. The sheet therefore proposes times after `lastEnds` of whoever is on it, one operation after the other, ending now.
+
 ## Files that belong to this repository
 
 - `server/features/project.ts`, `server/project/**`, `client/project/**`, this file.
@@ -91,7 +95,7 @@ Every new key, table, route and string of this layer starts with `dtv`.
 
 ## Seams in core files
 
-One to five lines per file, with a comment `Project edition` (new ones: `Project edition: dtvina`), twenty-seven files at most (by the coordinator's rulings of 2026-12-30). Look here first when a merge conflicts, and add a row with every new seam.
+One to five lines per file, with a comment `Project edition` (new ones: `Project edition: dtvina`), twenty-eight files at most (by the coordinator's rulings of 2026-12-30). Look here first when a merge conflicts, and add a row with every new seam.
 
 | Core file                                                                    | What it takes from the project                                                                                                                                                                                                                                          |
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -120,6 +124,7 @@ One to five lines per file, with a comment `Project edition` (new ones: `Project
 | `client/pages/me/appearance.tsx`                                             | no colour mode in the personal settings (`LIGHT_ONLY`)                                                                                                                                                                                                                  |
 | `client/pages/catalogs/parts.ts`                                             | the tabs of ours on a customer and a product (`client/project/dtvina/catalog-parts.ts`)                                                                                                                                                                                 |
 | `client/pages/catalogs/item-view/index.tsx`                                  | the screen of an item keeps our tab of technical data (`KEPT_TABS`, `client/project/dtvina/item-specs/tabs.ts`)                                                                                                                                                         |
+| `client/pages/manufacturing/work-order/record-drawer.tsx`                    | "Ghi sản lượng" in the head of a work order and its sheet (`useOutputStep`, `client/project/dtvina/output/`)                                                                                                                                                            |
 
 The name and the mark also change words or drawing in core files, without a seam: `client/config/app.ts`, `client/service-provider.ts`, `client/locales/{rebrand,vi-VN,en-US,zh-CN}.ts`, `client/layouts/components/{app-brand,sidebar-footer,module-rail}.tsx`, `client/pages/auth/brand-mark.tsx`, `client/components/{brand-bolt-geometry.ts,brand-loading-mark.tsx,brand-logo.tsx}`, `index.html`, `server/plugins.ts`, `server/config/auth.ts`, `server/agents/report-guide.ts`, `config.example.yml`, `deploy/config.example.yml`, `scripts/i18n/english-words.mjs`. In a merge keep this repository's name and drawing and take the rest from the core. `client/service-provider.ts` also asks for the picture of the core's home only under test: the first page here draws none.
 
