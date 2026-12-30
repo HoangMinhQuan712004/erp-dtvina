@@ -38,19 +38,51 @@ const CUSTOMER_GROUPS = [
 ];
 const [FDI, LOCAL, SHOP, SERVICE] = CUSTOMER_GROUPS;
 const CUSTOMERS = {
-  hanwool: ['Công ty TNHH Hanwool Electronics Vina', FDI, 'KCN Yên Phong, Bắc Ninh'],
+  hanwool: [
+    'Công ty TNHH Hanwool Electronics Vina',
+    FDI,
+    'KCN Yên Phong, Bắc Ninh',
+  ],
   minhtri: ['Công ty CP Phụ tùng Minh Trí', LOCAL, 'KCN Bá Thiện, Vĩnh Phúc'],
-  daesung: ['Công ty TNHH Daesung Precision Việt Nam', FDI, 'KCN Quang Châu, Bắc Giang'],
-  kyoshin: ['Công ty TNHH Kyoshin Seiki Việt Nam', FDI, 'KCN Bình Xuyên, Vĩnh Phúc'],
+  daesung: [
+    'Công ty TNHH Daesung Precision Việt Nam',
+    FDI,
+    'KCN Quang Châu, Bắc Giang',
+  ],
+  kyoshin: [
+    'Công ty TNHH Kyoshin Seiki Việt Nam',
+    FDI,
+    'KCN Bình Xuyên, Vĩnh Phúc',
+  ],
   hoanglong: ['Xưởng cơ khí Hoàng Long', SHOP, 'Yên Lạc, Phú Thọ'],
-  anphat: ['Công ty CP Nhựa kỹ thuật An Phát Vĩnh Phúc', SERVICE, 'KCN Khai Quang, Vĩnh Phúc'],
+  anphat: [
+    'Công ty CP Nhựa kỹ thuật An Phát Vĩnh Phúc',
+    SERVICE,
+    'KCN Khai Quang, Vĩnh Phúc',
+  ],
   samhwa: ['Công ty TNHH SamHwa Mold Vina', FDI, 'KCN Đình Trám, Bắc Giang'],
-  donga: ['Công ty TNHH Thiết bị Đông Á Automation', LOCAL, 'KCN Quang Minh, Hà Nội'],
+  donga: [
+    'Công ty TNHH Thiết bị Đông Á Automation',
+    LOCAL,
+    'KCN Quang Minh, Hà Nội',
+  ],
   jinwoo: ['Công ty TNHH Jinwoo Tech Vina', FDI, 'KCN Yên Phong, Bắc Ninh'],
   thanglong: ['Công ty CP Cơ điện Thăng Long', LOCAL, 'KCN Quang Minh, Hà Nội'],
-  sunrise: ['Công ty TNHH Sunrise Wiring Việt Nam', FDI, 'KCN Bá Thiện, Vĩnh Phúc'],
-  tienson: ['Công ty TNHH Gạch ngói Tiên Sơn', SERVICE, 'KCN Khai Quang, Vĩnh Phúc'],
-  phucthinh: ['Công ty TNHH Bao bì Phúc Thịnh', SERVICE, 'KCN Bình Xuyên, Vĩnh Phúc'],
+  sunrise: [
+    'Công ty TNHH Sunrise Wiring Việt Nam',
+    FDI,
+    'KCN Bá Thiện, Vĩnh Phúc',
+  ],
+  tienson: [
+    'Công ty TNHH Gạch ngói Tiên Sơn',
+    SERVICE,
+    'KCN Khai Quang, Vĩnh Phúc',
+  ],
+  phucthinh: [
+    'Công ty TNHH Bao bì Phúc Thịnh',
+    SERVICE,
+    'KCN Bình Xuyên, Vĩnh Phúc',
+  ],
   tantien: ['Đại lý vật liệu Tân Tiến', SHOP, 'Yên Lạc, Phú Thọ'],
   binhminh: ['Xưởng khuôn mẫu Bình Minh', SHOP, 'Yên Lạc, Phú Thọ'],
 };
@@ -85,31 +117,162 @@ const ITEMS = {
   pom: ['Nhựa POM trắng', METAL, 'kg', 'phoi', 140_000, 140, 80],
   mc: ['Nhựa MC Nylon', METAL, 'kg', 'phoi', 120_000, 95, 60],
   daycat: ['Dây cắt molypden 0,18mm', TOOL, 'Cuộn', 'dao', 650_000, 14, 8],
-  dau: ['Dầu cắt gọt, nhũ tương can 18 lít', TOOL, 'Can', 'dao', 1_350_000, 9, 6],
+  dau: [
+    'Dầu cắt gọt, nhũ tương can 18 lít',
+    TOOL,
+    'Can',
+    'dao',
+    1_350_000,
+    9,
+    6,
+  ],
   daophay: ['Dao phay hợp kim phủ AlTiN', TOOL, 'Cái', 'dao', 450_000, 38, 40],
-  manhdao: ['Mảnh dao tiện insert, hộp 10 mảnh', TOOL, 'Hộp', 'dao', 1_200_000, 12, 6],
+  manhdao: [
+    'Mảnh dao tiện insert, hộp 10 mảnh',
+    TOOL,
+    'Hộp',
+    'dao',
+    1_200_000,
+    12,
+    6,
+  ],
   muikhoan: ['Mũi khoan, mũi taro HSS-Co', TOOL, 'Cái', 'dao', 180_000, 46, 30],
-  khinen: ['Bộ khí nén: xi lanh, van, cảm biến', PART, 'Bộ', 'lk', 2_800_000, 18, 10],
+  khinen: [
+    'Bộ khí nén: xi lanh, van, cảm biến',
+    PART,
+    'Bộ',
+    'lk',
+    2_800_000,
+    18,
+    10,
+  ],
   plc: ['Bộ điều khiển PLC và HMI 7 inch', PART, 'Bộ', 'lk', 9_500_000, 5, 3],
   servo: ['Động cơ servo 400W kèm driver', PART, 'Bộ', 'lk', 7_800_000, 4, 4],
   dinhhinh: ['Nhôm định hình 40x80', PART, 'm', 'lk', 185_000, 160, 80],
   conlan: ['Con lăn, vòng bi, puly', PART, 'Bộ', 'lk', 420_000, 60, 40],
-  trudan: ['Bộ trụ dẫn, lò xo, bulông khuôn', PART, 'Bộ', 'lk', 1_650_000, 12, 8],
+  trudan: [
+    'Bộ trụ dẫn, lò xo, bulông khuôn',
+    PART,
+    'Bộ',
+    'lk',
+    1_650_000,
+    12,
+    8,
+  ],
   tui: ['Túi VCI, xốp, hộp chống gỉ', PACK, 'Cái', 'lk', 3_500, 5200, 2000],
   thung: ['Thùng gỗ, pallet đóng kiện', PACK, 'Cái', 'lk', 420_000, 18, 10],
-  tam: ['Tấm gá đỡ A6061 220x160x25 anod đen', DONE, 'Cái', 'tp', 345_000, 260, 0, 520_000],
-  truc: ['Trục dẫn hướng Ø40x420 SUS304', DONE, 'Cái', 'tp', 395_000, 80, 0, 590_000],
-  chay: ['Chày dập SKD11 Ø32x90 HRC60', DONE, 'Cái', 'tp', 118_000, 400, 0, 185_000],
-  vo: ['Vỏ hộp cảm biến A7075 anod đen', DONE, 'Cái', 'tp', 470_000, 160, 0, 690_000],
+  tam: [
+    'Tấm gá đỡ A6061 220x160x25 anod đen',
+    DONE,
+    'Cái',
+    'tp',
+    345_000,
+    260,
+    0,
+    520_000,
+  ],
+  truc: [
+    'Trục dẫn hướng Ø40x420 SUS304',
+    DONE,
+    'Cái',
+    'tp',
+    395_000,
+    80,
+    0,
+    590_000,
+  ],
+  chay: [
+    'Chày dập SKD11 Ø32x90 HRC60',
+    DONE,
+    'Cái',
+    'tp',
+    118_000,
+    400,
+    0,
+    185_000,
+  ],
+  vo: [
+    'Vỏ hộp cảm biến A7075 anod đen',
+    DONE,
+    'Cái',
+    'tp',
+    470_000,
+    160,
+    0,
+    690_000,
+  ],
   bich: ['Bích nối SCM440 Ø180x35', DONE, 'Cái', 'tp', 310_000, 60, 0, 460_000],
-  khuon: ['Khuôn đột dập lá đồng 3 trạm SKD11', DONE, 'Bộ', 'tp', 46_000_000, 0, 0, 78_000_000],
-  doga: ['Đồ gá kiểm tra bo mạch', DONE, 'Bộ', 'tp', 6_200_000, 1, 0, 9_800_000],
+  khuon: [
+    'Khuôn đột dập lá đồng 3 trạm SKD11',
+    DONE,
+    'Bộ',
+    'tp',
+    46_000_000,
+    0,
+    0,
+    78_000_000,
+  ],
+  doga: [
+    'Đồ gá kiểm tra bo mạch',
+    DONE,
+    'Bộ',
+    'tp',
+    6_200_000,
+    1,
+    0,
+    9_800_000,
+  ],
   bang: ['Băng tải con lăn 3m', DONE, 'Bộ', 'tp', 29_500_000, 2, 0, 46_000_000],
-  cum: ['Cụm gắp đặt khí nén 2 trục', DONE, 'Bộ', 'tp', 45_000_000, 1, 0, 72_000_000],
-  pskd: ['Phôi SKD11 cắt theo kích thước', DONE, 'kg', 'tp', 125_000, 500, 0, 165_000],
-  ps45: ['Thanh tròn S45C Ø50 cắt sẵn', DONE, 'kg', 'tp', 30_000, 1800, 0, 42_000],
-  baotri: ['Bảo trì định kỳ máy ép nhựa', 'Dịch vụ', 'Lần', null, 0, 0, 0, 6_500_000],
-  suachua: ['Sửa chữa máy dập 60 tấn', 'Dịch vụ', 'Lần', null, 0, 0, 0, 28_000_000],
+  cum: [
+    'Cụm gắp đặt khí nén 2 trục',
+    DONE,
+    'Bộ',
+    'tp',
+    45_000_000,
+    1,
+    0,
+    72_000_000,
+  ],
+  pskd: [
+    'Phôi SKD11 cắt theo kích thước',
+    DONE,
+    'kg',
+    'tp',
+    125_000,
+    500,
+    0,
+    165_000,
+  ],
+  ps45: [
+    'Thanh tròn S45C Ø50 cắt sẵn',
+    DONE,
+    'kg',
+    'tp',
+    30_000,
+    1800,
+    0,
+    42_000,
+  ],
+  baotri: [
+    'Bảo trì định kỳ máy ép nhựa',
+    'Dịch vụ',
+    'Lần',
+    null,
+    0,
+    0,
+    0,
+    6_500_000,
+  ],
+  suachua: [
+    'Sửa chữa máy dập 60 tấn',
+    'Dịch vụ',
+    'Lần',
+    null,
+    0,
+    0,
+    0,
+    28_000_000,
+  ],
 };
 
 /** mã trạm: [tên, giá giờ, tên máy (tài sản) đứng ở đó] */
@@ -125,7 +288,11 @@ const STATIONS = {
   day: ['Trạm cắt dây 1', 120_000, 'Máy cắt dây CNC GS4563AC số 1'],
   day2: ['Trạm cắt dây 2', 120_000, 'Máy cắt dây CNC GS4563AC số 2'],
   edm: ['Trạm xung điện EDM', 150_000, 'Máy xung điện EDM CNC 450'],
-  lap: ['Trạm lắp ráp, thử khí nén', 100_000, 'Trạm lắp ráp, thử khí nén LR-01'],
+  lap: [
+    'Trạm lắp ráp, thử khí nén',
+    100_000,
+    'Trạm lắp ráp, thử khí nén LR-01',
+  ],
   ngoai: ['Khu giao nhận gia công ngoài', 40_000],
   kcs: ['Phòng KCS', 90_000, 'Máy đo 3D CMM 500x400x400'],
 };
@@ -155,12 +322,30 @@ const OPERATIONS = {
 
 /** mã: [tên, các công đoạn với số phút cho một mẻ của định mức] */
 const ROUTINGS = {
-  nhom: ['Quy trình phay nhôm, anod', { cam: 60, cua: 90, phay: 420, khoan: 130, anod: 400, kcs: 90 }],
-  truc: ['Quy trình trục, bích tiện', { cam: 60, cua: 90, tien: 300, khoan: 130, mai: 220, kcs: 90 }],
-  chay: ['Quy trình chày, cối SKD11 nhiệt luyện', { cam: 60, cua: 90, tien: 300, nhiet: 400, mai: 220, day: 480, kcs: 90 }],
-  khuon: ['Quy trình khuôn dập', { tkKhuon: 300, phayTam: 480, dayChay: 360, edm: 400, nguoi: 300, thu: 90 }],
-  doga: ['Quy trình đồ gá kiểm tra', { tkKhuon: 60, phayTam: 110, nguoi: 70, thu: 25 }],
-  may: ['Quy trình máy tự động hóa', { tkKhuon: 360, chiTiet: 420, lap: 540, dien: 420, thu: 90 }],
+  nhom: [
+    'Quy trình phay nhôm, anod',
+    { cam: 60, cua: 90, phay: 420, khoan: 130, anod: 400, kcs: 90 },
+  ],
+  truc: [
+    'Quy trình trục, bích tiện',
+    { cam: 60, cua: 90, tien: 300, khoan: 130, mai: 220, kcs: 90 },
+  ],
+  chay: [
+    'Quy trình chày, cối SKD11 nhiệt luyện',
+    { cam: 60, cua: 90, tien: 300, nhiet: 400, mai: 220, day: 480, kcs: 90 },
+  ],
+  khuon: [
+    'Quy trình khuôn dập',
+    { tkKhuon: 300, phayTam: 480, dayChay: 360, edm: 400, nguoi: 300, thu: 90 },
+  ],
+  doga: [
+    'Quy trình đồ gá kiểm tra',
+    { tkKhuon: 60, phayTam: 110, nguoi: 70, thu: 25 },
+  ],
+  may: [
+    'Quy trình máy tự động hóa',
+    { tkKhuon: 360, chiTiet: 420, lap: 540, dien: 420, thu: 90 },
+  ],
 };
 
 /** thành phẩm: [số lượng của mẻ, quy trình, vật tư cho cả mẻ] */
@@ -170,10 +355,30 @@ const BOMS = {
   chay: [100, 'chay', { skd11: 81, daycat: 1, tui: 100 }],
   vo: [100, 'nhom', { a7075: 250, daophay: 2, muikhoan: 1, tui: 100 }],
   bich: [100, 'truc', { scm440: 770, manhdao: 1, muikhoan: 1, tui: 100 }],
-  khuon: [1, 'khuon', { skd11: 244, s45c: 113, trudan: 3, c1100: 5, daycat: 2, daophay: 6, thung: 1 }],
+  khuon: [
+    1,
+    'khuon',
+    {
+      skd11: 244,
+      s45c: 113,
+      trudan: 3,
+      c1100: 5,
+      daycat: 2,
+      daophay: 6,
+      thung: 1,
+    },
+  ],
   doga: [1, 'doga', { a6061: 31, pom: 4, skd11: 3, daophay: 1, thung: 1 }],
-  bang: [1, 'may', { dinhhinh: 29, conlan: 24, servo: 1, s45c: 41, khinen: 1, thung: 1 }],
-  cum: [1, 'may', { khinen: 4, plc: 1, servo: 2, dinhhinh: 16, a6061: 29, thung: 1 }],
+  bang: [
+    1,
+    'may',
+    { dinhhinh: 29, conlan: 24, servo: 1, s45c: 41, khinen: 1, thung: 1 },
+  ],
+  cum: [
+    1,
+    'may',
+    { khinen: 4, plc: 1, servo: 2, dinhhinh: 16, a6061: 29, thung: 1 },
+  ],
 };
 
 // --------------------------------------------------------------------------------------------------------------- chứng từ
@@ -182,14 +387,32 @@ const BOMS = {
 const PURCHASES = [
   [-172, 'hungthinh', { skd11: 500, scm440: 400 }, [[-168, null]]],
   [-165, 'nhomdonga', { a6061: 400 }, [[-161, null]]],
-  [-150, 'tienphat', { daophay: 30, manhdao: 10, muikhoan: 40 }, [[-147, null]]],
-  [-140, 'namha', { s45c: 1500 }, [[-136, { s45c: 800 }], [-129, { s45c: 700 }]]],
+  [
+    -150,
+    'tienphat',
+    { daophay: 30, manhdao: 10, muikhoan: 40 },
+    [[-147, null]],
+  ],
+  [
+    -140,
+    'namha',
+    { s45c: 1500 },
+    [
+      [-136, { s45c: 800 }],
+      [-129, { s45c: 700 }],
+    ],
+  ],
   [-122, 'phucan', { khinen: 12, conlan: 40, trudan: 10 }, [[-115, null]]],
   [-110, 'hoangvu', { sus304: 400 }, [[-105, null]]],
   [-92, 'vinhyen', { tui: 4000, thung: 15 }, [[-89, null]]],
   [-80, 'saoviet', { daycat: 15, dau: 8 }, [[-77, null]]],
   [-64, 'thanhdat', { plc: 4, servo: 6 }, [[-55, null]]],
-  [-45, 'nhomdonga', { a7075: 200, a6061: 300 }, [[-39, { a7075: 200, a6061: 150 }]]],
+  [
+    -45,
+    'nhomdonga',
+    { a7075: 200, a6061: 300 },
+    [[-39, { a7075: 200, a6061: 150 }]],
+  ],
   [-28, 'hungthinh', { skd11: 600, scm440: 300 }, [[-22, { skd11: 350 }]]],
   [-20, 'hoangvu', { sus304: 300 }, []],
   [-16, 'namha', { s45c: 2000 }, [[-10, { s45c: 1200 }]]],
@@ -206,14 +429,29 @@ const SALES = [
   [-143, 21, 'daesung', { chay: 300 }, [[-123, null]]],
   [-133, 7, 'kyoshin', { tam: 80, bich: 20 }, [[-128, null]]],
   [-121, 4, 'tantien', { ps45: 600 }, [[-119, null]]],
-  [-112, 12, 'samhwa', { chay: 150 }, [[-108, { chay: 80 }], [-102, { chay: 70 }]]],
+  [
+    -112,
+    12,
+    'samhwa',
+    { chay: 150 },
+    [
+      [-108, { chay: 80 }],
+      [-102, { chay: 70 }],
+    ],
+  ],
   [-104, 18, 'thanglong', { bich: 80 }, [[-88, null]]],
   [-90, 12, 'donga', { bang: 1 }, [[-80, null]]],
   [-78, 8, 'jinwoo', { vo: 90 }, [[-72, null]]],
   [-70, 6, 'hanwool', { tam: 100 }, [[-66, null]]],
   [-63, 17, 'jinwoo', { doga: 4 }, [[-48, null]]],
   [-44, 12, 'sunrise', { vo: 60, tam: 60 }, [[-38, { vo: 40, tam: 60 }]]],
-  [-36, 8, 'hoanglong', { pskd: 150, ps45: 500 }, [[-33, { pskd: 150, ps45: 200 }]]],
+  [
+    -36,
+    8,
+    'hoanglong',
+    { pskd: 150, ps45: 500 },
+    [[-33, { pskd: 150, ps45: 200 }]],
+  ],
   [-27, 30, 'minhtri', { truc: 100 }, [[-12, { truc: 40 }]]],
   [-22, 14, 'daesung', { chay: 200 }, [[-17, { chay: 120 }]]],
   [-12, 20, 'jinwoo', { vo: 60 }, []],
@@ -231,9 +469,31 @@ const SALES = [
 const WORKS = [
   [-169, 1, 'tam', 120, -157, [[-168, 120]], [[-158, 120]]],
   [-142, 4, 'chay', 300, -124, [[-141, 300]], [[-125, 300]]],
-  [-102, 8, 'bich', 80, -89, [[-101, 80]], [[-93, 50], [-90, 30]]],
+  [
+    -102,
+    8,
+    'bich',
+    80,
+    -89,
+    [[-101, 80]],
+    [
+      [-93, 50],
+      [-90, 30],
+    ],
+  ],
   [-62, 12, 'doga', 4, -49, [[-61, 4]], [[-50, 4]]],
-  [-26, 15, 'truc', 100, 1, [[-24, 40], [-9, 60, 2]], [[-14, 40]]],
+  [
+    -26,
+    15,
+    'truc',
+    100,
+    1,
+    [
+      [-24, 40],
+      [-9, 60, 2],
+    ],
+    [[-14, 40]],
+  ],
   [-10, 17, 'vo', 60, 6, [[-7, 60, 2]], []],
   [-3, 19, 'bang', 2, 22, [], []],
   [-1, 20, 'khuon', 1, 34, [], [], true],
@@ -265,7 +525,12 @@ function plan() {
     add(at, 1, { kind: 'purchase', ref, party, items, draft });
     slips.forEach(([when, part], n) => {
       const slip = `${no('PN', index + 1)}-${n + 1}`;
-      add(when, 2, { kind: 'receipt', ref: slip, order: ref, items: part ?? items });
+      add(when, 2, {
+        kind: 'receipt',
+        ref: slip,
+        order: ref,
+        items: part ?? items,
+      });
       if (when < -PAID_AFTER)
         add(when + 30, 9, { kind: 'pay', ref: `${slip}-CHI`, slip, party });
     });
@@ -275,28 +540,67 @@ function plan() {
     add(at, 1, { kind: 'sale', ref, party, items, due: at + after, draft });
     slips.forEach(([when, part], n) => {
       const slip = `${no('PX', index + 1)}-${n + 1}`;
-      add(when, 7, { kind: 'issue', ref: slip, order: ref, items: part ?? items });
+      add(when, 7, {
+        kind: 'issue',
+        ref: slip,
+        order: ref,
+        items: part ?? items,
+      });
       if (when < -PAID_AFTER)
         add(when + 30, 8, { kind: 'collect', ref: `${slip}-THU`, slip, party });
     });
   });
   WORKS.forEach(([at, sale, item, qty, due, runs, made, draft], index) => {
     const ref = no('LSX', index + 1);
-    add(at, 3, { kind: 'work', ref, order: no('DH', sale), item, qty, due, draft });
+    add(at, 3, {
+      kind: 'work',
+      ref,
+      order: no('DH', sale),
+      item,
+      qty,
+      due,
+      draft,
+    });
     // Vật tư ra xưởng đủ cho cả lệnh trước khi làm công đoạn đầu.
     if (runs.length)
-      add(runs[0][0], 4, { kind: 'transfer', ref: no('XVT', index + 1), work: ref, item, qty });
+      add(runs[0][0], 4, {
+        kind: 'transfer',
+        ref: no('XVT', index + 1),
+        work: ref,
+        item,
+        qty,
+      });
     let target = 0;
     runs.forEach(([when, count, steps], n) => {
       target += count;
-      add(when, 5, { kind: 'steps', ref: `${ref}-${n + 1}`, work: ref, qty: count, steps, target });
+      add(when, 5, {
+        kind: 'steps',
+        ref: `${ref}-${n + 1}`,
+        work: ref,
+        qty: count,
+        steps,
+        target,
+      });
     });
     made.forEach(([when, count], n) =>
-      add(when, 6, { kind: 'made', ref: `${no('NTP', index + 1)}-${n + 1}`, work: ref, item, qty: count }),
+      add(when, 6, {
+        kind: 'made',
+        ref: `${no('NTP', index + 1)}-${n + 1}`,
+        work: ref,
+        item,
+        qty: count,
+      }),
     );
   });
   QUOTES.forEach(([at, after, party, items, draft], index) =>
-    add(at, 1, { kind: 'quote', ref: no('BG', index + 1), party, items, till: at + after, draft }),
+    add(at, 1, {
+      kind: 'quote',
+      ref: no('BG', index + 1),
+      party,
+      items,
+      till: at + after,
+      draft,
+    }),
   );
   return events.sort((a, b) => a.at - b.at || a.rank - b.rank);
 }
@@ -312,7 +616,8 @@ function check(events) {
   const problems = [];
   const move = (code, qty, why) => {
     stock[code] += qty;
-    if (stock[code] < 0) problems.push(`${why}: ${nameOf(code)} còn ${stock[code]}`);
+    if (stock[code] < 0)
+      problems.push(`${why}: ${nameOf(code)} còn ${stock[code]}`);
   };
   for (const event of events) {
     if (event.kind === 'purchase' || event.kind === 'sale')
@@ -339,7 +644,8 @@ function check(events) {
     }
     if (event.kind === 'made') {
       left[event.work][event.item] -= event.qty;
-      if (left[event.work][event.item] < 0) problems.push(`${event.ref}: quá số của lệnh`);
+      if (left[event.work][event.item] < 0)
+        problems.push(`${event.ref}: quá số của lệnh`);
       for (const [code, qty] of needed())
         shop[event.work][code] = Math.max(0, shop[event.work][code] - qty);
       move(event.item, event.qty, event.ref);
@@ -389,14 +695,18 @@ async function call(path, body, method = body === undefined ? 'GET' : 'POST') {
 async function all(type) {
   const rows = [];
   for (let offset = 0; ; offset += 100) {
-    const page = await call(`/documents/${type}/records?limit=100&offset=${offset}`);
+    const page = await call(
+      `/documents/${type}/records?limit=100&offset=${offset}`,
+    );
     rows.push(...page.items);
     if (!page.hasMore) return rows;
   }
 }
 
 const same = (a, b) =>
-  String(a ?? '').normalize('NFC').toLocaleLowerCase('vi') ===
+  String(a ?? '')
+    .normalize('NFC')
+    .toLocaleLowerCase('vi') ===
   String(b).normalize('NFC').toLocaleLowerCase('vi');
 
 const known = new Map();
@@ -426,7 +736,8 @@ async function paper(type, ref, body, draft = false) {
   const rows = await rowsOf(type);
   let row = rows.find((one) => one.referenceNo === ref);
   if (!row) {
-    const { values, ...rest } = typeof body === 'function' ? await body() : body;
+    const { values, ...rest } =
+      typeof body === 'function' ? await body() : body;
     const { id } = await call(`/documents/${type}/records`, {
       referenceNo: ref,
       values,
@@ -451,7 +762,9 @@ const clock = () =>
 async function seed(events) {
   const setup = await call('/erp/setup');
   if (!setup.declared)
-    throw new Error('App chưa khai công ty. Làm xong bước khai công ty rồi chạy lại.');
+    throw new Error(
+      'App chưa khai công ty. Làm xong bước khai công ty rồi chạy lại.',
+    );
   if (setup.fiscalYear?.start && setup.fiscalYear.start > day(START))
     throw new Error(
       `Năm tài chính bắt đầu ${setup.fiscalYear.start}, dữ liệu mẫu cần từ ${day(START)}. Khai công ty với năm tài chính sớm hơn.`,
@@ -460,7 +773,9 @@ async function seed(events) {
   const uoms = await rowsOf('uom');
   const uom = async (name) =>
     uoms.find((row) => row.name === name)?.id ?? catalog('uom', name);
-  const vat = (await rowsOf('itemTaxTemplate')).find((row) => same(row.name, VAT))?.id;
+  const vat = (await rowsOf('itemTaxTemplate')).find((row) =>
+    same(row.name, VAT),
+  )?.id;
   if (!vat) throw new Error(`Không thấy mẫu thuế "${VAT}".`);
 
   const parent = (await rowsOf('customerGroup')).find((row) => row.isGroup)?.id;
@@ -535,21 +850,31 @@ async function seed(events) {
   const assets = await rowsOf('asset');
   const station = {};
   for (const [key, [name, hourRate, machine]] of Object.entries(STATIONS)) {
-    const isNew = !(await rowsOf('workstation')).some((row) => same(row.name, name));
+    const isNew = !(await rowsOf('workstation')).some((row) =>
+      same(row.name, name),
+    );
     station[key] = await catalog('workstation', name, { hourRate });
     if (!machine) continue;
     let asset = assets.find((row) => same(row.assetName, machine))?.id;
     if (!asset)
-      asset = await paper('asset', no('MAY', Object.keys(STATIONS).indexOf(key) + 1), {
-        values: {
-          assetName: machine,
-          location: place,
-          availableForUseDate: day(START),
-          maintenanceRequired: true,
+      asset = await paper(
+        'asset',
+        no('MAY', Object.keys(STATIONS).indexOf(key) + 1),
+        {
+          values: {
+            assetName: machine,
+            location: place,
+            availableForUseDate: day(START),
+            maintenanceRequired: true,
+          },
         },
-      });
+      );
     if (isNew)
-      await call(`/manufacturing/machines/${station[key]}/asset`, { assetId: asset }, 'PUT');
+      await call(
+        `/manufacturing/machines/${station[key]}/asset`,
+        { assetId: asset },
+        'PUT',
+      );
   }
   const operation = {};
   for (const [key, [name, at]] of Object.entries(OPERATIONS))
@@ -567,7 +892,12 @@ async function seed(events) {
     }));
   const routing = {};
   for (const [key, [name]] of Object.entries(ROUTINGS))
-    routing[key] = await catalog('routing', name, {}, { lines: { operations: stepsOf(key) } });
+    routing[key] = await catalog(
+      'routing',
+      name,
+      {},
+      { lines: { operations: stepsOf(key) } },
+    );
   const bom = {};
   let n = 0;
   for (const [code, [quantity, way, needs]] of Object.entries(BOMS)) {
@@ -598,7 +928,9 @@ async function seed(events) {
 
   let opening = 0;
   for (const [key, where] of Object.entries(store)) {
-    const rows = Object.entries(ITEMS).filter(([, row]) => row[3] === key && row[5] > 0);
+    const rows = Object.entries(ITEMS).filter(
+      ([, row]) => row[3] === key && row[5] > 0,
+    );
     opening += 1;
     await paper('stockReconciliation', no('TD', opening), {
       values: {
@@ -624,7 +956,9 @@ async function seed(events) {
   console.log('Tồn đầu xong.');
 
   const ids = {};
-  const codeOf = Object.fromEntries(Object.entries(item).map(([code, id]) => [id, code]));
+  const codeOf = Object.fromEntries(
+    Object.entries(item).map(([code, id]) => [id, code]),
+  );
   const orderLines = (items, price, extra) =>
     Object.entries(items).map(([code, qty]) => ({
       values: {
@@ -657,7 +991,9 @@ async function seed(events) {
       return {
         values: {
           ...Object.fromEntries(
-            Object.entries(draft.values ?? {}).filter(([, value]) => value != null),
+            Object.entries(draft.values ?? {}).filter(
+              ([, value]) => value != null,
+            ),
           ),
           warehouseId: lines[0].values.warehouseId,
           postingDate: day(event.at),
@@ -714,14 +1050,18 @@ async function seed(events) {
             transactionDate: day(event.at),
             validTill: day(event.till),
           },
-          lines: { items: orderLines(event.items, (code) => ITEMS[code][7], {}) },
+          lines: {
+            items: orderLines(event.items, (code) => ITEMS[code][7], {}),
+          },
         },
         event.draft,
       ),
     receipt: (event) => slip('dtvGoodsReceipt', 'purchaseOrder', event),
     issue: (event) => slip('dtvGoodsIssue', 'salesOrder', event),
     work: async (event) => {
-      const sale = await call(`/documents/salesOrder/records/${ids[event.order]}`);
+      const sale = await call(
+        `/documents/salesOrder/records/${ids[event.order]}`,
+      );
       const line = sale.lines.items.find(
         (row) => (row.values ?? row).itemCode === item[event.item],
       );
@@ -746,7 +1086,9 @@ async function seed(events) {
     },
     /** Sản lượng từng công đoạn, nối nhau trong giờ làm việc 07:30 đến 17:00. */
     steps: async (event) => {
-      const work = await call(`/documents/workOrder/records/${ids[event.work]}`);
+      const work = await call(
+        `/documents/workOrder/records/${ids[event.work]}`,
+      );
       const rows = work.lines.operations
         .map((row) => ({ id: row.id, ...(row.values ?? row) }))
         .sort((a, b) => a.sequence - b.sequence)
@@ -762,7 +1104,9 @@ async function seed(events) {
         (one) => one.workOrderId === ids[event.work],
       );
       for (const [index, row] of rows.entries()) {
-        let left = Math.ceil((Number(row.timeInMins) * event.qty) / Number(total));
+        let left = Math.ceil(
+          (Number(row.timeInMins) * event.qty) / Number(total),
+        );
         const logs = [];
         while (left > 0) {
           if (minute >= 1000) {
@@ -780,7 +1124,8 @@ async function seed(events) {
         if (Number(row.completedQty) >= event.target) continue;
         // Duyệt lệnh thì app tự lập phiếu công việc nháp cho cả lệnh; phần để lại sau thì lập phiếu mới.
         const card = cards.find(
-          (one) => one.workOrderOperationId === row.id && one.status === 'draft',
+          (one) =>
+            one.workOrderOperationId === row.id && one.status === 'draft',
         );
         const values = {
           postingDate: day(at),
@@ -793,7 +1138,8 @@ async function seed(events) {
         };
         const path = '/documents/jobCard/records';
         const id = card
-          ? (await call(`${path}/${card.id}`, { values, lines }, 'PATCH'), card.id)
+          ? (await call(`${path}/${card.id}`, { values, lines }, 'PATCH'),
+            card.id)
           : (
               await call(path, {
                 sources: [{ type: 'workOrder', id: ids[event.work] }],
@@ -838,7 +1184,9 @@ async function seed(events) {
   const money = async (event, side, party) => {
     const buying = side === 'supplier';
     const type = buying ? 'dtvGoodsReceipt' : 'dtvGoodsIssue';
-    const { number } = await call(`/documents/${type}/records/${ids[event.slip]}`);
+    const { number } = await call(
+      `/documents/${type}/records/${ids[event.slip]}`,
+    );
     const area = buying ? '/purchasing/pay' : '/sales/collect';
     const { invoices } = await call(`${area}/open?${side}=${party}`);
     const owed = invoices.find((row) => row.number === number);
@@ -865,7 +1213,9 @@ async function seed(events) {
     try {
       ids[event.ref] = await run[event.kind](event);
     } catch (error) {
-      throw new Error(`${event.ref} (${event.kind}, ${day(event.at)}): ${error.message}`);
+      throw new Error(
+        `${event.ref} (${event.kind}, ${day(event.at)}): ${error.message}`,
+      );
     }
   }
   console.log('Chứng từ xong. Vừa tạo:', JSON.stringify(made));
@@ -901,16 +1251,21 @@ async function tally(events, planned) {
   for (const [type, title] of Object.entries(TYPES)) {
     const rows = await rowsOf(type);
     const by = {};
-    for (const row of rows) if (row.status) by[row.status] = (by[row.status] ?? 0) + 1;
+    for (const row of rows)
+      if (row.status) by[row.status] = (by[row.status] ?? 0) + 1;
     console.log(
-      `${title.padEnd(22)}${String(rows.length).padStart(4)}   ${Object.entries(by)
+      `${title.padEnd(22)}${String(rows.length).padStart(4)}   ${Object.entries(
+        by,
+      )
         .map(([status, many]) => `${status} ${many}`)
         .join(', ')}`,
     );
   }
   const owed = (await call('/sales/receivables')).totals;
   const owe = (await call('/purchasing/payables?view=supplier')).totals;
-  console.log(`Tổng phải thu: ${vnd(owed.receivable)}; đã đặt, chưa xuất kho: ${vnd(owed.unbilled)}`);
+  console.log(
+    `Tổng phải thu: ${vnd(owed.receivable)}; đã đặt, chưa xuất kho: ${vnd(owed.unbilled)}`,
+  );
   console.log(`Tổng phải trả: ${vnd(owe.debt)}`);
 
   // Tồn: không âm ở đâu cả, và đúng số kế hoạch cho hàng của dữ liệu mẫu.
@@ -920,26 +1275,44 @@ async function tally(events, planned) {
     Object.assign(
       held,
       await call(
-        `/stock/on-hand?ids=${items.slice(at, at + 100).map((row) => row.id).join(',')}`,
+        `/stock/on-hand?ids=${items
+          .slice(at, at + 100)
+          .map((row) => row.id)
+          .join(',')}`,
       ),
     );
   const qty = (id) => Number(held[id] ?? 0);
   let matched = 0;
   for (const row of items) {
-    if (row.isStockItem && qty(row.id) < 0) problems.push(`Tồn âm: ${row.name} ${qty(row.id)}`);
+    if (row.isStockItem && qty(row.id) < 0)
+      problems.push(`Tồn âm: ${row.name} ${qty(row.id)}`);
     const code = Object.keys(ITEMS).find((key) => same(nameOf(key), row.name));
     if (!code || !ITEMS[code][3]) continue;
     // Vật tư đếm bằng số lẻ dùng cho lệnh ít hơn kế hoạch làm tròn lên một chút.
     if (Math.abs(qty(row.id) - planned[code]) > 2)
-      problems.push(`${row.name}: tồn ${qty(row.id)}, kế hoạch ${planned[code]}`);
+      problems.push(
+        `${row.name}: tồn ${qty(row.id)}, kế hoạch ${planned[code]}`,
+      );
     else matched += 1;
   }
   console.log(`Tồn khớp kế hoạch: ${matched} mặt hàng.`);
 
   // Công nợ của các bên trong dữ liệu mẫu bằng các phiếu chưa trả.
   for (const [type, side, parties, path, list] of [
-    ['dtvGoodsIssue', 'customer', CUSTOMERS, '/sales/receivables?limit=200', 'customers'],
-    ['dtvGoodsReceipt', 'supplier', SUPPLIERS, '/purchasing/payables?view=supplier', 'rows'],
+    [
+      'dtvGoodsIssue',
+      'customer',
+      CUSTOMERS,
+      '/sales/receivables?limit=200',
+      'customers',
+    ],
+    [
+      'dtvGoodsReceipt',
+      'supplier',
+      SUPPLIERS,
+      '/purchasing/payables?view=supplier',
+      'rows',
+    ],
   ]) {
     const paid = new Set(
       events.filter((one) => one.slip).map((one) => one.slip),
@@ -950,16 +1323,23 @@ async function tally(events, planned) {
         row.status !== 'draft' &&
         !paid.has(row.referenceNo),
     );
-    const expected = slips.reduce((sum, row) => sum + Number(row.totalAmount), 0);
+    const expected = slips.reduce(
+      (sum, row) => sum + Number(row.totalAmount),
+      0,
+    );
     const names = Object.values(parties).map(([name]) => name);
     const real = (await call(path))[list]
       .filter((row) => names.some((name) => same(name, row.name)))
       .reduce((sum, row) => sum + Number((row.own ?? row).debt), 0);
     const title = side === 'customer' ? 'Phải thu' : 'Phải trả';
-    console.log(`${title} của dữ liệu mẫu: ${vnd(real)}; cộng phiếu chưa trả: ${vnd(expected)}`);
-    if (Math.abs(real - expected) > 1) problems.push(`${title} không khớp phiếu.`);
+    console.log(
+      `${title} của dữ liệu mẫu: ${vnd(real)}; cộng phiếu chưa trả: ${vnd(expected)}`,
+    );
+    if (Math.abs(real - expected) > 1)
+      problems.push(`${title} không khớp phiếu.`);
   }
-  if (problems.length) throw new Error(`Đếm không khớp:\n${problems.join('\n')}`);
+  if (problems.length)
+    throw new Error(`Đếm không khớp:\n${problems.join('\n')}`);
   console.log('Đếm khớp, không tồn âm.');
 }
 
