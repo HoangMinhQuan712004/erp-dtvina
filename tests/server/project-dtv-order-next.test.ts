@@ -539,11 +539,14 @@ test('một lệnh cho nhiều dòng đơn, đã nhập một phần: số đã 
     covered: 30,
     uncovered: 0,
   });
+  // The 30 could go out for it as well, but the other was to have them.
   expect(await only(w.admin, late.id)).toMatchObject({
     step: 'making',
-    ready: 0,
+    ready: 30,
+    missing: 10,
     covered: 40,
     uncovered: 0,
+    rivals: [{ type: 'salesOrder', id: soon.id, need: 60, earlier: true }],
   });
   expect((await next(w.admin, late.id)).materials).toEqual([]);
 });
