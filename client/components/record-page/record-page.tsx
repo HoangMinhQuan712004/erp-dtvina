@@ -314,7 +314,7 @@ export interface RecordCreateItem {
   readonly to?: string;
   /** Or an action: a dialog that opens over the record (`#lib/create-menu`, `dialog`). */
   readonly onSelect?: () => void;
-  /** Project edition: dtvina, what the entry is for, in small words under its name. */
+  /** What the entry is for, under its name (`client/project/dtvina/order/`). */
   readonly hint?: string;
 }
 
@@ -882,6 +882,8 @@ export function RecordPage(props: RecordPageProps): ReactElement {
     Boolean(data) && status !== 'draft' && status !== 'returned',
     recordId,
   );
+  // Project edition: dtvina, the money, the state and the entries of "Tạo" of an order.
+  const ours = useRecordParts(props, status);
   // The head from the list is drawn first, the record in the frame after it.
   const painted = useAfterPaint();
   const onScreen = data?.record;
@@ -912,6 +914,7 @@ export function RecordPage(props: RecordPageProps): ReactElement {
     <PaperRowsContext.Provider value={bundle.data?.paper}>
       <LoadedRecordPage
         {...props}
+        {...ours}
         data={data}
         reloadBundle={bundle.reload}
         feed={comments}
@@ -999,8 +1002,6 @@ function LoadedRecordPage({
   const toaster = useToaster();
   const navigate = useNavigate();
   const phone = useIsMobile();
-  // Project edition: dtvina, the money an order owes, what it waits for, and what each entry of its "Tạo" is for.
-  const ours = useRecordParts(type, recordId, data.record.status);
   // "In" (.agents/rules/print.md): the print screen of this record, for someone who holds `erp.print` `print`.
   const print = usePrint();
   // In its drawer the page's head holds the drawer's expand button first and its × last (owner, 2026-11-24).
@@ -1465,7 +1466,7 @@ function LoadedRecordPage({
     bundle: data,
     title,
     summary: summaryOf?.(data) ?? [],
-    badges: ours.badges(badgesOf?.(data)),
+    badges: badgesOf?.(data),
     singleStatus: singleStatusOf?.(data) ?? false,
     blocks: heldBlocks,
     quickActions: quickActionsOf?.(data) ?? [],
@@ -1485,24 +1486,23 @@ function LoadedRecordPage({
   const tone = toneOverride ?? documentTypeTone(type, data.type.tone);
   const process = data.process;
   const isDocument = data.type.kind === 'document';
-  const creates: readonly RecordCreateItem[] = ours.creates(
+  const creates: readonly RecordCreateItem[] =
     createItems?.(data) ??
-      (isStatus(status) && (status === 'approved' || status === 'active')
-        ? (process?.progress ?? []).flatMap((part) => {
-            const path =
-              part.creatable === false ? undefined : createPath(part.type);
-            return path
-              ? [
-                  {
-                    key: part.key,
-                    label: t(part.title, { defaultValue: part.title }),
-                    to: `${path}?${new URLSearchParams({ source: `${type}:${recordId}` })}`,
-                  },
-                ]
-              : [];
-          })
-        : []),
-  );
+    (isStatus(status) && (status === 'approved' || status === 'active')
+      ? (process?.progress ?? []).flatMap((part) => {
+          const path =
+            part.creatable === false ? undefined : createPath(part.type);
+          return path
+            ? [
+                {
+                  key: part.key,
+                  label: t(part.title, { defaultValue: part.title }),
+                  to: `${path}?${new URLSearchParams({ source: `${type}:${recordId}` })}`,
+                },
+              ]
+            : [];
+        })
+      : []);
   const menuSteps = (process?.transitions ?? []).filter(
     (item) => item.allowed && item.name in MENU_STEPS,
   );
@@ -1843,7 +1843,7 @@ function LoadedRecordPage({
   // The view of a short form on a phone has one button, at the foot: every other step and "In" are in "…".
   const viewPhone = shortView && phone;
   const compact = (fillActionsOnPhone && narrowHead) || viewPhone;
-  const steps = ours.steps(stateSteps?.(context) ?? []);
+  const steps = stateSteps?.(context) ?? [];
   const drawnSteps = compact ? steps.slice(viewPhone ? -1 : -2) : steps;
   const foldedSteps = steps.slice(0, steps.length - drawnSteps.length);
   const printLeads =

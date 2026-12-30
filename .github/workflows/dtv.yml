@@ -29,8 +29,9 @@ defaults:
 jobs:
   typecheck:
     # Minutes are few: a branch `dtv/nhanh-*` asks only for the type check and the lint, a branch `dtv/test-*` only for `sqlite`
-    # and `postgres`.
-    if: ${{ !startsWith(github.ref_name, 'dtv/test-') }}
+    # and `postgres`, a branch `dtv/rieng-*` for our own tests in those two: all of them on SQLite, and on PostgreSQL those
+    # `tests/dtv-rieng.txt` names, because all take 24 minutes there.
+    if: ${{ !startsWith(github.ref_name, 'dtv/test-') && !startsWith(github.ref_name, 'dtv/rieng-') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -84,7 +85,7 @@ jobs:
         run: pnpm typecheck
 
   lint:
-    if: ${{ !startsWith(github.ref_name, 'dtv/test-') }}
+    if: ${{ !startsWith(github.ref_name, 'dtv/test-') && !startsWith(github.ref_name, 'dtv/rieng-') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -116,7 +117,7 @@ jobs:
   sqlite:
     if: ${{ !startsWith(github.ref_name, 'dtv/nhanh-') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: ${{ startsWith(github.ref_name, 'dtv/rieng-') && 15 || 30 }}
     steps:
       - *checkout
       - *node-version
@@ -147,6 +148,9 @@ jobs:
             tests/project/{superb-logo,bootstrap-loading,startup-load}.test.ts \
             tests/project/{web-manifest,agents-md,asset-url-build}.test.ts \
             > "$RUNNER_TEMP/files"
+          if [[ $GITHUB_REF_NAME == dtv/rieng-* ]]; then
+            printf '%s\n' tests/**/project-dtv*.test.* > "$RUNNER_TEMP/files"
+          fi
           cat "$RUNNER_TEMP/files"
           mapfile -t files < "$RUNNER_TEMP/files"
           status=0
@@ -170,7 +174,8 @@ jobs:
   # The tests of the core around what we touch (tests/dtv-affected.txt), in parts that run side by side.
   core:
     if: >-
-      ${{ !startsWith(github.ref_name, 'dtv/nhanh-') && !startsWith(github.ref_name, 'dtv/test-') }}
+      ${{ !startsWith(github.ref_name, 'dtv/nhanh-') && !startsWith(github.ref_name, 'dtv/test-')
+      && !startsWith(github.ref_name, 'dtv/rieng-') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -202,7 +207,7 @@ jobs:
     if: ${{ !startsWith(github.ref_name, 'dtv/nhanh-') }}
     runs-on: ubuntu-24.04
     # It took 28 minutes on 2026-12-30.
-    timeout-minutes: 45
+    timeout-minutes: ${{ startsWith(github.ref_name, 'dtv/rieng-') && 15 || 45 }}
     services:
       postgres:
         image: postgres:17
@@ -251,6 +256,9 @@ jobs:
           # `documents-indexes`: the trigram index of every registered type is only there on PostgreSQL.
           printf '%s\n' tests/server/project-edition.test.ts tests/server/project-dtv-*.test.ts \
             tests/server/documents-indexes.test.ts > "$RUNNER_TEMP/files"
+          if [[ $GITHUB_REF_NAME == dtv/rieng-* ]]; then
+            grep -v '^#' tests/dtv-rieng.txt > "$RUNNER_TEMP/files"
+          fi
           cat "$RUNNER_TEMP/files"
           mapfile -t files < "$RUNNER_TEMP/files"
           url="postgres://$POSTGRES_USER:$POSTGRES_PASSWORD@$POSTGRES_HOST:$POSTGRES_PORT/$POSTGRES_DATABASE"

@@ -29,8 +29,11 @@ import viVN from '../../client/locales/vi-VN.js';
 import { plainWords } from '../../client/project/dtvina/locales/plain-words.js';
 import {
   groupsOf,
+  missingWords,
+  sentencesOf,
   shipPath,
   stateOf,
+  type MaterialNeed,
   type NextLine,
   type OrderNext,
 } from '../../client/project/dtvina/order/model.js';
@@ -63,6 +66,19 @@ const line = (values: Partial<NextLine>): NextLine => ({
 });
 const all = line({ step: 'ship', missing: 0, uncovered: 0 });
 
+const metal: MaterialNeed = {
+  itemId: 'm1',
+  itemName: 'Dao phay',
+  uom: 'Cái',
+  need: 134,
+  onHand: 60,
+  coming: 40,
+  held: 0,
+  holders: [],
+  short: 74,
+  missing: 34,
+  papers: [],
+};
 let next: OrderNext;
 let may = true;
 const sent: ApiCall[] = [];
@@ -119,7 +135,12 @@ const show = () =>
   );
 
 beforeEach(() => {
-  next = { step: 'lines', makes: false, lines: [line({})] };
+  next = {
+    step: 'lines',
+    makes: false,
+    lines: [line({})],
+    materials: [],
+  };
   may = true;
   sent.length = 0;
 });
@@ -147,6 +168,99 @@ describe('what an order waits for', () => {
     expect(sent.map((call) => call.json)).toEqual([{ kind: 'goods' }]);
   });
 
+  it('says in red what material is missing, with the button that asks for just that', async () => {
+    const make = line({ step: 'make', uom: 'Cái', ready: 0, take: 0 });
+    next = {
+      step: 'lines',
+      makes: true,
+      lines: [make],
+      materials: [
+        metal,
+        { ...metal, itemId: 'm2', itemName: 'Túi', short: 0, missing: 0 },
+      ],
+    };
+    await show();
+    expect(
+      await screen.findByText(
+        'Dao phay thiếu 34 cái (cần 134, có 60, đang về 40).',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Túi/u)).toBeNull();
+    await userEvent
+      .setup()
+      .click(
+        await screen.findByRole('button', { name: 'Đề xuất mua loại này' }),
+      );
+    await screen.findByText('/purchasing/material-requests/r1');
+    expect(sent.map((call) => call.json)).toEqual([
+      { kind: 'materials', lines: ['l1'] },
+    ]);
+  });
+
+  it('says there is enough, or the paper the rest comes on, and asks no more', async () => {
+    const make = line({ step: 'make', ready: 0, take: 0 });
+    next = {
+      step: 'lines',
+      makes: true,
+      lines: [make],
+      materials: [{ ...metal, short: 0, missing: 0 }],
+    };
+    const { unmount } = await show();
+    expect(
+      await screen.findByText('Đủ nguyên liệu, lập lệnh được.'),
+    ).toBeInTheDocument();
+    unmount();
+    next = {
+      ...next,
+      materials: [
+        {
+          ...metal,
+          missing: 0,
+          papers: [
+            {
+              type: 'materialRequest',
+              id: 'r1',
+              number: 'YCVT-1',
+              date: null,
+              status: 'draft',
+            },
+          ],
+        },
+      ],
+    };
+    await show();
+    expect(await screen.findByText('YCVT-1')).toHaveAttribute(
+      'href',
+      '/purchasing/material-requests/r1',
+    );
+    expect(screen.queryByRole('button', { name: /Đề xuất mua/u })).toBeNull();
+  });
+
+  it('says when the work cannot be done by its day', () => {
+    const words = (key: string, values?: Record<string, unknown>): string =>
+      `${key} ${JSON.stringify(values)}`;
+    const [said] = sentencesOf(
+      line({
+        step: 'making',
+        missing: 0,
+        work: {
+          confirmed: true,
+          done: 1,
+          operations: 2,
+          late: { due: '2026-12-31', days: 166, delivery: true },
+        },
+      }),
+      words,
+      String,
+      String,
+    ).slice(-1);
+    expect(said).toContain('dtvOrder.next.late ');
+    expect(said).toContain('166');
+    expect(missingWords({ ...metal, held: 5 }, words, String)).toContain(
+      'dtvOrder.short.held',
+    );
+  });
+
   it('names who does the step to a person who may not', async () => {
     may = false;
     await show();
@@ -158,7 +272,7 @@ describe('what an order waits for', () => {
 
   it('says what is owed only when the server does', async () => {
     may = false;
-    next = { step: 'collect', makes: false, lines: [] };
+    next = { step: 'collect', makes: false, lines: [], materials: [] };
     await show();
     expect(
       await screen.findByText('Đã giao đủ. Khách chưa trả hết tiền.'),
@@ -170,7 +284,13 @@ describe('what an order waits for', () => {
 
   it('puts the lines of one button together, and two papers on two', () => {
     const paper = (id: string) =>
-      ({ type: 'workOrder', id, number: id, date: null }) as const;
+      ({
+        type: 'workOrder',
+        id,
+        number: id,
+        date: null,
+        status: null,
+      }) as const;
     expect(
       groupsOf([
         all,
@@ -203,14 +323,16 @@ describe('what an order waits for', () => {
 
   it('names the state of the order by its worst line', () => {
     const state = (...lines: NextLine[]) =>
-      stateOf({ step: 'lines', makes: true, lines });
+      stateOf({ step: 'lines', makes: true, lines, materials: [] });
     expect(state(all)).toBe('ship');
     expect(state(all, line({ step: 'buying' }))).toBe('buying');
     expect(state(line({ step: 'buying' }), line({ step: 'making' }))).toBe(
       'making',
     );
     expect(state(line({ step: 'making' }), line({}))).toBe('short');
-    expect(stateOf({ step: 'done', makes: true, lines: [] })).toBeUndefined();
+    expect(
+      stateOf({ step: 'done', makes: false, lines: [], materials: [] }),
+    ).toBeUndefined();
   });
 });
 

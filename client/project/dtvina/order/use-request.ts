@@ -15,15 +15,20 @@ import { REQUEST_PATH } from './model.js';
 
 type Asked =
   | { readonly kind: 'goods' }
-  | { readonly kind: 'materials'; readonly lines: readonly string[] };
+  | { readonly kind: 'materials'; readonly lines: readonly string[] }
+  // Of a work order there is one thing to ask for.
+  | Record<string, never>;
 interface Answer {
   readonly id: string | null;
   readonly number: string | null;
   readonly made: boolean;
 }
 
-/** Makes the request to buy what an order misses and opens it; pressed again, it opens the one already made. */
-export function useRequest(orderId: string): {
+/**
+ * Makes the request to buy what a paper misses and opens it; pressed again, it opens the one already made. `of`: the address of
+ * the sales order (`dtv/orders/<id>`) or the work order (`dtv/workOrders/<id>`).
+ */
+export function useRequest(of: string): {
   readonly busy: boolean;
   /** Whether it ended in a request, or in there being nothing to buy. */
   readonly ask: (asked: Asked) => Promise<boolean>;
@@ -39,7 +44,7 @@ export function useRequest(orderId: string): {
     ask: async (asked) => {
       if (busy) return false;
       setBusy(true);
-      const path = `dtv/orders/${encodeURIComponent(orderId)}/request`;
+      const path = `${of}/request`;
       try {
         const answer = await submission.run(
           { path, body: asked },
@@ -57,7 +62,11 @@ export function useRequest(orderId: string): {
         if (!answer) return false;
         if (answer.made)
           announceDataChange({
-            scopes: ['documents/materialRequest', 'documents/salesOrder'],
+            scopes: [
+              'documents/materialRequest',
+              'documents/salesOrder',
+              'documents/workOrder',
+            ],
           });
         toaster.show({
           type: answer.made ? 'success' : 'info',

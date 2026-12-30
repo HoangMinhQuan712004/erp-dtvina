@@ -4,14 +4,26 @@ import type { Application } from '@nocobase/app-server/application';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { expect, vi } from 'vitest';
 
-import type { OrderLines } from '../../server/project/dtvina/order/next.js';
+import {
+  workDays,
+  type OrderNext,
+  type Shortage,
+  type WorkNext,
+} from '../../server/project/dtvina/order/next.js';
 import type { OrderMaterials } from '../../server/project/dtvina/order/requests.js';
+import {
+  shareOut,
+  type Demand,
+  type Supply,
+} from '../../server/project/dtvina/order/share.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import {
   call,
   connectionOf,
+  create,
   send,
   step,
+  TODAY,
   type Row,
   type Session,
 } from './accounting-fx-world.js';
@@ -20,6 +32,7 @@ import {
   dtvWorld,
   ISSUE,
   issued,
+  named,
   newCustomer,
   newItem,
   newSupplier,
@@ -44,7 +57,7 @@ const world = (
   testApp: Parameters<typeof signIn>[0],
 ): Promise<DtvWorld> => (built ??= dtvWorld(app, testApp, ['manufacturing']));
 
-type Next = Omit<OrderLines, 'open' | 'number'> & {
+type Next = OrderNext & {
   readonly step: string;
   readonly owed?: number;
 };
@@ -84,6 +97,21 @@ async function materials(
   expect([reply.status, reply.body.error]).toEqual([200, undefined]);
   return reply.body.data as unknown as OrderMaterials;
 }
+async function workNext(session: Session, id: string): Promise<WorkNext> {
+  const reply = await call(session, `/dtv/workOrders/${id}/next`);
+  expect([reply.status, reply.body.error]).toEqual([200, undefined]);
+  return reply.body.data as unknown as WorkNext;
+}
+async function shortage(
+  session: Session,
+  itemId: string,
+): Promise<Shortage | undefined> {
+  const reply = await call(session, '/dtv/shortages');
+  expect([reply.status, reply.body.error]).toEqual([200, undefined]);
+  return (reply.body.data as unknown as Shortage[]).find(
+    (row) => row.itemId === itemId,
+  );
+}
 const linesOf = (app: Application, requestId: string): Promise<Row[]> =>
   connectionOf(app)
     .query.selectFrom('materialRequestItems')
@@ -91,29 +119,27 @@ const linesOf = (app: Application, requestId: string): Promise<Row[]> =>
     .where('documentId', '=', requestId)
     .execute<Row>();
 
-/** An approved default BOM: `each` of the material for one piece. */
+/** An approved default BOM: for 100 pieces, so much of each material. */
 async function bomOf(
   w: DtvWorld,
   item: string,
-  material: string,
-  each: number,
+  materials: Readonly<Record<string, number>>,
 ): Promise<string> {
   const id = ok(
     await call(
       w.admin,
       '/documents/bom/records',
       send({
-        values: { itemId: item, quantity: 1, isActive: true, isDefault: true },
+        values: {
+          itemId: item,
+          quantity: 100,
+          isActive: true,
+          isDefault: true,
+        },
         lines: {
-          items: [
-            {
-              values: {
-                itemId: material,
-                qty: each,
-                sourceWarehouseId: w.warehouse,
-              },
-            },
-          ],
+          items: Object.entries(materials).map(([itemId, qty]) => ({
+            values: { itemId, qty, sourceWarehouseId: w.warehouse },
+          })),
         },
       }),
     ),
@@ -258,7 +284,7 @@ test('hàng có định mức: lập lệnh, rồi lệnh đang làm và số c�
 }) => {
   const w = await world(app, testApp);
   const [plate, metal] = [await newItem(w), await newItem(w)];
-  const bomId = await bomOf(w, plate, metal, 2);
+  const bomId = await bomOf(w, plate, { [metal]: 200 });
   const order = await sold(app, w, await newCustomer(w), [
     { itemCode: plate, qty: 5, rate: 9000 },
   ]);
@@ -283,65 +309,300 @@ test('hàng có định mức: lập lệnh, rồi lệnh đang làm và số c�
     step: 'making',
     covered: 5,
     paper: { type: 'workOrder', id: work },
-    work: { confirmed: false, done: 0, operations: 0 },
+    work: { confirmed: false, done: 0, operations: 0, late: null },
   });
   ok(await step(w.admin, 'workOrder', work, 'submit'), 200);
   expect((await only(w.admin, order.id)).work?.confirmed).toBe(true);
 });
 
-test('đề xuất mua nguyên liệu nói vì sao mua: tồn và hàng về đã bị lệnh khác giữ', async ({
+test('thiếu nguyên liệu gì, bao nhiêu, hiện ngay trên đơn, và phiếu ra đúng số đó', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const pieces = await create(w.admin, 'uom', {
+    name: named('Con'),
+    wholeNumber: true,
+  });
+  const box = await newItem(w);
+  const [metal, cutter, tap] = [
+    await newItem(w),
+    await create(w.admin, 'item', {
+      name: named('Dao phay'),
+      uom: pieces,
+      itemGroup: w.itemGroup,
+    }),
+    await newItem(w),
+  ];
+  // The order the owner stumbled on: DBH-2026-00028.
+  await bomOf(w, box, { [metal]: 250, [cutter]: 2, [tap]: 1 });
+  await received(w, [
+    { itemId: metal, qty: 160, rate: 1000 },
+    { itemId: cutter, qty: 60, rate: 1000 },
+    { itemId: tap, qty: 90, rate: 1000 },
+  ]);
+  await ordered(app, w, await newSupplier(w), [
+    { itemCode: cutter, qty: 40, rate: 1000 },
+  ]);
+  const order = await sold(app, w, await newCustomer(w), [
+    { itemCode: box, qty: 6666, rate: 9000 },
+  ]);
+  const short = (rows: readonly { itemId: string }[], itemId: string) =>
+    rows.find((row) => row.itemId === itemId);
+  const said = await next(w.admin, order.id);
+  expect(said.lines[0]).toMatchObject({ step: 'make', uncovered: 6666 });
+  expect(short(said.materials, metal)).toMatchObject({
+    need: 16_665,
+    onHand: 160,
+    coming: 0,
+    missing: 16_505,
+  });
+  expect(short(said.materials, cutter)).toMatchObject({
+    need: 134,
+    onHand: 60,
+    coming: 40,
+    missing: 34,
+  });
+  expect(short(said.materials, tap)).toMatchObject({ short: 0, missing: 0 });
+  // The box of "Đề xuất mua nguyên liệu" and the list of what is missing read the same figures.
+  expect((await materials(w.admin, order.id)).materials).toEqual(
+    said.materials,
+  );
+  expect(await shortage(w.admin, metal)).toMatchObject({
+    short: 16_505,
+    coming: 0,
+    missing: 16_505,
+    wanted: [{ type: 'salesOrder', id: order.id, qty: 16_505 }],
+  });
+
+  const body = { kind: 'materials', lines: [order.lines[0]] };
+  const [first, second] = [
+    await ask(w.admin, order.id, body),
+    await ask(w.admin, order.id, body),
+  ];
+  expect(first.made).toBe(true);
+  expect(second).toEqual({ ...first, made: false });
+  expect(
+    new Map(
+      (await linesOf(app, String(first.id))).map((row) => [
+        row.itemCode,
+        Number(row.qty),
+      ]),
+    ),
+  ).toEqual(
+    new Map([
+      [metal, 16_505],
+      [cutter, 34],
+    ]),
+  );
+  // A draft is asked for: nothing is missing twice, and the paper is named.
+  const after = await materials(w.admin, order.id);
+  expect(after.requests).toMatchObject([{ id: first.id, status: 'draft' }]);
+  expect(short(after.materials, metal)).toMatchObject({
+    short: 16_505,
+    missing: 0,
+    papers: [{ type: 'materialRequest', id: first.id, status: 'draft' }],
+  });
+  expect(await shortage(w.admin, metal)).toMatchObject({
+    short: 16_505,
+    coming: 16_505,
+    missing: 0,
+  });
+});
+
+test('lệnh sản xuất thiếu nguyên liệu: nói thiếu, đề xuất đúng số, và lệnh khác giữ bao nhiêu', async ({
   app,
   testApp,
 }) => {
   const w = await world(app, testApp);
   const [flange, metal] = [await newItem(w), await newItem(w)];
-  const bomId = await bomOf(w, flange, metal, 7.7);
+  const bomId = await bomOf(w, flange, { [metal]: 770 });
   await received(w, [{ itemId: metal, qty: 100, rate: 1000 }]);
   await ordered(app, w, await newSupplier(w), [
     { itemCode: metal, qty: 300, rate: 1000 },
   ]);
-  const order = await sold(app, w, await newCustomer(w), [
-    { itemCode: flange, qty: 100, rate: 9000 },
-  ]);
-  expect((await materials(w.admin, order.id)).materials).toMatchObject([
-    {
-      itemId: metal,
-      need: 770,
-      onHand: 100,
-      held: 0,
-      coming: 300,
-      missing: 370,
-    },
-  ]);
-  const other = await workOrder(w, { itemId: flange, bomId, qty: 60 });
-  const [held] = (await materials(w.admin, order.id)).materials;
-  expect(held).toMatchObject({
-    need: 770,
+  const early = await workOrder(w, {
+    itemId: flange,
+    bomId,
+    qty: 60,
+    plannedStartDate: '2098-01-01',
+    expectedEndDate: '2098-02-01',
+  });
+  const [need] = (await workNext(w.admin, early)).materials;
+  expect(need).toMatchObject({
+    need: 462,
     onHand: 100,
-    held: 462,
     coming: 300,
-    // The other work order wants more than there is: its own shortage is not this order's.
+    held: 0,
+    short: 362,
+    missing: 62,
+  });
+  // An order due later finds all of it spoken for.
+  const order = await sold(
+    app,
+    w,
+    await newCustomer(w),
+    [{ itemCode: flange, qty: 100, rate: 9000 }],
+    { deliveryDate: '2099-01-01' },
+  );
+  const [left] = (await next(w.admin, order.id)).materials;
+  expect(left).toMatchObject({
+    need: 770,
+    held: 400,
     missing: 770,
+    holders: [{ type: 'workOrder', id: early, qty: 400 }],
   });
-  expect(held.holders).toMatchObject([
-    { type: 'workOrder', id: other, qty: 462 },
-  ]);
+  expect(await shortage(w.admin, metal)).toMatchObject({
+    short: 1132,
+    coming: 300,
+    missing: 832,
+  });
 
-  const body = { kind: 'materials', lines: [order.lines[0]] };
-  const first = await ask(w.admin, order.id, body);
-  expect(first.made).toBe(true);
+  const reply = await call(
+    w.admin,
+    `/dtv/workOrders/${early}/request`,
+    send({}),
+  );
+  expect([reply.status, reply.body.error]).toEqual([200, undefined]);
+  const made = reply.body.data as unknown as Answer;
   expect(
-    (await linesOf(app, String(first.id))).map((row) => Number(row.qty)),
-  ).toEqual([770]);
-  // The shortage of the other work order is not filled from what was asked for this one.
-  expect(await ask(w.admin, order.id, body)).toMatchObject({
-    id: first.id,
-    made: false,
+    (await linesOf(app, String(made.id))).map((row) => Number(row.qty)),
+  ).toEqual([62]);
+  expect((await workNext(w.admin, early)).materials[0]).toMatchObject({
+    missing: 0,
+    short: 362,
   });
-  expect(await materials(w.admin, order.id)).toMatchObject({
-    requests: [{ id: first.id, number: first.number }],
-    materials: [{ asked: 770, coming: 1070, missing: 0 }],
+  // What was asked for the work order is its own: the order misses as much as before.
+  expect((await next(w.admin, order.id)).materials[0].missing).toBe(770);
+});
+
+test('lệnh không kịp ngày giao thì nói ngày và số ngày làm còn lại', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const [plate, metal] = [await newItem(w), await newItem(w)];
+  await received(w, [{ itemId: metal, qty: 100, rate: 1000 }]);
+  const workstationId = await create(w.admin, 'workstation', {
+    name: named('Trạm'),
+    hourRate: 60_000,
   });
+  const operationId = await create(w.admin, 'operation', {
+    name: named('Phay'),
+    defaultWorkstationId: workstationId,
+  });
+  const bomId = ok(
+    await call(
+      w.admin,
+      '/documents/bom/records',
+      send({
+        values: {
+          itemId: plate,
+          quantity: 1,
+          withOperations: true,
+          isActive: true,
+          isDefault: true,
+        },
+        lines: {
+          items: [
+            {
+              values: {
+                itemId: metal,
+                qty: 1,
+                sourceWarehouseId: w.warehouse,
+              },
+            },
+          ],
+          // A day of eight hours for each piece.
+          operations: [
+            {
+              values: {
+                sequence: 1,
+                operationId,
+                workstationId,
+                timeInMins: 480,
+              },
+            },
+          ],
+        },
+      }),
+    ),
+    201,
+  );
+  ok(await step(w.admin, 'bom', bomId, 'submit'), 200);
+  const order = await sold(app, w, await newCustomer(w), [
+    { itemCode: plate, qty: 20, rate: 9000 },
+  ]);
+  const work = await workOrder(w, {
+    itemId: plate,
+    bomId,
+    qty: 20,
+    salesOrderId: order.id,
+    salesOrderLineId: order.lines[0],
+  });
+  const late = { due: TODAY, days: 20, delivery: true };
+  expect(await workNext(w.admin, work)).toMatchObject({
+    late,
+    materials: [{ itemId: metal, short: 0, missing: 0 }],
+  });
+  expect(await only(w.admin, order.id)).toMatchObject({
+    step: 'making',
+    work: { confirmed: true, done: 0, operations: 1, late },
+  });
+});
+
+test('ngày làm tính cả hôm nay và ngày hẹn, trừ Chủ nhật', () => {
+  // 2026-12-30 is a Wednesday.
+  expect(workDays('2026-12-30', '2026-12-30')).toBe(1);
+  expect(workDays('2026-12-30', '2027-01-04')).toBe(5);
+  expect(workDays('2026-12-30', '2026-12-29')).toBe(0);
+});
+
+test('chia một món: tồn cho ai cần trước, hàng đã đề xuất cho ai thì của người đó', () => {
+  const supply = (more: Partial<Supply>): Supply => ({
+    kind: 'stock',
+    warehouse: 'A',
+    qty: 10,
+    date: null,
+    paper: null,
+    tags: new Set(),
+    ...more,
+  });
+  const demand = (key: string, more: Partial<Demand>): Demand => ({
+    key,
+    type: 'salesOrder',
+    id: key,
+    number: key,
+    lineId: null,
+    warehouse: null,
+    need: 10,
+    due: null,
+    tags: new Set([key]),
+    ...more,
+  });
+  const shares = shareOut(
+    [
+      supply({}),
+      supply({ kind: 'buying', qty: 6, tags: new Set(['late']) }),
+      supply({ warehouse: 'B', qty: 3 }),
+    ],
+    [
+      demand('late', { due: '2027-02-01' }),
+      demand('soon', { due: '2027-01-01', warehouse: 'A', need: 12 }),
+    ],
+  );
+  expect(
+    shares.map(({ demand: { key }, fromStock, missing, held }) => ({
+      key,
+      fromStock,
+      missing,
+      held,
+    })),
+  ).toEqual([
+    // The purchase of 6 was made for the other, so it holds them although it is needed later.
+    { key: 'soon', fromStock: 10, missing: 2, held: 6 },
+    { key: 'late', fromStock: 3, missing: 1, held: 10 },
+  ]);
 });
 
 test('giao đủ thì còn nợ hay xong; ai không được thấy giá thì không nhận số tiền', async ({
@@ -360,6 +621,7 @@ test('giao đủ thì còn nợ hay xong; ai không được thấy giá thì kh
     step: 'collect',
     makes: false,
     lines: [],
+    materials: [],
     owed: 10_000,
   });
   const blind = await personWith(app, testApp, w, {
@@ -370,6 +632,7 @@ test('giao đủ thì còn nợ hay xong; ai không được thấy giá thì kh
     step: 'collect',
     makes: false,
     lines: [],
+    materials: [],
   });
 });
 
@@ -390,6 +653,7 @@ test('chỉ ai được lập đề xuất mua hàng mới hỏi và tạo đư�
       send({ kind: 'goods' }),
     ),
     await call(reader, `/dtv/orders/${order.id}/materials`),
+    await call(reader, '/dtv/shortages'),
   ])
     expect([reply.status, reply.body.error?.reason]).toEqual([
       403,

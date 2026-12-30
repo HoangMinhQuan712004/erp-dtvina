@@ -60,6 +60,7 @@ import { usePaperLines } from './paper-line.js';
 import type { DocumentTypeDescription } from '#components/document-list';
 import { useDurationWords } from '../flow/words.js';
 import { BuyCell, useBuyForOrder, useMayBuy, type DraftAsk } from './buy.js';
+import { useWorkStock } from '../../../project/dtvina/work-order/use-work-stock.js';
 
 type Row = Readonly<Record<string, unknown>>;
 type Line = Row & { readonly id: string };
@@ -365,7 +366,9 @@ function ItemViewMain({
   const phone = useIsMobile();
   const works = useDocumentCan(JOB_CARD_KEY, 'update').can;
   // A confirmed order short of material: what is left to buy, with what was already asked taken off.
-  const mayBuy = useMayBuy();
+  // Project edition: dtvina, one button over the page asks for all of it, and each material says what the warehouse holds.
+  const mayBuy = useMayBuy() && !noCards;
+  const stock = useWorkStock(page);
   const off = useFeatureOff('materialRequests');
   // Whoever sees the order reads what is already asked for; only who may ask is offered to (#270).
   const buys = !off && ['approved', 'active'].includes(status);
@@ -764,7 +767,8 @@ function ItemViewMain({
           title={text('materials')}
           count={
             issued && !noStock && confirmed
-              ? text('kindsLeft', { count: materialCount, left: issued })
+              ? (stock.count ??
+                text('kindsLeft', { count: materialCount, left: issued }))
               : text('kinds', { count: materialCount })
           }
         >
@@ -788,7 +792,9 @@ function ItemViewMain({
             tableId={`${WORK_ORDER_KEY}.view`}
             rows={materials}
             columns={columns}
-            renderCell={(row, column) => cell(row, column)}
+            renderCell={(row, column) =>
+              stock.cell(row, column.key, cell(row, column))
+            }
             rowLabel={(_row, index) => String(index + 1)}
             rowTitle={(row) =>
               items.name(textOf(row.itemId)) || textOf(row.itemName)

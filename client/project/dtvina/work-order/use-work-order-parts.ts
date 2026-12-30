@@ -1,3 +1,4 @@
+import { useTranslation } from '@nocobase/i18n/client';
 import {
   createElement,
   Fragment,
@@ -15,6 +16,7 @@ import type { Row } from '../output/model.js';
 import { useOutputStep } from '../output/use-output-step.js';
 import { useInspectionStep } from '../quality/use-inspection-step.js';
 import { useNoCards } from './card-links.js';
+import { WorkNextFrame } from './next-frame.js';
 
 type LeftColumn = (page: RecordPageContextValue) => ReactNode;
 
@@ -37,6 +39,11 @@ export function useWorkOrderParts(orderId: string): {
   readonly badge: ReactElement | null;
   /** What stands over the facts at the left. */
   readonly over: (left: LeftColumn) => LeftColumn;
+  /** What it waits for, over the operations and the materials. */
+  readonly main: (
+    page: RecordPageContextValue,
+    main: ReactElement,
+  ) => ReactElement;
   readonly dialogs: (
     bundle: RecordPageBundle | undefined,
   ) => ReactElement | null;
@@ -44,13 +51,20 @@ export function useWorkOrderParts(orderId: string): {
   const output = useOutputStep();
   const inspection = useInspectionStep(orderId);
   const noCards = useNoCards();
+  const { t } = useTranslation();
   return {
     noCards,
     leads: output.offered,
     steps: (record, core) => {
       const main = output.offered(record) ? [output.step] : [];
-      return main.length || inspection.steps.length
-        ? [...inspection.steps, ...core, ...main]
+      // The core's button under its name of ours, with what it does.
+      const said = core.map((step) =>
+        noCards && step.key === 'issue'
+          ? { ...step, title: t('dtvOrder.work.issueHint') }
+          : step,
+      );
+      return main.length || inspection.steps.length || noCards
+        ? [...inspection.steps, ...said, ...main]
         : undefined;
     },
     badge: inspection.badge,
@@ -63,6 +77,15 @@ export function useWorkOrderParts(orderId: string): {
         }),
         left(page),
       ),
+    main: (page, main) =>
+      noCards
+        ? createElement(
+            'div',
+            { className: 'grid min-w-0 content-start gap-4' },
+            createElement(WorkNextFrame, { page }),
+            main,
+          )
+        : main,
     dialogs: output.dialogOf,
   };
 }

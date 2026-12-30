@@ -1,9 +1,9 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { createElement, type ReactNode } from 'react';
+import { createElement } from 'react';
 
 import type {
   RecordCreateItem,
-  RecordStep,
+  RecordPageProps,
 } from '#components/record-page/record-page';
 import { StatusBadge } from '#components/status-badge';
 
@@ -16,16 +16,13 @@ import { useRequest } from './use-request.js';
 
 /** The entries of "Tạo" that only suit an order the workshop makes something for. */
 const WORKSHOP: ReadonlySet<string> = new Set(['workOrder', 'rawMaterial']);
+const ORDERS: ReadonlySet<string> = new Set(['salesOrder', 'purchaseOrder']);
 const HINTED: ReadonlySet<string> = new Set([...WORKSHOP, 'advance']);
 
-/** What the core's record page takes from us (`client/components/record-page/record-page.tsx`), the same for a type we say nothing of. */
-export interface RecordParts {
-  readonly steps: (steps: readonly RecordStep[]) => readonly RecordStep[];
-  readonly creates: (
-    items: readonly RecordCreateItem[],
-  ) => readonly RecordCreateItem[];
-  readonly badges: (badges: ReactNode) => ReactNode;
-}
+/** What of the core's record page we answer in its place; nothing for a type we say nothing of. */
+type RecordParts = Partial<
+  Pick<RecordPageProps, 'stateSteps' | 'createItems' | 'badges'>
+>;
 
 const TONE = {
   ship: 'border-tone-amber-border bg-tone-amber-surface text-tone-amber-foreground',
@@ -37,27 +34,28 @@ const TONE = {
     'border-tone-cyan-border bg-tone-cyan-surface text-tone-cyan-foreground',
 } as const;
 
-/** The core's tests, which know nothing of the parts, draw the core's page. */
+/** For the record page of the core (`client/components/record-page/record-page.tsx`), over what the screen of the type gave it. */
 export function useOrderParts(
-  type: string,
-  id: string,
+  { type, recordId, stateSteps, createItems, badges }: RecordPageProps,
   status: unknown,
 ): RecordParts {
   const { t } = useTranslation();
-  const steps = useStepsWithMoney(type, id, status);
-  const { next, failed } = useOrderNext(type, id, status);
-  const canBuy = useDocumentCan(
-    type === 'salesOrder' ? 'materialRequest' : '',
-    'create',
-  ).can;
-  const request = useRequest(id);
+  const withMoney = useStepsWithMoney(type, recordId, status);
+  const { next, failed } = useOrderNext(type, recordId, status);
+  const sales = type === 'salesOrder';
+  const canBuy = useDocumentCan(sales ? 'materialRequest' : '', 'create').can;
+  const request = useRequest(`dtv/orders/${encodeURIComponent(recordId)}`);
   const state = stateOf(next);
+  if (!ORDERS.has(type)) return {};
+  const steps: RecordParts = {
+    stateSteps: (context) => withMoney(stateSteps?.(context) ?? []),
+  };
+  if (!sales) return steps;
   return {
-    steps,
-    creates: (items) => {
-      if (type !== 'salesOrder') return items;
+    ...steps,
+    createItems: (bundle) => {
       const works = failed || (next?.step === 'lines' && next.makes);
-      const kept = items
+      const kept = (createItems?.(bundle) ?? [])
         .filter((item) => works || !WORKSHOP.has(item.key))
         .map((item) =>
           HINTED.has(item.key)
@@ -77,22 +75,18 @@ export function useOrderParts(
         ? [...kept, goods]
         : [...kept.slice(0, money), goods, ...kept.slice(money)];
     },
-    badges: (badges) =>
+    badges: (bundle) =>
       state
         ? createElement(
             StatusBadge,
             { size: 'sm', className: TONE[state] },
             t(`dtvOrder.states.${state}`),
           )
-        : badges,
+        : badges?.(bundle),
   };
 }
 
-const same: RecordParts = {
-  steps: (steps) => steps,
-  creates: (items) => items,
-  badges: (badges) => badges,
-};
+/** The core's tests, which know nothing of the parts, draw the core's page. */
 export const useRecordParts: typeof useOrderParts = underTest
-  ? () => same
+  ? () => ({})
   : useOrderParts;

@@ -68,7 +68,7 @@ import { useCreditStatus } from './credit-status.js';
 import { documentTax } from './document-tax.js';
 import { CustomerDebt, PartySub } from './view-bits.js';
 import { MailCard } from './mail-card.js';
-// Project edition: dtvina, what the order waits for, and one box and column for the slip of goods out.
+// Project edition: dtvina, what the order waits for, and one box and one column for the slip of goods out.
 import { OrderNextSteps } from '../../../project/dtvina/order/next-steps.js';
 import { oneIssue } from '../../../project/dtvina/order/one-issue.js';
 import { mailsOf } from './mail-words.js';
@@ -1168,20 +1168,17 @@ export function SellingViewMain({
       ?.taxes,
   });
   const advance = numberOf(record.advancePaid);
+  const boxes = oneIssue.steps(kind, steps, t('dtvOrder.issued'));
   return (
     <div data-slot='view-main'>
       <OrderNextSteps kind={kind} page={page} />
       <ViewProgress
-        steps={oneIssue.steps(
-          kind,
-          steps.map((step) =>
-            step.key === 'invoice'
-              ? draftStep(t, step, 'salesInvoice', invoiceDrafts)
-              : step.key === 'delivery' && kind === 'order'
-                ? draftStep(t, step, 'deliveryNote', deliveryDrafts)
-                : step,
-          ),
-          t('dtvOrder.issued'),
+        steps={boxes.map((step) =>
+          step.key === 'invoice'
+            ? draftStep(t, step, 'salesInvoice', invoiceDrafts)
+            : step.key === 'delivery' && kind === 'order'
+              ? draftStep(t, step, 'deliveryNote', deliveryDrafts)
+              : step,
         )}
         label={t('sales.screens.groups.progress')}
       />

@@ -24,6 +24,7 @@ import {
   type OrderNext,
   type StepGroup,
 } from './model.js';
+import { MaterialsShort } from './materials-short.js';
 import { useOrderNext } from './use-order-next.js';
 import { useRequest } from './use-request.js';
 
@@ -60,7 +61,7 @@ function Steps({
   const canShip = useDocumentCan(ISSUE_KEY, 'create').can;
   const canMake = useDocumentCan('workOrder', 'create').can;
   const canBuy = useDocumentCan('materialRequest', 'create').can;
-  const request = useRequest(id);
+  const request = useRequest(`dtv/orders/${encodeURIComponent(id)}`);
   const [making, setMaking] = useState(false);
   const groups = groupsOf(next.lines);
   const only = next.lines.length === 1;
@@ -173,6 +174,17 @@ function Steps({
             {earlyOf(group.lines)}
             {buttonOf(group)}
           </div>
+          {group.action === 'make' ? (
+            <MaterialsShort
+              materials={next.materials}
+              enough={t('dtvOrder.short.enoughToMake')}
+              of={`dtv/orders/${encodeURIComponent(id)}`}
+              ask={{
+                kind: 'materials',
+                lines: group.lines.map((line) => line.lineId),
+              }}
+            />
+          ) : null}
         </li>
       ))}
       {making ? (

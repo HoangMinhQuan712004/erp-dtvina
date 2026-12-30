@@ -2,7 +2,7 @@ import type {
   AppClientRegisteredRoute,
   AppClientRouteComponentLoader,
 } from '@nocobase/app-client/plugins';
-import { createElement } from 'react';
+import { createElement, Fragment } from 'react';
 
 import { underTest } from '../../../server/features/project.js';
 import { registerSlipEntries } from './create-menu.js';
@@ -122,6 +122,9 @@ function machinesNamed(
   return named;
 }
 
+/** Over the list of requests to buy: what is missing, before anybody looks for it (`order/shortages.tsx`). */
+const REQUESTS = 'materialRequests';
+
 /** The type stays open: only the record of a slip forwards. */
 const STOCK_ENTRY = 'stockEntriesRecord';
 
@@ -158,6 +161,25 @@ function guarded(
       return { ...route, componentLoader: () => import('./home/index.js') };
     const money = MONEY[route.name];
     if (money && load) return { ...route, componentLoader: money(load) };
+    if (route.name === REQUESTS && load)
+      return {
+        ...route,
+        componentLoader: async () => {
+          const [list, { ShortagePanel }] = await Promise.all([
+            load(),
+            import('./order/shortages.js'),
+          ]);
+          return {
+            default: () =>
+              createElement(
+                Fragment,
+                null,
+                createElement(ShortagePanel),
+                createElement(list.default),
+              ),
+          };
+        },
+      };
     if (route.name === STOCK_ENTRY && load)
       return {
         ...route,

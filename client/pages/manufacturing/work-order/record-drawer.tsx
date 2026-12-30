@@ -604,7 +604,7 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
                 label: t('manufacturingShort.view.progress'),
                 content: (page) => {
                   pageRef.current = page;
-                  return <WorkOrderViewMain page={page} />;
+                  return dtv.main(page, <WorkOrderViewMain page={page} />);
                 },
               },
               {

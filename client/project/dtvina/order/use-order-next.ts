@@ -2,16 +2,17 @@ import { useListData } from '#hooks/use-list-data';
 import { useFeatureOff } from '#lib/features';
 
 import { ISSUE_KEY } from '../slip-paths.js';
-import { nextPath, type OrderNext } from './model.js';
+import { nextPath, type OrderNext, type WorkNext } from './model.js';
 
 const OPEN: readonly unknown[] = ['approved', 'active', 'completed'];
 
-/** Every paper that moves an order on, so what the screen says follows it. */
-const SCOPES = [
+/** Every paper that moves an order on, so what the screens say follows it. */
+export const SCOPES = [
   'documents/salesOrder',
   'documents/workOrder',
   'documents/jobCard',
   'documents/manufactureEntry',
+  'documents/manufactureTransfer',
   'documents/materialRequest',
   'documents/purchaseOrder',
   'documents/dtvGoodsReceipt',
@@ -36,4 +37,19 @@ export function useOrderNext(
     next: active ? read.data?.data : undefined,
     failed: active && read.error !== undefined,
   };
+}
+
+const TO_MAKE: readonly unknown[] = ['approved', 'active'];
+
+/** What a confirmed work order waits for; nothing for a draft, a finished one, or in the core's edition. */
+export function useWorkNext(id: string, status: unknown): WorkNext | undefined {
+  const ours = useFeatureOff('dtvPapers');
+  return useListData<{ data: WorkNext }>(
+    `dtv/workOrders/${encodeURIComponent(id)}/next`,
+    {
+      active: ours && id !== '' && TO_MAKE.includes(status),
+      keepPreviousData: true,
+      scopes: SCOPES,
+    },
+  ).data?.data;
 }

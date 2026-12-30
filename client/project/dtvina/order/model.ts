@@ -10,6 +10,14 @@ export interface NextPaper {
   readonly id: string | null;
   readonly number: string | null;
   readonly date: string | null;
+  /** Of a request. */
+  readonly status: string | null;
+}
+/** Work that cannot be done by its day; `delivery`: the day of delivery, else the end the work order says of itself. */
+export interface Late {
+  readonly due: string;
+  readonly days: number;
+  readonly delivery: boolean;
 }
 export interface NextLine {
   readonly lineId: string;
@@ -31,6 +39,7 @@ export interface NextLine {
     readonly confirmed: boolean;
     readonly done: number;
     readonly operations: number;
+    readonly late: Late | null;
   } | null;
   readonly elsewhere: {
     readonly warehouse: string;
@@ -42,6 +51,8 @@ export interface OrderNext {
   /** Some line has a BOM. */
   readonly makes: boolean;
   readonly lines: readonly NextLine[];
+  /** For what no work order makes yet, the short ones first. */
+  readonly materials: readonly MaterialNeed[];
   /** Left out for who may not see the price. */
   readonly owed?: number;
 }
@@ -130,6 +141,18 @@ export function stateOf(next: OrderNext | undefined): OrderState | undefined {
 
 type Translate = (key: string, values?: Record<string, unknown>) => string;
 
+/** "Không kịp ngày giao 31/12/2026: còn ít nhất 166 ngày làm." */
+export const lateWords = (
+  late: Late,
+  t: Translate,
+  number: (value: number) => string,
+  day: (value: string) => string,
+): string =>
+  t(`dtvOrder.next.${late.delivery ? 'late' : 'lateEnd'}`, {
+    date: day(late.due),
+    days: number(late.days),
+  });
+
 /** What stands in the way of one line, in whole sentences: how much, why, and what to do. */
 export function sentencesOf(
   line: NextLine,
@@ -206,6 +229,7 @@ export function sentencesOf(
       );
       break;
   }
+  if (line.work?.late) said.push(lateWords(line.work.late, t, number, day));
   if (line.missing > 0 && line.ready > 0)
     said.push(words('partly', { ready: number(line.ready) }));
   if (line.missing > 0 && line.elsewhere)
@@ -218,24 +242,65 @@ export function sentencesOf(
   return said;
 }
 
-/** What `GET /api/dtv/orders/:id/materials` answers (`server/project/dtvina/order/requests.ts`). */
+/** One material (`server/project/dtvina/order/next.ts`). Missing = needed - (on hand + coming - held). */
 export interface MaterialNeed {
   readonly itemId: string;
   readonly itemName: string;
   readonly uom: string;
   readonly need: number;
   readonly onHand: number;
-  readonly held: number;
-  readonly holders: readonly {
-    readonly type: 'workOrder' | 'salesOrder';
-    readonly id: string | null;
-    readonly number: string | null;
-    readonly qty: number;
-  }[];
   readonly coming: number;
-  readonly asked: number;
+  readonly held: number;
+  readonly holders: readonly PaperPart[];
+  /** Not in the warehouse now. */
+  readonly short: number;
+  /** Of it, what nobody was asked to buy. */
   readonly missing: number;
+  readonly papers: readonly NextPaper[];
 }
+/** Part of a quantity, and the paper it is for. */
+export interface PaperPart {
+  readonly type: 'workOrder' | 'salesOrder';
+  readonly id: string | null;
+  readonly number: string | null;
+  readonly qty: number;
+}
+export const partPath = (part: PaperPart): string | undefined =>
+  part.id
+    ? `${part.type === 'workOrder' ? WORK_ORDER_PATH : '/sales/orders'}/${encodeURIComponent(part.id)}`
+    : undefined;
+
+export const missingOf = (
+  materials: readonly MaterialNeed[],
+): readonly MaterialNeed[] => materials.filter((row) => row.missing > 0);
+/** Not there yet, and nothing left to ask for. */
+export const awaitedOf = (
+  materials: readonly MaterialNeed[],
+): readonly MaterialNeed[] =>
+  materials.filter((row) => row.short > 0 && row.missing <= 0);
+
+/** "Nhôm A7075 thiếu 16.505 kg (cần 16.665, có 160)." */
+export function missingWords(
+  row: MaterialNeed,
+  t: Translate,
+  number: (value: number) => string,
+): string {
+  const words = (key: string, values?: Record<string, unknown>): string =>
+    t(`dtvOrder.short.${key}`, values);
+  return words('item', {
+    item: row.itemName,
+    missing: number(row.missing),
+    uom: row.uom.toLocaleLowerCase(),
+    why: [
+      words('need', { qty: number(row.need) }),
+      words('have', { qty: number(row.onHand) }),
+      ...(row.coming > 0 ? [words('coming', { qty: number(row.coming) })] : []),
+      ...(row.held > 0 ? [words('held', { qty: number(row.held) })] : []),
+    ].join(', '),
+  });
+}
+
+/** What `GET /api/dtv/orders/:id/materials` answers (`server/project/dtvina/order/requests.ts`). */
 export interface OrderMaterials {
   readonly lines: readonly {
     readonly lineId: string;
@@ -248,5 +313,23 @@ export interface OrderMaterials {
   readonly requests: readonly {
     readonly id: string | null;
     readonly number: string | null;
+    readonly status: string;
   }[];
+}
+
+/** What `GET /api/dtv/workOrders/:id/next` answers. */
+export interface WorkNext {
+  readonly materials: readonly MaterialNeed[];
+  readonly late: Late | null;
+}
+
+/** One item of `GET /api/dtv/shortages`: over every open order and work order. */
+export interface Shortage {
+  readonly itemId: string;
+  readonly itemName: string;
+  readonly uom: string;
+  readonly short: number;
+  readonly coming: number;
+  readonly missing: number;
+  readonly wanted: readonly PaperPart[];
 }

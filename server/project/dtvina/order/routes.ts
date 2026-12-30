@@ -13,7 +13,7 @@ import {
   type AppApiRouteContribution,
 } from '@nocobase/app-server/router';
 import { databaseManagerToken } from '@nocobase/db';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
 import { documentRegistryToken } from '../../../documents/registry.js';
@@ -22,6 +22,7 @@ import {
   type DocumentCaller,
 } from '../../../documents/service.js';
 import { DocumentError } from '../../../documents/values.js';
+import { WORK_ORDER } from '../../../manufacturing/work-order-types.js';
 import { MATERIAL_REQUEST } from '../../../purchasing/request-types.js';
 import { callerOf, translate } from '../../../routes/documents.js';
 import {
@@ -31,10 +32,17 @@ import {
 } from '../../../shared/operation-receipt.js';
 import { receipted } from '../../../stock/receipted.js';
 import { owedOf } from '../cash/owed.js';
-import { orderLines } from './next.js';
-import { orderMaterials, requestFor } from './requests.js';
+import {
+  allShortages,
+  orderNext,
+  workNext,
+  type MaterialNeed,
+} from './next.js';
+import { orderMaterials, requestFor, type Asked } from './requests.js';
 
 const SALES_ORDER = 'salesOrder';
+/** A paused, closed or cancelled order waits for nobody. */
+const OPEN: readonly unknown[] = ['approved', 'active', 'completed'];
 const id = z.string().min(1).max(64);
 const Params = z.object({ id }).strict();
 const Lines = z
@@ -57,6 +65,37 @@ const Body = z.discriminatedUnion('kind', [
 ]);
 
 const name = z.string().nullable();
+const Paper = z.object({
+  type: z.enum(['workOrder', 'purchaseOrder', 'materialRequest']),
+  id: name,
+  number: name,
+  date: name,
+  status: name,
+});
+const Holder = z.object({
+  type: z.enum(['workOrder', 'salesOrder']),
+  id: name,
+  number: name,
+  qty: z.number(),
+});
+const Late = z.object({
+  due: z.string(),
+  days: z.number(),
+  delivery: z.boolean(),
+});
+const Material = z.object({
+  itemId: z.string(),
+  itemName: z.string(),
+  uom: z.string(),
+  need: z.number(),
+  onHand: z.number(),
+  coming: z.number(),
+  held: z.number(),
+  holders: z.array(Holder),
+  short: z.number(),
+  missing: z.number(),
+  papers: z.array(Paper),
+});
 const Next = z.object({
   step: z.enum(['none', 'lines', 'collect', 'done']),
   makes: z.boolean(),
@@ -75,20 +114,14 @@ const Next = z.object({
       take: z.number(),
       ready: z.number(),
       covered: z.number(),
-      paper: z
-        .object({
-          type: z.enum(['workOrder', 'purchaseOrder', 'materialRequest']),
-          id: name,
-          number: name,
-          date: name,
-        })
-        .nullable(),
+      paper: Paper.nullable(),
       morePapers: z.number(),
       work: z
         .object({
           confirmed: z.boolean(),
           done: z.number(),
           operations: z.number(),
+          late: Late.nullable(),
         })
         .nullable(),
       elsewhere: z
@@ -98,6 +131,7 @@ const Next = z.object({
       due: name,
     }),
   ),
+  materials: z.array(Material),
   owed: z.number().optional(),
 });
 const Materials = z.object({
@@ -109,34 +143,28 @@ const Materials = z.object({
       uom: z.string(),
     }),
   ),
-  materials: z.array(
+  materials: z.array(Material),
+  requests: z.array(
     z.object({
-      itemId: z.string(),
-      itemName: z.string(),
-      uomId: z.string(),
-      uom: z.string(),
-      need: z.number(),
-      onHand: z.number(),
-      held: z.number(),
-      holders: z.array(
-        z.object({
-          type: z.enum(['workOrder', 'salesOrder']),
-          id: name,
-          number: name,
-          qty: z.number(),
-        }),
-      ),
-      coming: z.number(),
-      asked: z.number(),
-      missing: z.number(),
-      warehouseId: name,
-      due: z.string(),
+      type: z.literal(MATERIAL_REQUEST),
+      id: name,
+      number: name,
+      status: z.string(),
     }),
   ),
-  requests: z.array(
-    z.object({ type: z.literal(MATERIAL_REQUEST), id: name, number: name }),
-  ),
 });
+const Shortages = z.array(
+  z.object({
+    itemId: z.string(),
+    itemName: z.string(),
+    uom: z.string(),
+    short: z.number(),
+    coming: z.number(),
+    missing: z.number(),
+    wanted: z.array(Holder),
+  }),
+);
+const Made = z.object({ id: name, number: name, made: z.boolean() });
 const errors = {
   '400': apiErrorResponse(400),
   '401': apiErrorResponse(401),
@@ -144,7 +172,26 @@ const errors = {
   '404': apiErrorResponse(404),
 };
 
-/** What a sales order waits for next, and the requests to buy made from it. */
+interface PaperRef {
+  readonly type: string;
+  readonly id: string | null;
+  readonly number: string | null;
+}
+type Hide = <T extends PaperRef>(paper: T) => T;
+
+const refsOf = (materials: readonly MaterialNeed[]): PaperRef[] =>
+  materials.flatMap(({ holders, papers }) => [...holders, ...papers]);
+const hidden = (
+  materials: readonly MaterialNeed[],
+  hide: Hide,
+): MaterialNeed[] =>
+  materials.map((row) => ({
+    ...row,
+    holders: row.holders.map(hide),
+    papers: row.papers.map(hide),
+  }));
+
+/** What a sales order, a work order and all of them together wait for, and the requests to buy made from them. */
 export const orderRoutes: AppApiRouteContribution<Application> =
   defineApiRoutes((app) => {
     const router = new Hono();
@@ -153,13 +200,11 @@ export const orderRoutes: AppApiRouteContribution<Application> =
     const documents = () => app.container.resolve(documentServiceToken);
     const connection = () =>
       app.container.resolve(databaseManagerToken).connection();
-    /** Papers the person may not open keep their kind and day, and lose their id and number. */
-    const closed = async <
-      T extends { readonly type: string; readonly id: string | null },
-    >(
+    /** Papers the person may not open keep their kind, day and quantity, and lose their id and number. */
+    const shown = async (
       caller: DocumentCaller,
-      papers: readonly T[],
-    ): Promise<ReadonlySet<string>> => {
+      papers: readonly PaperRef[],
+    ): Promise<Hide> => {
       const seen = new Set<string>();
       for (const type of new Set(papers.map((paper) => paper.type)))
         for (const found of await documents().viewable(
@@ -170,31 +215,18 @@ export const orderRoutes: AppApiRouteContribution<Application> =
           ),
         ))
           seen.add(`${type}:${found}`);
-      return new Set(
-        papers
-          .map((paper) => `${paper.type}:${paper.id}`)
-          .filter((key) => !seen.has(key)),
-      );
+      return (paper) =>
+        seen.has(`${paper.type}:${paper.id}`)
+          ? paper
+          : { ...paper, id: null, number: null };
     };
-    const hide = <
-      T extends {
-        readonly type: string;
-        readonly id: string | null;
-        readonly number: string | null;
-      },
-    >(
-      paper: T,
-      hidden: ReadonlySet<string>,
-    ): T =>
-      hidden.has(`${paper.type}:${paper.id}`)
-        ? { ...paper, id: null, number: null }
-        : paper;
-    /** Asking what to buy is making a request: the order seen, the request allowed. */
+    /** Asking what to buy is making a request: the paper seen, the request allowed. */
     const need = async (
       caller: DocumentCaller,
-      orderId: string,
+      type: string,
+      paperId: string,
     ): Promise<void> => {
-      await documents().get(caller, SALES_ORDER, orderId);
+      await documents().get(caller, type, paperId);
       if (
         (await documents().roleScope(
           caller,
@@ -209,13 +241,15 @@ export const orderRoutes: AppApiRouteContribution<Application> =
     };
 
     router.use('/dtv/orders/*', auth.required(), authz.middleware());
+    router.use('/dtv/workOrders/*', auth.required(), authz.middleware());
+    router.use('/dtv/shortages', auth.required(), authz.middleware());
     router.get(
       '/dtv/orders/:id/next',
       describeRoute({
         tags: ['Sales'],
         summary: 'What a sales order waits for next',
         description:
-          'For each line not delivered: what is left, what the warehouse holds for it, what is missing, and the work order or purchase that brings it; once all is delivered, whether the customer still owes. Needs view on the order. `owed` is left out without the right to its price; a paper the caller may not open has no id and no number.',
+          'For each line not delivered: what is left, what the warehouse holds for it, what is missing, and the work order or purchase that brings it; the material of what no work order makes yet (`materials`, the short ones first); once all is delivered, whether the customer still owes. Needs view on the order. `owed` is left out without the right to its price; a paper the caller may not open has no id and no number.',
         operationId: 'getDtvOrderNext',
         responses: { '200': dataResponse(Next), ...errors },
       }),
@@ -224,22 +258,24 @@ export const orderRoutes: AppApiRouteContribution<Application> =
         const { id: orderId } = context.req.valid('param');
         const caller = callerOf(context);
         const data = await translate(async () => {
-          await documents().get(caller, SALES_ORDER, orderId);
-          const found = await orderLines(connection(), orderId);
-          const { makes, open } = found;
-          if (!open) return { step: 'none' as const, makes, lines: [] };
+          const order = await documents().get(caller, SALES_ORDER, orderId);
+          const nothing = { makes: false, lines: [], materials: [] };
+          if (!OPEN.includes(order.status) || order.skipDeliveryNote === true)
+            return { ...nothing, step: 'none' as const };
+          const found = await orderNext(connection(), orderId);
           if (found.lines.length) {
-            const hidden = await closed(
-              caller,
-              found.lines.flatMap(({ paper }) => paper ?? []),
-            );
+            const hide = await shown(caller, [
+              ...found.lines.flatMap(({ paper }) => paper ?? []),
+              ...refsOf(found.materials),
+            ]);
             return {
               step: 'lines' as const,
-              makes,
+              makes: found.makes,
               lines: found.lines.map((line) => ({
                 ...line,
-                paper: line.paper && hide(line.paper, hidden),
+                paper: line.paper && hide(line.paper),
               })),
+              materials: hidden(found.materials, hide),
             };
           }
           const debt = await owedOf(
@@ -251,12 +287,11 @@ export const orderRoutes: AppApiRouteContribution<Application> =
           );
           return debt.invoice
             ? {
+                ...nothing,
                 step: 'collect' as const,
-                makes,
-                lines: [],
                 ...(debt.owed === undefined ? {} : { owed: debt.owed }),
               }
-            : { step: 'done' as const, makes, lines: [] };
+            : { ...nothing, step: 'done' as const };
         });
         return context.json({ data });
       },
@@ -267,7 +302,7 @@ export const orderRoutes: AppApiRouteContribution<Application> =
         tags: ['Sales'],
         summary: 'The materials the workshop still needs for a sales order',
         description:
-          'The lines with a BOM and, for those named in `lines` (ids, by commas; all when left out), each material: needed, on hand, held for other orders and by which, coming, and what is to be bought; and the requests the order already has for them. Needs view on the order and create on the material request.',
+          'The lines some of which no work order makes yet and, for those named in `lines` (ids, by commas; all when left out), each material: needed, on hand, held for other orders and by which, coming, and what is to be bought; and the requests the order already has for them. Needs view on the order and create on the material request.',
         operationId: 'getDtvOrderMaterials',
         responses: { '200': dataResponse(Materials), ...errors },
       }),
@@ -278,66 +313,156 @@ export const orderRoutes: AppApiRouteContribution<Application> =
         const { lines } = context.req.valid('query');
         const caller = callerOf(context);
         const data = await translate(async () => {
-          await need(caller, orderId);
+          await need(caller, SALES_ORDER, orderId);
           const found = await orderMaterials(
             connection(),
             orderId,
             lines ?? null,
           );
-          const hidden = await closed(caller, [
-            ...found.materials.flatMap(({ holders }) => holders),
+          const hide = await shown(caller, [
+            ...refsOf(found.materials),
             ...found.requests,
           ]);
           return {
             ...found,
-            requests: found.requests.map((paper) => hide(paper, hidden)),
-            materials: found.materials.map((row) => ({
-              ...row,
-              holders: row.holders.map((holder) => hide(holder, hidden)),
-            })),
+            materials: hidden(found.materials, hide),
+            requests: found.requests.map(hide),
           };
         });
         return context.json({ data });
       },
     );
+    router.get(
+      '/dtv/workOrders/:id/next',
+      describeRoute({
+        tags: ['Manufacturing'],
+        summary: 'What a work order waits for',
+        description:
+          'Each material: needed, on hand, held for others, coming and by which paper, short of the warehouse now (`short`) and what nobody was asked to buy (`missing`), the short ones first (none for an order on hold or over); and `late` when the operations left cannot be done, eight hours a day but Sunday, by the day of delivery, or else by the end the order itself says. Needs view on the work order.',
+        operationId: 'getDtvWorkOrderNext',
+        responses: {
+          '200': dataResponse(
+            z.object({ materials: z.array(Material), late: Late.nullable() }),
+          ),
+          ...errors,
+        },
+      }),
+      apiValidator('param', Params),
+      async (context) => {
+        const { id: workOrderId } = context.req.valid('param');
+        const caller = callerOf(context);
+        const data = await translate(async () => {
+          await documents().get(caller, WORK_ORDER, workOrderId);
+          const { materials, late } = await workNext(connection(), workOrderId);
+          return {
+            materials: hidden(
+              materials,
+              await shown(caller, refsOf(materials)),
+            ),
+            late,
+          };
+        });
+        return context.json({ data });
+      },
+    );
+    router.get(
+      '/dtv/shortages',
+      describeRoute({
+        tags: ['Purchasing'],
+        summary: 'What all the open orders and work orders miss, by item',
+        description:
+          'Needed and not in the warehouse (`short`), how much of it is coming or asked for, what nobody was asked to buy (`missing`), and for which orders. Goods the workshop makes are not among them. Needs view on the material request; a paper the caller may not open has no id and no number.',
+        operationId: 'listDtvShortages',
+        responses: { '200': dataResponse(Shortages), ...errors },
+      }),
+      async (context) => {
+        const caller = callerOf(context);
+        const data = await translate(async () => {
+          if (
+            (await documents().roleScope(
+              caller,
+              documents().type(MATERIAL_REQUEST),
+              'view',
+            )) === false
+          )
+            throw new DocumentError(
+              'ACTION_DENIED',
+              'You may not view the requests to buy.',
+            );
+          const found = await allShortages(connection());
+          const hide = await shown(
+            caller,
+            found.flatMap(({ wanted }) => wanted),
+          );
+          return found.map((row) => ({ ...row, wanted: row.wanted.map(hide) }));
+        });
+        return context.json({ data });
+      },
+    );
+    const ask = (
+      context: Context,
+      type: string,
+      paperId: string,
+      asked: Asked,
+    ): Promise<z.infer<typeof Made>> => {
+      const caller = callerOf(context);
+      const receipt = operationReceipt(
+        context,
+        app.appName,
+        (context.get('authz' as never) as AuthorizationContext).identity
+          .principal.id,
+      );
+      return translate(() =>
+        receipted(
+          connection(),
+          receipt,
+          `dtv.${type}.request:${paperId}`,
+          asked,
+          (tx) => requestFor(tx, documents, caller, asked),
+          () => need(caller, type, paperId),
+        ),
+      ).then((data) => {
+        markReplayed(context, receipt);
+        return data;
+      });
+    };
     router.post(
       '/dtv/orders/:id/request',
       describeRoute({
         tags: ['Sales'],
         summary: 'A draft request to buy what a sales order misses',
-        description: `\`goods\`: the lines sold as they are bought, what is missing of them. \`materials\`: what the BOMs of the chosen lines need. What is on hand, coming or already asked for is taken off; with nothing left to ask, the draft the order already has is answered (\`made\` false), or no id. Needs view on the order and create on the material request.${RECEIPT_NOTE}`,
+        description: `\`goods\`: the lines sold as they are bought. \`materials\`: what the chosen lines need made and no work order makes yet. The quantities are those \`next\` and \`materials\` answer as missing; with nothing missing, the draft the order already has is answered (\`made\` false), or no id. Needs view on the order and create on the material request.${RECEIPT_NOTE}`,
         operationId: 'makeDtvOrderRequest',
-        responses: {
-          '200': dataResponse(
-            z.object({ id: name, number: name, made: z.boolean() }),
-          ),
-          ...errors,
-        },
+        responses: { '200': dataResponse(Made), ...errors },
       }),
       apiValidator('param', Params),
       apiValidator('json', Body),
       async (context) => {
         const { id: orderId } = context.req.valid('param');
         const body = context.req.valid('json');
-        const caller = callerOf(context);
-        const receipt = operationReceipt(
-          context,
-          app.appName,
-          (context.get('authz' as never) as AuthorizationContext).identity
-            .principal.id,
-        );
-        const data = await translate(() =>
-          receipted(
-            connection(),
-            receipt,
-            `dtv.orders.request:${orderId}`,
-            body,
-            (tx) => requestFor(tx, documents, caller, orderId, body),
-            () => need(caller, orderId),
-          ),
-        );
-        markReplayed(context, receipt);
-        return context.json({ data });
+        return context.json({
+          data: await ask(context, SALES_ORDER, orderId, { ...body, orderId }),
+        });
+      },
+    );
+    router.post(
+      '/dtv/workOrders/:id/request',
+      describeRoute({
+        tags: ['Manufacturing'],
+        summary: 'A draft request to buy what a work order misses',
+        description: `The materials \`GET /dtv/workOrders/:id/next\` answers as missing; as for a sales order, never twice. Needs view on the work order and create on the material request.${RECEIPT_NOTE}`,
+        operationId: 'makeDtvWorkOrderRequest',
+        responses: { '200': dataResponse(Made), ...errors },
+      }),
+      apiValidator('param', Params),
+      async (context) => {
+        const { id: workOrderId } = context.req.valid('param');
+        return context.json({
+          data: await ask(context, WORK_ORDER, workOrderId, {
+            kind: 'work',
+            workOrderId,
+          }),
+        });
       },
     );
     return router;

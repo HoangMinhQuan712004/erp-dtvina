@@ -15,8 +15,8 @@ import { buildListPath, useListData } from '#hooks/use-list-data';
 import type { CreateMenuDialogProps } from '#lib/create-menu';
 
 import { formatAmount } from '../../../pages/catalogs/form-model.js';
-import { WORK_ORDER_PATH } from '../../../pages/manufacturing/work-order/model.js';
 import {
+  partPath,
   REQUEST_PATH,
   type MaterialNeed,
   type OrderMaterials,
@@ -34,7 +34,7 @@ export default function OrderMaterialsDialog({
   onClose,
 }: CreateMenuDialogProps): ReactElement {
   const { t, i18n } = useTranslation();
-  const request = useRequest(orderId);
+  const request = useRequest(`dtv/orders/${encodeURIComponent(orderId)}`);
   /** The lines taken out; at first none is. */
   const [out, setOut] = useState<ReadonlySet<string>>(new Set());
   const base = `dtv/orders/${encodeURIComponent(orderId)}/materials`;
@@ -71,14 +71,12 @@ export default function OrderMaterialsDialog({
         {words('heldBy')}{' '}
         {row.holders.slice(0, 3).map((holder, index) => {
           const text = `${holder.number ?? words(holder.type)} (${figure(holder.qty)})`;
+          const to = partPath(holder);
           return (
             <span key={holder.id ?? index}>
               {index ? ', ' : ''}
-              {holder.id ? (
-                <Link
-                  to={`${holder.type === 'workOrder' ? WORK_ORDER_PATH : '/sales/orders'}/${encodeURIComponent(holder.id)}`}
-                  className='text-primary hover:underline'
-                >
+              {to ? (
+                <Link to={to} className='text-primary hover:underline'>
                   {text}
                 </Link>
               ) : (
@@ -184,7 +182,12 @@ export default function OrderMaterialsDialog({
                   </Link>
                 ) : (
                   words('oneRequest')
-                )}
+                )}{' '}
+                (
+                {t(`dtvOrder.requestStates.${request.status}`, {
+                  defaultValue: request.status,
+                })}
+                )
               </span>
             ))}
             . {words('beforeRest')}
@@ -210,11 +213,6 @@ export default function OrderMaterialsDialog({
                         {row.itemName} ({row.uom.toLocaleLowerCase()})
                       </span>
                       {holdersOf(row)}
-                      {row.asked > 0 ? (
-                        <small className='block text-13 font-normal text-muted-foreground'>
-                          {words('asked', { qty: figure(row.asked) })}
-                        </small>
-                      ) : null}
                     </span>
                   );
                 const value = row[column.key as (typeof COLUMNS)[number]];
