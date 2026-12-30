@@ -36,7 +36,6 @@ import {
   untouchedProblems,
   type CatalogDraft,
 } from '../../../pages/catalogs/form-model.js';
-import { editedCells } from '../../../pages/stock/entry/model.js';
 import { useSendAfterSave } from '../../../pages/stock/use-send.js';
 import { usePageLeave } from '../../../routing/route-leave-boundary.js';
 import { writtenLines } from '../goods/model.js';
@@ -47,6 +46,7 @@ import {
   contractBody,
   sixMonthsAfter,
   splitProblems,
+  typedCells,
   type ContractStart,
 } from './model.js';
 import { QuotationPicker } from './quotation-picker.js';
@@ -157,7 +157,8 @@ export default function ContractCreatePage(): ReactElement {
     setNotices([]);
   };
 
-  const edited = changed && initial ? editedCells(initial, changed) : 0;
+  const edited =
+    changed && initial ? typedCells(initial, changed, !quotationId) : 0;
   const leave = usePageLeave(edited > 0 && !busy, busy, clear, {
     save: async () => {
       await submitRef.current();
@@ -303,8 +304,10 @@ export default function ContractCreatePage(): ReactElement {
                   <QuotationPicker
                     id='contract-new-quotation'
                     value={quotationId}
+                    // What was typed is asked about first, and thrown away only once the person says so (`leave`).
                     onChange={(next) => {
-                      clear();
+                      setProblems({});
+                      setNotices([]);
                       setParams(next ? { quotation: next } : {}, {
                         replace: true,
                       });

@@ -8,6 +8,7 @@ import {
   type LineDraft,
 } from '../../../pages/catalogs/form-model.js';
 import { relatedDocuments } from '../../../pages/purchasing/model.js';
+import { editedCells } from '../../../pages/stock/entry/model.js';
 import { numberOf, writtenLines } from '../goods/model.js';
 
 export const CONTRACT_KEY = 'dtvContract';
@@ -38,6 +39,28 @@ export interface ContractStart {
     readonly figures: ContractFigures | null;
   } | null;
 }
+
+/**
+ * How many cells of a new contract would be lost. The customer of one written by hand is not among them: the quotation chosen next
+ * brings its own, and choosing the customer first is the natural order.
+ */
+export const typedCells = (
+  start: CatalogDraft,
+  draft: CatalogDraft,
+  byHand: boolean,
+): number =>
+  editedCells(
+    byHand
+      ? {
+          ...start,
+          values: {
+            ...start.values,
+            customerId: draft.values.customerId ?? '',
+          },
+        }
+      : start,
+    draft,
+  );
 
 /** The figures of lines typed by hand, as the server counts them: VAT by rate. */
 export function figuresOf(rows: readonly LineDraft[]): ContractFigures {
