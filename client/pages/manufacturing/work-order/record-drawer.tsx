@@ -67,6 +67,7 @@ import {
 } from './overview.js';
 import { WORK_ORDER_KEY, WORK_ORDER_PATH, WORKING_STATUSES } from './model.js';
 import { WorkOrderChip } from './status.js';
+import { useInspectionStep } from '../../../project/dtvina/quality/use-inspection-step.js';
 import { operationsDone, worksOnPhone } from './model.js';
 import { viewableCount } from '../../purchasing/model.js';
 import {
@@ -274,6 +275,8 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
       (bundle.record.lines as Record<string, readonly unknown[]> | undefined)
         ?.operations?.length ?? 0,
     );
+  // Project edition: dtvina, "Kiểm chất lượng" and the result of the newest inspection.
+  const inspection = useInspectionStep(id);
   const pageRef = useRef<RecordPageContextValue>(undefined);
   const dirty =
     description !== undefined &&
@@ -496,6 +499,7 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
               )
                 return [];
               const steps = [
+                ...inspection.steps,
                 ...(writes(TRANSFER_KEY) && needsMaterial(current.bundle.record)
                   ? [
                       {
@@ -559,6 +563,7 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
               (textOf(current.record.status) || 'draft') as DocumentStatus
             }
           />
+          {inspection.badge}
         </>
       )}
       singleStatus={() => true}

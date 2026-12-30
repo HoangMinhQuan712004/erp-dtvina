@@ -8,6 +8,7 @@ import { underTest } from '../../../server/features/project.js';
 import { registerSlipEntries } from './create-menu.js';
 import { crmRoutes } from './crm/index.js';
 import { slipRoutes } from './goods/routes.js';
+import { qualityPart } from './quality/index.js';
 import type { HiddenVoucher } from './slip-forward.js';
 import { ISSUE_KEY, RECEIPT_KEY, type SlipType } from './slip-paths.js';
 
@@ -147,6 +148,7 @@ const OWN: readonly {
 }[] = [
   { feature: 'dtvGoods', module: 'stock', pages: slipRoutes },
   { feature: 'dtvCrm', module: 'sales', pages: crmRoutes },
+  { feature: 'dtvQuality', module: 'manufacturing', pages: qualityPart.routes },
 ];
 
 function withOwnPages(

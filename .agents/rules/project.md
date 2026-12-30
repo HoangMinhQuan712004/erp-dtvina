@@ -80,6 +80,17 @@ Slips are numbered `PN-{YYYY}-{#####}` (in) and `PX-{YYYY}-{#####}` (out). What 
 - **Who writes them.** The quick levels of a role (`server/permissions/levels.ts`): Bán hàng holds the issue slip, Mua hàng the receipt slip, Kho both.
 - A refusal that names a cell the slip does not have (a hidden voucher's) is said at the head of the form (`splitProblems`), never swallowed.
 
+## Inspections
+
+`dtvInspection` (Phiếu KCS, `KCS-{YYYY}-{#####}`, `server/project/dtvina/quality/` and `client/project/dtvina/quality/`, key `dtvQuality`, closed with Sản xuất) is written from "Kiểm chất lượng" on a work order or by hand, and confirmed as it is saved. The core's own quality inspection stays off: it knows neither a work order nor an operation. Migrations: `202612311230`-`202612311259`.
+
+- **What it holds back** (`gate.ts`). The newest confirmed inspection of a work order (day of the check, then the last written) decides. When it failed, no Nhập thành phẩm of the order is confirmed, whatever the operation inspected: `ACCOUNTING_DTV_KCS_FAILED` names the slip and the two ways out. An order nobody inspected is not held. It is a `useBeforeApproval` and a `useBeforeFlowApproval` of `manufactureEntry`, which every entry passes, so a new screen needs nothing more.
+- **"Cho qua"** (`POST /api/dtv/inspections/:id/waive`) asks for the right to cancel the work order, which only the level Quản lý of Sản xuất gives, and for a reason. It lets that inspection pass; a later one that fails holds the order again. The three `waive` fields are written there alone.
+- `workOrderId` is a field and no link of the document chain: a link would keep the order from being cancelled.
+- The pictures are files of the comments of the inspection, sent once it is saved (`photos.tsx`).
+- Lỗi sản xuất lists the defect lines (`GET /api/dtv/inspections/defects`). The quantity of the kind `overdue` is days.
+- Its row in the levels and on the page of a role, its pages in the column of Sản xuất and its button on the order go through the seams of `levels.ts`, `role-page/model.ts`, `module-map.ts` and `record-drawer.tsx` below.
+
 ## Files that belong to this repository
 
 - `server/features/project.ts`, `server/project/**`, `client/project/**`, this file.
@@ -91,7 +102,7 @@ Every new key, table, route and string of this layer starts with `dtv`.
 
 ## Seams in core files
 
-One to five lines per file, with a comment `Project edition` (new ones: `Project edition: dtvina`), twenty-seven files at most (by the coordinator's rulings of 2026-12-30). Look here first when a merge conflicts, and add a row with every new seam.
+One to five lines per file, with a comment `Project edition` (new ones: `Project edition: dtvina`), twenty-eight files at most (by the coordinator's rulings of 2026-12-30). Look here first when a merge conflicts, and add a row with every new seam.
 
 | Core file                                                                    | What it takes from the project                                                                                                                                                                                                                                          |
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -120,6 +131,7 @@ One to five lines per file, with a comment `Project edition` (new ones: `Project
 | `client/pages/me/appearance.tsx`                                             | no colour mode in the personal settings (`LIGHT_ONLY`)                                                                                                                                                                                                                  |
 | `client/pages/catalogs/parts.ts`                                             | the tabs of ours on a customer and a product (`client/project/dtvina/catalog-parts.ts`)                                                                                                                                                                                 |
 | `client/pages/catalogs/item-view/index.tsx`                                  | the screen of an item keeps our tab of technical data (`KEPT_TABS`, `client/project/dtvina/item-specs/tabs.ts`)                                                                                                                                                         |
+| `client/pages/manufacturing/work-order/record-drawer.tsx`                    | "Kiểm chất lượng" in the head of a work order and the result of its newest inspection (`useInspectionStep`, `client/project/dtvina/quality/`)                                                                                                                           |
 
 The name and the mark also change words or drawing in core files, without a seam: `client/config/app.ts`, `client/service-provider.ts`, `client/locales/{rebrand,vi-VN,en-US,zh-CN}.ts`, `client/layouts/components/{app-brand,sidebar-footer,module-rail}.tsx`, `client/pages/auth/brand-mark.tsx`, `client/components/{brand-bolt-geometry.ts,brand-loading-mark.tsx,brand-logo.tsx}`, `index.html`, `server/plugins.ts`, `server/config/auth.ts`, `server/agents/report-guide.ts`, `config.example.yml`, `deploy/config.example.yml`, `scripts/i18n/english-words.mjs`. In a merge keep this repository's name and drawing and take the rest from the core. `client/service-provider.ts` also asks for the picture of the core's home only under test: the first page here draws none.
 

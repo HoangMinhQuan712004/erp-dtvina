@@ -7,6 +7,7 @@ import {
   Banknote,
   CalendarClock,
   ClipboardList,
+  ClipboardCheck,
   Cog,
   Drill,
   Factory,
@@ -20,6 +21,7 @@ import {
   ShoppingCart,
   SlidersHorizontal,
   SquareKanban,
+  TriangleAlert,
   Users,
   Wallet,
   Warehouse,
@@ -137,8 +139,14 @@ export const DTV_MENU: readonly DtvMenuGroup[] = [
       row('machineReports', 'reportAssetsPlace'),
     ],
   },
-  // Its place in the order; the papers of quality come in a later phase.
-  { key: 'quality', icon: BadgeCheck, rows: [] },
+  {
+    key: 'quality',
+    icon: BadgeCheck,
+    rows: [
+      drawn(ClipboardCheck, row('inspections', 'dtvInspections')),
+      drawn(TriangleAlert, row('defects', 'dtvDefects')),
+    ],
+  },
   {
     key: 'stock',
     icon: Warehouse,

@@ -143,6 +143,8 @@ export const LEVEL_TABLE: Readonly<Record<LevelSubsystem, SubsystemTable>> = {
       'manufactureTransfer',
       'manufactureConsumption',
       'manufactureEntry',
+      // Project edition: dtvina, the inspections of a work order.
+      'dtvInspection',
     ],
     addEdit: {},
     viewOnly: ['bom', 'workstation', 'operation', 'routing'],

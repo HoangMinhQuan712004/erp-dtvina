@@ -1,11 +1,17 @@
 import type { FeatureDefinition } from '../features/manifest.js';
 import { CRM_KEYS } from './dtvina/keys.js';
+import { QUALITY_KEYS } from './dtvina/quality/keys.js';
 
 /**
  * The keys of this project (DT Vina, `.agents/rules/project.md`) in the list of what can be switched off. `manifest.ts` joins
  * them to the core's own. Pure data, as that file is.
  */
-export const DTV_KEYS = ['dtvGoods', 'dtvCrm', 'dtvPapers'] as const;
+export const DTV_KEYS = [
+  'dtvGoods',
+  'dtvCrm',
+  'dtvQuality',
+  'dtvPapers',
+] as const;
 
 export const DTV_FEATURES: readonly FeatureDefinition[] = [
   // Phiếu nhập kho and, with it, Phiếu xuất kho: the only papers through which goods of an order move here.
@@ -41,6 +47,25 @@ export const DTV_FEATURES: readonly FeatureDefinition[] = [
     ),
     apiPaths: CRM_KEYS.flatMap((part) => part.apiPaths),
     routes: CRM_KEYS.flatMap((part) => part.routes),
+    permissions: [],
+    settingsGroups: [],
+    jobs: [],
+    aiTools: [],
+    printReports: [],
+  },
+  // Kiểm soát chất lượng: the inspections of work orders. As `dtvCrm`, it needs nothing by key and closes with Sản xuất by its type.
+  {
+    key: 'dtvQuality',
+    kind: 'item',
+    parent: 'manufacturing',
+    projectOnly: true,
+    needs: [],
+    types: QUALITY_KEYS.types,
+    typesNeeding: Object.fromEntries(
+      QUALITY_KEYS.types.map((type) => [type, ['manufacturing'] as const]),
+    ),
+    apiPaths: QUALITY_KEYS.apiPaths,
+    routes: QUALITY_KEYS.routes,
     permissions: [],
     settingsGroups: [],
     jobs: [],

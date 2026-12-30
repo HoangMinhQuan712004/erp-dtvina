@@ -1,6 +1,7 @@
 import type { DocumentTypeRoutes } from '#lib/document-links';
 
 import { CRM_LINKS } from './crm/index.js';
+import { qualityPart } from './quality/index.js';
 
 /** Where the two goods slips live (`server/project/dtvina/goods/types.ts`). */
 export const RECEIPT_KEY = 'dtvGoodsReceipt';
@@ -32,4 +33,5 @@ export const SLIP_LINKS: readonly DocumentTypeRoutes[] = [
     record: 'dtvGoodsIssuesRecord',
   },
   ...CRM_LINKS,
+  ...qualityPart.links,
 ];

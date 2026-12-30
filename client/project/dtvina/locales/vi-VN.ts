@@ -5,6 +5,7 @@ import { costingVi } from '../costing/locales/vi-VN.js';
 import { customerVi } from '../customer/locales/vi-VN.js';
 import { itemSpecsVi } from '../item-specs/locales/vi-VN.js';
 import { overviewVi } from '../overview/locales/vi-VN.js';
+import { qualityVi } from '../quality/locales/vi-VN.js';
 
 /** The words no part of the CRM has to itself. */
 const own = {
@@ -55,6 +56,8 @@ const own = {
       maintenanceDue: 'Bảo trì tới hạn',
       maintenanceTeams: 'Đội bảo trì',
       machineReports: 'Báo cáo máy móc',
+      inspections: 'Phiếu KCS',
+      defects: 'Lỗi sản xuất',
       stock: 'Bảng việc kho',
       goodsReceipts: 'Phiếu nhập kho',
       goodsIssues: 'Phiếu xuất kho',
@@ -240,4 +243,5 @@ export const dtvinaVi = [
   activityVi,
   contractVi,
   overviewVi,
+  qualityVi,
 ].reduce<Record<string, unknown>>((all, words) => mergeLocale(all, words), own);
