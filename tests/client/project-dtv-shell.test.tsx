@@ -175,6 +175,26 @@ describe('what the menu holds', () => {
     ).toEqual(['overview', 'stock']);
   });
 
+  it('has the pages of System settings a person looks for, each for who may open it', () => {
+    const system = (denied: ReadonlySet<string>) =>
+      groupsFor(denied)
+        .find(({ group }) => group.key === 'system')
+        ?.rows.map(({ key, path }) => [key, path]);
+    expect(system(NOBODY)?.slice(0, 7)).toEqual([
+      ['settings', '/settings'],
+      ['users', '/settings/users'],
+      ['roles', '/settings/permissions'],
+      ['approvalFlows', '/settings/process/definitions'],
+      ['numbering', '/settings/numbering'],
+      ['printTemplates', '/settings/print/templates'],
+      ['auditLog', '/settings/audit/events'],
+    ]);
+    const keeper = system(onlyFor('authorization.permission-sets'));
+    expect(keeper).toContainEqual(['roles', '/settings/permissions']);
+    for (const key of ['users', 'approvalFlows', 'numbering', 'auditLog'])
+      expect(keeper?.map(([name]) => name)).not.toContain(key);
+  });
+
   it('gives every row of a group a drawing of its own', () => {
     const alike = groupsFor(NOBODY).map(({ group, rows }) => {
       const drawn = new Map<unknown, string[]>([[group.icon, ['its head']]]);
@@ -197,7 +217,15 @@ describe('what the menu holds', () => {
       ['/stock/reports/ledger', 'stock', 'stockReports'],
       ['/sales/receivables', 'finance', 'receivables'],
       ['/fixed-assets', 'machines', 'machines'],
-      ['/settings/users', 'system', 'settings'],
+      ['/settings', 'system', 'settings'],
+      ['/settings/features', 'system', 'settings'],
+      ['/settings/users/abc', 'system', 'users'],
+      ['/settings/permissions', 'system', 'roles'],
+      ['/settings/process/definitions/salesOrder', 'system', 'approvalFlows'],
+      ['/settings/process/runs', 'system', 'approvalFlows'],
+      ['/settings/numbering', 'system', 'numbering'],
+      ['/settings/print/tags', 'system', 'printTemplates'],
+      ['/settings/audit/events', 'system', 'auditLog'],
       ['/settings/general/stock', 'system', 'stockSettings'],
     ])
       expect([path, placeOf(open, path)]).toEqual([path, { group, row }]);
@@ -310,6 +338,14 @@ describe('the menu on screen', () => {
     // Folded, the group says it for its rows.
     await userEvent.click(head('Tổng quan, 3 đang chờ'));
     expect(link('Việc cần làm, 3 đang chờ')).toBeInTheDocument();
+  });
+
+  it('marks the roles, and not System settings with them', async () => {
+    await show('/settings/permissions');
+    const current = screen
+      .getAllByRole('link')
+      .filter((one) => one.getAttribute('aria-current') === 'page');
+    expect(current.map((one) => one.textContent)).toEqual(['Vai trò']);
   });
 
   it('works from the keyboard', async () => {

@@ -10,9 +10,11 @@ import {
   Cog,
   Drill,
   Factory,
+  History,
   Inbox,
   LayoutDashboard,
   ListTodo,
+  Printer,
   Settings,
   ShoppingBasket,
   ShoppingCart,
@@ -21,6 +23,7 @@ import {
   Users,
   Wallet,
   Warehouse,
+  Workflow,
 } from 'lucide-react';
 
 import { ROW_OF_UNLISTED } from '#lib/module-map';
@@ -28,6 +31,7 @@ import { SETTINGS_GROUP, SETTINGS_HOME } from '#lib/navigation-transform';
 
 import { findRoute } from '../../../layouts/module-navigation.js';
 import {
+  buildSettingsCatalog,
   matchRouteTree,
   routeKey,
   type RouteNavigationItem,
@@ -185,6 +189,13 @@ export const DTV_MENU: readonly DtvMenuGroup[] = [
     icon: Settings,
     rows: [
       drawn(SlidersHorizontal, row('settings', SETTINGS_HOME)),
+      // Named here because the page of System settings leaves some out, such as the roles while there is one person.
+      row('users', 'settingsUsers'),
+      row('roles', 'settingsPermissions'),
+      drawn(Workflow, row('approvalFlows', 'processManagement')),
+      row('numbering', 'numberingSettings'),
+      drawn(Printer, row('printTemplates', 'printAdmin')),
+      drawn(History, row('auditLog', 'auditManagement')),
       row('sellingSettings', 'generalSellingSettings'),
       row('buyingSettings', 'generalBuyingSettings'),
       row('stockSettings', 'generalStockSettings'),
@@ -199,7 +210,10 @@ export interface MenuLink {
   readonly icon?: AppClientRouteIcon;
 }
 
-/** What the core's menu opens for the person, by route name, with the two pages its rail held apart. */
+/**
+ * What the core's menu opens for the person, by route name, with the two pages its rail held apart and the modules of System
+ * settings, which it folds into one entry: a module of several tabs opens the first the person may.
+ */
 export function linksOf(
   items: readonly RouteNavigationItem[],
   routes: readonly AppClientRegisteredRoute[],
@@ -214,6 +228,8 @@ export function linksOf(
     }
   };
   walk(items);
+  for (const { modules } of buildSettingsCatalog(routes, denied))
+    for (const { route, target } of modules) found.set(route.name, target);
   for (const name of ['work', 'inbox']) {
     const route = findRoute(routes, name);
     if (route && !denied.has(routeKey(route))) found.set(name, route);
