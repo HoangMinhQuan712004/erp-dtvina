@@ -5,14 +5,14 @@ import {
   LegendComponent,
   TooltipComponent,
 } from 'echarts/components';
-import { init, use, type EChartsCoreOption } from 'echarts/core';
+import { init, use as register, type EChartsCoreOption } from 'echarts/core';
 import { SVGRenderer } from 'echarts/renderers';
 import { useEffect, useRef, type ReactElement } from 'react';
 
 import { GROUP_COLORS, PROFIT_COLOR, SALES_COLOR } from './colors.js';
 import type { Month, Named } from './model.js';
 
-use([
+register([
   BarChart,
   PieChart,
   GridComponent,
