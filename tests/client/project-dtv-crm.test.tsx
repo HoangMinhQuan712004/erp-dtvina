@@ -85,7 +85,9 @@ it.each(PAGES)('%s is a page with its name', async (name, path, title) => {
       fetch: answerApi(({ path }) => ({
         data: path.startsWith('documents/')
           ? { items: [], hasMore: false, statuses: [], fields: [], lines: [] }
-          : [],
+          : path.startsWith('dtv/cash/book')
+            ? { funds: [], lines: [], more: false }
+            : [],
       })),
     },
   );

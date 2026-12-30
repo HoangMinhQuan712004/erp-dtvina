@@ -187,6 +187,13 @@ async function orderOn(
   return order;
 }
 
+/**
+ * After 07:00 in Vietnam, so that it is one day on any clock: the core dates the parts by the clock of the server, which is the
+ * company's where we install (`TZ` in `deploy/compose.yml`) and UTC in the CI.
+ */
+const BROKE = `${TODAY}T07:30:00+07:00`;
+const MENDED = `${TODAY}T08:00:00+07:00`;
+
 /** What "Báo hỏng" sends. */
 const broken = async (
   session: Session,
@@ -201,7 +208,7 @@ const broken = async (
         values: {
           asset,
           repairStatus: 'pending',
-          failureDate: `${TODAY}T00:30:00+07:00`,
+          failureDate: BROKE,
           description,
         },
       }),
@@ -222,7 +229,7 @@ const finish = (
       {
         values: {
           repairStatus: 'completed',
-          completionDate: `${TODAY}T00:45:00+07:00`,
+          completionDate: MENDED,
         },
         ...(parts.length
           ? { lines: { stockItems: parts.map((values) => ({ values })) } }
