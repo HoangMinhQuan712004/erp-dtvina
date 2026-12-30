@@ -21,6 +21,7 @@ import {
   DTV_CONFIG,
   dtvWorld,
   figuresOf,
+  issueMaterial,
   named,
   newItem,
   ok,
@@ -53,11 +54,11 @@ interface Plant {
   readonly rows: readonly string[];
 }
 
-/** A confirmed order for 10 pieces through two operations, the material of `issuedFor` pieces out in the workshop. */
+/** A confirmed order for 10 pieces through two operations, all its material out in the workshop, or none. */
 async function plant(
   app: Application,
   w: DtvWorld,
-  issuedFor = 10,
+  issuedAll = true,
 ): Promise<Plant> {
   const item = await newItem(w);
   const material = await newItem(w);
@@ -140,8 +141,7 @@ async function plant(
     order,
     rows: rows.map(({ id }) => String(id)),
   };
-  if (issuedFor)
-    ok(await paper(w, 'manufactureTransfer', made, issuedFor), 200);
+  if (issuedAll) ok(await paper(w, 'manufactureTransfer', made, 10), 200);
   return made;
 }
 
@@ -349,7 +349,7 @@ test('chưa xuất nguyên liệu thì chỉ ghi được công đoạn đầu; 
   testApp,
 }) => {
   const w = await world(app, testApp);
-  const p = await plant(app, w, 0);
+  const p = await plant(app, w, false);
   expect((await waits(w, p)).issued).toEqual({
     none: true,
     goods: [{ productId: null, enough: 0, total: 10 }],
@@ -364,7 +364,8 @@ test('chưa xuất nguyên liệu thì chỉ ghi được công đoạn đầu; 
   });
   expect(await done(app, p)).toEqual([10, 0]);
 
-  ok(await paper(w, 'manufactureTransfer', p, 4), 200);
+  // Two of the material make one piece.
+  ok(await issueMaterial(app, w, p.order, p.material, 8), 200);
   expect((await waits(w, p)).issued).toEqual({
     none: false,
     goods: [{ productId: null, enough: 4, total: 10 }],
@@ -380,7 +381,7 @@ test('chưa xuất nguyên liệu thì chỉ ghi được công đoạn đầu; 
   ).toMatchObject({ enough: 4, total: 10 });
   ok(await second(4, 2), 200);
 
-  ok(await paper(w, 'manufactureTransfer', p, 6), 200);
+  ok(await issueMaterial(app, w, p.order, p.material, 12), 200);
   ok(await second(6, 4), 200);
   expect(await done(app, p)).toEqual([10, 10]);
   // All of it is made and the workshop has the material: nothing holds the finished goods.
@@ -392,7 +393,7 @@ test('làm xong mà xưởng thiếu nguyên liệu: lệnh nói thiếu gì, ph
   testApp,
 }) => {
   const w = await world(app, testApp);
-  const p = await plant(app, w, 0);
+  const p = await plant(app, w, false);
   // Written before this rule was here: both operations are done and nothing was issued.
   await connectionOf(app)
     .query.updateTable('workOrderOperations')

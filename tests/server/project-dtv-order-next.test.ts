@@ -25,7 +25,6 @@ import {
   send,
   step,
   TODAY,
-  type Reply,
   type Row,
   type Session,
 } from './accounting-fx-world.js';
@@ -34,6 +33,7 @@ import {
   dtvWorld,
   ISSUE,
   issued,
+  issueMaterial,
   named,
   newCustomer,
   newItem,
@@ -438,7 +438,7 @@ test('lệnh sản xuất thiếu nguyên liệu: nói thiếu, đề xuất đ�
     short: 362,
     missing: 62,
   });
-  // An order due later finds all of it spoken for.
+  // An order due later finds all of it spoken for. Of its 100 the work order makes 60: it needs the material of 40.
   const order = await sold(
     app,
     w,
@@ -448,15 +448,15 @@ test('lệnh sản xuất thiếu nguyên liệu: nói thiếu, đề xuất đ�
   );
   const [left] = (await next(w.admin, order.id)).materials;
   expect(left).toMatchObject({
-    need: 770,
+    need: 308,
     held: 400,
-    missing: 770,
+    missing: 308,
     holders: [{ type: 'workOrder', id: early, qty: 400 }],
   });
   expect(await shortage(w.admin, metal)).toMatchObject({
-    short: 1132,
+    short: 670,
     coming: 300,
-    missing: 832,
+    missing: 370,
   });
 
   const reply = await call(
@@ -474,7 +474,7 @@ test('lệnh sản xuất thiếu nguyên liệu: nói thiếu, đề xuất đ�
     short: 362,
   });
   // What was asked for the work order is its own: the order misses as much as before.
-  expect((await next(w.admin, order.id)).materials[0].missing).toBe(770);
+  expect((await next(w.admin, order.id)).materials[0].missing).toBe(308);
 });
 
 const dayFrom = (days: number): string =>
@@ -520,18 +520,8 @@ test('hàng còn đang về không phải là đủ: nói đơn mua, ngày hẹn
     papers: [{ id: purchase.id, late: 2 }],
   });
 
-  const issue = async (fgCompletedQty: number): Promise<Reply> => {
-    const made = await call(
-      w.admin,
-      '/documents/manufactureTransfer/records',
-      send({
-        sources: [{ type: 'workOrder', id }],
-        values: { workOrderId: id, fgCompletedQty },
-      }),
-    );
-    return step(w.admin, 'manufactureTransfer', ok(made, 201), 'submit');
-  };
-  const refused = await issue(100);
+  const issue = (qty: number) => issueMaterial(app, w, id, cutter, qty);
+  const refused = await issue(134);
   expect([refused.status, refused.body.error?.reason]).toEqual([
     400,
     'ACCOUNTING_DTV_ISSUE_LATE',
@@ -540,11 +530,12 @@ test('hàng còn đang về không phải là đủ: nói đơn mua, ngày hẹn
   expect(metadata.days).toBe(2);
   expect(metadata.items).toContain('128 / 134');
   // What is there goes ahead.
-  ok(await issue(50), 200);
+  ok(await issue(128), 200);
   expect((await workNext(w.admin, id)).materials[0]).toMatchObject({
-    need: 67,
-    onHand: 61,
+    need: 6,
+    onHand: 0,
     short: 6,
+    missing: 0,
   });
 });
 

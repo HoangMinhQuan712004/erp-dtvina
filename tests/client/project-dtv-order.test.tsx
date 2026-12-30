@@ -183,7 +183,7 @@ describe('what an order waits for', () => {
     await show();
     expect(
       await screen.findByText(
-        'Dao phay thiếu 34 cái (cần 134, có 60, đang về 40).',
+        'Dao phay thiếu 34 cái (cần 134, có 60, đã đặt hoặc đề xuất 40).',
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Túi/u)).toBeNull();

@@ -25,6 +25,7 @@ import {
   call,
   connectionOf,
   create,
+  rowOf,
   send,
   step,
   TODAY,
@@ -563,4 +564,36 @@ export async function personWith(
   return Object.assign(await signIn(testApp, { username, password }), {
     userId,
   });
+}
+
+/** An issue of so much of one material to the workshop of a work order, confirmed; the first refusal, when there is one. */
+export async function issueMaterial(
+  app: Application,
+  w: DtvWorld,
+  order: string,
+  itemId: string,
+  qty: number,
+): Promise<Reply> {
+  const { wipWarehouseId } = await rowOf(app, 'workOrders', order);
+  const made = await call(
+    w.admin,
+    '/documents/manufactureTransfer/records',
+    send({
+      sources: [{ type: 'workOrder', id: order }],
+      values: { workOrderId: order },
+      lines: {
+        items: [
+          {
+            values: {
+              itemId,
+              qty,
+              sourceWarehouseId: w.warehouse,
+              targetWarehouseId: wipWarehouseId,
+            },
+          },
+        ],
+      },
+    }),
+  );
+  return step(w.admin, 'manufactureTransfer', ok(made, 201), 'submit');
 }
