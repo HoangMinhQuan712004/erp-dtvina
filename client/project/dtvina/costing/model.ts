@@ -53,7 +53,8 @@ export interface Suggestion {
   readonly lines: readonly SuggestedLine[];
 }
 
-const text = (value: unknown): string => (value == null ? '' : String(value));
+const text = (value: string | number | null | undefined): string =>
+  value == null ? '' : String(value);
 
 export const rowOf = (line: SuggestedLine, key: string): LineDraft => ({
   key,
