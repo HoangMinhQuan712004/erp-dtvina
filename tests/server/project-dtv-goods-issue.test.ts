@@ -4,6 +4,7 @@ import { createAppTest } from '@nocobase/app-testing/server';
 import type { Knex } from 'knex';
 import { expect, vi } from 'vitest';
 
+import { approvalServiceToken } from '../../server/approval/service.js';
 import { documentServiceToken } from '../../server/documents/service.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import {
@@ -754,6 +755,76 @@ test('đơn đang tạm giữ: phiếu xuất nháp không duyệt được, kh�
     reason: 'SOURCE_PAUSED',
   });
   expect(await traces(app)).toEqual(before);
+});
+
+test('quy trình duyệt một cấp trên phiếu xuất: gửi duyệt chưa đổi gì, duyệt thì xuất kho và ghi nợ đúng một lần', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const item = await stocked(w, 10);
+  const customer = await newCustomer(w);
+  const order = await sold(app, w, customer, [
+    { itemCode: item, qty: 10, rate: 1000 },
+  ]);
+  const boss = await personWith(app, testApp, w, {});
+  await app.container.resolve(approvalServiceToken).createFlow(boss.userId, {
+    type: ISSUE,
+    title: named('Duyệt phiếu xuất'),
+    definition: {
+      conditions: [{ field: 'customerId', op: 'eq', value: customer }],
+      levels: [
+        {
+          title: 'Sếp',
+          groups: [{ sources: [{ kind: 'user', userIds: [boss.userId] }] }],
+        },
+      ],
+    },
+  });
+  const x = { item, customer, salesOrder: order.id };
+  const id = ok(
+    await issueDraft(w.admin, w, [{ itemId: item, qty: 4 }], order),
+    201,
+  );
+  const before = {
+    figures: await figuresOf(app, w, x),
+    rows: await traces(app),
+  };
+  ok(await step(w.admin, ISSUE, id, 'submit'), 200);
+  expect(await slipRow(app, id, ISSUE)).toMatchObject({
+    status: 'review',
+    hidden_id: null,
+  });
+  expect({
+    figures: await figuresOf(app, w, x),
+    rows: await traces(app),
+  }).toEqual(before);
+
+  const inbox = await call(boss, '/approvals/tasks?view=pending&limit=100');
+  const tasks = (
+    inbox.body.data as unknown as {
+      items: { taskId: string; recordId: string }[];
+    }
+  ).items.filter((task) => task.recordId === id);
+  expect(tasks).toHaveLength(1);
+  const approve = () =>
+    call(boss, `/approvals/tasks/${tasks[0].taskId}/approve`, send({}));
+  ok(await approve(), 200);
+  const after = await figuresOf(app, w, x);
+  expect(after).toMatchObject({ stock: 6, delivered: 4, receivable: 4000 });
+  const slip = await slipRow(app, id, ISSUE);
+  expect(slip.status).toBe('approved');
+  const knex = await connectionOf(app).client<Knex>();
+  const invoices = (await knex('sales_invoices').where({ customer })) as Row[];
+  // The core approves as the system, so that is who wrote the voucher.
+  expect(invoices).toMatchObject([
+    { id: slip.hidden_id, status: 'approved', created_by_id: 'system' },
+  ]);
+
+  const rows = await traces(app);
+  expect((await approve()).status).toBe(409);
+  expect(await traces(app)).toEqual(rows);
+  expect(await figuresOf(app, w, x)).toEqual(after);
 });
 
 test('phí cố định của đơn đã sửa dòng giữa hai lần xuất: phiếu cuối nhận phần còn lại', async ({
