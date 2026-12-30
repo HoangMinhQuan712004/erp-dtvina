@@ -5,7 +5,8 @@
  *   DTV_SEED_URL=https://<máy>/main DTV_SEED_EMAIL=… DTV_SEED_PASSWORD=… node scripts/dtv-seed-demo.mjs
  *
  *   --them   chạy cả khi app đã có đơn hàng (cũng dùng để chạy tiếp sau khi dừng giữa chừng)
- *   --crm    chỉ thêm phần CRM (hồ sơ khách, lịch, thông số, giá thành) vào app đã có dữ liệu mẫu đợt nền; không đụng đơn, phiếu, kho
+ *   --crm    chỉ thêm phần CRM (hồ sơ khách, lịch, thông số, giá thành, hợp đồng và báo giá của hợp đồng) vào app đã có dữ liệu mẫu
+ *            đợt nền; không đụng đơn, phiếu, kho
  *   --dem    chỉ đếm, không ghi gì
  *   --tinh   chỉ kiểm kế hoạch (tồn, số giao), không gọi app
  *
@@ -868,6 +869,64 @@ const COSTINGS = [
   [-2, 'khuon', 1, 'Chờ khách duyệt bản vẽ sau khi đổi bán kính góc', true],
 ];
 
+const SELLER = 'Ông Nguyễn Văn Bình, Giám đốc';
+/**
+ * [ngày ký, khách, tên, hàng, đặt cọc %, người đại diện bên mua, điều khoản khác, ngày báo giá?, nháp?]. Có ngày báo giá thì lập
+ * báo giá riêng rồi lập hợp đồng từ đó: ký hợp đồng làm báo giá sang Đang thực hiện, nên không dùng các báo giá ở `QUOTES`.
+ */
+const CONTRACTS = [
+  [
+    -70,
+    'daesung',
+    'Hợp đồng cung cấp chày dập sáu tháng',
+    { chay: 400 },
+    30,
+    'Ông Park Sung Min, Giám đốc nhà máy',
+    'Giao làm nhiều đợt theo từng đơn đặt hàng. Thanh toán trong 30 ngày kể từ ngày giao.',
+    -76,
+  ],
+  [
+    -44,
+    'hanwool',
+    'Hợp đồng gia công tấm gá và vỏ hộp',
+    { tam: 600, vo: 200 },
+    20,
+    'Bà Kim Ji Young, Trưởng phòng mua hàng',
+    'Đơn giá giữ nguyên trong thời hạn hợp đồng khi giá nhôm không đổi quá 5%.',
+    -52,
+  ],
+  [
+    -12,
+    'jinwoo',
+    'Hợp đồng đồ gá kiểm tra bo mạch',
+    { doga: 4 },
+    40,
+    'Ông Lee Dong Hyun, Giám đốc',
+    'Nghiệm thu tại nhà máy bên mua trước khi thanh toán phần còn lại.',
+    -18,
+  ],
+  [
+    -30,
+    'anphat',
+    'Hợp đồng bảo trì định kỳ máy',
+    { baotri: 4 },
+    0,
+    'Ông Trần Quốc Huy, Phó giám đốc',
+    'Bảo trì ngoài giờ sản xuất, báo trước ba ngày.',
+  ],
+  [
+    0,
+    'minhtri',
+    'Hợp đồng cung cấp trục dẫn hướng',
+    { truc: 300 },
+    30,
+    'Bà Lê Thu Hà, Giám đốc',
+    'Giao tại kho bên mua, kèm phiếu kiểm tra kích thước từng lô.',
+    -4,
+    true,
+  ],
+];
+
 /** Phiếu cũ hơn chừng này ngày đã được trả tiền, sau 30 ngày kể từ phiếu. */
 const PAID_AFTER = 50;
 
@@ -1699,8 +1758,75 @@ async function seedCostings(item) {
   }
 }
 
-/** Hợp đồng (luồng C): điền khi biết tên trường của `dtvContract`. `at` có `customer` và `item`: mã trong tệp này → id của app. */
-async function seedContracts(_at) {}
+/** Hợp đồng, và báo giá riêng của từng hợp đồng lập từ báo giá. `at`: mã trong tệp này → id của app. */
+async function seedContracts({ customer, item }) {
+  const vat = (await rowsOf('itemTaxTemplate')).find((row) =>
+    same(row.name, VAT),
+  )?.id;
+  for (const [index, row] of CONTRACTS.entries()) {
+    const [at, key, title, goods, deposit, buyerRep, terms, quoted, draft] =
+      row;
+    const codes = Object.keys(goods);
+    if (!customer[key] || codes.some((code) => !item[code])) continue;
+    const customerId = customer[key];
+    // Báo giá theo mẫu thuế; thiếu mẫu thì không lập, kẻo ra hợp đồng không có thuế.
+    if (quoted !== undefined && !vat) continue;
+    const quotation =
+      quoted === undefined
+        ? undefined
+        : await paper('quotation', no('BGHD', index + 1), {
+            values: {
+              customer: customerId,
+              transactionDate: day(quoted),
+              validTill: day(quoted + 30),
+            },
+            lines: {
+              items: codes.map((code) => ({
+                values: {
+                  itemCode: item[code],
+                  qty: goods[code],
+                  rate: ITEMS[code][7],
+                  itemTaxTemplate: vat,
+                },
+              })),
+            },
+          });
+    await paper(
+      'dtvContract',
+      no('HD', index + 1),
+      {
+        values: {
+          title,
+          customerId,
+          signDate: day(at),
+          startDate: day(at),
+          endDate: day(at + 182),
+          depositPercent: deposit,
+          buyerRep,
+          sellerRep: SELLER,
+          deliveryAddress: CUSTOMERS[key][2],
+          terms,
+          ...(quotation ? { quotation } : {}),
+        },
+        ...(quotation
+          ? { sources: [{ type: 'quotation', id: quotation }] }
+          : {
+              lines: {
+                items: codes.map((code) => ({
+                  values: {
+                    itemId: item[code],
+                    qty: goods[code],
+                    rate: ITEMS[code][7],
+                    vatPercent: 8,
+                  },
+                })),
+              },
+            }),
+      },
+      draft,
+    );
+  }
+}
 
 /** Phần thêm của đợt 1, trên khách và mặt hàng app đã có; thiếu cái nào thì bỏ qua cái đó. */
 async function seedCrm() {
@@ -1728,7 +1854,8 @@ async function seedCrm() {
     await seedSpecs(at.item);
     await seedCostings(at.item);
   } else console.log('App chưa có bảng tính giá: bỏ qua.');
-  await seedContracts(at);
+  if (await hasType('dtvContract')) await seedContracts(at);
+  else console.log('App chưa có hợp đồng: bỏ qua.');
   console.log('Phần CRM xong.');
 }
 
@@ -1750,6 +1877,7 @@ async function tallyCrm() {
   say('Lịch làm việc', rows);
   if (await hasType('dtvCosting'))
     say('Bảng tính giá', await all('dtvCosting'));
+  if (await hasType('dtvContract')) say('Hợp đồng', await all('dtvContract'));
 }
 
 // ------------------------------------------------------------------------------------------------------------------ đếm
