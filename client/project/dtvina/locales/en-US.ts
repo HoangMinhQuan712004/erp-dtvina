@@ -1,5 +1,6 @@
 import { mergeLocale } from '../../../locales/manufacturing/merge.js';
 import { activityEn } from '../activity/locales/en-US.js';
+import { cashEn } from '../cash/locales/en-US.js';
 import { contractEn } from '../contract/locales/en-US.js';
 import { costingEn } from '../costing/locales/en-US.js';
 import { customerEn } from '../customer/locales/en-US.js';
@@ -79,6 +80,9 @@ const own = {
       buyingReports: 'Buying reports',
       receivables: 'Receivables',
       payables: 'Payables',
+      moneyIn: 'Receipts',
+      moneyOut: 'Payments',
+      cashBook: 'Cash book',
       settings: 'System settings',
       users: 'Users',
       roles: 'Roles',
@@ -248,4 +252,5 @@ export const dtvinaEn = [
   outputEn,
   machinesEn,
   qualityEn,
+  cashEn,
 ].reduce<Record<string, unknown>>((all, words) => mergeLocale(all, words), own);

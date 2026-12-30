@@ -10,6 +10,7 @@
  *   --may    chỉ thêm phần máy móc (một máy đang sửa mà lệnh đang làm cần tới, một máy tới hạn bảo trì) vào app đã có dữ liệu mẫu
  *            đợt nền
  *   --kcs    chỉ thêm phiếu KCS cho các lệnh của dữ liệu mẫu; lệnh thứ sáu để lại một phiếu không đạt, còn chặn nhập thành phẩm
+ *   --thuchi chỉ thêm phần thu chi (tài khoản ngân hàng, đặt cọc, thu và trả một phần) vào app đã có dữ liệu mẫu
  *   --dem    chỉ đếm, không ghi gì
  *   --tinh   chỉ kiểm kế hoạch (tồn, số giao), không gọi app
  *
@@ -2049,6 +2050,68 @@ async function seedMachines() {
   );
 }
 
+// --------------------------------------------------------------------------------------------------------------- thu chi
+
+/**
+ * [số tham chiếu, chiều, số tiền hoặc phần của số còn nợ, vào đâu]. `coc`: đặt cọc của đơn chưa xuất; `no`: trả bớt một phiếu còn
+ * nợ.
+ */
+const CASH = [
+  ['DEMO-TC-1', 'collect', 'coc', 0.3, 'bank'],
+  ['DEMO-TC-2', 'collect', 'no', 0.5, 'bank'],
+  ['DEMO-TC-3', 'collect', 'no', 0.2, 'cash'],
+  ['DEMO-TC-4', 'pay', 'no', 0.4, 'bank'],
+  ['DEMO-TC-5', 'pay', 'no', 0.1, 'cash'],
+];
+
+async function seedCash() {
+  const bank = await catalog('bank', 'Ngân hàng Sông Cầu');
+  const account = await catalog('bankAccount', 'Tài khoản công ty', {
+    bank,
+    bankAccountNo: '1020304050',
+    isCompanyAccount: true,
+  });
+  const held = new Set((await all('paymentEntry')).map((row) => row.chequeNo));
+  const used = new Set();
+  for (const [ref, way, what, part, into] of CASH) {
+    if (held.has(ref)) continue;
+    const buying = way === 'pay';
+    const side = buying ? 'supplier' : 'customer';
+    const area = buying ? '/purchasing/pay' : '/sales/collect';
+    for (const party of await rowsOf(side)) {
+      if (used.has(party.id)) continue;
+      const open = await call(`${area}/open?${side}=${party.id}`);
+      const row =
+        what === 'coc'
+          ? open.orders.find((one) => one.left > 0 && !one.advancePaid)
+          : open.invoices.find((one) => one.outstanding > 1_000_000);
+      if (!row) continue;
+      const amount =
+        Math.round(((row.left ?? row.outstanding) * part) / 1000) * 1000;
+      if (!(amount > 0)) continue;
+      const type =
+        what === 'coc'
+          ? 'salesOrder'
+          : buying
+            ? 'purchaseInvoice'
+            : 'salesInvoice';
+      await call(area, {
+        [side]: party.id,
+        source: into === 'bank' ? account : 'cash',
+        date: day(0),
+        amount,
+        allocations: [{ type, id: row.id, amount }],
+        referenceNo: ref,
+        referenceDate: day(0),
+        ...(buying ? { confirmCash: true } : {}),
+      });
+      used.add(party.id);
+      count(way);
+      break;
+    }
+  }
+}
+
 // ------------------------------------------------------------------------------------------------------------------ đếm
 
 const TYPES = {
@@ -2125,7 +2188,8 @@ async function tally(events, planned) {
   }
   console.log(`Tồn khớp kế hoạch: ${matched} mặt hàng.`);
 
-  // Công nợ của các bên trong dữ liệu mẫu bằng các phiếu chưa trả.
+  // Công nợ của các bên trong dữ liệu mẫu bằng phần còn nợ của từng phiếu của họ, kể cả phiếu mới trả một phần hay lập thêm bằng tay.
+  const full = new Set(events.filter((one) => one.slip).map((one) => one.slip));
   for (const [type, side, parties, path, list] of [
     [
       'dtvGoodsIssue',
@@ -2142,26 +2206,36 @@ async function tally(events, planned) {
       'rows',
     ],
   ]) {
-    const paid = new Set(
-      events.filter((one) => one.slip).map((one) => one.slip),
-    );
-    const slips = (await rowsOf(type)).filter(
-      (row) =>
-        row.referenceNo?.startsWith('DEMO-') &&
-        row.status !== 'draft' &&
-        !paid.has(row.referenceNo),
-    );
-    const expected = slips.reduce(
-      (sum, row) => sum + Number(row.totalAmount),
-      0,
-    );
     const names = Object.values(parties).map(([name]) => name);
+    const ours = new Set(
+      (await rowsOf(side))
+        .filter((row) => names.some((name) => same(name, row.name)))
+        .map((row) => row.id),
+    );
+    let expected = 0;
+    let paid = 0;
+    for (const row of await rowsOf(type)) {
+      if (['draft', 'review', 'returned', 'cancelled'].includes(row.status))
+        continue;
+      const slip = await call(`/dtv/cash/owed?type=${type}&id=${row.id}`);
+      if (!ours.has(slip.party)) continue;
+      expected += slip.owed;
+      paid += slip.paid;
+      const name = row.referenceNo || row.number;
+      // Phiếu chốt đơn có thể lệch vài đồng làm tròn.
+      if (Math.abs(slip.total - Number(row.totalAmount)) > 10)
+        problems.push(
+          `${name}: phiếu ${vnd(row.totalAmount)}, công nợ ghi ${vnd(slip.total)}`,
+        );
+      if (full.has(row.referenceNo) && slip.owed > 1)
+        problems.push(`${name}: phải trả đủ mà còn nợ ${vnd(slip.owed)}`);
+    }
     const real = (await call(path))[list]
       .filter((row) => names.some((name) => same(name, row.name)))
       .reduce((sum, row) => sum + Number((row.own ?? row).debt), 0);
     const title = side === 'customer' ? 'Phải thu' : 'Phải trả';
     console.log(
-      `${title} của dữ liệu mẫu: ${vnd(real)}; cộng phiếu chưa trả: ${vnd(expected)}`,
+      `${title} của dữ liệu mẫu: ${vnd(real)}; cộng phần còn nợ của từng phiếu: ${vnd(expected)} (đã trả ${vnd(paid)})`,
     );
     if (Math.abs(real - expected) > 1)
       problems.push(`${title} không khớp phiếu.`);
@@ -2202,6 +2276,16 @@ async function main() {
     console.log('Vừa tạo:', JSON.stringify(made));
     return;
   }
+  if (flags.has('--thuchi')) {
+    if (!flags.has('--dem')) await seedCash();
+    console.log('Vừa tạo:', JSON.stringify(made));
+    const { funds } = await call(`/dtv/cash/book?from=${day(0)}&to=${day(0)}`);
+    for (const fund of funds)
+      console.log(
+        `${fund.name ?? 'Tiền mặt'}: tồn đầu ${fund.opening}, thu ${fund.in}, chi ${fund.out}, tồn cuối ${fund.closing}`,
+      );
+    return;
+  }
   if (!flags.has('--dem')) {
     const orders = await rowsOf('salesOrder');
     if (orders.length && !flags.has('--them'))
@@ -2212,6 +2296,7 @@ async function main() {
     await seedCrm();
     await seedMachines();
     await seedQuality();
+    await seedCash();
     console.log('Vừa tạo:', JSON.stringify(made));
   }
   await tallyCrm();

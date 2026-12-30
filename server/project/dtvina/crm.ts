@@ -1,4 +1,5 @@
 import { activityPart } from './activity/register.js';
+import { cashPart } from './cash/register.js';
 import { contractPart } from './contract/register.js';
 import { costingPart } from './costing/register.js';
 import { customerPart } from './customer/register.js';
@@ -14,4 +15,5 @@ export const CRM_PARTS: readonly ServerPart[] = [
   activityPart,
   contractPart,
   overviewPart,
+  cashPart,
 ];

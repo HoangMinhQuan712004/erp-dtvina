@@ -194,6 +194,10 @@ export function debtOf(facts: readonly Fact[]): Debt {
   };
 }
 
+/** What customers paid in the days of the report, deposits and refunds included. */
+export const collectedOf = (facts: readonly Fact[]): number =>
+  num(add('sales-debt', facts).paid);
+
 export interface OrderRow {
   readonly transactionDate?: unknown;
   /** Before VAT, in the company's money; not sent to a person who may not see prices. */

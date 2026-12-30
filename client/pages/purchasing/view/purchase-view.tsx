@@ -49,6 +49,7 @@ import { useCatalogRows } from '../../stock/catalog-rows.js';
 import { RECEIPT_PATH, ORDER_PATH } from '../config.js';
 import { useOrderLines } from '../receipt/use-order-lines.js';
 import { ReceiptStrip } from './receipt-strip.js';
+import { usePaidOnOrder } from '../../../project/dtvina/cash/use-money-step.js';
 import { receivedWords, type ReceivedRow } from './received-words.js';
 import {
   Popover,
@@ -454,6 +455,8 @@ export function PurchaseViewMain({
   // A cancelled invoice owes nothing and nothing was paid on it: its total stands alone.
   const cancelled = textOf(record.status) === 'cancelled';
   const advance = numberOf(record.advancePaid);
+  // Project edition: dtvina, the money paid on the slips of an order is paid too.
+  const settled = usePaidOnOrder(kind, record, advance);
   const running = !['draft', 'returned', 'review', 'cancelled'].includes(
     textOf(record.status),
   );
@@ -647,9 +650,9 @@ export function PurchaseViewMain({
         'money',
         <Banknote aria-hidden />,
         t('shortForms.purchaseView.pay'),
-        share(advance, grand),
-        number(advance),
-        advance > 0
+        share(settled, grand),
+        number(settled),
+        advance > 0 && settled === advance
           ? { text: t('shortForms.purchaseView.prepaidWord'), tone: 'plain' }
           : undefined,
       ),

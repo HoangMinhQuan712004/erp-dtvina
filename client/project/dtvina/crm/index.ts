@@ -3,6 +3,7 @@ import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import type { DocumentTypeRoutes } from '#lib/document-links';
 
 import { activityPart } from '../activity/index.js';
+import { cashPart } from '../cash/index.js';
 import { contractPart } from '../contract/index.js';
 import { costingPart } from '../costing/index.js';
 import { customerPart } from '../customer/index.js';
@@ -17,6 +18,7 @@ const CRM_PARTS: readonly ClientPart[] = [
   activityPart,
   contractPart,
   overviewPart,
+  cashPart,
 ];
 
 export const crmRoutes = (
@@ -34,4 +36,5 @@ export const CRM_PAGES = [
   'dtvActivities',
   'dtvCostings',
   'dtvContracts',
+  'dtvCashBook',
 ] as const;

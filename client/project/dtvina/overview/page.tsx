@@ -5,6 +5,7 @@
  */
 import { useTranslation } from '@nocobase/i18n/client';
 import {
+  Banknote,
   ChartNoAxesCombined,
   ClipboardList,
   HandCoins,
@@ -46,6 +47,7 @@ import { shortName, useReportLinks } from '../../../pages/reports/words.js';
 import { ORDER_PATH } from '../../../pages/sales/selling/config.js';
 import { GROUP_COLORS } from './colors.js';
 import {
+  collectedOf,
   daysBetween,
   debtOf,
   dueOf,
@@ -219,6 +221,8 @@ function Figures({
   const [attempt, setAttempt] = useState(0);
   const profit = useReport('sales-profit', mayProfit, span);
   const debts = useReport('sales-debt', mayDebt);
+  // The money that came in during the days shown; the debt above is that of today.
+  const paid = useReport('sales-debt', mayDebt, span);
   const open = useReport('sales-orders', mayOrders);
   const read = useOrders(span, mayOrders, attempt);
 
@@ -230,12 +234,14 @@ function Figures({
   );
   const orders = read.rows ? ordersOf(read.rows, span) : undefined;
   const debt = debts.data ? debtOf(debts.data.data.rows) : undefined;
+  const collected = paid.data && collectedOf(paid.data.data.rows);
   const due = open.data ? dueOf(open.data.data.rows) : undefined;
   const seesMoney = open.data?.data.can.money !== false;
   const money = (value: number) => shortMoney(value, language);
   const failed =
     (profit.error && !sales) ||
     (debts.error && !debt) ||
+    (paid.error && collected === undefined) ||
     (open.error && !due) ||
     read.error;
 
@@ -254,6 +260,7 @@ function Figures({
           onRetry={() => {
             profit.reload();
             debts.reload();
+            paid.reload();
             open.reload();
             setAttempt((count) => count + 1);
           }}
@@ -264,7 +271,7 @@ function Figures({
           {t('dtvOverview.noMoney')}
         </p>
       ) : null}
-      <div className='grid grid-cols-1 gap-3 @[34rem]:grid-cols-2 @[56rem]:grid-cols-3 @[80rem]:grid-cols-6'>
+      <div className='grid grid-cols-1 gap-3 @[34rem]:grid-cols-2 @[56rem]:grid-cols-4 @[92rem]:grid-cols-7'>
         {mayProfit ? (
           <Kpi
             icon={TrendingUp}
@@ -345,6 +352,17 @@ function Figures({
                 ? t('dtvOverview.noCost')
                 : t('dtvOverview.profitIs', { value: money(sales.profit) }))
             }
+          />
+        ) : null}
+        {mayDebt ? (
+          <Kpi
+            icon={Banknote}
+            tone='green'
+            label={t('dtvOverview.cards.collected')}
+            to={reportPath('sales-debt', span)}
+            value={collected === undefined ? undefined : money(collected)}
+            whole={collected === undefined ? undefined : fmt.money(collected)}
+            hint={t('dtvOverview.withDeposits')}
           />
         ) : null}
         {mayDebt ? (

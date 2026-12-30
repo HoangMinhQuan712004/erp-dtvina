@@ -142,7 +142,13 @@ const show = async ({
       if (path.startsWith('reports/sales-profit')) return answer(rows);
       if (path.startsWith('reports/sales-debt'))
         return answer([
-          { customer: 'An', customerName: 'An', opening: 0, owed: 80_000_000 },
+          {
+            customer: 'An',
+            customerName: 'An',
+            opening: 0,
+            owed: 80_000_000,
+            paid: 25_000_000,
+          },
         ]);
       if (path.startsWith('reports/sales-orders'))
         return answer([
@@ -181,7 +187,7 @@ beforeAll(() => import('../../client/project/dtvina/overview/charts.js'));
 beforeEach(() => localStorage.clear());
 
 describe('the page', () => {
-  it('has the six cards, each a way to its report or list', async () => {
+  it('has the seven cards, each a way to its report or list', async () => {
     await show();
     const sales = await screen.findByRole('link', {
       name: new RegExp(words.cards.sales, 'u'),
@@ -194,6 +200,7 @@ describe('the page', () => {
     for (const card of Object.values(words.cards))
       expect(screen.getByText(card)).toBeInTheDocument();
     expect(await screen.findByText('80 triệu')).toBeInTheDocument();
+    expect(await screen.findByText('25 triệu')).toBeInTheDocument();
     expect(await screen.findByText('40 triệu')).toBeInTheDocument();
     expect(await screen.findByText('DBH-1')).toBeInTheDocument();
     expect(await screen.findByText('bars with profit')).toBeInTheDocument();
@@ -215,6 +222,7 @@ describe('the page', () => {
       'average',
       'quantity',
       'margin',
+      'collected',
       'debt',
     ] as const)
       expect(screen.queryByText(words.cards[card])).toBeNull();

@@ -135,9 +135,9 @@ test('không trang đầu nào có ô hay nút dẫn tới màn DT Vina không c
     ((await board(`/${module}/home/board`)).steps as { key: string }[]).map(
       (step) => step.key,
     );
-  // Of the steps the core draws, those of money, of job cards and of closed papers are not there; the others are.
-  expect(await steps('purchasing')).toEqual(['requests', 'orders']);
-  expect(await steps('sales')).toEqual(['quotations', 'orders']);
+  // Of the steps the core draws, those of job cards and of closed papers are not there; the others are, with the money paid ahead.
+  expect(await steps('purchasing')).toEqual(['requests', 'orders', 'prepaid']);
+  expect(await steps('sales')).toEqual(['quotations', 'orders', 'deposits']);
   const workshop = await steps('manufacturing');
   expect(workshop).toEqual(expect.arrayContaining(['orders', 'receive']));
   expect(workshop).not.toContain('jobCards');
@@ -153,7 +153,7 @@ test('không trang đầu nào có ô hay nút dẫn tới màn DT Vina không c
     '/accounting/homeWork',
   ])
     expect(JSON.stringify(await board(path))).not.toMatch(
-      /"\/(?:manufacturing\/job-cards|sales\/receipts|purchasing\/payments|fixed-assets\/asset-movements)/u,
+      /"\/(?:manufacturing\/job-cards|fixed-assets\/asset-movements)/u,
     );
   // Only the boards leave them out: the cards and the movements themselves are read as before.
   for (const type of ['assetMovement', 'jobCard', 'paymentEntry'])

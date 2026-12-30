@@ -20,6 +20,7 @@ import { IconTile } from '#components/icon-tile';
 import { ItemThumb } from '#components/item-photo';
 import { useMediaQuery } from '#components/list-detail/layout';
 import { keepMade, keptList, loadList } from '#hooks/picker-lists';
+import { pickedFrom } from '../project/dtvina/picked-from.js';
 import { CutText } from '#components/cut-text';
 import { PickerNoneContext } from '#components/picker-none';
 import { StatusBadge } from '#components/status-badge';
@@ -175,7 +176,7 @@ function inUseOrder(
 export function CatalogPicker({
   label,
   noun,
-  source,
+  source: asked,
   query: extraQuery,
   value,
   selected,
@@ -202,6 +203,8 @@ export function CatalogPicker({
   footerNote,
 }: CatalogPickerProps): ReactElement {
   const { t } = useTranslation();
+  // Project edition: dtvina, the people of a closed paper are read from its slip.
+  const source = pickedFrom(asked);
   const api = useApiClient();
   const phone = useMediaQuery(PICKER_PHONE_QUERY);
   const [open, setOpen] = useState(defaultOpen);

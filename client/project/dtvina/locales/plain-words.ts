@@ -115,6 +115,13 @@ const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
         'Có công đoạn của lệnh chưa làm đủ số lượng này. Bấm Ghi sản lượng trên lệnh trước.',
       'docs.errors.ACCOUNTING_MFG_PAPER_OPERATIONS_NOT_DONE':
         'Có công đoạn của lệnh chưa làm đủ số lượng này. Bấm Ghi sản lượng trên lệnh trước.',
+      // Money in and out, by the names of the menu.
+      'sales.payment.listTitle': 'Phiếu thu',
+      'moduleMap.entries.collections': 'Phiếu thu',
+      'salesCollect.title': 'Phiếu thu',
+      'salesCollect.modes.orders': 'Đặt cọc theo đơn hàng',
+      'shortForms.view.advanceReceipt': 'Thu đặt cọc',
+      'purchasingPay.title': 'Phiếu chi',
       'loginPage.slides.approve.body':
         'Đơn mua, đề nghị thanh toán, phiếu kho: mở ra xem, duyệt một lần cho nhiều phiếu.',
     },
@@ -139,6 +146,9 @@ const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
       'accounting.assetRepair.fields.assetName': 'Machine',
       'accounting.assetRepair.options.repairStatus.pending': 'Under repair',
       'accounting.assetRepair.options.repairStatus.completed': 'Repaired',
+      'salesCollect.title': 'Receipts',
+      'salesCollect.modes.orders': 'Deposits on orders',
+      'shortForms.view.advanceReceipt': 'Take a deposit',
     },
     'zh-CN': {
       'navigation.home': '首页',
@@ -162,6 +172,12 @@ const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
       'accounting.assetRepair.fields.assetName': '设备',
       'accounting.assetRepair.options.repairStatus.pending': '维修中',
       'accounting.assetRepair.options.repairStatus.completed': '已修好',
+      'sales.payment.listTitle': '收款单',
+      'moduleMap.entries.collections': '收款单',
+      'salesCollect.title': '收款单',
+      'salesCollect.modes.orders': '订单定金',
+      'shortForms.view.advanceReceipt': '收定金',
+      'purchasingPay.title': '付款单',
     },
   };
 

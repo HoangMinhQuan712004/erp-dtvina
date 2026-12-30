@@ -66,8 +66,6 @@ it('the menu of Kho starts with the two slips, and no menu names a closed paper'
     'salesInvoices',
     'purchaseReceipts',
     'purchaseInvoices',
-    'salesReceipts',
-    'purchasingPayments',
     'manufacturingJobCards',
   ])
     expect([name, names.includes(name)]).toEqual([name, false]);

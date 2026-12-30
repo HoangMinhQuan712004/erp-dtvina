@@ -127,6 +127,7 @@ import { useGoOrigin, useReturnOrigin } from '#lib/return-origin';
 import { refusalData } from '#lib/refusal-metadata';
 import { useRouteAccess, useRouteTree } from '../../routing/route-context.js';
 import { usePageLeave } from '../../routing/route-leave-boundary.js';
+import { useStepsWithMoney } from '../../project/dtvina/cash/use-money-step.js';
 import { routeKey } from '../../routing/route-navigation.js';
 import { RefusalWords } from './refusal-words.js';
 import { useLinkTo } from './use-link-to.js';
@@ -995,6 +996,8 @@ function LoadedRecordPage({
   const toaster = useToaster();
   const navigate = useNavigate();
   const phone = useIsMobile();
+  // Project edition: dtvina, "Thu tiền" and "Trả tiền" of an order that owes.
+  const withMoney = useStepsWithMoney(type, recordId, data.record.status);
   // "In" (.agents/rules/print.md): the print screen of this record, for someone who holds `erp.print` `print`.
   const print = usePrint();
   // In its drawer the page's head holds the drawer's expand button first and its × last (owner, 2026-11-24).
@@ -1836,7 +1839,7 @@ function LoadedRecordPage({
   // The view of a short form on a phone has one button, at the foot: every other step and "In" are in "…".
   const viewPhone = shortView && phone;
   const compact = (fillActionsOnPhone && narrowHead) || viewPhone;
-  const steps = stateSteps?.(context) ?? [];
+  const steps = withMoney(stateSteps?.(context) ?? []);
   const drawnSteps = compact ? steps.slice(viewPhone ? -1 : -2) : steps;
   const foldedSteps = steps.slice(0, steps.length - drawnSteps.length);
   const printLeads =

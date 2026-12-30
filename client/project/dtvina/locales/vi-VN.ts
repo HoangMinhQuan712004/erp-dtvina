@@ -1,5 +1,6 @@
 import { mergeLocale } from '../../../locales/manufacturing/merge.js';
 import { activityVi } from '../activity/locales/vi-VN.js';
+import { cashVi } from '../cash/locales/vi-VN.js';
 import { contractVi } from '../contract/locales/vi-VN.js';
 import { costingVi } from '../costing/locales/vi-VN.js';
 import { customerVi } from '../customer/locales/vi-VN.js';
@@ -79,6 +80,9 @@ const own = {
       buyingReports: 'Báo cáo mua hàng',
       receivables: 'Công nợ phải thu',
       payables: 'Công nợ phải trả',
+      moneyIn: 'Phiếu thu',
+      moneyOut: 'Phiếu chi',
+      cashBook: 'Sổ quỹ',
       settings: 'Cài đặt hệ thống',
       users: 'Người dùng',
       roles: 'Vai trò',
@@ -248,4 +252,5 @@ export const dtvinaVi = [
   outputVi,
   machinesVi,
   qualityVi,
+  cashVi,
 ].reduce<Record<string, unknown>>((all, words) => mergeLocale(all, words), own);

@@ -20,6 +20,7 @@ export const overviewVi = {
       average: 'Giá trị đơn trung bình',
       quantity: 'Sản lượng bán',
       margin: 'Biên lợi nhuận gộp',
+      collected: 'Đã thu trong kỳ',
       debt: 'Công nợ phải thu',
     },
     change: {
@@ -34,6 +35,7 @@ export const overviewVi = {
     newestOnly: 'Chỉ đếm các đơn mới nhất',
     noCost: 'Hàng đã bán chưa có giá vốn',
     profitIs: 'Lãi gộp {{value}}',
+    withDeposits: 'Gồm cả tiền đặt cọc',
     lateDebt: 'Quá hạn {{value}}',
     owing: '{{value}} khách còn nợ',
     months: {
