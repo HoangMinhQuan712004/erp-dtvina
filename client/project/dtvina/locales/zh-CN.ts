@@ -100,7 +100,6 @@ const own = {
       workOrders: '生产工单',
     },
   },
-  dtvCrm: { empty: '暂无内容' },
   dtvGoods: {
     // In place of a closed paper no slip stands for (`client/project/dtvina/slip-forward.tsx`).
     forward: {
