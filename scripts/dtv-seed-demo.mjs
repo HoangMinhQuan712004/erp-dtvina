@@ -2185,10 +2185,16 @@ const ROLES = {
  * và loại này không có ô giá. App đọc phân hệ Mua hàng của hai vai là "tùy chỉnh", vì chỉ một loại khác mức.
  */
 const REQUEST_DRAFTERS = new Set(['kinhdoanh', 'quandoc']);
-const DRAFTED = {
-  purchasing: {
-    materialRequest: ['view', 'create', 'update', 'duplicate'],
-  },
+const DRAFTED = { purchasing: { materialRequest: ['view', 'create'] } };
+/**
+ * Hai vai đó xem mọi đề xuất nhưng chỉ sửa cái do mình lập. App cho mỗi loại trong một vai đúng một phạm vi, nên quyền sửa nằm ở một
+ * vai riêng, gán thêm cho người của hai vai.
+ */
+const OWN_REQUESTS = {
+  key: 'suadexuat',
+  title: 'Sửa đề xuất mua hàng do mình lập',
+  type: 'materialRequest',
+  access: { actions: ['view', 'update'], scope: 'erp.personal' },
 };
 const ownTypes = (key, group) =>
   REQUEST_DRAFTERS.has(key) ? (DRAFTED[group] ?? {}) : {};
@@ -2326,6 +2332,47 @@ async function seedRole(key, roles) {
   return role.key;
 }
 
+/** Vai thêm của `OWN_REQUESTS`; trả về mã của vai trong app. */
+async function seedOwnRequests(roles) {
+  const { key, title, type, access } = OWN_REQUESTS;
+  const found = roles.find(
+    (role) =>
+      role.key === key ||
+      (typeof role.title === 'string' && same(role.title, title)),
+  );
+  if (found && !found.editable)
+    throw new Error(`Vai ${title} đã có và app không cho sửa.`);
+  let role;
+  if (found) role = await call(`/erp/permissions/roles/${found.key}`);
+  else {
+    role = await call('/erp/permissions/roles', {
+      key,
+      title,
+      description: 'Vai trò mẫu, gán thêm cho Kinh doanh và Quản đốc.',
+    });
+    count('vai trò');
+  }
+  const right = () => {
+    const held = role.matrix.documents[type];
+    return (
+      held?.scope === access.scope &&
+      JSON.stringify([...held.actions].sort()) ===
+        JSON.stringify([...access.actions].sort())
+    );
+  };
+  if (!right()) {
+    role = await call(
+      `/erp/permissions/roles/${role.key}/levels`,
+      { expectedRevision: role.revision, types: { [type]: access } },
+      'PUT',
+    );
+    if (found) count('vai trò sửa lại');
+  }
+  if (!right())
+    staffProblems.push(`Vai ${title} đã ghi mà app đọc lại khác bảng.`);
+  return role.key;
+}
+
 /** Tài khoản theo email: đã có thì giữ mật khẩu của nó. */
 async function seedPerson(key, password) {
   const [, , , name] = ROLES[key];
@@ -2354,6 +2401,7 @@ async function seedStaff(password) {
   const roleKeys = {};
   for (const key of Object.keys(ROLES))
     roleKeys[key] = await seedRole(key, roles);
+  const ownRequests = await seedOwnRequests(roles);
   const units = await call('/org/units');
   const roots = units.filter((unit) => !unit.parentId);
   for (const [key, [, title, code]] of Object.entries(ROLES)) {
@@ -2366,6 +2414,9 @@ async function seedStaff(password) {
         });
     await call(`/erp/permissions/roles/${roleKeys[key]}/users`, {
       add: [person],
+    });
+    await call(`/erp/permissions/roles/${ownRequests}/users`, {
+      [REQUEST_DRAFTERS.has(key) ? 'add' : 'remove']: [person],
     });
     let unit = units.find((one) => same(one.title, title))?.id;
     if (!unit) {

@@ -54,7 +54,12 @@ export function useOrderParts(
   return {
     ...steps,
     createItems: (bundle) => {
-      const works = failed || (next?.step === 'lines' && next.makes);
+      // Left out once it is read that nothing of the order is made here, or nothing is left to make.
+      const works =
+        failed ||
+        !next ||
+        next.step === 'none' ||
+        (next.step === 'lines' && next.makes);
       const kept = (createItems?.(bundle) ?? [])
         .filter((item) => works || !WORKSHOP.has(item.key))
         .map((item) =>

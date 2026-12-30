@@ -139,6 +139,8 @@ const own = {
       saveFailed: '未能保存，请重试。',
       saveFirstFailed: '草稿未保存，因此未确认。',
       orderFailed: '无法读取该订单的货物。',
+      takenAlready:
+        '这些货物刚被其他单据出完。请重新打开订单查看还有什么待交。',
       nothingLeft: '该订单没有待处理的货物：已确认的单据已覆盖全部数量。',
       pickItem: '选择物料',
       pickWarehouse: '选择仓库',

@@ -9,6 +9,7 @@ import { formatAmount, textOf } from '../../../pages/catalogs/form-model.js';
 import { lateWords } from '../order/model.js';
 import { MaterialsShort } from '../order/materials-short.js';
 import { useWorkNext } from '../order/use-order-next.js';
+import { IssueDrafts } from './drafts-note.js';
 import { ShopLacks } from './shop.js';
 
 /**
@@ -24,10 +25,9 @@ export function WorkNextFrame({
   const { id, status } = page.bundle.record;
   const orderId = textOf(id);
   const next = useWorkNext(orderId, status);
-  if (!next || (!next.late && !next.held && !next.materials.length))
-    return null;
+  if (!next) return null;
   return (
-    <div data-slot='dtv-work-next' className='grid gap-2'>
+    <div data-slot='dtv-work-next' className='grid gap-2 empty:hidden'>
       {next.late ? (
         <p
           role='alert'
@@ -41,6 +41,9 @@ export function WorkNextFrame({
             dayText,
           )}
         </p>
+      ) : null}
+      {next.materials.length ? (
+        <IssueDrafts orderId={orderId} none={next.issued?.none ?? false} />
       ) : null}
       <ShopLacks next={next} orderId={orderId} />
       <MaterialsShort

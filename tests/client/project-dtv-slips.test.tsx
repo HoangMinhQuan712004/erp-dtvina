@@ -269,6 +269,14 @@ describe('a slip of an order', () => {
     expect(await quantity()).toHaveValue('4');
   });
 
+  it('is empty when another slip has just taken what it was opened for', async () => {
+    await show(ISSUE_KIND, '?source=salesOrder:o1&take=l9:4');
+    expect(await screen.findByText(form.takenAlready)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('textbox', { name: form.columns.qty }),
+    ).toBeNull();
+  });
+
   it('says so when nothing is waiting', async () => {
     left = '';
     await show(RECEIPT_KIND, '?source=purchaseOrder:o1');

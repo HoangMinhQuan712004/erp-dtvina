@@ -5,6 +5,7 @@ export const orderZh = {
     shipEarly: '先出库 {{qty}} {{uom}}',
     shipEarlyAll: '先出库现有部分',
     make: '开工单',
+    openOrder: '打开订单',
     openWork: '打开工单',
     buy: '申请采购 {{qty}} {{uom}}',
     buyAll: '申请采购缺货',
@@ -103,6 +104,11 @@ export const orderZh = {
       completed: '已下单',
     },
     work: {
+      issueDraft: '有发料草稿 {{papers}}，尚未确认，车间还没有收到任何物料。',
+      issueDraftMore:
+        '有发料草稿 {{papers}}，尚未确认，车间还没有收到这部分物料。',
+      receivePart:
+        '车间的物料不足以支持已完成的 {{qty}} {{uom}}。请先入库可入的部分，或再发料：',
       enough: '仓库原料充足。向车间发料：把物料从仓库送到车间生产此工单。',
       issue: '向车间发料',
       notIssued: '此工单尚未向车间发料',
@@ -117,10 +123,23 @@ export const orderZh = {
       inStock: '库存 {{qty}}',
       kinds: '{{count}} 种：{{states}}',
       states: {
+        issued: '{{count}} 种已全部发出',
         enough: '{{count}} 种库存充足',
         waits: '{{count}} 种等待到货',
         buy: '{{count}} 种需要采购',
       },
+    },
+    waiting: {
+      short: '{{paper}} 仍缺 {{lacks}}。',
+      lack: '{{item}} {{qty}} {{uom}}',
+      kinds: '另外 {{count}} 种',
+      issue: '{{paper}} 物料已齐，可以向车间发料。',
+      confirm: '{{paper}} 物料已齐。请打开工单确认，再向车间发料。',
+      make: '{{paper}} 物料已齐，可以开工单。',
+      ship: '{{paper}} 货物已齐，可以出库给客户。',
+      more: '另有 {{count}} 张单据在等这些货物。',
+      workOrder: '一张工单',
+      salesOrder: '一张订单',
     },
     shortages: {
       title: '缺 {{count}} 种物料。',

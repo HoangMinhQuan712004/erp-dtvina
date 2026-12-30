@@ -220,7 +220,7 @@ async function openWork(tx: DatabaseConnection): Promise<{
   const links = await rowsIn(
     tx,
     PRODUCT_ORDERS,
-    ['documentId', 'productId', 'salesOrderLineId', 'qty'],
+    ['documentId', 'productId', 'salesOrderLineId', 'qty', 'sort'],
     'documentId',
     ids,
   );
@@ -228,22 +228,55 @@ async function openWork(tx: DatabaseConnection): Promise<{
     await rowsIn(
       tx,
       PRODUCTS,
-      ['id', 'producedQty'],
+      ['id', 'producedQty', 'processLossQty'],
       'id',
       unique(links.map((link) => text(link.productId))),
     ),
   );
-  const linkOrders = new Map(
-    (
-      await rowsIn(
-        tx,
-        'salesOrderItems',
-        ['id', 'documentId'],
-        'id',
-        unique(links.map((link) => text(link.salesOrderLineId))),
-      )
-    ).map((row) => [String(row.id), String(row.documentId)]),
+  const linkLines = byId(
+    await rowsIn(
+      tx,
+      'salesOrderItems',
+      ['id', 'documentId', 'deliveryDate'],
+      'id',
+      unique(links.map((link) => text(link.salesOrderLineId))),
+    ),
   );
+  const linkDays = byId(
+    await rowsIn(
+      tx,
+      'salesOrders',
+      ['id', 'deliveryDate'],
+      'id',
+      unique([...linkLines.values()].map((row) => text(row.documentId))),
+    ),
+  );
+  const linkDue = (link: Row): string => {
+    const line = linkLines.get(String(link.salesOrderLineId));
+    return (
+      dateText(line?.deliveryDate) ??
+      dateText(linkDays.get(String(line?.documentId))?.deliveryDate) ??
+      '9999-12-31'
+    );
+  };
+  // One finished good is made for several lines: what came out of it is theirs once, the first due first, as the core shares it.
+  const left = new Map<Row, number>();
+  const gone = new Map(
+    [...products].map(([id, row]) => [
+      id,
+      numberOf(row.producedQty) + numberOf(row.processLossQty),
+    ]),
+  );
+  for (const link of [...links].sort(
+    (a, b) =>
+      linkDue(a).localeCompare(linkDue(b)) ||
+      numberOf(a.sort) - numberOf(b.sort),
+  )) {
+    const key = String(link.productId);
+    const took = Math.min(gone.get(key) ?? 0, numberOf(link.qty));
+    gone.set(key, (gone.get(key) ?? 0) - took);
+    left.set(link, Math.max(roundTo(numberOf(link.qty) - took, 6), 0));
+  }
   const orders = new Map(
     heads.map((head): [string, WorkOrder] => {
       const id = String(head.id);
@@ -266,15 +299,8 @@ async function openWork(tx: DatabaseConnection): Promise<{
       for (const link of links) {
         const lineId = text(link.salesOrderLineId);
         if (link.documentId !== head.id || !lineId) continue;
-        const qty = numberOf(link.qty);
-        const made = numberOf(
-          products.get(String(link.productId))?.producedQty,
-        );
-        makes.set(
-          lineId,
-          (makes.get(lineId) ?? 0) + Math.max(roundTo(qty - made, 6), 0),
-        );
-        const orderId = linkOrders.get(lineId);
+        makes.set(lineId, (makes.get(lineId) ?? 0) + (left.get(link) ?? 0));
+        const orderId = text(linkLines.get(lineId)?.documentId);
         if (orderId) orderIds.add(orderId);
       }
       const status = String(head.status);
@@ -542,7 +568,8 @@ export async function balanceOf(
         paper: { type: 'purchaseOrder', id, number: part.number },
         tags: purchases.get(`${id}|${part.item}`) ?? none,
       });
-    else if (part.kind === 'requested')
+    // A request to move goods between warehouses, or to issue them, brings nothing in.
+    else if (part.kind === 'requested' && requestTags.has(id))
       put(part.item, {
         ...base,
         kind: 'buying',

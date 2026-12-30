@@ -5,6 +5,7 @@ export const orderEn = {
     shipEarly: 'Issue {{qty}} {{uom}} now',
     shipEarlyAll: 'Issue what is in stock',
     make: 'Make work order',
+    openOrder: 'Open sales order',
     openWork: 'Open work order',
     buy: 'Request to buy {{qty}} {{uom}}',
     buyAll: 'Request to buy what is missing',
@@ -110,6 +111,12 @@ export const orderEn = {
       completed: 'ordered',
     },
     work: {
+      issueDraft:
+        'There is a draft issue {{papers}}: not confirmed, so the workshop has received nothing.',
+      issueDraftMore:
+        'There is a draft issue {{papers}}: not confirmed, so the workshop has not received this material.',
+      receivePart:
+        'The workshop has too little material for the {{qty}} {{uom}} already made. Take in the part it covers, or issue more material:',
       enough:
         'All materials are in stock. Issue materials to the workshop: they leave the warehouse for this work order.',
       issue: 'Issue materials to the workshop',
@@ -126,10 +133,24 @@ export const orderEn = {
       inStock: '{{qty}} in stock',
       kinds: '{{count}} kinds: {{states}}',
       states: {
+        issued: '{{count}} issued in full',
         enough: '{{count}} in the warehouse',
         waits: '{{count}} waiting for goods',
         buy: '{{count}} to buy',
       },
+    },
+    waiting: {
+      short: '{{paper}} still misses {{lacks}}.',
+      lack: '{{qty}} {{uom}} of {{item}}',
+      kinds: '{{count}} more kinds',
+      issue: '{{paper}} has all its materials: issue them to the workshop.',
+      confirm:
+        '{{paper}} has all its materials. Open it to confirm, then issue them to the workshop.',
+      make: '{{paper}} has all its materials: a work order can be made.',
+      ship: '{{paper}} has all its goods: issue them to the customer.',
+      more: '{{count}} more papers wait for these goods.',
+      workOrder: 'A work order',
+      salesOrder: 'A sales order',
     },
     shortages: {
       title: 'Items missing: {{count}}.',

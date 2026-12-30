@@ -105,8 +105,13 @@ const MONEY: Readonly<Record<string, ((core: Loader) => Loader) | undefined>> =
     },
   };
 
-/** Finished goods of a work order: the draft already there, or what the workshop lacks, before the form (`work-order/entry-page.tsx`). */
-const ENTRY_NEW = 'manufacturingEntriesNew';
+/** New papers of a work order: the draft already there, or what the workshop lacks, before the form (`work-order/paper-new.tsx`). */
+const PAPERS_NEW: Readonly<
+  Record<string, 'manufactureEntry' | 'manufactureTransfer' | undefined>
+> = {
+  manufacturingEntriesNew: 'manufactureEntry',
+  manufacturingTransfersNew: 'manufactureTransfer',
+};
 
 /** The core's name of the list of machines, in the menu, the trail and the head of a drawer: said as our menu says it. */
 const MACHINES_NAMED: ReadonlySet<unknown> = new Set([
@@ -164,17 +169,22 @@ function guarded(
       return { ...route, componentLoader: () => import('./home/index.js') };
     const money = MONEY[route.name];
     if (money && load) return { ...route, componentLoader: money(load) };
-    if (route.name === ENTRY_NEW && load)
+    const paper = PAPERS_NEW[route.name];
+    if (paper && load)
       return {
         ...route,
         componentLoader: async () => {
-          const [form, { EntryNew }] = await Promise.all([
+          const [form, { PaperNew }] = await Promise.all([
             load(),
-            import('./work-order/entry-page.js'),
+            import('./work-order/paper-new.js'),
           ]);
           return {
             default: () =>
-              createElement(EntryNew, null, createElement(form.default)),
+              createElement(
+                PaperNew,
+                { type: paper },
+                createElement(form.default),
+              ),
           };
         },
       };

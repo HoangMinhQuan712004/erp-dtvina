@@ -75,7 +75,8 @@ export function recordOf(
     ...draft.values,
     [kind.orderId]: orderId,
     postingDate: day,
-    lines: { items: taken.length ? taken : lines },
+    // Nothing left of what was asked for is nothing: the rest of the order was not asked for.
+    lines: { items: take ? taken : lines },
   };
 }
 

@@ -141,6 +141,8 @@ const own = {
       saveFailed: 'Chưa lưu được phiếu. Thử lại.',
       saveFirstFailed: 'Chưa lưu được nháp nên chưa xác nhận.',
       orderFailed: 'Chưa lấy được hàng của đơn này.',
+      takenAlready:
+        'Hàng này vừa được phiếu khác xuất hết. Mở lại đơn hàng để xem còn gì chờ giao.',
       nothingLeft:
         'Đơn này không còn hàng chờ: các phiếu đã xác nhận đủ số đặt.',
       pickItem: 'Chọn hàng',

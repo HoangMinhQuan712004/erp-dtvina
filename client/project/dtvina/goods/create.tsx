@@ -175,7 +175,7 @@ function CreateSlip({ kind }: { readonly kind: SlipKind }): ReactElement {
   const initial = start();
   const draft = typed ?? initial;
   const nothing = Boolean(
-    orderId && source.draft && !source.draft.lines.items?.length,
+    orderId && source.draft && initial && !initial.lines.items?.length,
   );
   const wording = useDraftWording(kind.key, description, draft);
 
@@ -272,7 +272,15 @@ function CreateSlip({ kind }: { readonly kind: SlipKind }): ReactElement {
 
   const title = t(`dtvGoods.${kind.words}.newTitle`);
   const stopped =
-    source.refused ?? (nothing ? t('dtvGoods.form.nothingLeft') : undefined);
+    source.refused ??
+    (nothing
+      ? t(
+          // Something of the order still waits, but not what this slip was opened for.
+          source.draft?.lines.items?.length
+            ? 'dtvGoods.form.takenAlready'
+            : 'dtvGoods.form.nothingLeft',
+        )
+      : undefined);
   return (
     <RouteDrawer
       title={title}

@@ -12,13 +12,18 @@ import type { RecordPageBundle } from '#components/record-page/model';
 import type { RecordStep } from '#components/record-page/record-page';
 
 import { textOf } from '../../../pages/catalogs/form-model.js';
+import {
+  ENTRY_KEY,
+  TRANSFER_KEY,
+} from '../../../pages/manufacturing/paper/model.js';
+import { isMultiRecord } from '../../../pages/manufacturing/work-order/multi-model.js';
 import { OrderMachineWarnings } from '../machines/order-warnings.js';
 import type { Row } from '../output/model.js';
 import { useOutputStep } from '../output/use-output-step.js';
 import { useInspectionStep } from '../quality/use-inspection-step.js';
-import { useEntryDraft } from './use-entry-draft.js';
 import { useNoCards } from './card-links.js';
 import { WorkNextFrame } from './next-frame.js';
+import { usePaperDrafts } from './use-paper-drafts.js';
 
 type LeftColumn = (page: RecordPageContextValue) => ReactNode;
 
@@ -61,7 +66,9 @@ export function useWorkOrderParts(orderId: string): {
   const noCards = useNoCards();
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const draft = useEntryDraft(noCards ? orderId : '').path;
+  const own = noCards ? orderId : '';
+  const [entry] = usePaperDrafts(ENTRY_KEY, own).drafts;
+  const [issue] = usePaperDrafts(TRANSFER_KEY, own).drafts;
   return {
     noCards,
     leads: output.offered,
@@ -71,13 +78,22 @@ export function useWorkOrderParts(orderId: string): {
         return main.length || inspection.steps.length
           ? [...inspection.steps, ...core, ...main]
           : undefined;
-      const said = core.map((step) =>
-        step.key === 'issue'
-          ? { ...step, title: t('dtvOrder.work.issueHint') }
-          : step.key === 'entry' && draft
-            ? { ...step, onSelect: () => void navigate(draft) }
-            : step,
-      );
+      // The draft already there, not a second one. Of several goods, "Nhập thành phẩm" asks which first.
+      const said = core.map((step) => {
+        const draft =
+          step.key === 'issue'
+            ? issue
+            : step.key === 'entry' && !isMultiRecord(record)
+              ? entry
+              : undefined;
+        return {
+          ...step,
+          ...(step.key === 'issue'
+            ? { title: t('dtvOrder.work.issueHint') }
+            : {}),
+          ...(draft ? { onSelect: () => void navigate(draft.path) } : {}),
+        };
+      });
       // The last is the main one: nothing can be made before the material is out.
       const first = said.filter(
         ({ key }) => key === 'issue' && nothingIssued(record),

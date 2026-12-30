@@ -110,7 +110,7 @@ export function ShopLacks({
       )}
     >
       <span>
-        {t('dtvOrder.work.cannotReceive', {
+        {t(`dtvOrder.work.${issued?.none ? 'cannotReceive' : 'receivePart'}`, {
           qty: figure(held.qty),
           uom: held.uom.toLocaleLowerCase(),
         })}

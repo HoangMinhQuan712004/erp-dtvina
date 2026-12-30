@@ -15,7 +15,7 @@ interface Start {
 
 /**
  * A new issue of material opens with each line the warehouse holds in full ticked as picked. The others are not, and stand at what
- * there is of them, so that a tick sends that ahead; what is missing is said over the form (`use-issue-note.tsx`). The core opens it with none ticked and then refuses to confirm an empty paper. The ticks are how the
+ * there is of them, so that a tick sends that ahead; what is missing is said over the form (`use-paper-note.tsx`). The core opens it with none ticked and then refuses to confirm an empty paper. The ticks are how the
  * paper opened, so leaving it asks nothing (`client/pages/manufacturing/paper/create.tsx`).
  */
 export function pickedFirst(

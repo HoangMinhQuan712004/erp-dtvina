@@ -30,6 +30,10 @@ import { useOwed } from '../cash/use-money-step.js';
 import type { SlipKind } from './kinds.js';
 import { numberOf, orderNumberOf } from './model.js';
 import { useLineFacts } from './use-line-facts.js';
+import { WaitingOrders } from './waiting.js';
+
+const withinADay = (moment: string): boolean =>
+  Date.now() - Date.parse(moment) < 86_400_000;
 
 export function SlipViewLeft({
   kind,
@@ -183,8 +187,14 @@ export function SlipViewMain({
         return null;
     }
   };
+  // On the day it is confirmed; later the orders speak for themselves.
+  const justIn =
+    !kind.out &&
+    record.status === 'approved' &&
+    withinADay(textOf(record.updatedAt));
   return (
     <div data-slot='view-main'>
+      {justIn ? <WaitingOrders slipId={textOf(record.id)} /> : null}
       <ViewLines
         tableId={`dtv.${kind.words}View`}
         rows={rows}

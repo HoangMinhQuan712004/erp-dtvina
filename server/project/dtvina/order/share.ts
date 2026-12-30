@@ -62,11 +62,11 @@ const before = (a: Demand, b: Demand): number =>
   (a.number ?? '').localeCompare(b.number ?? '') ||
   a.key.localeCompare(b.key);
 
+/** Stock serves where it lies. What is on its way counts wherever it goes: it is bought, and buying it again would be the error. */
 const reaches = (supply: Supply, demand: Demand): boolean =>
   !demand.warehouse ||
-  supply.warehouse === demand.warehouse ||
-  // Something on its way with no warehouse named can still be sent to the right one.
-  (supply.kind !== 'stock' && !supply.warehouse);
+  supply.kind !== 'stock' ||
+  supply.warehouse === demand.warehouse;
 
 export function shareOut(
   supplies: readonly Supply[],
@@ -90,7 +90,15 @@ export function shareOut(
     suits: (supply: Supply, demand: Demand) => boolean,
   ): void => {
     const demand = line[who];
-    for (const { supply, at } of order) {
+    // What comes to its own warehouse before what goes to another.
+    const near = ({ supply }: (typeof order)[number]): boolean =>
+      !demand.warehouse ||
+      !supply.warehouse ||
+      supply.warehouse === demand.warehouse;
+    for (const { supply, at } of [
+      ...order.filter(near),
+      ...order.filter((one) => !near(one)),
+    ]) {
       if (wants[who] <= EPSILON) return;
       if (left[at] <= EPSILON || !reaches(supply, demand)) continue;
       if (!suits(supply, demand)) continue;

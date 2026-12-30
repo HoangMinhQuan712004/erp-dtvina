@@ -141,6 +141,8 @@ const own = {
       saveFailed: 'The slip was not saved. Try again.',
       saveFirstFailed: 'The draft was not saved, so it was not confirmed.',
       orderFailed: 'The goods of this order could not be read.',
+      takenAlready:
+        'Another slip has just taken these goods. Open the order again to see what still waits.',
       nothingLeft:
         'Nothing of this order is waiting: the confirmed slips cover it.',
       pickItem: 'Choose an item',

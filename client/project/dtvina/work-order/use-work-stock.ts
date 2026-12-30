@@ -33,7 +33,8 @@ export function useWorkStock({ bundle: { record } }: RecordPageContextValue): {
   const waits = awaitedOf(materials).length;
   const states = (
     [
-      ['enough', kinds - buy - waits],
+      ['issued', kinds - materials.length],
+      ['enough', materials.length - buy - waits],
       ['waits', waits],
       ['buy', buy],
     ] as const
@@ -42,7 +43,7 @@ export function useWorkStock({ bundle: { record } }: RecordPageContextValue): {
   );
   return {
     count: materials.length
-      ? buy || waits
+      ? buy || waits || kinds > materials.length
         ? t('dtvOrder.work.kinds', { count: kinds, states: states.join(', ') })
         : t('dtvOrder.work.kindsEnough', { count: kinds })
       : undefined,

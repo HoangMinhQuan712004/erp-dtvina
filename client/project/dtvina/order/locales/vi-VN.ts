@@ -5,6 +5,7 @@ export const orderVi = {
     shipEarly: 'Xuất trước {{qty}} {{uom}}',
     shipEarlyAll: 'Xuất trước phần có sẵn',
     make: 'Lập lệnh sản xuất',
+    openOrder: 'Mở đơn hàng',
     openWork: 'Mở lệnh',
     buy: 'Đề xuất mua {{qty}} {{uom}}',
     buyAll: 'Đề xuất mua hàng thiếu',
@@ -108,6 +109,12 @@ export const orderVi = {
       completed: 'đã đặt mua xong',
     },
     work: {
+      issueDraft:
+        'Có phiếu xuất nháp {{papers}}, chưa xác nhận nên xưởng chưa nhận gì.',
+      issueDraftMore:
+        'Có phiếu xuất nháp {{papers}}, chưa xác nhận nên xưởng chưa nhận phần nguyên liệu này.',
+      receivePart:
+        'Nguyên liệu ở xưởng chưa đủ cho {{qty}} {{uom}} đã làm xong. Nhập phần làm được, hoặc xuất thêm nguyên liệu:',
       enough:
         'Đủ nguyên liệu trong kho. Xuất nguyên liệu cho xưởng: đưa vật tư từ kho vào xưởng để làm lệnh này.',
       issue: 'Xuất nguyên liệu cho xưởng',
@@ -124,10 +131,24 @@ export const orderVi = {
       inStock: 'kho có {{qty}}',
       kinds: '{{count}} loại: {{states}}',
       states: {
+        issued: '{{count}} loại đã xuất hết',
         enough: '{{count}} loại đủ trong kho',
         waits: '{{count}} loại chờ hàng về',
         buy: '{{count}} loại phải mua',
       },
+    },
+    waiting: {
+      short: '{{paper}} vẫn thiếu {{lacks}}.',
+      lack: '{{qty}} {{uom}} {{item}}',
+      kinds: '{{count}} loại khác',
+      issue: '{{paper}} đã đủ nguyên liệu, xuất cho xưởng được.',
+      confirm:
+        '{{paper}} đã đủ nguyên liệu. Mở lệnh để xác nhận, rồi xuất cho xưởng.',
+      make: '{{paper}} đã đủ nguyên liệu, lập lệnh sản xuất được.',
+      ship: '{{paper}} đã đủ hàng, xuất kho giao khách được.',
+      more: 'Còn {{count}} phiếu khác cũng chờ hàng này.',
+      workOrder: 'Một lệnh sản xuất',
+      salesOrder: 'Một đơn hàng',
     },
     shortages: {
       title: 'Đang thiếu {{count}} mặt hàng.',

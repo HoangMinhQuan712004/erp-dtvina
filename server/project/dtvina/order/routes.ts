@@ -32,6 +32,7 @@ import {
 } from '../../../shared/operation-receipt.js';
 import { receipted } from '../../../stock/receipted.js';
 import { owedOf } from '../cash/owed.js';
+import { DTV_GOODS_RECEIPT, GOODS_RECEIPT_ITEMS } from '../goods/types.js';
 import {
   allShortages,
   orderNext,
@@ -40,6 +41,7 @@ import {
 } from './next.js';
 import { openQuotations } from './quotations.js';
 import { orderMaterials, requestFor, type Asked } from './requests.js';
+import { waitingFor } from './waiting.js';
 
 const SALES_ORDER = 'salesOrder';
 const QUOTATION = 'quotation';
@@ -204,6 +206,18 @@ const Quotations = z.array(
     ),
   }),
 );
+const WaitingOnes = z.array(
+  z.object({
+    type: z.enum(['workOrder', 'salesOrder']),
+    id: name,
+    number: name,
+    what: z.enum(['materials', 'goods']),
+    confirmed: z.boolean(),
+    lacks: z.array(
+      z.object({ itemName: z.string(), uom: z.string(), qty: z.number() }),
+    ),
+  }),
+);
 const Made = z.object({ id: name, number: name, made: z.boolean() });
 const errors = {
   '400': apiErrorResponse(400),
@@ -283,6 +297,7 @@ export const orderRoutes: AppApiRouteContribution<Application> =
     router.use('/dtv/orders/*', auth.required(), authz.middleware());
     router.use('/dtv/workOrders/*', auth.required(), authz.middleware());
     router.use('/dtv/shortages', auth.required(), authz.middleware());
+    router.use('/dtv/goodsReceipts/*', auth.required(), authz.middleware());
     router.get(
       '/dtv/orders/:id/next',
       describeRoute({
@@ -445,6 +460,36 @@ export const orderRoutes: AppApiRouteContribution<Application> =
             wanted: row.wanted.map(hide),
             papers: row.papers.map(hide),
           }));
+        });
+        return context.json({ data });
+      },
+    );
+    router.get(
+      '/dtv/goodsReceipts/:id/waiting',
+      describeRoute({
+        tags: ['Stock'],
+        summary: 'Who waited for the goods of a receipt slip',
+        description:
+          'The open sales orders and unfinished work orders that need any item of the slip, the first due first, and what each still misses of everything it needs (`lacks`, empty when it can go on), as it stands now. Needs view on the slip; a paper the caller may not open has no id and no number.',
+        operationId: 'listDtvGoodsReceiptWaiting',
+        responses: { '200': dataResponse(WaitingOnes), ...errors },
+      }),
+      apiValidator('param', Params),
+      async (context) => {
+        const { id: slipId } = context.req.valid('param');
+        const caller = callerOf(context);
+        const data = await translate(async () => {
+          await documents().get(caller, DTV_GOODS_RECEIPT, slipId);
+          const rows = await connection()
+            .query.selectFrom(GOODS_RECEIPT_ITEMS)
+            .select(['itemId'])
+            .where('documentId', '=', slipId)
+            .execute<{ itemId: string | null }>();
+          const found = await waitingFor(
+            connection(),
+            rows.flatMap(({ itemId }) => itemId ?? []),
+          );
+          return found.map(await shown(caller, found));
         });
         return context.json({ data });
       },

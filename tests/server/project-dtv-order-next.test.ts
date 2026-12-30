@@ -477,6 +477,129 @@ test('lệnh sản xuất thiếu nguyên liệu: nói thiếu, đề xuất đ�
   expect((await next(w.admin, order.id)).materials[0].missing).toBe(308);
 });
 
+test('một lệnh cho nhiều dòng đơn, đã nhập một phần: số đã làm chỉ trừ một lần, cho dòng giao trước', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const [flange, metal] = [await newItem(w), await newItem(w)];
+  await bomOf(w, flange, { [metal]: 100 });
+  const customer = await newCustomer(w);
+  const orderOf = (qty: number, deliveryDate: string) =>
+    sold(app, w, customer, [{ itemCode: flange, qty, rate: 9000 }], {
+      deliveryDate,
+    });
+  const soon = await orderOf(60, '2097-01-01');
+  const late = await orderOf(40, '2098-01-01');
+  const made = await call(
+    w.admin,
+    '/manufacturing/workOrders/make',
+    send({
+      lines: [
+        { lineId: late.lines[0], qty: 40, seen: 0 },
+        { lineId: soon.lines[0], qty: 60, seen: 0 },
+      ],
+      mode: 'together',
+      send: true,
+    }),
+  );
+  expect([made.status, made.body.error]).toEqual([200, undefined]);
+  // One finished good of 100 for the two lines; 30 have come out of it.
+  const { query } = connectionOf(app);
+  const goods = await query
+    .selectFrom('workOrderProducts')
+    .select(['id', 'qty'])
+    .where('itemId', '=', flange)
+    .execute<Row>();
+  expect(goods.map(({ qty }) => Number(qty))).toEqual([100]);
+  await query
+    .updateTable('workOrderProducts')
+    .set({ producedQty: 30 })
+    .where('id', '=', String(goods[0].id))
+    .execute();
+  await received(w, [{ itemId: flange, qty: 30, rate: 9000 }]);
+  // 30 of the 60 are there and 30 are being made; the 40 are being made in full.
+  expect(await only(w.admin, soon.id)).toMatchObject({
+    step: 'making',
+    ready: 30,
+    covered: 30,
+    uncovered: 0,
+  });
+  expect(await only(w.admin, late.id)).toMatchObject({
+    step: 'making',
+    ready: 0,
+    covered: 40,
+    uncovered: 0,
+  });
+  expect((await next(w.admin, late.id)).materials).toEqual([]);
+});
+
+test('đề xuất điều chuyển kho không phải là hàng đang mua', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const steel = await newItem(w);
+  const from = await create(w.admin, 'warehouse', { name: named('Kho') });
+  const order = await sold(app, w, await newCustomer(w), [
+    { itemCode: steel, qty: 100, rate: 2000 },
+  ]);
+  const transfer = await create(
+    w.admin,
+    'materialRequest',
+    { purpose: 'transfer', scheduleDate: TODAY },
+    {
+      lines: {
+        items: [
+          {
+            values: {
+              itemCode: steel,
+              qty: 100,
+              fromWarehouse: from,
+              warehouse: w.warehouse,
+              scheduleDate: TODAY,
+            },
+          },
+        ],
+      },
+    },
+  );
+  ok(await step(w.admin, 'materialRequest', transfer, 'submit'), 200);
+  expect(await only(w.admin, order.id)).toMatchObject({
+    step: 'buy',
+    missing: 100,
+    uncovered: 100,
+    paper: null,
+  });
+  expect(await shortage(w.admin, steel)).toMatchObject({
+    missing: 100,
+    papers: [],
+  });
+});
+
+test('nhập kho xong: lệnh nào chờ hàng này, còn thiếu gì, hay đã đủ để xuất cho xưởng', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const [flange, cutter] = [await newItem(w), await newItem(w)];
+  const bomId = await bomOf(w, flange, { [cutter]: 134 });
+  const id = await workOrder(w, { itemId: flange, bomId, qty: 100 });
+  const waiting = async (slip: string): Promise<unknown> => {
+    const reply = await call(w.admin, `/dtv/goodsReceipts/${slip}/waiting`);
+    expect([reply.status, reply.body.error]).toEqual([200, undefined]);
+    return reply.body.data;
+  };
+  const first = await received(w, [{ itemId: cutter, qty: 128, rate: 1000 }]);
+  const row = { type: 'workOrder', id, what: 'materials', confirmed: true };
+  expect(await waiting(first)).toMatchObject([{ ...row, lacks: [{ qty: 6 }] }]);
+  const second = await received(w, [{ itemId: cutter, qty: 6, rate: 1000 }]);
+  expect(await waiting(second)).toMatchObject([{ ...row, lacks: [] }]);
+  // Issued in full, it waits for nothing.
+  ok(await issueMaterial(app, w, id, cutter, 134), 200);
+  expect(await waiting(second)).toEqual([]);
+});
+
 const dayFrom = (days: number): string =>
   new Date(Date.parse(`${TODAY}T00:00:00Z`) + days * 86_400_000)
     .toISOString()
@@ -666,6 +789,43 @@ test('chia một món: tồn cho ai cần trước, hàng đã đề xuất cho 
     { key: 'soon', fromStock: 10, missing: 2, held: 6 },
     { key: 'late', fromStock: 3, missing: 1, held: 10 },
   ]);
+});
+
+test('hàng đang về kho khác vẫn là đang về: không mời mua lần hai', () => {
+  const [one] = shareOut(
+    [
+      {
+        kind: 'buying',
+        warehouse: 'B',
+        qty: 5,
+        date: null,
+        paper: null,
+        tags: new Set<string>(),
+      },
+      {
+        kind: 'stock',
+        warehouse: 'B',
+        qty: 5,
+        date: null,
+        paper: null,
+        tags: new Set<string>(),
+      },
+    ],
+    [
+      {
+        key: 'a',
+        type: 'salesOrder',
+        id: 'a',
+        number: 'a',
+        lineId: 'l',
+        warehouse: 'A',
+        need: 8,
+        due: null,
+        tags: new Set<string>(),
+      },
+    ],
+  );
+  expect(one).toMatchObject({ onHand: 0, coming: 5, missing: 3 });
 });
 
 test('giao đủ thì còn nợ hay xong; ai không được thấy giá thì không nhận số tiền', async ({

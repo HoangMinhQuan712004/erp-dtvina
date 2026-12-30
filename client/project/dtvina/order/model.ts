@@ -414,6 +414,54 @@ export interface WorkNext {
   } | null;
 }
 
+/** One order of `GET /api/dtv/goodsReceipts/:id/waiting` (`server/project/dtvina/order/waiting.ts`). */
+export interface Waiting {
+  readonly type: PaperPart['type'];
+  readonly id: string | null;
+  readonly number: string | null;
+  readonly what: 'materials' | 'goods';
+  readonly confirmed: boolean;
+  readonly lacks: readonly {
+    readonly itemName: string;
+    readonly uom: string;
+    readonly qty: number;
+  }[];
+}
+/** How many things a sentence names. */
+const LACKS = 3;
+
+/** "LSX-2026-00012 vẫn thiếu 6 cái dao phay.", or that it has everything and what to do now. */
+export function waitingWords(
+  { type, number: paper, what, confirmed, lacks }: Waiting,
+  t: Translate,
+  number: (value: number) => string,
+): string {
+  const words = (key: string, values?: Record<string, unknown>): string =>
+    t(`dtvOrder.waiting.${key}`, values);
+  const name = paper ?? words(type);
+  if (!lacks.length)
+    return words(
+      what === 'goods'
+        ? 'ship'
+        : type === 'salesOrder'
+          ? 'make'
+          : confirmed
+            ? 'issue'
+            : 'confirm',
+      { paper: name },
+    );
+  const said = lacks.slice(0, LACKS).map((row) =>
+    words('lack', {
+      qty: number(row.qty),
+      uom: row.uom.toLocaleLowerCase(),
+      item: row.itemName,
+    }),
+  );
+  if (lacks.length > LACKS)
+    said.push(words('kinds', { count: lacks.length - LACKS }));
+  return words('short', { paper: name, lacks: said.join(', ') });
+}
+
 /** One item of `GET /api/dtv/shortages`: over every open order and work order. */
 export interface Shortage {
   readonly itemId: string;
