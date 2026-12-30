@@ -130,7 +130,7 @@ Three tests of the core are changed here, each to read the preset `dtvina` besid
 
 ## The CI
 
-`.github/workflows/dtv.yml` runs when a `dtv/**` branch is pushed. **Green does not mean that nothing of the core broke**: it runs about 170 of the 1 093 test files.
+`.github/workflows/dtv.yml` runs when a `dtv/**` branch is pushed. **Green does not mean that nothing of the core broke**: it runs about 170 of the 1 093 test files. The free minutes are few: a branch named `dtv/nhanh-*` runs only `typecheck` and `lint`, so push there until both are green, then once to the branch that runs everything.
 
 | Job         | What it runs                                                                                                                                     |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |

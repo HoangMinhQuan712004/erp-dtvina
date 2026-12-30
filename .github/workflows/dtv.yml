@@ -110,6 +110,8 @@ jobs:
           pnpm exec oxlint --type-aware --deny-warnings --no-error-on-unmatched-pattern "${files[@]}"
 
   sqlite:
+    # Minutes are few: a branch `dtv/nhanh-*` asks only for the type check and the lint.
+    if: ${{ !startsWith(github.ref_name, 'dtv/nhanh-') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -164,6 +166,7 @@ jobs:
 
   # The tests of the core around what we touch (tests/dtv-affected.txt), in parts that run side by side.
   core:
+    if: ${{ !startsWith(github.ref_name, 'dtv/nhanh-') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -192,6 +195,7 @@ jobs:
       - *keep
 
   postgres:
+    if: ${{ !startsWith(github.ref_name, 'dtv/nhanh-') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     services:
