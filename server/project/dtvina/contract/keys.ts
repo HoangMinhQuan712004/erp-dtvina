@@ -1,7 +1,7 @@
 import type { PartKeys } from '../part-keys.js';
 
 export const CONTRACT_KEYS = {
-  types: [],
+  types: ['dtvContract'],
   apiPaths: ['dtv/contracts'],
   routes: ['dtvContracts'],
   errors: {},

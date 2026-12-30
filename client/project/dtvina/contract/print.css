@@ -1,0 +1,130 @@
+/* The contract on paper (`print.tsx`), laid out as in the customer's demo: A4, black on white, whatever the screen's colours. */
+.dtv-contract {
+  color: #1d1d1f;
+  background: #fff;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.dtv-contract h2 {
+  margin: 20px 0 4px;
+  text-align: center;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.dtv-contract h3 {
+  margin: 14px 0 6px;
+  font-weight: 700;
+  break-after: avoid;
+}
+.dtv-contract p {
+  padding: 2px 0;
+}
+.dtv-contract-state,
+.dtv-contract-number {
+  text-align: center;
+}
+.dtv-contract-state b {
+  display: block;
+}
+.dtv-contract-state b + b {
+  display: inline-block;
+  border-bottom: 1px solid #1d1d1f;
+}
+.dtv-contract-number {
+  margin-bottom: 16px;
+  color: #6e6e73;
+}
+.dtv-contract dl {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  gap: 4px 10px;
+  margin-bottom: 10px;
+}
+.dtv-contract dt {
+  color: #6e6e73;
+}
+.dtv-contract table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.dtv-contract thead {
+  display: table-header-group;
+}
+.dtv-contract tr {
+  break-inside: avoid;
+}
+.dtv-contract th,
+.dtv-contract td {
+  border: 1px solid #c7c7cc;
+  padding: 6px 8px;
+}
+.dtv-contract th {
+  background: #f2f2f7;
+  font-weight: 600;
+  text-align: center;
+  print-color-adjust: exact;
+}
+.dtv-contract td[data-center] {
+  text-align: center;
+}
+.dtv-contract td[data-end] {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dtv-contract tr[data-total] td {
+  background: #f2f2f7;
+  font-weight: 700;
+  print-color-adjust: exact;
+}
+.dtv-contract-terms {
+  white-space: pre-line;
+}
+.dtv-contract-sign {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 26px;
+  text-align: center;
+  break-inside: avoid;
+}
+.dtv-contract-sign > div {
+  display: flex;
+  min-height: 130px;
+  flex-direction: column;
+}
+.dtv-contract-sign i {
+  color: #6e6e73;
+  font-size: 12px;
+}
+.dtv-contract-sign span {
+  margin-top: auto;
+  font-weight: 600;
+}
+
+/* The copy for the printer stands beside the application in the body and alone on the paper. */
+@page dtv-contract {
+  size: A4;
+  margin: 15mm;
+}
+@media screen {
+  .dtv-contract-sheet {
+    display: none;
+  }
+}
+@media print {
+  /* The open dialog stops the page from scrolling, which would cut the paper after one sheet. */
+  html:has(.dtv-contract-sheet),
+  body:has(.dtv-contract-sheet) {
+    position: static !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  body:has(.dtv-contract-sheet) > :not(:has(> .dtv-contract-sheet)) {
+    display: none !important;
+  }
+  .dtv-contract-sheet {
+    page: dtv-contract;
+  }
+}
