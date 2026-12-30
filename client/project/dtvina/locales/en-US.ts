@@ -7,6 +7,7 @@ import { itemSpecsEn } from '../item-specs/locales/en-US.js';
 import { outputEn } from '../output/locales/en-US.js';
 import { machinesEn } from '../machines/locales/en-US.js';
 import { overviewEn } from '../overview/locales/en-US.js';
+import { qualityEn } from '../quality/locales/en-US.js';
 
 /** The words no part of the CRM has to itself. */
 const own = {
@@ -19,7 +20,7 @@ const own = {
       crm: 'CRM',
       production: 'Manufacturing',
       machines: 'Machines',
-      quality: 'Quality control',
+      quality: 'Quality',
       stock: 'Stock',
       buying: 'Buying',
       finance: 'Finance',
@@ -57,6 +58,8 @@ const own = {
       maintenanceDue: 'Maintenance due',
       maintenanceTeams: 'Maintenance teams',
       machineReports: 'Machine reports',
+      inspections: 'Inspections',
+      defects: 'Production defects',
       stock: 'Warehouse board',
       goodsReceipts: 'Receipt slips',
       goodsIssues: 'Issue slips',
@@ -244,4 +247,5 @@ export const dtvinaEn = [
   overviewEn,
   outputEn,
   machinesEn,
+  qualityEn,
 ].reduce<Record<string, unknown>>((all, words) => mergeLocale(all, words), own);

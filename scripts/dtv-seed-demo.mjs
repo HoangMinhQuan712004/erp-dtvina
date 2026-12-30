@@ -9,6 +9,7 @@
  *            đợt nền; không đụng đơn, phiếu, kho
  *   --may    chỉ thêm phần máy móc (một máy đang sửa mà lệnh đang làm cần tới, một máy tới hạn bảo trì) vào app đã có dữ liệu mẫu
  *            đợt nền
+ *   --kcs    chỉ thêm phiếu KCS cho các lệnh của dữ liệu mẫu; lệnh thứ sáu để lại một phiếu không đạt, còn chặn nhập thành phẩm
  *   --dem    chỉ đếm, không ghi gì
  *   --tinh   chỉ kiểm kế hoạch (tồn, số giao), không gọi app
  *
@@ -1830,6 +1831,87 @@ async function seedContracts({ customer, item }) {
   }
 }
 
+/**
+ * [ngày, lệnh số mấy (từ 1), công đoạn hoặc null, số kiểm, số lỗi, kết luận, mô tả, các lỗi [loại, số, mô tả]]; phiếu của một lệnh
+ * theo thứ tự ngày.
+ */
+const INSPECTIONS = [
+  [-159, 1, 'kcs', 30, 0, 'pass', 'Đo 3D đủ 30 mẫu, đạt dung sai bản vẽ', []],
+  [
+    -126,
+    2,
+    'mai',
+    50,
+    2,
+    'pass',
+    'Loại 2 chày, phần còn lại đạt',
+    [['spec', 2, 'Đường kính nhỏ hơn dung sai 0,01 mm']],
+  ],
+  [
+    -96,
+    3,
+    'khoan',
+    20,
+    4,
+    'fail',
+    'Dừng lại, taro lại các lỗ rồi kiểm lại',
+    [
+      ['spec', 3, 'Ren M8 không vào hết dưỡng kiểm'],
+      ['dirty', 1, 'Còn phoi trong lỗ'],
+    ],
+  ],
+  [-94, 3, 'khoan', 20, 0, 'pass', 'Kiểm lại sau khi taro lại, đạt', []],
+  [-15, 5, 'kcs', 20, 0, 'pass', 'Đợt đầu 40 trục, độ nhám đạt', []],
+  [
+    -2,
+    6,
+    'phay',
+    15,
+    3,
+    'fail',
+    'Chờ sửa chương trình phay rồi kiểm lại',
+    [
+      ['spec', 2, 'Hốc phay sâu hơn bản vẽ 0,15 mm'],
+      ['broken', 1, 'Mẻ cạnh khi tháo đồ gá'],
+    ],
+  ],
+];
+
+/** Phiếu KCS của các lệnh trong dữ liệu mẫu; lệnh nào app không có thì bỏ qua. */
+async function seedQuality() {
+  if (!(await hasType('dtvInspection'))) {
+    console.log('App chưa có phiếu KCS: bỏ qua.');
+    return;
+  }
+  const works = await rowsOf('workOrder');
+  const operations = await rowsOf('operation');
+  for (const [index, row] of INSPECTIONS.entries()) {
+    const [at, work, code, checked, failed, result, note, defects] = row;
+    const order = works.find((one) => one.referenceNo === no('LSX', work));
+    if (!order || ['draft', 'cancelled', 'closed'].includes(order.status))
+      continue;
+    const [name] = OPERATIONS[code];
+    await paper('dtvInspection', no('KCS', index + 1), {
+      values: {
+        workOrderId: order.id,
+        operationId: operations.find((one) => same(one.name, name))?.id ?? null,
+        inspectedOn: day(at),
+        inspector: 'Tổ KCS',
+        checkedQty: checked,
+        failedQty: failed,
+        result,
+        note,
+      },
+      lines: {
+        defects: defects.map(([kind, qty, said]) => ({
+          values: { kind, qty, note: said },
+        })),
+      },
+    });
+  }
+  console.log('Phiếu KCS xong.');
+}
+
 /** Phần thêm của đợt 1, trên khách và mặt hàng app đã có; thiếu cái nào thì bỏ qua cái đó. */
 async function seedCrm() {
   if (!(await calendar())) {
@@ -2115,6 +2197,11 @@ async function main() {
     console.log('Vừa tạo:', JSON.stringify(made));
     return;
   }
+  if (flags.has('--kcs')) {
+    if (!flags.has('--dem')) await seedQuality();
+    console.log('Vừa tạo:', JSON.stringify(made));
+    return;
+  }
   if (!flags.has('--dem')) {
     const orders = await rowsOf('salesOrder');
     if (orders.length && !flags.has('--them'))
@@ -2124,6 +2211,7 @@ async function main() {
     await seed(events);
     await seedCrm();
     await seedMachines();
+    await seedQuality();
     console.log('Vừa tạo:', JSON.stringify(made));
   }
   await tallyCrm();

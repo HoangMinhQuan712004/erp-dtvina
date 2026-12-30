@@ -170,6 +170,8 @@ export const BLOCKS: Readonly<Record<Column, Block>> = {
       paper('manufactureTransfer'),
       paper('manufactureConsumption'),
       paper('manufactureEntry'),
+      // Project edition: dtvina, the inspections of a work order.
+      paper('dtvInspection'),
     ],
     lists: [
       list('bom'),

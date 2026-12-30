@@ -7,6 +7,7 @@ import { lineFactsRoutes } from './goods/line-facts.js';
 import { registerGoodsSlips } from './goods/register.js';
 import { outputRoutes } from './output/routes.js';
 import { machineRoutes } from './machines/routes.js';
+import { qualityPart } from './quality/register.js';
 
 /** Everything of DT Vina that joins the server at its start (`.agents/rules/project.md`). */
 export default class DtvinaProvider extends ServiceProvider<Application> {
@@ -23,6 +24,8 @@ export default class DtvinaProvider extends ServiceProvider<Application> {
     app.addRoutes(machineRoutes, { owner: 'dtvina' });
     for (const { routes } of CRM_PARTS)
       for (const route of routes) app.addRoutes(route, { owner: 'dtvina' });
+    for (const route of qualityPart.routes)
+      app.addRoutes(route, { owner: 'dtvina' });
   }
 
   override async boot(): Promise<void> {
@@ -30,6 +33,7 @@ export default class DtvinaProvider extends ServiceProvider<Application> {
     this.releases.push(
       ...registerGoodsSlips(container),
       ...CRM_PARTS.flatMap((part) => part.register(container)),
+      ...qualityPart.register(container),
     );
   }
 

@@ -94,6 +94,7 @@ it('the ceiling closes the keys of the ceiling and nothing the five subsystems n
     'assetMaintenance',
     'dtvGoods',
     'dtvCrm',
+    'dtvQuality',
   ];
   for (const key of wanted) expect(closed.has(key as never)).toBe(false);
   expect(isPathClosed(closed, 'accounting/reports/trialBalance')).toBe(true);

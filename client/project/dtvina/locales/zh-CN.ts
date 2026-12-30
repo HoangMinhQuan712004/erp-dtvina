@@ -7,6 +7,7 @@ import { itemSpecsZh } from '../item-specs/locales/zh-CN.js';
 import { outputZh } from '../output/locales/zh-CN.js';
 import { machinesZh } from '../machines/locales/zh-CN.js';
 import { overviewZh } from '../overview/locales/zh-CN.js';
+import { qualityZh } from '../quality/locales/zh-CN.js';
 
 /** The words no part of the CRM has to itself. */
 const own = {
@@ -19,7 +20,7 @@ const own = {
       crm: '客户关系',
       production: '生产',
       machines: '设备',
-      quality: '质量控制',
+      quality: '质量',
       stock: '库存',
       buying: '采购',
       finance: '财务',
@@ -57,6 +58,8 @@ const own = {
       maintenanceDue: '到期保养',
       maintenanceTeams: '保养班组',
       machineReports: '设备报表',
+      inspections: '质检单',
+      defects: '生产缺陷',
       stock: '仓库看板',
       goodsReceipts: '入库单',
       goodsIssues: '出库单',
@@ -241,4 +244,5 @@ export const dtvinaZh = [
   overviewZh,
   outputZh,
   machinesZh,
+  qualityZh,
 ].reduce<Record<string, unknown>>((all, words) => mergeLocale(all, words), own);

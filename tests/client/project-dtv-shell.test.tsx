@@ -105,18 +105,18 @@ describe('what the menu holds', () => {
       'CRM',
       'Sản xuất',
       'Máy móc',
-      'Kiểm soát chất lượng',
+      'Chất lượng',
       'Kho',
       'Mua hàng',
       'Tài chính',
       'Hệ thống',
     ]);
-    // Quality has no page yet, so nobody sees the group.
     expect(groupsFor(NOBODY).map(({ group }) => group.key)).toEqual([
       'overview',
       'crm',
       'production',
       'machines',
+      'quality',
       'stock',
       'buying',
       'finance',

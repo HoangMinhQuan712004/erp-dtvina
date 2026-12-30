@@ -1,0 +1,102 @@
+/** The words of `client/project/dtvina/quality/`. */
+export const qualityEn = {
+  dtvInspection: {
+    title: 'Inspections',
+    new: 'New inspection',
+    newTitle: 'New inspection',
+    make: 'Inspect',
+    again: 'Inspect again',
+    info: 'Result',
+    latest: '{{number}}: {{result}}',
+    defects: 'Defects',
+    days: '{{value}} days',
+    results: { pass: 'Passed', fail: 'Failed', waived: 'Failed, let pass' },
+    kinds: {
+      broken: 'Damaged product',
+      overdue: 'Overdue',
+      spec: 'Out of specification',
+      dirty: 'Contaminated, dirty',
+    },
+    fields: {
+      workOrderId: 'Work order',
+      salesOrder: "Customer's order",
+      itemId: 'Product',
+      operationId: 'Operation',
+      inspectedOn: 'Checked on',
+      inspector: 'Checked by',
+      checkedQty: 'Checked',
+      passedQty: 'Passed',
+      failedQty: 'Defective',
+      result: 'Conclusion',
+      note: 'Description',
+      waivedAt: 'Let pass at',
+      waivedByName: 'Let pass by',
+      waiveReason: 'Why it may pass',
+      kind: 'Kind of defect',
+      qty: 'Quantity',
+      defectNote: 'Description of the defect',
+    },
+    missing: {
+      order: 'Choose a work order.',
+      day: 'Choose the day of the check.',
+      inspector: 'Write who checked.',
+      checked: 'The quantity checked must be above 0.',
+      failed: 'No more can be defective than were checked.',
+      defects: 'Write at least one defect.',
+    },
+    form: {
+      save: 'Save inspection',
+      failed: 'The inspection was not saved. Try again.',
+      pickOrder: 'Choose a work order',
+      orderUnread: 'This work order could not be read.',
+      orderQty: 'Quantity of the order: {{value}}',
+      wholeOrder: 'The whole order, no single operation',
+      passed: 'Passed: {{value}}',
+      holds:
+        'While the inspection is failed, the finished goods of the order cannot come in until a new one passes or somebody lets it pass.',
+      lateDays: 'Days',
+      describe: 'What is wrong, such as: hole 0.3 mm off',
+      addDefect: 'Add defect',
+      removeDefect: 'Remove defect {{number}}',
+    },
+    photos: {
+      open: 'Open picture {name}',
+      download: 'Download picture {name}',
+      drop: 'Remove picture',
+      previous: 'Previous picture',
+      next: 'Next picture',
+      title: 'Pictures',
+      add: 'Add pictures',
+      remove: 'Remove picture {{name}}',
+      sending: 'Saved, sending the pictures…',
+      failed:
+        '{{count}} pictures were not sent. Add them again in the comments of the inspection.',
+    },
+    waive: {
+      title: 'Let pass',
+      lead: 'The finished goods may come in. Your name and the reason stay on the inspection.',
+      by: '{{name}} let it pass at {{time}}',
+      failed: 'It was not let pass. Try again.',
+    },
+    defectList: {
+      title: 'Production defects',
+      search: 'Inspection, work order, product, description',
+      anyKind: 'Any kind of defect',
+      empty: 'No defect yet',
+      noMatch: 'No defect matches',
+      failed: 'The defects could not be read. Reload the page.',
+    },
+  },
+  docs: {
+    errors: {
+      ACCOUNTING_DTV_KCS_FAILED:
+        'Inspection {{number}} failed, so the finished goods cannot come in yet. Inspect again until it passes, or ask who holds the level Manage in Manufacturing to open {{number}} and press Let pass.',
+      ACCOUNTING_DTV_KCS_ORDER:
+        'Work order {{number}} is not confirmed, or is closed or cancelled, so it cannot be inspected.',
+      ACCOUNTING_DTV_KCS_NO_DEFECT:
+        'Write at least one defect for an inspection with defective goods.',
+      ACCOUNTING_DTV_KCS_NOT_HOLDING:
+        'This inspection does not hold the order back any more: there is a newer one, or it was let pass. Reload the page.',
+    },
+  },
+};

@@ -90,6 +90,17 @@ A repair not finished (`repairStatus` pending, as the core's `hasPendingRepair`)
 
 The pages of machines and repairs are the core's screens with a configuration of ours (`client/project/dtvina/machines/`), put at the core's addresses by `routes.ts`, so without a seam. The core's screen of a repair draws the table of parts and leaves it out of what it saves (`REPAIR_TABLES`), so parts never left the warehouse; ours sends it, with who repaired it and the cost typed by hand, and shows its two times on the company's clock (the core shows UTC). Confirming the repair writes the parts to the stock ledger, by the core. The money of a repair is the group `cost`. The levels of Tài sản hold the repair, the maintenance and its log.
 
+## Inspections
+
+`dtvInspection` (Phiếu KCS, `KCS-{YYYY}-{#####}`, `server/project/dtvina/quality/` and `client/project/dtvina/quality/`, key `dtvQuality`, closed with Sản xuất) is written from "Kiểm chất lượng" on a work order or by hand, and confirmed as it is saved. The core's own quality inspection stays off: it knows neither a work order nor an operation. Migrations: `202612311230`-`202612311259`.
+
+- **What it holds back** (`gate.ts`). The newest confirmed inspection of a work order (day of the check, then the last written) decides. When it failed, no Nhập thành phẩm of the order is confirmed, whatever the operation inspected: `ACCOUNTING_DTV_KCS_FAILED` names the slip and the two ways out. An order nobody inspected is not held. It is a `useBeforeApproval` and a `useBeforeFlowApproval` of `manufactureEntry`, which every entry passes, so a new screen needs nothing more.
+- **"Cho qua"** (`POST /api/dtv/inspections/:id/waive`) asks for the right to cancel the work order, which only the level Quản lý of Sản xuất gives, and for a reason. It lets that inspection pass; a later one that fails holds the order again. The three `waive` fields are written there alone.
+- `workOrderId` is a field and no link of the document chain: a link would keep the order from being cancelled.
+- The pictures are files of the comments of the inspection, sent once it is saved (`photos.tsx`).
+- Lỗi sản xuất lists the defect lines (`GET /api/dtv/inspections/defects`). The quantity of the kind `overdue` is days.
+- Its row in the levels and on the page of a role, its pages in the column of Sản xuất and its button on the order go through the seams of `levels.ts`, `role-page/model.ts`, `module-map.ts` and `record-drawer.tsx` below.
+
 ## Files that belong to this repository
 
 - `server/features/project.ts`, `server/project/**`, `client/project/**`, this file.
@@ -130,7 +141,7 @@ One to five lines per file, with a comment `Project edition` (new ones: `Project
 | `client/pages/me/appearance.tsx`                                             | no colour mode in the personal settings (`LIGHT_ONLY`)                                                                                                                                                                                                                  |
 | `client/pages/catalogs/parts.ts`                                             | the tabs of ours on a customer and a product (`client/project/dtvina/catalog-parts.ts`)                                                                                                                                                                                 |
 | `client/pages/catalogs/item-view/index.tsx`                                  | the screen of an item keeps our tab of technical data (`KEPT_TABS`, `client/project/dtvina/item-specs/tabs.ts`)                                                                                                                                                         |
-| `client/pages/manufacturing/work-order/record-drawer.tsx`                    | "Ghi sản lượng", the broken machines and whatever else is ours on a work order, joined in one hook (`useWorkOrderParts`, `client/project/dtvina/work-order/`)                                                                                                           |
+| `client/pages/manufacturing/work-order/record-drawer.tsx`                    | "Ghi sản lượng", "Kiểm chất lượng", the broken machines and whatever else is ours on a work order, joined in one hook (`useWorkOrderParts`, `client/project/dtvina/work-order/`)                                                                                        |
 | `client/pages/manufacturing/work-order/view.tsx`                             | a box of the diagram of operations opens no job card and begins no run while the pages of job cards are closed (`dtvPapers`)                                                                                                                                            |
 | `server/accounting/asset-adjust-types.ts`                                    | the money of a repair is the information group `cost` (`REPAIR_MONEY`, `server/project/dtvina/machines/money.ts`)                                                                                                                                                       |
 

@@ -242,8 +242,8 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
   // On a phone "Ghi sản lượng" stands at the foot, for the operation to write on now.
   const [reporting, setReporting] = useState<FlowStep>();
   const [edits, setEdits] = useState<Edits>();
-  // Project edition: dtvina, "Ghi sản lượng" and the broken machines.
-  const dtv = useWorkOrderParts();
+  // Project edition: dtvina, "Ghi sản lượng", "Kiểm chất lượng" and the broken machines.
+  const dtv = useWorkOrderParts(id);
   // One read with the page under it, so the record is known in the same render and nothing draws twice.
   const recordRead = useRecordRead(WORK_ORDER_KEY, id);
   const bundle = recordRead.data?.data;
@@ -565,6 +565,7 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
               (textOf(current.record.status) || 'draft') as DocumentStatus
             }
           />
+          {dtv.badge}
         </>
       )}
       singleStatus={() => true}

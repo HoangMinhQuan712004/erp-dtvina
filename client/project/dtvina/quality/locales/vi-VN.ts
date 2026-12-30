@@ -1,0 +1,106 @@
+/** The words of `client/project/dtvina/quality/`. */
+export const qualityVi = {
+  dtvInspection: {
+    title: 'Phiếu KCS',
+    new: 'Lập phiếu KCS',
+    newTitle: 'Phiếu KCS mới',
+    make: 'Kiểm chất lượng',
+    again: 'Kiểm lại',
+    info: 'Kết quả kiểm',
+    latest: '{{number}}: {{result}}',
+    defects: 'Các lỗi',
+    days: '{{value}} ngày',
+    results: {
+      pass: 'Đạt',
+      fail: 'Không đạt',
+      waived: 'Không đạt, đã cho qua',
+    },
+    kinds: {
+      broken: 'Hỏng sản phẩm',
+      overdue: 'Quá hạn',
+      spec: 'Sai quy cách',
+      dirty: 'Nhiễm tạp, bẩn',
+    },
+    fields: {
+      workOrderId: 'Lệnh sản xuất',
+      salesOrder: 'Đơn hàng của khách',
+      itemId: 'Sản phẩm',
+      operationId: 'Công đoạn',
+      inspectedOn: 'Ngày kiểm',
+      inspector: 'Người kiểm',
+      checkedQty: 'Số kiểm',
+      passedQty: 'Số đạt',
+      failedQty: 'Số lỗi',
+      result: 'Kết luận',
+      note: 'Mô tả',
+      waivedAt: 'Lúc cho qua',
+      waivedByName: 'Người cho qua',
+      waiveReason: 'Lý do cho qua',
+      kind: 'Loại lỗi',
+      qty: 'Số lượng',
+      defectNote: 'Mô tả lỗi',
+    },
+    missing: {
+      order: 'Chọn lệnh sản xuất.',
+      day: 'Chọn ngày kiểm.',
+      inspector: 'Ghi tên người kiểm.',
+      checked: 'Số kiểm phải lớn hơn 0.',
+      failed: 'Số lỗi không được nhiều hơn số kiểm.',
+      defects: 'Ghi ít nhất một lỗi.',
+    },
+    form: {
+      save: 'Lưu phiếu KCS',
+      failed: 'Chưa lưu được phiếu. Thử lại.',
+      pickOrder: 'Chọn lệnh sản xuất',
+      orderUnread: 'Chưa đọc được lệnh này.',
+      orderQty: 'Số lượng của lệnh: {{value}}',
+      wholeOrder: 'Cả lệnh, không riêng công đoạn nào',
+      passed: 'Số đạt: {{value}}',
+      holds:
+        'Phiếu không đạt thì chưa nhập được thành phẩm của lệnh, tới khi kiểm lại đạt hoặc có người cho qua.',
+      lateDays: 'Số ngày',
+      describe: 'Mô tả lỗi, ví dụ: lỗ khoan lệch 0,3 mm',
+      addDefect: 'Thêm lỗi',
+      removeDefect: 'Bỏ lỗi {{number}}',
+    },
+    photos: {
+      open: 'Xem ảnh {name}',
+      download: 'Tải ảnh {name}',
+      drop: 'Bỏ ảnh',
+      previous: 'Ảnh trước',
+      next: 'Ảnh sau',
+      title: 'Ảnh',
+      add: 'Thêm ảnh',
+      remove: 'Bỏ ảnh {{name}}',
+      sending: 'Phiếu đã lưu, đang gửi ảnh…',
+      failed:
+        '{{count}} ảnh chưa gửi được. Thêm lại ở phần Bình luận của phiếu.',
+    },
+    waive: {
+      title: 'Cho qua',
+      lead: 'Lệnh sẽ nhập được thành phẩm. Tên bạn và lý do được giữ trên phiếu.',
+      by: '{{name}} đã cho qua lúc {{time}}',
+      failed: 'Chưa cho qua được. Thử lại.',
+    },
+    defectList: {
+      title: 'Lỗi sản xuất',
+      search: 'Số phiếu, lệnh, sản phẩm, mô tả',
+      anyKind: 'Mọi loại lỗi',
+      empty: 'Chưa có lỗi nào',
+      noMatch: 'Không có lỗi nào khớp',
+      failed: 'Chưa đọc được danh sách lỗi. Tải lại trang.',
+    },
+  },
+  docs: {
+    errors: {
+      ACCOUNTING_DTV_KCS_FAILED:
+        'Phiếu {{number}} kiểm không đạt nên chưa nhập được thành phẩm. Kiểm lại cho đạt, hoặc nhờ người có mức Quản lý ở Sản xuất mở phiếu {{number}} và bấm Cho qua.',
+      ACCOUNTING_DTV_KCS_ORDER:
+        'Lệnh {{number}} chưa xác nhận, đã đóng hoặc đã hủy nên không kiểm được.',
+      ACCOUNTING_DTV_KCS_NO_DEFECT:
+        'Ghi ít nhất một lỗi cho phiếu có hàng lỗi.',
+      ACCOUNTING_DTV_KCS_NOT_HOLDING:
+        'Phiếu này không còn chặn lệnh: đã có phiếu mới hơn, hoặc đã được cho qua. Tải lại trang.',
+    },
+  },
+};

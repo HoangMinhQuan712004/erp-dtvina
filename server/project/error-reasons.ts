@@ -1,4 +1,5 @@
 import { CRM_ERRORS } from './dtvina/keys.js';
+import { QUALITY_KEYS } from './dtvina/quality/keys.js';
 
 /**
  * The refusals of this project's own papers, joined to `ACCOUNTING_ERRORS` (`server/accounting/errors.ts`) with the category
@@ -27,4 +28,5 @@ export const DTV_ERRORS = {
   /** One person or team is written at two places at once. */
   ACCOUNTING_DTV_OUTPUT_OVERLAP: 'FAILED_PRECONDITION',
   ...CRM_ERRORS,
+  ...QUALITY_KEYS.errors,
 } as const;

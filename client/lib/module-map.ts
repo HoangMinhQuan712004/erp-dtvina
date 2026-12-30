@@ -24,7 +24,7 @@ import {
 
 import type { Tone } from '#components/tone';
 
-import { CRM_ROWS, SLIP_ROWS } from '../project/dtvina/menu.js';
+import { CRM_ROWS, QUALITY_ROWS, SLIP_ROWS } from '../project/dtvina/menu.js';
 import type { RouteNavigationItem } from '../routing/route-navigation.js';
 
 /**
@@ -479,6 +479,8 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
       page('manufacturingConsumptions'),
       page('manufacturingCostings'),
       page('manufacturingBoms'),
+      // Project edition: dtvina, the inspections and their defects.
+      ...QUALITY_ROWS,
       {
         kind: 'tabs',
         key: 'reports',

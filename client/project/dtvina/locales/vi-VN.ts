@@ -7,6 +7,7 @@ import { itemSpecsVi } from '../item-specs/locales/vi-VN.js';
 import { outputVi } from '../output/locales/vi-VN.js';
 import { machinesVi } from '../machines/locales/vi-VN.js';
 import { overviewVi } from '../overview/locales/vi-VN.js';
+import { qualityVi } from '../quality/locales/vi-VN.js';
 
 /** The words no part of the CRM has to itself. */
 const own = {
@@ -19,7 +20,7 @@ const own = {
       crm: 'CRM',
       production: 'Sản xuất',
       machines: 'Máy móc',
-      quality: 'Kiểm soát chất lượng',
+      quality: 'Chất lượng',
       stock: 'Kho',
       buying: 'Mua hàng',
       finance: 'Tài chính',
@@ -57,6 +58,8 @@ const own = {
       maintenanceDue: 'Bảo trì tới hạn',
       maintenanceTeams: 'Đội bảo trì',
       machineReports: 'Báo cáo máy móc',
+      inspections: 'Phiếu KCS',
+      defects: 'Lỗi sản xuất',
       stock: 'Bảng việc kho',
       goodsReceipts: 'Phiếu nhập kho',
       goodsIssues: 'Phiếu xuất kho',
@@ -244,4 +247,5 @@ export const dtvinaVi = [
   overviewVi,
   outputVi,
   machinesVi,
+  qualityVi,
 ].reduce<Record<string, unknown>>((all, words) => mergeLocale(all, words), own);
