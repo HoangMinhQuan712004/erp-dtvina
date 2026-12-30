@@ -1,5 +1,6 @@
 import { mergeLocale } from '../../../locales/manufacturing/merge.js';
 import { activityZh } from '../activity/locales/zh-CN.js';
+import { cashZh } from '../cash/locales/zh-CN.js';
 import { contractZh } from '../contract/locales/zh-CN.js';
 import { costingZh } from '../costing/locales/zh-CN.js';
 import { customerZh } from '../customer/locales/zh-CN.js';
@@ -74,6 +75,9 @@ const own = {
       buyingReports: '采购报表',
       receivables: '应收账款',
       payables: '应付账款',
+      moneyIn: '收款单',
+      moneyOut: '付款单',
+      cashBook: '资金账',
       settings: '系统设置',
       users: '用户',
       roles: '角色',
@@ -237,4 +241,5 @@ export const dtvinaZh = [
   activityZh,
   contractZh,
   overviewZh,
+  cashZh,
 ].reduce<Record<string, unknown>>((all, words) => mergeLocale(all, words), own);

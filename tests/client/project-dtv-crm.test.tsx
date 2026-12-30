@@ -51,6 +51,7 @@ const PAGES = [
   ['dtvActivities', '/sales/calendar', 'Lịch làm việc'],
   ['dtvCostings', '/sales/costings', 'Tính giá thành'],
   ['dtvContracts', '/sales/contracts', 'Hợp đồng'],
+  ['dtvCashBook', '/sales/cash-book', 'Sổ quỹ'],
 ] as const;
 
 it.each(PAGES)('%s is a page with its name', async (name, path, title) => {

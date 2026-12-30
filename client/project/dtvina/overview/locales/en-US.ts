@@ -20,6 +20,7 @@ export const overviewEn = {
       average: 'Average order value',
       quantity: 'Quantity sold',
       margin: 'Gross margin',
+      collected: 'Collected',
       debt: 'Receivables',
     },
     change: {
@@ -34,6 +35,7 @@ export const overviewEn = {
     newestOnly: 'Only the newest orders are counted',
     noCost: 'The goods sold have no cost yet',
     profitIs: 'Gross profit {{value}}',
+    withDeposits: 'Deposits included',
     lateDebt: '{{value}} overdue',
     owing: 'Customers owing: {{value}}',
     months: {

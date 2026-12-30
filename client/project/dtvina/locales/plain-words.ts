@@ -101,6 +101,13 @@ const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
       'purchasingPay.home.items.unbilledReceipts': 'Hàng chưa nhập kho',
       'shortForms.view.makeDelivery': 'Xuất kho',
       'purchasingScreens.order.receive': 'Nhập kho',
+      // Money in and out, by the names of the menu.
+      'sales.payment.listTitle': 'Phiếu thu',
+      'moduleMap.entries.collections': 'Phiếu thu',
+      'salesCollect.title': 'Phiếu thu',
+      'salesCollect.modes.orders': 'Đặt cọc theo đơn hàng',
+      'shortForms.view.advanceReceipt': 'Thu đặt cọc',
+      'purchasingPay.title': 'Phiếu chi',
       'loginPage.slides.approve.body':
         'Đơn mua, đề nghị thanh toán, phiếu kho: mở ra xem, duyệt một lần cho nhiều phiếu.',
     },
@@ -113,6 +120,9 @@ const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
       'salesCollect.payables.unbilledLead': 'Ordered, not issued yet',
       'shortForms.view.makeDelivery': 'Issue goods',
       'purchasingPay.home.items.unbilledReceipts': 'Goods not received yet',
+      'salesCollect.title': 'Receipts',
+      'salesCollect.modes.orders': 'Deposits on orders',
+      'shortForms.view.advanceReceipt': 'Take a deposit',
     },
     'zh-CN': {
       'navigation.home': '首页',
@@ -124,6 +134,12 @@ const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
       'shortForms.view.makeDelivery': '出库',
       'purchasingScreens.order.receive': '入库',
       'purchasingPay.home.items.unbilledReceipts': '未入库的货物',
+      'sales.payment.listTitle': '收款单',
+      'moduleMap.entries.collections': '收款单',
+      'salesCollect.title': '收款单',
+      'salesCollect.modes.orders': '订单定金',
+      'shortForms.view.advanceReceipt': '收定金',
+      'purchasingPay.title': '付款单',
     },
   };
 

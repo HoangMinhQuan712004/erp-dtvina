@@ -86,7 +86,7 @@ describe('the pages', () => {
   const open = openRoutes(tree, PROJECT_CEILING);
   const names = named(open);
 
-  it('of the closed papers, of money and of job cards are gone', () => {
+  it('of the closed papers and of job cards are gone', () => {
     const before = named(tree);
     for (const name of [
       'salesDeliveryNotes',
@@ -94,11 +94,9 @@ describe('the pages', () => {
       'salesInvoicesNew',
       'salesInvoicesRecord',
       'salesReturns',
-      'salesReceipts',
       'purchaseReceipts',
       'purchaseInvoices',
       'purchaseInvoicesRecord',
-      'purchasingPayments',
       'manufacturingJobCards',
       'manufacturingConsumptions',
       'accountingAssetMovements',
@@ -120,8 +118,12 @@ describe('the pages', () => {
       'salesQuotations',
       'salesOrders',
       'salesReceivables',
+      'salesReceipts',
+      'salesReceiptsNew',
       'purchaseOrders',
       'purchasingPayables',
+      'purchasingPayments',
+      'purchasingPaymentsRecord',
       'stockEntries',
       'stockCounts',
       'manufacturingWorkOrders',
@@ -152,8 +154,6 @@ describe('the pages', () => {
       '/sales/delivery-notes/new',
       '/purchasing/purchase-receipts/new',
       '/purchasing/purchase-invoices',
-      '/sales/receipts/new',
-      '/purchasing/payments/new',
       '/manufacturing/job-cards/:id',
     ])
       expect([path, at(path).map((r) => r.navigation)]).toEqual([
@@ -265,10 +265,7 @@ describe('buttons that move money', () => {
     <p>{useMoneySide('pay') ? 'may pay' : 'no way to pay'}</p>
   );
 
-  it('are gone even for an administrator', async () => {
-    const core = await show(<Money />, '/');
-    expect(await screen.findByText('may pay')).toBeInTheDocument();
-    core.unmount();
+  it('are there, for money has its pages', async () => {
     await show(
       <FeaturesContext.Provider
         value={{
@@ -281,8 +278,7 @@ describe('buttons that move money', () => {
       </FeaturesContext.Provider>,
       '/',
     );
-    expect(await screen.findByText('no way to pay')).toBeInTheDocument();
-    expect(screen.queryByText('may pay')).toBeNull();
+    expect(await screen.findByText('may pay')).toBeInTheDocument();
   });
 });
 
@@ -290,15 +286,15 @@ describe('what an administrator may make', () => {
   const asked = (type: string, action = 'create') =>
     askedType(PROJECT_CEILING, type, action);
 
-  it('leaves out the closed papers and money, and nothing else', () => {
+  it('leaves out the closed papers, and nothing else', () => {
     for (const type of ['purchaseInvoice', 'salesInvoice', 'assetMovement'])
       expect([type, asked(type)]).toEqual([type, '']);
     // The card of a machine reads its movements and names a place, new ones from the box itself.
     expect(asked('assetMovement', 'view')).toBe('assetMovement');
     expect(asked('location')).toBe('location');
-    expect(asked('paymentEntry', 'collect')).toBe('');
-    // Reading a payment, and the cards a work order writes, stay.
-    expect(asked('paymentEntry', 'view')).toBe('paymentEntry');
+    for (const action of ['view', 'create', 'collect', 'pay'])
+      expect(asked('paymentEntry', action)).toBe('paymentEntry');
+    // The cards a work order writes stay.
     expect(asked('jobCard')).toBe('jobCard');
     expect(asked('stockEntry')).toBe('stockEntry');
     expect(askedType([], 'salesInvoice', 'create')).toBe('salesInvoice');

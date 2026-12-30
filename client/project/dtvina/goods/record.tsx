@@ -39,6 +39,7 @@ import {
   type CatalogDraft,
 } from '../../../pages/catalogs/form-model.js';
 import { editedCells } from '../../../pages/stock/entry/model.js';
+import { useMoneyStep, useOwed } from '../cash/use-money-step.js';
 import { SlipForm } from './form.js';
 import { ISSUE_KIND, RECEIPT_KIND, type SlipKind } from './kinds.js';
 import { orderNumberOf, writtenLines } from './model.js';
@@ -238,6 +239,7 @@ function SlipRecord({
 
   const status = textOf(bundle?.record.status);
   const viewing = Boolean(status) && !isDraft(status);
+  const money = useMoneyStep(useOwed(kind.key, id, status));
   return (
     <DocumentRecordDrawer
       type={kind.key}
@@ -316,6 +318,7 @@ function SlipRecord({
               <SlipViewLeft kind={kind} page={page} description={description} />
             ),
             typeLabel: () => `dtvGoods.${kind.key}.title`,
+            stateSteps: () => money,
           }
         : {})}
     />

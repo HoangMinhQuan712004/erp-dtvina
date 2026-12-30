@@ -49,12 +49,6 @@ const FORWARDS: Readonly<Record<string, Loader | undefined>> = {
   purchaseInvoicesNew: slips(RECEIPT_KEY, '/new'),
   purchaseReceipts: slips(RECEIPT_KEY),
   purchaseReceiptsNew: slips(RECEIPT_KEY, '/new'),
-  salesReceipts: none,
-  salesReceiptsNew: none,
-  salesReceiptsRecord: none,
-  purchasingPayments: none,
-  purchasingPaymentsNew: none,
-  purchasingPaymentsRecord: none,
   accountingAssetMovements: none,
   accountingAssetMovementsNew: none,
   accountingAssetMovementsRecord: none,
@@ -73,6 +67,41 @@ const OPENING: ReadonlySet<string> = new Set([
 
 /** The first page: the core's address, rights and place in the menu, with our page (`home/`). */
 const HOME = 'home';
+
+/** Money in and out are the core's pages, reached from a slip (`cash/forward.tsx`). */
+const cash = () => import('./cash/forward.js');
+const MONEY: Readonly<Record<string, ((core: Loader) => Loader) | undefined>> =
+  {
+    salesReceiptsNew: (core) => async () => {
+      const [{ default: Page }, { MoneyNew }] = await Promise.all([
+        core(),
+        cash(),
+      ]);
+      return {
+        default: () =>
+          createElement(MoneyNew, { side: 'collect' }, createElement(Page)),
+      };
+    },
+    purchasingPaymentsNew: (core) => async () => {
+      const [{ default: Page }, { MoneyNew }] = await Promise.all([
+        core(),
+        cash(),
+      ]);
+      return {
+        default: () =>
+          createElement(MoneyNew, { side: 'pay' }, createElement(Page)),
+      };
+    },
+    purchasingPaymentsRecord: (core) => async () => {
+      const [{ default: Page }, { PaymentOut }] = await Promise.all([
+        core(),
+        cash(),
+      ]);
+      return {
+        default: () => createElement(PaymentOut, null, createElement(Page)),
+      };
+    },
+  };
 
 /** The type stays open: only the record of a slip forwards. */
 const STOCK_ENTRY = 'stockEntriesRecord';
@@ -108,6 +137,8 @@ function guarded(
     const load = route.componentLoader;
     if (route.name === HOME)
       return { ...route, componentLoader: () => import('./home/index.js') };
+    const money = MONEY[route.name];
+    if (money && load) return { ...route, componentLoader: money(load) };
     if (route.name === STOCK_ENTRY && load)
       return {
         ...route,

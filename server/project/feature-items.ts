@@ -77,8 +77,7 @@ export const DTV_FEATURES: readonly FeatureDefinition[] = [
       'purchasing/reconciliation',
       'purchasing/unreconcile',
     ],
-    // The pages of job cards and of money in and out: only the pages, their types stay open (the work order makes the cards, and
-    // money gets screens of its own later), and those of asset movements and places: a machine's card needs both. The report of goods "not invoiced yet" is always empty: a slip does both at once.
+    // The pages of job cards: only the pages, their type stays open (the work order makes the cards), and those of asset movements and places: a machine's card needs both. The report of goods "not invoiced yet" is always empty: a slip does both at once.
     routes: [
       'manufacturingJobCards',
       'manufacturingJobCardsNew',
@@ -89,12 +88,6 @@ export const DTV_FEATURES: readonly FeatureDefinition[] = [
       'accountingLocations',
       'accountingLocationsNew',
       'accountingLocationsRecord',
-      'salesReceipts',
-      'salesReceiptsNew',
-      'salesReceiptsRecord',
-      'purchasingPayments',
-      'purchasingPaymentsNew',
-      'purchasingPaymentsRecord',
       'salesReturns',
       'salesReturnsNew',
       'salesReturnsRecord',

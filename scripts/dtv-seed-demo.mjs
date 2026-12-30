@@ -7,6 +7,7 @@
  *   --them   chạy cả khi app đã có đơn hàng (cũng dùng để chạy tiếp sau khi dừng giữa chừng)
  *   --crm    chỉ thêm phần CRM (hồ sơ khách, lịch, thông số, giá thành, hợp đồng và báo giá của hợp đồng) vào app đã có dữ liệu mẫu
  *            đợt nền; không đụng đơn, phiếu, kho
+ *   --thuchi chỉ thêm phần thu chi (tài khoản ngân hàng, đặt cọc, thu và trả một phần) vào app đã có dữ liệu mẫu
  *   --dem    chỉ đếm, không ghi gì
  *   --tinh   chỉ kiểm kế hoạch (tồn, số giao), không gọi app
  *
@@ -1880,6 +1881,68 @@ async function tallyCrm() {
   if (await hasType('dtvContract')) say('Hợp đồng', await all('dtvContract'));
 }
 
+// --------------------------------------------------------------------------------------------------------------- thu chi
+
+/**
+ * [số tham chiếu, chiều, số tiền hoặc phần của số còn nợ, vào đâu]. `coc`: đặt cọc của đơn chưa xuất; `no`: trả bớt một phiếu còn
+ * nợ. Chạy riêng bằng --thuchi, vì phép đếm của dữ liệu đợt nền coi phiếu nào cũng hoặc chưa trả, hoặc trả đủ.
+ */
+const CASH = [
+  ['DEMO-TC-1', 'collect', 'coc', 0.3, 'bank'],
+  ['DEMO-TC-2', 'collect', 'no', 0.5, 'bank'],
+  ['DEMO-TC-3', 'collect', 'no', 0.2, 'cash'],
+  ['DEMO-TC-4', 'pay', 'no', 0.4, 'bank'],
+  ['DEMO-TC-5', 'pay', 'no', 0.1, 'cash'],
+];
+
+async function seedCash() {
+  const bank = await catalog('bank', 'Ngân hàng Sông Cầu');
+  const account = await catalog('bankAccount', 'Tài khoản công ty', {
+    bank,
+    bankAccountNo: '1020304050',
+    isCompanyAccount: true,
+  });
+  const held = new Set((await all('paymentEntry')).map((row) => row.chequeNo));
+  const used = new Set();
+  for (const [ref, way, what, part, into] of CASH) {
+    if (held.has(ref)) continue;
+    const buying = way === 'pay';
+    const side = buying ? 'supplier' : 'customer';
+    const area = buying ? '/purchasing/pay' : '/sales/collect';
+    for (const party of await rowsOf(side)) {
+      if (used.has(party.id)) continue;
+      const open = await call(`${area}/open?${side}=${party.id}`);
+      const row =
+        what === 'coc'
+          ? open.orders.find((one) => one.left > 0 && !one.advancePaid)
+          : open.invoices.find((one) => one.outstanding > 1_000_000);
+      if (!row) continue;
+      const amount =
+        Math.round(((row.left ?? row.outstanding) * part) / 1000) * 1000;
+      if (!(amount > 0)) continue;
+      const type =
+        what === 'coc'
+          ? 'salesOrder'
+          : buying
+            ? 'purchaseInvoice'
+            : 'salesInvoice';
+      await call(area, {
+        [side]: party.id,
+        source: into === 'bank' ? account : 'cash',
+        date: day(0),
+        amount,
+        allocations: [{ type, id: row.id, amount }],
+        referenceNo: ref,
+        referenceDate: day(0),
+        ...(buying ? { confirmCash: true } : {}),
+      });
+      used.add(party.id);
+      count(way);
+      break;
+    }
+  }
+}
+
 // ------------------------------------------------------------------------------------------------------------------ đếm
 
 const TYPES = {
@@ -2021,6 +2084,16 @@ async function main() {
     if (!flags.has('--dem')) await seedCrm();
     console.log('Vừa tạo:', JSON.stringify(made));
     await tallyCrm();
+    return;
+  }
+  if (flags.has('--thuchi')) {
+    if (!flags.has('--dem')) await seedCash();
+    console.log('Vừa tạo:', JSON.stringify(made));
+    const { funds } = await call(`/dtv/cash/book?from=${day(0)}&to=${day(0)}`);
+    for (const fund of funds)
+      console.log(
+        `${fund.name ?? 'Tiền mặt'}: tồn đầu ${fund.opening}, thu ${fund.in}, chi ${fund.out}, tồn cuối ${fund.closing}`,
+      );
     return;
   }
   if (!flags.has('--dem')) {

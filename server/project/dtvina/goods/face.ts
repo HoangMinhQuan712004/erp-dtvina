@@ -185,11 +185,7 @@ const figures = new AsyncLocalStorage<true>();
  * Types that stay open and have no page here. The boards, and the home page that adds them up, offer no step of theirs: it would
  * lead to a page that is not there.
  */
-const PAGELESS: ReadonlySet<string> = new Set([
-  'assetMovement',
-  'jobCard',
-  'paymentEntry',
-]);
+const PAGELESS: ReadonlySet<string> = new Set(['assetMovement', 'jobCard']);
 const boards = new AsyncLocalStorage<true>();
 
 export const figuresMiddleware: AppHttpMiddleware<Application> =

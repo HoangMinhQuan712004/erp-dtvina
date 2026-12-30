@@ -26,6 +26,7 @@ import {
   viewItem,
   ViewLines,
 } from '../../../pages/stock/view-parts.js';
+import { useOwed } from '../cash/use-money-step.js';
 import type { SlipKind } from './kinds.js';
 import { numberOf, orderNumberOf } from './model.js';
 import { useLineFacts } from './use-line-facts.js';
@@ -109,6 +110,9 @@ export function SlipViewMain({
   const items = useCatalogRows('item');
   const text = useViewText();
   const record = page.bundle.record;
+  // What was paid of it, for who may see the price; nothing of goods that came with no supplier.
+  const debt = useOwed(kind.key, textOf(record.id), record.status);
+  const settled = debt?.party && debt.owed !== undefined ? debt : undefined;
   const head = textOf(record.warehouseId);
   const rows = draftOf(description, record).lines.items ?? [];
   const facts = useLineFacts(kind, rows, head);
@@ -190,10 +194,24 @@ export function SlipViewMain({
       />
       {priced ? (
         <ShortTotals
+          cells={
+            settled && [
+              {
+                key: 'total',
+                label: t('dtvGoods.form.total'),
+                value: text.money(settled.total),
+              },
+              {
+                key: 'paid',
+                label: t(`dtvCash.slip.${kind.out ? 'collected' : 'paid'}`),
+                value: text.money(settled.paid),
+              },
+            ]
+          }
           total={{
-            key: 'total',
-            label: t('dtvGoods.form.total'),
-            value: `${text.money(record.totalAmount)} ${t('stockScreens.currency')}`,
+            key: settled ? 'owed' : 'total',
+            label: t(settled ? 'dtvCash.slip.owed' : 'dtvGoods.form.total'),
+            value: `${text.money(settled ? settled.owed : record.totalAmount)} ${t('stockScreens.currency')}`,
           }}
         />
       ) : null}

@@ -3,6 +3,8 @@ import type {
   AppClientRouteIcon,
 } from '@nocobase/app-client/plugins';
 import {
+  ArrowDownToLine,
+  ArrowUpFromLine,
   BadgeCheck,
   Banknote,
   CalendarClock,
@@ -186,6 +188,9 @@ export const DTV_MENU: readonly DtvMenuGroup[] = [
     rows: [
       row('receivables', 'salesReceivables'),
       drawn(Banknote, row('payables', 'purchasingPayables')),
+      drawn(ArrowDownToLine, row('moneyIn', 'salesReceipts')),
+      drawn(ArrowUpFromLine, row('moneyOut', 'purchasingPayments')),
+      row('cashBook', 'dtvCashBook'),
     ],
   },
   {

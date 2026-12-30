@@ -20,6 +20,7 @@ export const overviewZh = {
       average: '平均订单金额',
       quantity: '销售数量',
       margin: '毛利率',
+      collected: '本期已收',
       debt: '应收账款',
     },
     change: {
@@ -34,6 +35,7 @@ export const overviewZh = {
     newestOnly: '仅统计最新的订单',
     noCost: '已售商品尚无成本',
     profitIs: '毛利 {{value}}',
+    withDeposits: '含定金',
     lateDebt: '逾期 {{value}}',
     owing: '{{value}} 位客户欠款',
     months: {
