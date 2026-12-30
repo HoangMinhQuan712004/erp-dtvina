@@ -28,6 +28,9 @@ defaults:
 
 jobs:
   typecheck:
+    # Minutes are few: a branch `dtv/nhanh-*` asks only for the type check and the lint, a branch `dtv/test-*` only for `sqlite`
+    # and `postgres`.
+    if: ${{ !startsWith(github.ref_name, 'dtv/test-') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -81,6 +84,7 @@ jobs:
         run: pnpm typecheck
 
   lint:
+    if: ${{ !startsWith(github.ref_name, 'dtv/test-') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -110,7 +114,6 @@ jobs:
           pnpm exec oxlint --type-aware --deny-warnings --no-error-on-unmatched-pattern "${files[@]}"
 
   sqlite:
-    # Minutes are few: a branch `dtv/nhanh-*` asks only for the type check and the lint.
     if: ${{ !startsWith(github.ref_name, 'dtv/nhanh-') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -166,7 +169,8 @@ jobs:
 
   # The tests of the core around what we touch (tests/dtv-affected.txt), in parts that run side by side.
   core:
-    if: ${{ !startsWith(github.ref_name, 'dtv/nhanh-') }}
+    if: >-
+      ${{ !startsWith(github.ref_name, 'dtv/nhanh-') && !startsWith(github.ref_name, 'dtv/test-') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -197,7 +201,8 @@ jobs:
   postgres:
     if: ${{ !startsWith(github.ref_name, 'dtv/nhanh-') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # It took 28 minutes on 2026-12-30.
+    timeout-minutes: 45
     services:
       postgres:
         image: postgres:17
