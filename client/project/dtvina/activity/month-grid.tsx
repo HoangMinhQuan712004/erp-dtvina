@@ -4,6 +4,7 @@ import { cn } from 'cn';
 
 import { TONE_CLASSES, toneOf } from '#components/tone';
 import { companyToday } from '#lib/company-day';
+import { dayOf } from '#lib/day-format';
 import { dayText } from '#lib/day-text';
 
 import type { Activity } from '../../../../server/project/dtvina/activity/kinds.js';
@@ -29,7 +30,11 @@ export function MonthGrid({
   readonly onDay: (day: string, count: number) => void;
   readonly onOpen: (activity: Activity) => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const days = monthDays(month);
+  // "T2" to "CN": the page starts on a Monday.
+  const narrow = new Intl.DateTimeFormat(i18n.language, { weekday: 'narrow' });
+  const shortDays = days.slice(0, 7).map((day) => narrow.format(dayOf(day)));
   const today = companyToday();
   const sorted = activities.toSorted(byTime);
   return (
@@ -43,9 +48,7 @@ export function MonthGrid({
             key={at}
             className='truncate px-1 py-2 text-center text-12 font-medium text-muted-foreground sm:px-3 sm:text-left'
           >
-            <span className='sm:hidden'>
-              {t(`dtvActivity.shortDays.${at}`)}
-            </span>
+            <span className='sm:hidden'>{shortDays[at]}</span>
             <span className='max-sm:hidden'>
               {t(`dtvActivity.weekdays.${at}`)}
             </span>
@@ -53,7 +56,7 @@ export function MonthGrid({
         ))}
       </div>
       <div className={COLUMNS}>
-        {monthDays(month).map((day) => {
+        {days.map((day) => {
           const work = sorted.filter((one) => one.day === day);
           const shown = work.length > 3 ? work.slice(0, 2) : work;
           const late = work.some((one) => isLate(one, today));
