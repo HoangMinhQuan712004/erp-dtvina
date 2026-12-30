@@ -11,6 +11,7 @@ import {
   type ErrorReporter,
 } from './lib/error-reporter.js';
 import { installReadAhead } from './lib/read-ahead.js';
+import { underTest } from '../server/features/project.js';
 import dayPicture from './pages/home/factory/nha-may.webp';
 import nightPicture from './pages/home/factory/nha-may-dem.webp';
 import { installRefusalMetadata } from './lib/refusal-metadata.js';
@@ -111,7 +112,8 @@ export class DefaultClientServiceProvider extends ServiceProvider<ClientApplicat
     const api = this.app.container.resolve(apiClientToken);
     skipRepeatedLocaleWrite(api);
     installReadAhead(api);
-    preloadHomePicture();
+    // Project edition: dtvina. The first page here draws no picture.
+    if (underTest) preloadHomePicture();
     const appVersion = this.app.config.public.get('app.version', '');
     this.errorReporter = installErrorReporter({
       appVersion: appVersion || undefined,
