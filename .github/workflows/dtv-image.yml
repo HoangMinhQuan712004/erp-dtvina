@@ -1,5 +1,6 @@
 # DT Vina: the Docker image of the demo, kept as a file of the run. The VPS downloads it and loads it; nothing is pushed to
-# a registry. The image is saved only after it installed on an empty PostgreSQL and took the sample data.
+# a registry. The image is saved once it installed on an empty PostgreSQL; the sample data goes in after that, so a run that is
+# red only there still leaves an image to install.
 # (GitHub offers the manual run once this file is on the default branch.)
 name: DT Vina image
 
@@ -109,6 +110,38 @@ jobs:
           echo "Tables: $(sql "select count(*) from information_schema.tables where table_schema = 'public'")"
           test "$ran" = "$written"
 
+      - name: Pack
+        run: |
+          mkdir "$RUNNER_TEMP/out"
+          image="$RUNNER_TEMP/out/superbai-erp-$SHA.tar.zst"
+          kit="$RUNNER_TEMP/out/dtv-demo-kit-$SHA.tar.gz"
+          docker save "superbai/erp:$SHA" | zstd -T0 -16 -q -o "$image"
+          # backup.sh and restore.sh call backup-lib.sh and bucket-copy.mjs beside them.
+          tar -czf "$kit" deploy/compose.yml deploy/config.example.yml scripts/deploy/new-env.sh scripts/deploy/backup*.sh \
+            scripts/deploy/restore.sh scripts/deploy/bucket-copy.mjs scripts/dtv-seed-demo.mjs
+          {
+            docker image ls "superbai/erp:$SHA" --format 'Image {{.Repository}}:{{.Tag}}: {{.Size}} (store: '"$(docker info -f '{{.Driver}}')"')'
+            echo
+            (cd "$RUNNER_TEMP/out" && du -h --apparent-size -- * && sha256sum -- *) | sed 's/^/    /'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      # The free storage of the account is about 500 MB, hence three days.
+      - name: Keep the image
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-${{ env.SHA }}
+          path: ${{ runner.temp }}/out/*.tar.zst
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
+      - name: Keep the files that go with it
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kit-${{ env.SHA }}
+          path: ${{ runner.temp }}/out/*.tar.gz
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
+
       - name: Declare a company and put the sample data in
         # The script runs inside the image, because the VPS has no Node.
         run: |
@@ -170,35 +203,3 @@ jobs:
         run: |
           sudo docker compose -p erp-demo -f deploy/compose.yml --env-file /srv/erp/demo/.env ps -a || true
           sudo docker compose -p erp-demo -f deploy/compose.yml --env-file /srv/erp/demo/.env logs --tail 200 app || true
-
-      - name: Pack
-        run: |
-          mkdir "$RUNNER_TEMP/out"
-          image="$RUNNER_TEMP/out/superbai-erp-$SHA.tar.zst"
-          kit="$RUNNER_TEMP/out/dtv-demo-kit-$SHA.tar.gz"
-          docker save "superbai/erp:$SHA" | zstd -T0 -16 -q -o "$image"
-          # backup.sh and restore.sh call backup-lib.sh and bucket-copy.mjs beside them.
-          tar -czf "$kit" deploy/compose.yml deploy/config.example.yml scripts/deploy/new-env.sh scripts/deploy/backup*.sh \
-            scripts/deploy/restore.sh scripts/deploy/bucket-copy.mjs scripts/dtv-seed-demo.mjs
-          {
-            docker image ls "superbai/erp:$SHA" --format 'Image {{.Repository}}:{{.Tag}}: {{.Size}} (store: '"$(docker info -f '{{.Driver}}')"')'
-            echo
-            (cd "$RUNNER_TEMP/out" && du -h --apparent-size -- * && sha256sum -- *) | sed 's/^/    /'
-          } | tee -a "$GITHUB_STEP_SUMMARY"
-      # The free storage of the account is about 500 MB, hence three days.
-      - name: Keep the image
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: image-${{ env.SHA }}
-          path: ${{ runner.temp }}/out/*.tar.zst
-          compression-level: 0
-          retention-days: 3
-          if-no-files-found: error
-      - name: Keep the files that go with it
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: kit-${{ env.SHA }}
-          path: ${{ runner.temp }}/out/*.tar.gz
-          compression-level: 0
-          retention-days: 3
-          if-no-files-found: error

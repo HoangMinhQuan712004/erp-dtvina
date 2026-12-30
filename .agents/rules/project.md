@@ -76,7 +76,7 @@ Every new key, table, route and string of this layer starts with `dtv`.
 
 ## Seams in core files
 
-One to five lines per file, with a comment `Project edition` (new ones: `Project edition: dtvina`), twenty-four files at most (the last four by the coordinator's rulings of 2026-12-30). Look here first when a merge conflicts, and add a row with every new seam.
+One to five lines per file, with a comment `Project edition` (new ones: `Project edition: dtvina`), twenty-seven files at most (by the coordinator's rulings of 2026-12-30). Look here first when a merge conflicts, and add a row with every new seam.
 
 | Core file                                                                    | What it takes from the project                                                                                                                                                                                                                                          |
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
