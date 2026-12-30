@@ -10,10 +10,31 @@ export const contractPart: ClientPart = {
       path: '/sales/contracts',
       title: 'dtvContract.title',
       icon: Handshake,
-      // Until the part has a type of its own to ask for.
-      authz: viewOf('quotation'),
+      authz: viewOf('dtvContract'),
       load: () => import('./page.js'),
+      children: [
+        {
+          name: 'dtvContractsNew',
+          path: '/sales/contracts/new',
+          title: 'dtvContract.newTitle',
+          load: () => import('./create.js'),
+        },
+        {
+          name: 'dtvContractsRecord',
+          path: '/sales/contracts/:id',
+          title: 'dtvContract.title',
+          load: () => import('./record.js'),
+        },
+      ],
     }),
   ],
-  links: [],
+  links: [
+    {
+      type: 'dtvContract',
+      title: 'dtvContract.newTitle',
+      list: 'dtvContracts',
+      create: 'dtvContractsNew',
+      record: 'dtvContractsRecord',
+    },
+  ],
 };
