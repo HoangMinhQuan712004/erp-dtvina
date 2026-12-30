@@ -87,6 +87,8 @@ jobs:
         # As on the VPS: new-env.sh makes the passwords, which live and die with this job, and compose.yml starts all.
         run: |
           sudo ERP_TAG="$SHA" bash scripts/deploy/new-env.sh demo 13400
+          # The example names a mail sender and the demo has none: the application refuses to start until both places are gone.
+          sudo sed -i -e '/^mailers:/,/^$/d' -e '/^    systemEmail:/,/^      mailer:/d' /srv/erp/demo/config.yml
           compose=(sudo docker compose -p erp-demo -f deploy/compose.yml --env-file /srv/erp/demo/.env)
           "${compose[@]}" up -d --quiet-pull
           app=$("${compose[@]}" ps -aq app)
@@ -167,7 +169,7 @@ jobs:
         if: failure()
         run: |
           sudo docker compose -p erp-demo -f deploy/compose.yml --env-file /srv/erp/demo/.env ps -a || true
-          sudo docker compose -p erp-demo -f deploy/compose.yml --env-file /srv/erp/demo/.env logs --tail 200 || true
+          sudo docker compose -p erp-demo -f deploy/compose.yml --env-file /srv/erp/demo/.env logs --tail 200 app || true
 
       - name: Pack
         run: |
