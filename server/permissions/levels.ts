@@ -150,9 +150,10 @@ export const LEVEL_TABLE: Readonly<Record<LevelSubsystem, SubsystemTable>> = {
     anchors: ['jobCard'],
   },
   assets: {
-    work: ['asset', 'assetMovement'],
-    addEdit: {},
-    viewOnly: ['location'],
+    // Project edition: dtvina, the repair, the maintenance and its log.
+    work: ['asset', 'assetMovement', 'assetRepair', 'assetMaintenanceLog'],
+    addEdit: { assetMaintenance: 'all' },
+    viewOnly: ['location', 'maintenanceTeam'],
     sources: [],
     reports: { id: 'assets.reports', action: 'view', optional: true },
     anchors: ['asset'],

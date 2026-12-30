@@ -5,6 +5,7 @@ import { costingZh } from '../costing/locales/zh-CN.js';
 import { customerZh } from '../customer/locales/zh-CN.js';
 import { itemSpecsZh } from '../item-specs/locales/zh-CN.js';
 import { outputZh } from '../output/locales/zh-CN.js';
+import { machinesZh } from '../machines/locales/zh-CN.js';
 import { overviewZh } from '../overview/locales/zh-CN.js';
 
 /** The words no part of the CRM has to itself. */
@@ -239,4 +240,5 @@ export const dtvinaZh = [
   contractZh,
   overviewZh,
   outputZh,
+  machinesZh,
 ].reduce<Record<string, unknown>>((all, words) => mergeLocale(all, words), own);

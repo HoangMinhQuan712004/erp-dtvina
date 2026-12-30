@@ -359,6 +359,8 @@ function ItemViewMain({
     stationRows.name(of) || refName(page, 'workstation', of);
   const noStock = useFeatureOff('stock');
   const canCards = useDocumentCan(JOB_CARD_KEY, 'create').can;
+  // Project edition: dtvina, the pages of job cards are closed: a box opens nothing and begins no run ("Ghi sản lượng").
+  const noCards = useFeatureOff('dtvPapers');
   const starter = useStartRun();
   const phone = useIsMobile();
   const works = useDocumentCan(JOB_CARD_KEY, 'update').can;
@@ -445,11 +447,13 @@ function ItemViewMain({
     const lacks =
       state === 'inProgress' &&
       !['inProgress', 'onHold'].includes(textOf(open?.workStatus));
-    const to = open
-      ? `${JOB_CARD_PATH}/${encodeURIComponent(textOf(open.id))}`
-      : canCards
-        ? `${JOB_CARD_PATH}/new?source=workOrder:${encodeURIComponent(id)}`
-        : undefined;
+    const to = noCards
+      ? undefined
+      : open
+        ? `${JOB_CARD_PATH}/${encodeURIComponent(textOf(open.id))}`
+        : canCards
+          ? `${JOB_CARD_PATH}/new?source=workOrder:${encodeURIComponent(id)}`
+          : undefined;
     const planned = numberOf(row?.timeInMins);
     const spent = numberOf(row?.actualOperationTime);
     const state2 = ready ? 'ready' : state === 'pending' ? 'waiting' : state;
@@ -544,7 +548,7 @@ function ItemViewMain({
       'flex h-full flex-col rounded-[10px] border bg-background shadow-xs',
     );
     // "Bắt đầu" begins the run there and then; the card is opened once it runs.
-    if (ready && open)
+    if (ready && open && to)
       return (
         <button
           type='button'

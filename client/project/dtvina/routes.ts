@@ -8,6 +8,7 @@ import { underTest } from '../../../server/features/project.js';
 import { registerSlipEntries } from './create-menu.js';
 import { crmRoutes } from './crm/index.js';
 import { slipRoutes } from './goods/routes.js';
+import { MACHINE_PAGES } from './machines/pages.js';
 import type { HiddenVoucher } from './slip-forward.js';
 import { ISSUE_KEY, RECEIPT_KEY, type SlipType } from './slip-paths.js';
 
@@ -133,8 +134,13 @@ function guarded(
         componentLoader: () =>
           page().then((loaded) => ({ default: loaded.OpeningDebt })),
       };
-    return route.children
-      ? { ...route, children: guarded(route.children) }
+    const machines = MACHINE_PAGES[route.name];
+    return route.children || machines
+      ? {
+          ...route,
+          ...(machines ? { componentLoader: machines } : {}),
+          ...(route.children ? { children: guarded(route.children) } : {}),
+        }
       : route;
   });
 }

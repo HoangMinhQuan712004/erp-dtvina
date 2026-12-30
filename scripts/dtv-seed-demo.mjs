@@ -7,6 +7,8 @@
  *   --them   chạy cả khi app đã có đơn hàng (cũng dùng để chạy tiếp sau khi dừng giữa chừng)
  *   --crm    chỉ thêm phần CRM (hồ sơ khách, lịch, thông số, giá thành, hợp đồng và báo giá của hợp đồng) vào app đã có dữ liệu mẫu
  *            đợt nền; không đụng đơn, phiếu, kho
+ *   --may    chỉ thêm phần máy móc (một máy đang sửa mà lệnh đang làm cần tới, một máy tới hạn bảo trì) vào app đã có dữ liệu mẫu
+ *            đợt nền
  *   --dem    chỉ đếm, không ghi gì
  *   --tinh   chỉ kiểm kế hoạch (tồn, số giao), không gọi app
  *
@@ -1880,6 +1882,91 @@ async function tallyCrm() {
   if (await hasType('dtvContract')) say('Hợp đồng', await all('dtvContract'));
 }
 
+// ----------------------------------------------------------------------------------------------------------- phần máy móc
+
+const BROKEN = {
+  station: 'tien',
+  what: 'Trục chính kêu to khi chạy trên 2.000 vòng/phút, nghi hỏng vòng bi.',
+};
+const DUE = {
+  station: 'mai',
+  team: 'Tổ bảo trì',
+  task: 'Thay dầu bôi trơn, vệ sinh bàn từ',
+};
+
+/** Một máy đang sửa mà lệnh chưa xong còn cần, và một máy tới hạn bảo trì từ hôm qua. */
+async function seedMachines() {
+  try {
+    await call('/dtv/machines/due');
+  } catch (error) {
+    if (error.status !== 404) throw error;
+    console.log('App chưa có phần máy móc: bỏ qua.');
+    return;
+  }
+  const machineOf = async (key) =>
+    (await all('asset')).find((row) => same(row.assetName, STATIONS[key][2]));
+  const broken = await machineOf(BROKEN.station);
+  const due = await machineOf(DUE.station);
+  if (!broken || !due)
+    throw new Error('Chưa có máy của dữ liệu mẫu đợt nền: chạy phần đó trước.');
+  // Phiếu để nháp: máy còn đang sửa. Đã báo hỏng một lần (kể cả đã sửa xong khi demo) thì không báo lại.
+  await paper(
+    'assetRepair',
+    no('SC', 1),
+    {
+      values: {
+        asset: broken.id,
+        repairStatus: 'pending',
+        failureDate: `${day(-1)}T14:20:00+07:00`,
+        description: BROKEN.what,
+      },
+    },
+    true,
+  );
+  if (!(await rowsOf('assetMaintenance')).some((row) => row.asset === due.id)) {
+    // Người lập thẻ máy: chính người chạy dữ liệu mẫu.
+    const me = due.ownerId;
+    await call('/documents/assetMaintenance/records', {
+      values: {
+        referenceDoctype: 'asset',
+        asset: due.id,
+        maintenanceTeam: await catalog(
+          'maintenanceTeam',
+          DUE.team,
+          {},
+          {
+            lines: {
+              members: [
+                { values: { teamMember: me, maintenanceRole: 'Tổ trưởng' } },
+              ],
+            },
+          },
+        ),
+      },
+      lines: {
+        tasks: [
+          {
+            values: {
+              maintenanceTask: DUE.task,
+              maintenanceType: 'preventiveMaintenance',
+              maintenanceStatus: 'planned',
+              startDate: day(START),
+              periodicity: 'monthly',
+              assignTo: me,
+              nextDueDate: day(-1),
+            },
+          },
+        ],
+      },
+    });
+    count('assetMaintenance');
+  }
+  const { orders } = await call(`/dtv/machines/${broken.id}/state`);
+  console.log(
+    `Phần máy móc xong: ${STATIONS[BROKEN.station][2]} đang sửa, ảnh hưởng ${orders.length} lệnh (${orders.map((row) => row.number).join(', ') || 'không có'}).`,
+  );
+}
+
 // ------------------------------------------------------------------------------------------------------------------ đếm
 
 const TYPES = {
@@ -2023,6 +2110,11 @@ async function main() {
     await tallyCrm();
     return;
   }
+  if (flags.has('--may')) {
+    if (!flags.has('--dem')) await seedMachines();
+    console.log('Vừa tạo:', JSON.stringify(made));
+    return;
+  }
   if (!flags.has('--dem')) {
     const orders = await rowsOf('salesOrder');
     if (orders.length && !flags.has('--them'))
@@ -2031,6 +2123,7 @@ async function main() {
       );
     await seed(events);
     await seedCrm();
+    await seedMachines();
     console.log('Vừa tạo:', JSON.stringify(made));
   }
   await tallyCrm();

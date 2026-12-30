@@ -99,6 +99,15 @@ const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
       'sales.screens.order.update.progress': 'Đã xuất kho {{delivered}}',
       'salesCollect.payables.unbilledLead': 'Đã đặt, chưa xuất kho',
       'purchasingPay.home.items.unbilledReceipts': 'Hàng chưa nhập kho',
+      // Máy móc: the states of a machine, and its repair.
+      'accounting.asset.options.assetStatus.submitted': 'Đang chạy',
+      'accounting.asset.options.assetStatus.outOfOrder': 'Đang sửa',
+      'accounting.asset.options.assetStatus.inMaintenance': 'Tới hạn bảo trì',
+      'accounting.assetRepair.title': 'Sửa chữa máy',
+      'accounting.assetRepair.fields.asset': 'Máy',
+      'accounting.assetRepair.fields.assetName': 'Máy',
+      'accounting.assetRepair.options.repairStatus.pending': 'Đang sửa',
+      'accounting.assetRepair.options.repairStatus.completed': 'Đã sửa xong',
       'shortForms.view.makeDelivery': 'Xuất kho',
       'purchasingScreens.order.receive': 'Nhập kho',
       // Job cards have no page: the way out is a button of the order.
@@ -122,6 +131,14 @@ const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
         'An operation of the work order has not made this quantity yet. Press Record output on the work order first.',
       'docs.errors.ACCOUNTING_MFG_PAPER_OPERATIONS_NOT_DONE':
         'An operation of the work order has not made this quantity yet. Press Record output on the work order first.',
+      'accounting.asset.options.assetStatus.submitted': 'Running',
+      'accounting.asset.options.assetStatus.outOfOrder': 'Under repair',
+      'accounting.asset.options.assetStatus.inMaintenance': 'Maintenance due',
+      'accounting.assetRepair.title': 'Machine repairs',
+      'accounting.assetRepair.fields.asset': 'Machine',
+      'accounting.assetRepair.fields.assetName': 'Machine',
+      'accounting.assetRepair.options.repairStatus.pending': 'Under repair',
+      'accounting.assetRepair.options.repairStatus.completed': 'Repaired',
     },
     'zh-CN': {
       'navigation.home': '首页',
@@ -137,6 +154,14 @@ const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
         '工单有工序尚未完成此数量。请先在工单上点“记录产量”。',
       'docs.errors.ACCOUNTING_MFG_PAPER_OPERATIONS_NOT_DONE':
         '工单有工序尚未完成此数量。请先在工单上点“记录产量”。',
+      'accounting.asset.options.assetStatus.submitted': '运行中',
+      'accounting.asset.options.assetStatus.outOfOrder': '维修中',
+      'accounting.asset.options.assetStatus.inMaintenance': '保养到期',
+      'accounting.assetRepair.title': '设备维修',
+      'accounting.assetRepair.fields.asset': '设备',
+      'accounting.assetRepair.fields.assetName': '设备',
+      'accounting.assetRepair.options.repairStatus.pending': '维修中',
+      'accounting.assetRepair.options.repairStatus.completed': '已修好',
     },
   };
 

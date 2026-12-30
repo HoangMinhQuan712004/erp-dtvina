@@ -35,7 +35,7 @@ import { usePageSearch } from '#hooks/use-page-search';
 import { settleSubmission } from '#hooks/use-submissions';
 import { useVisibleDescription } from '#lib/visible-type';
 
-import { useOutputStep } from '../../../project/dtvina/output/use-output-step.js';
+import { useWorkOrderParts } from '../../../project/dtvina/work-order/use-work-order-parts.js';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { JOB_CARD_KEY, JOB_CARD_PATH } from '../job-card/model.js';
 import {
@@ -242,8 +242,8 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
   // On a phone "Ghi sản lượng" stands at the foot, for the operation to write on now.
   const [reporting, setReporting] = useState<FlowStep>();
   const [edits, setEdits] = useState<Edits>();
-  // Project edition: dtvina, "Ghi sản lượng" while the pages of job cards are closed.
-  const output = useOutputStep();
+  // Project edition: dtvina, "Ghi sản lượng" and the broken machines.
+  const dtv = useWorkOrderParts();
   // One read with the page under it, so the record is known in the same render and nothing draws twice.
   const recordRead = useRecordRead(WORK_ORDER_KEY, id);
   const bundle = recordRead.data?.data;
@@ -465,7 +465,7 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
     ) &&
     ((writes(TRANSFER_KEY) && needsMaterial(bundle.record)) ||
       (writes(ENTRY_KEY) && canReceive(bundle.record)) ||
-      output.offered(bundle.record));
+      dtv.leads(bundle.record));
 
   const drawer = (
     <DocumentRecordDrawer
@@ -479,14 +479,14 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
         ? {
             shortView: true,
             sideColumn: false,
-            leftColumn: (current: RecordPageContextValue) => (
+            leftColumn: dtv.over((current: RecordPageContextValue) => (
               <WorkOrderViewLeft
                 page={current}
                 description={description}
                 work={work}
                 papers={papers}
               />
-            ),
+            )),
             // "In" stands in the head when the order has a print template (mock `xem-lenh`).
             headerPrintLabel: t('print.button'),
             quietWithoutStep: true,
@@ -527,8 +527,8 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
                     ]
                   : []),
               ];
-              if (output.offered(current.bundle.record))
-                return [...steps, output.step];
+              const own = dtv.steps(current.bundle.record, steps);
+              if (own) return own;
               const at =
                 phone && mayRecord && isMultiRecord(current.bundle.record)
                   ? currentStep(current.bundle.record)
@@ -689,7 +689,7 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
       <HeaderStepContext.Provider value={headerStep}>
         {drawer}
       </HeaderStepContext.Provider>
-      {output.dialogOf(bundle)}
+      {dtv.dialogs(bundle)}
       {reporting && bundle ? (
         <OutputSheet
           record={bundle.record}
