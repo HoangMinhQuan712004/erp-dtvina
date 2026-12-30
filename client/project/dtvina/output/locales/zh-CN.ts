@@ -27,6 +27,10 @@ export const outputZh = {
   },
   docs: {
     errors: {
+      ACCOUNTING_DTV_ISSUE_WAITS:
+        '库存暂不足（现有 / 需要）：{{items}}。其余在途：{{papers}}，收货后即可继续发料。如需先发，请把数量减到现有数。',
+      ACCOUNTING_DTV_ISSUE_LATE:
+        '库存暂不足（现有 / 需要）：{{items}}。其余在途：{{papers}}，已逾期 {{days}} 天，请让采购催供应商。如需先发，请把数量减到现有数。',
       ACCOUNTING_DTV_OUTPUT_CLOSED: '只能为未开始或进行中的工单记录产量。',
       ACCOUNTING_DTV_OUTPUT_NO_MATERIAL:
         '此工单尚未向车间发料，只能记录第一道工序。请先在工单上点“向车间发料”。',

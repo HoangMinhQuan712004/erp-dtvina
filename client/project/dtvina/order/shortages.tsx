@@ -7,6 +7,7 @@ import { PageContainer } from '#components/page-container';
 import { useListData } from '#hooks/use-list-data';
 
 import { formatAmount } from '../../../pages/catalogs/form-model.js';
+import { PaperLine } from './awaited.js';
 import { partPath, type Shortage } from './model.js';
 import { SCOPES } from './use-order-next.js';
 
@@ -104,14 +105,16 @@ function Shortages(): ReactElement | null {
                 </span>
               </span>
               <span className='text-13 sm:text-right'>
-                {row.coming > 0
-                  ? `${words('coming', { qty: figure(row.coming) })} `
-                  : ''}
                 <b className={row.missing > 0 ? 'text-destructive' : undefined}>
                   {row.missing > 0
                     ? words('missing', { qty: figure(row.missing) })
                     : words('asked')}
                 </b>
+                {row.papers.map((paper, index) => (
+                  <span key={paper.id ?? index} className='block'>
+                    <PaperLine paper={paper} />
+                  </span>
+                ))}
               </span>
             </li>
           );

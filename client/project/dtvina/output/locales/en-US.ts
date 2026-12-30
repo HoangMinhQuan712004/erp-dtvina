@@ -30,6 +30,10 @@ export const outputEn = {
   },
   docs: {
     errors: {
+      ACCOUNTING_DTV_ISSUE_WAITS:
+        'Not enough in the warehouse yet (there / needed): {{items}}. The rest is on its way on {{papers}}; issue it once received. To go ahead, lower the quantity to what is there.',
+      ACCOUNTING_DTV_ISSUE_LATE:
+        'Not enough in the warehouse yet (there / needed): {{items}}. The rest is on its way on {{papers}}, {{days}} days late: ask Purchasing to press the supplier. To go ahead, lower the quantity to what is there.',
       ACCOUNTING_DTV_OUTPUT_CLOSED:
         'Output is recorded only on a work order that is open or in progress.',
       ACCOUNTING_DTV_OUTPUT_NO_MATERIAL:

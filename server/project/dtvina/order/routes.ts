@@ -74,6 +74,8 @@ const Paper = z.object({
   number: name,
   date: name,
   status: name,
+  qty: z.number(),
+  late: z.number(),
 });
 const Holder = z.object({
   type: z.enum(['workOrder', 'salesOrder']),
@@ -184,6 +186,7 @@ const Shortages = z.array(
     short: z.number(),
     coming: z.number(),
     missing: z.number(),
+    papers: z.array(Paper),
     wanted: z.array(Holder),
   }),
 );
@@ -435,9 +438,13 @@ export const orderRoutes: AppApiRouteContribution<Application> =
           const found = await allShortages(connection());
           const hide = await shown(
             caller,
-            found.flatMap(({ wanted }) => wanted),
+            found.flatMap(({ wanted, papers }) => [...wanted, ...papers]),
           );
-          return found.map((row) => ({ ...row, wanted: row.wanted.map(hide) }));
+          return found.map((row) => ({
+            ...row,
+            wanted: row.wanted.map(hide),
+            papers: row.papers.map(hide),
+          }));
         });
         return context.json({ data });
       },

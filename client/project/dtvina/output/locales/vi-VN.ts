@@ -30,6 +30,10 @@ export const outputVi = {
   },
   docs: {
     errors: {
+      ACCOUNTING_DTV_ISSUE_WAITS:
+        'Kho chưa đủ để xuất (đang có / cần): {{items}}. Hàng đang về theo {{papers}}, nhận hàng về là xuất tiếp được. Muốn xuất trước thì giảm số lượng xuống bằng số đang có.',
+      ACCOUNTING_DTV_ISSUE_LATE:
+        'Kho chưa đủ để xuất (đang có / cần): {{items}}. Hàng đang về theo {{papers}}, đã trễ hẹn {{days}} ngày: nhờ Mua hàng giục nhà cung cấp. Muốn xuất trước thì giảm số lượng xuống bằng số đang có.',
       ACCOUNTING_DTV_OUTPUT_CLOSED:
         'Chỉ ghi sản lượng cho lệnh Chưa bắt đầu hoặc Đang làm.',
       ACCOUNTING_DTV_OUTPUT_NO_MATERIAL:

@@ -1,5 +1,7 @@
+import { dayText } from '#lib/day-text';
+
 import { WORK_ORDER_PATH } from '../../../pages/manufacturing/work-order/model.js';
-import { ISSUE_KEY, SLIP_PATHS } from '../slip-paths.js';
+import { ISSUE_KEY, RECEIPT_KEY, SLIP_PATHS } from '../slip-paths.js';
 
 /** What `GET /api/dtv/orders/:id/next` answers (`server/project/dtvina/order/next.ts`). Quantities are in the stock unit. */
 export type LineStep =
@@ -12,6 +14,10 @@ export interface NextPaper {
   readonly date: string | null;
   /** Of a request. */
   readonly status: string | null;
+  /** All it still brings of the item. */
+  readonly qty: number;
+  /** Days a purchase is past its day. */
+  readonly late: number;
 }
 /** Work that cannot be done by its day; `delivery`: the day of delivery, else the end the work order says of itself. */
 export interface Late {
@@ -68,6 +74,11 @@ const PAPER_PATHS: Readonly<Record<NextPaper['type'], string>> = {
 export const paperPath = (paper: NextPaper | null): string | undefined =>
   paper?.id
     ? `${PAPER_PATHS[paper.type]}/${encodeURIComponent(paper.id)}`
+    : undefined;
+/** A new slip that takes in what a purchase order brings. */
+export const receiptPath = (paper: NextPaper | null): string | undefined =>
+  paper?.id && paper.type === 'purchaseOrder'
+    ? `${SLIP_PATHS[RECEIPT_KEY]}/new?${new URLSearchParams({ source: `purchaseOrder:${paper.id}` }).toString()}`
     : undefined;
 
 /** Who does the step, for a person who may not. */
@@ -168,7 +179,12 @@ export function sentencesOf(
       : words('paper', { number: line.paper.number })
     : '';
   const due = line.paper?.date
-    ? words('due', { date: day(line.paper.date) })
+    ? words(line.paper.type === 'purchaseOrder' ? 'promised' : 'due', {
+        date: day(line.paper.date),
+      }) +
+      (line.paper.late > 0
+        ? words('overdue', { days: number(line.paper.late) })
+        : '')
     : '';
   const covered = number(line.covered);
   const short = words(line.held > 0 ? 'shortHeld' : 'short', {
@@ -221,6 +237,7 @@ export function sentencesOf(
       break;
     case 'buying':
       said.push(
+        short,
         words(line.paper?.type === 'materialRequest' ? 'requested' : 'buying', {
           covered,
           paper,
@@ -278,6 +295,58 @@ export const awaitedOf = (
   materials: readonly MaterialNeed[],
 ): readonly MaterialNeed[] =>
   materials.filter((row) => row.short > 0 && row.missing <= 0);
+
+/** Part of a material in the warehouse goes to somebody due earlier: said, or "kho có 128, thiếu 20" of a need of 134 adds up to nothing. */
+const spokenFor = (row: MaterialNeed): number =>
+  Math.max(Math.round((row.onHand - (row.need - row.short)) * 1e6) / 1e6, 0);
+
+/** "Dao phay: cần 134, kho có 128, thiếu 6." and, after the papers, whether that is the end of it. Never "đủ": it is not there. */
+export function awaitedWords(
+  row: MaterialNeed,
+  t: Translate,
+  number: (value: number) => string,
+): { readonly have: string; readonly then: string } {
+  const others = spokenFor(row);
+  const has = (type: NextPaper['type']): boolean =>
+    row.papers.some((paper) => paper.type === type);
+  return {
+    have: t(`dtvOrder.short.${others > 0 ? 'waitsHeld' : 'waits'}`, {
+      item: row.itemName,
+      need: number(row.need),
+      uom: row.uom.toLocaleLowerCase(),
+      onHand: number(row.onHand),
+      others: number(others),
+      short: number(row.short),
+    }),
+    then: t(
+      `dtvOrder.short.${has('materialRequest') ? 'thenOrder' : has('purchaseOrder') ? 'thenReceive' : 'thenMade'}`,
+    ),
+  };
+}
+
+/** "Đang về 40 theo §, hẹn 30/12/2026, trễ 2 ngày.": what a paper brings; `name` is where the paper is called. */
+export function paperWords(
+  paper: NextPaper,
+  name: string,
+  t: Translate,
+  number: (value: number) => string,
+): string {
+  const words = (key: string, values?: Record<string, unknown>): string =>
+    t(`dtvOrder.next.${key}`, values);
+  return t(`dtvOrder.short.by.${paper.type}`, {
+    qty: number(paper.qty),
+    paper: name,
+    status: paper.status
+      ? ` (${t(`dtvOrder.requestStates.${paper.status}`, { defaultValue: paper.status })})`
+      : '',
+    due: paper.date
+      ? words(paper.type === 'purchaseOrder' ? 'promised' : 'due', {
+          date: dayText(paper.date),
+        }) +
+        (paper.late > 0 ? words('overdue', { days: number(paper.late) }) : '')
+      : '',
+  });
+}
 
 /** "Nhôm A7075 thiếu 16.505 kg (cần 16.665, có 160)." */
 export function missingWords(
@@ -353,5 +422,6 @@ export interface Shortage {
   readonly short: number;
   readonly coming: number;
   readonly missing: number;
+  readonly papers: readonly NextPaper[];
   readonly wanted: readonly PaperPart[];
 }

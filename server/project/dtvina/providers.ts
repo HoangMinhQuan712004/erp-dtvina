@@ -2,8 +2,12 @@ import type { Application } from '@nocobase/app-server/application';
 import { databaseManagerToken } from '@nocobase/db';
 import { ServiceProvider } from '@nocobase/service-provider';
 
-import { documentServiceToken } from '../../documents/service.js';
+import {
+  documentServiceToken,
+  type BeforeApprovalHook,
+} from '../../documents/service.js';
 import { MANUFACTURE_ENTRY } from '../../manufacturing/finished-goods.js';
+import { MANUFACTURE_TRANSFER } from '../../manufacturing/material-types.js';
 import { CRM_PARTS } from './crm.js';
 import { figuresMiddleware, slipOfRoutes } from './goods/face.js';
 import { lineFactsRoutes } from './goods/line-facts.js';
@@ -11,6 +15,7 @@ import { registerGoodsSlips } from './goods/register.js';
 import { checkIssued } from './output/gate.js';
 import { outputRoutes } from './output/routes.js';
 import { machineRoutes } from './machines/routes.js';
+import { checkIssue } from './order/issue-gate.js';
 import { orderRoutes } from './order/routes.js';
 import { qualityPart } from './quality/register.js';
 
@@ -38,9 +43,15 @@ export default class DtvinaProvider extends ServiceProvider<Application> {
     const { container } = this.app;
     const documents = container.resolve(documentServiceToken);
     // Inside a step this is the step's own transaction.
-    const issued = (_caller: unknown, { id }: { readonly id: string }) =>
-      checkIssued(container.resolve(databaseManagerToken).connection(), id);
+    const connection = () =>
+      container.resolve(databaseManagerToken).connection();
+    const issued: BeforeApprovalHook = (_caller, { id }) =>
+      checkIssued(connection(), id);
+    const inStock: BeforeApprovalHook = (caller, { id }) =>
+      checkIssue(connection(), documents, caller, id);
     this.releases.push(
+      documents.useBeforeApproval(MANUFACTURE_TRANSFER, inStock),
+      documents.useBeforeFlowApproval(MANUFACTURE_TRANSFER, inStock),
       documents.useBeforeApproval(MANUFACTURE_ENTRY, issued),
       documents.useBeforeFlowApproval(MANUFACTURE_ENTRY, issued),
       ...registerGoodsSlips(container),

@@ -8,6 +8,7 @@ export const orderVi = {
     openWork: 'Mở lệnh',
     buy: 'Đề xuất mua {{qty}} {{uom}}',
     buyAll: 'Đề xuất mua hàng thiếu',
+    receive: 'Nhập kho',
     openPurchase: 'Mở đơn mua',
     openRequest: 'Mở đề xuất mua',
     issued: 'Xuất kho',
@@ -15,7 +16,7 @@ export const orderVi = {
       ship: 'Cần xuất kho',
       short: 'Thiếu hàng',
       making: 'Đang sản xuất',
-      buying: 'Đang mua hàng',
+      buying: 'Chờ hàng về',
     },
     next: {
       title: 'Việc tiếp theo',
@@ -48,9 +49,10 @@ export const orderVi = {
       buy: 'Hàng này mua về bán: đề xuất mua thêm.',
       buyRest:
         'Đang mua {{covered}}{{paper}}, còn {{rest}} chưa ai mua: đề xuất mua thêm.',
-      buying: 'Đang mua {{covered}} {{uom}}{{paper}}{{due}}.',
+      buying:
+        'Chờ hàng về: đang mua {{covered}} {{uom}}{{paper}}{{due}}. Không cần mua thêm, nhận hàng về là giao được.',
       requested:
-        'Đã đề xuất mua {{covered}} {{uom}}{{paper}}{{due}}. Mua hàng xác nhận rồi đặt nhà cung cấp.',
+        'Đã đề xuất mua {{covered}} {{uom}}{{paper}}{{due}}, chưa đặt hàng. Mua hàng xác nhận rồi đặt nhà cung cấp.',
       late: 'Không kịp ngày giao {{date}}: còn ít nhất {{days}} ngày làm.',
       lateEnd:
         'Không kịp ngày dự kiến xong {{date}}: còn ít nhất {{days}} ngày làm.',
@@ -60,22 +62,40 @@ export const orderVi = {
       owed: 'Đã giao đủ. Khách còn nợ {{amount}} đ.',
       owes: 'Đã giao đủ. Khách chưa trả hết tiền.',
       done: 'Đơn đã xong.',
+      promised: ', hẹn {{date}}',
+      overdue: ', trễ {{days}} ngày',
     },
     short: {
       title: 'Thiếu nguyên liệu',
       item: '{{item}} thiếu {{missing}} {{uom}} ({{why}}).',
       need: 'cần {{qty}}',
       have: 'có {{qty}}',
-      coming: 'đang về {{qty}}',
+      coming: 'đã đặt hoặc đề xuất {{qty}}',
       held: 'đã dành {{qty}} cho việc khác',
       buyOne: 'Đề xuất mua loại này',
       buyMany: 'Đề xuất mua {{count}} loại này',
-      awaited: 'Chờ hàng về: {{item}} {{qty}} {{uom}}, theo',
-      enoughToMake: 'Đủ nguyên liệu, lập lệnh được.',
+      enoughToMake: 'Đủ nguyên liệu trong kho, lập lệnh được.',
       papers: {
         materialRequest: 'một đề xuất mua',
         purchaseOrder: 'một đơn mua',
         workOrder: 'một lệnh sản xuất',
+      },
+      waitsTitle: 'Chờ hàng về',
+      waits:
+        '{{item}}: cần {{need}} {{uom}}, kho có {{onHand}}, thiếu {{short}}.',
+      waitsHeld:
+        '{{item}}: cần {{need}} {{uom}}, kho có {{onHand}} nhưng {{others}} đã dành cho việc khác tới hạn trước, thiếu {{short}}.',
+      thenReceive: 'Không cần mua thêm, nhận hàng về là làm được.',
+      thenOrder:
+        'Không cần đề xuất thêm. Mua hàng đặt nhà cung cấp, hàng về là làm được.',
+      thenMade: 'Không cần mua thêm, xưởng làm xong là dùng được.',
+      early:
+        'Phần có trong kho xuất trước được: số lượng của dòng thiếu đã điền bằng số đang có, tích dòng đó để xuất.',
+      by: {
+        purchaseOrder: 'Đang về {{qty}} theo {{paper}}{{due}}.',
+        materialRequest:
+          'Đã đề xuất mua {{qty}} ở {{paper}}{{status}}{{due}}, chưa đặt hàng.',
+        workOrder: 'Xưởng đang làm {{qty}} theo {{paper}}.',
       },
     },
     requestStates: {
@@ -100,22 +120,25 @@ export const orderVi = {
         'Đã làm xong {{qty}} {{uom}} nhưng chưa nhập thành phẩm được:',
       lack: '{{item}}: cần {{need}} {{uom}}, xưởng đang có {{inShop}}, thiếu {{missing}}',
       issueHint: 'Đưa vật tư từ kho vào xưởng để làm lệnh này',
-      kindsShort:
-        '{{count}} loại: {{enough}} loại đủ trong kho, {{short}} loại thiếu',
       kindsEnough: '{{count}} loại, đủ trong kho',
       inStock: 'kho có {{qty}}',
+      kinds: '{{count}} loại: {{states}}',
+      states: {
+        enough: '{{count}} loại đủ trong kho',
+        waits: '{{count}} loại chờ hàng về',
+        buy: '{{count}} loại phải mua',
+      },
     },
     shortages: {
       title: 'Đang thiếu {{count}} mặt hàng.',
       open: '{{count}} mặt hàng chưa có ai đề xuất đủ.',
-      allAsked: 'Tất cả đã được đề xuất hoặc đang mua.',
+      allAsked: 'Không cần mua thêm, tất cả đang chờ hàng về.',
       none: 'Không thiếu mặt hàng nào',
       short: 'thiếu {{qty}} {{uom}}',
       for: 'cho',
       more: 'và {{count}} phiếu khác',
-      coming: 'Đã đề xuất hoặc đang mua {{qty}}.',
       missing: 'Còn phải đề xuất {{qty}}',
-      asked: 'Đã đề xuất đủ',
+      asked: 'Chờ hàng về, không cần mua thêm',
       failed: 'Chưa đọc được hàng đang thiếu. Tải lại trang.',
     },
     quotations: {
@@ -151,14 +174,16 @@ export const orderVi = {
       workOrder: 'một lệnh sản xuất',
       salesOrder: 'một đơn hàng',
       count: 'Mua {{count}} loại nguyên liệu',
-      enough: 'Đủ nguyên liệu, không phải mua',
-      plenty: 'Đủ',
+      enough: 'Đủ trong kho, không phải mua',
+      plenty: 'Đủ trong kho',
       before: 'Đơn này đã đề xuất ở',
       oneRequest: 'một phiếu bạn chưa được mở',
       beforeRest: 'Bảng dưới chỉ tính phần còn thiếu thêm.',
       make: 'Tạo đề xuất mua',
       empty: 'Đơn này không còn hàng nào xưởng phải làm.',
       failed: 'Chưa tính được nguyên liệu. Đóng rồi mở lại.',
+      waits: 'Không phải mua thêm, {{count}} loại chờ hàng về',
+      onItsWay: 'Chờ hàng về',
     },
     request: {
       made: 'Đã tạo đề xuất mua {{number}}, còn là nháp',

@@ -31,6 +31,10 @@ export const DTV_ERRORS = {
   ACCOUNTING_DTV_OUTPUT_MATERIAL: 'FAILED_PRECONDITION',
   /** Finished goods are taken in of a work order nothing was issued to. */
   ACCOUNTING_DTV_ENTRY_NO_MATERIAL: 'FAILED_PRECONDITION',
+  /** More material is issued than the warehouse holds, and a purchase order brings the rest. */
+  ACCOUNTING_DTV_ISSUE_WAITS: 'FAILED_PRECONDITION',
+  /** The same, and the purchase is past its day. */
+  ACCOUNTING_DTV_ISSUE_LATE: 'FAILED_PRECONDITION',
   /** One person or team is written at two places at once. */
   ACCOUNTING_DTV_OUTPUT_OVERLAP: 'FAILED_PRECONDITION',
   ...CRM_ERRORS,

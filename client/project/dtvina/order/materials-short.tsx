@@ -1,53 +1,25 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { CircleCheck, TriangleAlert } from 'lucide-react';
+import { CircleCheck, TriangleAlert, Truck } from 'lucide-react';
 import type { ReactElement } from 'react';
-import { Link } from 'react-router';
 
 import { PendingButton } from '#components/pending-button';
-import { dayText } from '#lib/day-text';
 
 import { formatAmount } from '../../../pages/catalogs/form-model.js';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
+import { AwaitedButtons, AwaitedLine } from './awaited.js';
 import {
   awaitedOf,
   missingOf,
   missingWords,
-  paperPath,
   type MaterialNeed,
-  type NextPaper,
 } from './model.js';
 import { useRequest } from './use-request.js';
 
 type Ask = Parameters<ReturnType<typeof useRequest>['ask']>[0];
 
-/** "YCVT-2026-00004 (nháp), cần hàng ngày 08/01/2027". */
-function PaperName({ paper }: { readonly paper: NextPaper }): ReactElement {
-  const { t } = useTranslation();
-  const to = paperPath(paper);
-  const name = paper.number ?? t(`dtvOrder.short.papers.${paper.type}`);
-  return (
-    <>
-      {to ? (
-        <Link
-          to={to}
-          className='font-semibold text-primary underline-offset-4 hover:underline'
-        >
-          {name}
-        </Link>
-      ) : (
-        name
-      )}
-      {paper.status
-        ? ` (${t(`dtvOrder.requestStates.${paper.status}`, { defaultValue: paper.status })})`
-        : ''}
-      {paper.date ? t('dtvOrder.next.due', { date: dayText(paper.date) }) : ''}
-    </>
-  );
-}
-
 /**
  * What is missing to make something, said at once and in red: which material, how much and why, with the button that asks for
- * exactly that. What was asked for already is named with its paper, and asked for no more.
+ * exactly that. What is on its way stands apart as "Chờ hàng về", with its paper and its day: it is not there, and not to be bought.
  */
 export function MaterialsShort({
   materials,
@@ -126,24 +98,22 @@ export function MaterialsShort({
         </div>
       ) : null}
       {awaited.length ? (
-        <ul className='grid gap-0.5'>
-          {awaited.map((row) => (
-            <li key={row.itemId} className='break-words'>
-              {t('dtvOrder.short.awaited', {
-                item: row.itemName,
-                qty: figure(row.short),
-                uom: row.uom.toLocaleLowerCase(),
-              })}{' '}
-              {row.papers.map((paper, index) => (
-                <span key={`${paper.type}-${paper.id ?? index}`}>
-                  {index ? '; ' : ''}
-                  <PaperName paper={paper} />
-                </span>
+        <div className='flex flex-wrap items-start gap-x-4 gap-y-2'>
+          <div className='min-w-0 flex-1 basis-72'>
+            <b className='flex items-center gap-1.5'>
+              <Truck aria-hidden className='size-4 shrink-0' />
+              {t('dtvOrder.short.waitsTitle')}
+            </b>
+            <ul className='mt-1 grid gap-0.5'>
+              {awaited.map((row) => (
+                <li key={row.itemId} className='break-words'>
+                  <AwaitedLine row={row} />
+                </li>
               ))}
-              .
-            </li>
-          ))}
-        </ul>
+            </ul>
+          </div>
+          <AwaitedButtons papers={awaited.flatMap(({ papers }) => papers)} />
+        </div>
       ) : null}
     </div>
   );

@@ -15,7 +15,10 @@ import { buildListPath, useListData } from '#hooks/use-list-data';
 import type { CreateMenuDialogProps } from '#lib/create-menu';
 
 import { formatAmount } from '../../../pages/catalogs/form-model.js';
+import { PaperLine } from './awaited.js';
 import {
+  awaitedOf,
+  missingOf,
   partPath,
   REQUEST_PATH,
   type MaterialNeed,
@@ -50,7 +53,8 @@ export default function OrderMaterialsDialog({
   const shown = out.size ? part : all;
   const materials = chosen.length ? (shown.data?.data.materials ?? []) : [];
   const before = chosen.length ? (shown.data?.data.requests ?? []) : [];
-  const toBuy = materials.filter((row) => row.missing > 0);
+  const toBuy = missingOf(materials);
+  const waits = awaitedOf(materials);
   const failed = all.error !== undefined || part.error !== undefined;
   const words = (key: string, values?: Record<string, unknown>): string =>
     t(`dtvOrder.materials.${key}`, values);
@@ -106,9 +110,10 @@ export default function OrderMaterialsDialog({
         <OverlayFooter
           cleanText={
             materials.length
-              ? words(toBuy.length ? 'count' : 'enough', {
-                  count: toBuy.length,
-                })
+              ? words(
+                  toBuy.length ? 'count' : waits.length ? 'waits' : 'enough',
+                  { count: toBuy.length || waits.length },
+                )
               : ''
           }
           primary={{
@@ -213,12 +218,25 @@ export default function OrderMaterialsDialog({
                         {row.itemName} ({row.uom.toLocaleLowerCase()})
                       </span>
                       {holdersOf(row)}
+                      {row.short > 0 && row.papers.length ? (
+                        <small className='block text-13 font-normal text-muted-foreground'>
+                          {row.papers.map((paper, index) => (
+                            <span key={paper.id ?? index}>
+                              <PaperLine paper={paper} />{' '}
+                            </span>
+                          ))}
+                        </small>
+                      ) : null}
                     </span>
                   );
                 const value = row[column.key as (typeof COLUMNS)[number]];
                 return column.key === 'missing' ? (
                   value > 0 ? (
                     <b>{figure(value)}</b>
+                  ) : row.short > 0 ? (
+                    <span className='text-tone-amber-foreground'>
+                      {words('onItsWay')}
+                    </span>
                   ) : (
                     <span className='text-tone-green-foreground'>
                       {words('plenty')}

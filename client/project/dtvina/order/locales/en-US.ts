@@ -8,6 +8,7 @@ export const orderEn = {
     openWork: 'Open work order',
     buy: 'Request to buy {{qty}} {{uom}}',
     buyAll: 'Request to buy what is missing',
+    receive: 'Receive goods',
     openPurchase: 'Open purchase order',
     openRequest: 'Open purchase request',
     issued: 'Issued',
@@ -15,7 +16,7 @@ export const orderEn = {
       ship: 'To issue',
       short: 'Short of goods',
       making: 'In production',
-      buying: 'Being bought',
+      buying: 'Waiting for goods',
     },
     next: {
       title: 'What to do next',
@@ -49,9 +50,10 @@ export const orderEn = {
       buy: 'This item is bought to be sold: request to buy more.',
       buyRest:
         '{{covered}} being bought{{paper}}; nobody buys the other {{rest}} yet: request to buy more.',
-      buying: '{{covered}} {{uom}} being bought{{paper}}{{due}}.',
+      buying:
+        'Waiting for goods: {{covered}} {{uom}} being bought{{paper}}{{due}}. Nothing more to buy, it can go out once received.',
       requested:
-        '{{covered}} {{uom}} requested{{paper}}{{due}}. Purchasing confirms it, then orders from a supplier.',
+        '{{covered}} {{uom}} asked for{{paper}}{{due}}, not ordered yet. Purchasing confirms it and orders from a supplier.',
       late: 'The delivery day {{date}} cannot be met: at least {{days}} days of work are left.',
       lateEnd:
         'The planned end {{date}} cannot be met: at least {{days}} days of work are left.',
@@ -61,22 +63,41 @@ export const orderEn = {
       owed: 'All delivered. The customer still owes {{amount}} đ.',
       owes: 'All delivered. The customer has not paid everything.',
       done: 'This order is done.',
+      promised: ', promised for {{date}}',
+      overdue: ', {{days}} days late',
     },
     short: {
       title: 'Materials missing',
       item: '{{item}}: {{missing}} {{uom}} missing ({{why}}).',
       need: '{{qty}} needed',
       have: '{{qty}} in stock',
-      coming: '{{qty}} coming',
+      coming: '{{qty}} ordered or asked for',
       held: '{{qty}} kept for other work',
       buyOne: 'Request to buy it',
       buyMany: 'Request to buy these {{count}}',
-      awaited: 'Waiting for {{qty}} {{uom}} of {{item}}, on',
-      enoughToMake: 'Enough materials, the work order can be made.',
+      enoughToMake:
+        'All materials are in the warehouse, a work order can be made.',
       papers: {
         materialRequest: 'a purchase request',
         purchaseOrder: 'a purchase order',
         workOrder: 'a work order',
+      },
+      waitsTitle: 'Waiting for goods',
+      waits:
+        '{{item}}: {{need}} {{uom}} needed, {{onHand}} in the warehouse, {{short}} short.',
+      waitsHeld:
+        '{{item}}: {{need}} {{uom}} needed, {{onHand}} in the warehouse but {{others}} is for others due earlier, {{short}} short.',
+      thenReceive: 'Nothing more to buy, work can go on once it is received.',
+      thenOrder:
+        'Nothing more to ask for. Purchasing orders it, and work can go on once it is in.',
+      thenMade: 'Nothing more to buy, it can be used once made.',
+      early:
+        'What is in the warehouse can go ahead: a short line is filled in with what is there, tick it to issue that.',
+      by: {
+        purchaseOrder: '{{qty}} on its way on {{paper}}{{due}}.',
+        materialRequest:
+          '{{qty}} asked for on {{paper}}{{status}}{{due}}, not ordered yet.',
+        workOrder: 'The workshop is making {{qty}} on {{paper}}.',
       },
     },
     requestStates: {
@@ -101,21 +122,25 @@ export const orderEn = {
       cannotReceive: '{{qty}} {{uom}} are made but cannot be received yet:',
       lack: '{{item}}: {{need}} {{uom}} needed, {{inShop}} in the workshop, {{missing}} missing',
       issueHint: 'Move the materials from the warehouse to the workshop',
-      kindsShort: '{{count}} kinds: {{enough}} in stock, {{short}} missing',
       kindsEnough: '{{count}} kinds, all in stock',
       inStock: '{{qty}} in stock',
+      kinds: '{{count}} kinds: {{states}}',
+      states: {
+        enough: '{{count}} in the warehouse',
+        waits: '{{count}} waiting for goods',
+        buy: '{{count}} to buy',
+      },
     },
     shortages: {
       title: 'Items missing: {{count}}.',
       open: '{{count}} not fully requested yet.',
-      allAsked: 'All of them are requested or being bought.',
+      allAsked: 'Nothing more to buy, all of it is on its way.',
       none: 'Nothing is missing',
       short: '{{qty}} {{uom}} missing',
       for: 'for',
       more: 'and {{count}} more',
-      coming: '{{qty}} requested or being bought.',
       missing: '{{qty}} still to request',
-      asked: 'All requested',
+      asked: 'Waiting for goods, nothing more to buy',
       failed: 'What is missing could not be read. Reload the page.',
     },
     quotations: {
@@ -151,14 +176,16 @@ export const orderEn = {
       workOrder: 'a work order',
       salesOrder: 'a sales order',
       count: '{{count}} materials to buy',
-      enough: 'Enough materials, nothing to buy',
-      plenty: 'Enough',
+      enough: 'All in the warehouse, nothing to buy',
+      plenty: 'In the warehouse',
       before: 'This order is already requested on',
       oneRequest: 'a request you may not open',
       beforeRest: 'The table counts only what is still missing.',
       make: 'Make the request',
       empty: 'The workshop has nothing left to make for this order.',
       failed: 'The materials could not be counted. Close and open again.',
+      waits: 'Nothing more to buy, {{count}} waiting for goods',
+      onItsWay: 'Waiting for goods',
     },
     request: {
       made: 'Purchase request {{number}} made, still a draft',

@@ -39,6 +39,7 @@ async function rename(
 }
 
 const migration: MigrationDefinition = defineMigration({
+  name: '202612311300_dtv_workshop_name',
   async up({ query }) {
     await rename(query, NAMES.core, NAMES.ours);
   },

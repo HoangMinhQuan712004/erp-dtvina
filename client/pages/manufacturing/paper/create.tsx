@@ -23,6 +23,7 @@ import { restoreLines } from './restore-lines.js';
 import { tickedOf, writeTicks } from './ticks.js';
 import { KindTabs, OrderPicker } from './pickers.js';
 import { firstPicks } from '../../../project/dtvina/work-order/first-picks.js';
+import { useIssueNote } from '../../../project/dtvina/work-order/use-issue-note.js';
 import { PaperFields } from './fields.js';
 import {
   kindOf,
@@ -160,6 +161,11 @@ function PaperCreate({
     overview.data!.data.materials.every(
       (row) => row.transferred >= row.required,
     );
+  // Project edition: dtvina, what the warehouse does not hold, and when it comes.
+  const waits = useIssueNote(
+    type === 'manufactureTransfer' && kind !== 'return' ? orderId : '',
+    order.data?.data.status,
+  );
   const initial = found
     ? {
         workOrderId: orderId,
@@ -205,6 +211,7 @@ function PaperCreate({
             )
           : undefined
       }
+      note={waits}
       notice={
         paused ? (
           t('docs.errors.SOURCE_PAUSED', {

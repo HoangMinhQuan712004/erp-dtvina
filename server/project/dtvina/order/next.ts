@@ -56,6 +56,10 @@ export interface NextPaper {
   readonly date: string | null;
   /** Of a request: how far it is. */
   readonly status: string | null;
+  /** All it still brings of the item, in the stock unit. */
+  readonly qty: number;
+  /** Days a purchase is past the day it was promised for; 0 while it is not. */
+  readonly late: number;
 }
 
 /** Quantities are in the stock unit `uom`, but for `take`. No money. */
@@ -118,23 +122,45 @@ export interface MaterialNeed {
   readonly papers: readonly NextPaper[];
 }
 
-const paperOf = (balance: Balance, supply: Supply): NextPaper | null =>
-  supply.paper && {
-    ...supply.paper,
-    date: supply.date,
-    status:
-      supply.paper.type === 'materialRequest'
-        ? (balance.requests.find((one) => one.id === supply.paper?.id)
-            ?.status ?? null)
-        : null,
-  };
+const DAY = 86_400_000;
+const today = (): string =>
+  new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
+/** Whole days since the day named; 0 for today and later. */
+export const daysPast = (day: string): number =>
+  Math.max(
+    Math.round(
+      (Date.parse(`${today()}T00:00:00Z`) - Date.parse(`${day}T00:00:00Z`)) /
+        DAY,
+    ),
+    0,
+  );
 
-function papersOf(balance: Balance, share: Share): NextPaper[] {
+/** What brings the part of a share that is not in the warehouse; one paper once, with its earliest day. */
+function papersOf(balance: Balance, itemId: string, share: Share): NextPaper[] {
   const papers = new Map<string, NextPaper>();
   for (const { supply } of share.taken) {
-    const paper = paperOf(balance, supply);
-    if (paper && supply.kind !== 'stock')
-      papers.set(`${paper.type}:${paper.id}`, paper);
+    const { paper } = supply;
+    if (!paper || supply.kind === 'stock') continue;
+    const key = `${paper.type}:${paper.id}`;
+    if (papers.has(key)) continue;
+    const all = (balance.supplies.get(itemId) ?? []).filter(
+      (one) => one.paper?.type === paper.type && one.paper.id === paper.id,
+    );
+    const [date = null] = all.flatMap((one) => one.date ?? []).sort();
+    papers.set(key, {
+      ...paper,
+      date,
+      status:
+        paper.type === 'materialRequest'
+          ? (balance.requests.find((one) => one.id === paper.id)?.status ??
+            null)
+          : null,
+      qty: roundTo(
+        all.reduce((sum, one) => sum + one.qty, 0),
+        6,
+      ),
+      late: paper.type === 'purchaseOrder' && date ? daysPast(date) : 0,
+    });
   }
   return [...papers.values()];
 }
@@ -166,7 +192,7 @@ export function needOf(
     holders: share.holders,
     short: roundTo(need - share.fromStock, 6),
     missing: upWhole(share.missing, item?.whole ?? false),
-    papers: papersOf(balance, share),
+    papers: papersOf(balance, itemId, share),
   };
 }
 
@@ -253,7 +279,7 @@ function lineNext(
   const papers =
     step === 'ship'
       ? []
-      : papersOf(balance, share).filter(
+      : papersOf(balance, line.itemId, share).filter(
           ({ type }) => (type === 'workOrder') === workshop,
         );
   const paper = papers[0] ?? null;
@@ -378,8 +404,6 @@ async function progressOf(
   return out;
 }
 
-const DAY = 86_400_000;
-
 /** The days of work from today to `due`, both included: any day but Sunday, as "Ghi sản lượng" counts them. */
 export function workDays(today: string, due: string): number {
   const last = Date.parse(`${due}T00:00:00Z`);
@@ -388,9 +412,6 @@ export function workDays(today: string, due: string): number {
     if (new Date(at).getUTCDay() !== 0) days += 1;
   return days;
 }
-
-const today = (): string =>
-  new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
 
 /** Whether the work left passes the day of delivery, or else the day the work order says of itself. */
 function lateOf(balance: Balance, work: WorkOrder, days: number): Late | null {
@@ -571,6 +592,8 @@ export interface Shortage {
   readonly coming: number;
   /** Of it, what nobody was asked to buy. */
   readonly missing: number;
+  /** What brings the part on its way. */
+  readonly papers: readonly NextPaper[];
   readonly wanted: readonly {
     readonly type: 'salesOrder' | 'workOrder';
     readonly id: string | null;
@@ -608,6 +631,15 @@ export async function allShortages(
           short: sum(({ short }) => short),
           coming: sum(({ short, missing }) => Math.max(short - missing, 0)),
           missing: sum(({ missing }) => missing),
+          papers: [
+            ...new Map(
+              needs.flatMap(({ need }) =>
+                need.papers.map(
+                  (paper) => [`${paper.type}:${paper.id}`, paper] as const,
+                ),
+              ),
+            ).values(),
+          ],
           wanted: needs.map(({ share: { demand }, need }) => ({
             type: demand.type,
             id: demand.id,

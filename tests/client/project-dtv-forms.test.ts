@@ -56,12 +56,24 @@ describe('an issue of material', () => {
     pickedFirst(description, initial, [
       { itemId: 'steel', onHand: steel },
       { itemId: 'cutter', onHand: 60 },
-    ]).initialDraft?.lines.items.map(({ values }) => values.picked);
+    ]).initialDraft?.lines.items.map(({ values }) => [
+      values.picked,
+      Number(values.qty),
+    ]);
 
   it('opens with the lines the warehouse holds in full ticked', () => {
-    expect(picked(9)).toEqual(['1', '', '1']);
+    // Of the cutters, 60 of 100 are there: a tick sends those ahead.
+    expect(picked(9)).toEqual([
+      ['1', 5],
+      ['', 60],
+      ['1', 4],
+    ]);
     // Two lines of one item share what there is.
-    expect(picked(8)).toEqual(['', '', '']);
+    expect(picked(8)).toEqual([
+      ['', 5],
+      ['', 60],
+      ['', 3],
+    ]);
     expect(pickedFirst(description, initial, undefined).initial).toBe(
       undefined,
     );
@@ -148,9 +160,11 @@ describe('the refusals written anew', () => {
       const now = flat(plainWords(resource, language));
       for (const [code, words] of Object.entries(REFUSALS)) {
         const path = `docs.errors.${code}`;
-        expect(was.has(path), `${language} ${path}`).toBe(true);
-        expect(now.get(path)).toBe(words[at]);
-        expect(filled(words[at]), path).toEqual(filled(was.get(path)));
+        // Under its path, so that a failure names the sentence.
+        expect({ [path]: now.get(path) }).toEqual({ [path]: words[at] });
+        expect({ [path]: filled(words[at]) }).toEqual({
+          [path]: was.has(path) ? filled(was.get(path)) : 'no such refusal',
+        });
       }
     }
   });

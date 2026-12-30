@@ -98,6 +98,8 @@ export const REAL_INVOICE = new RegExp(
 const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
   {
     'vi-VN': {
+      'manufacturingScreens.fromOrder.rawMaterial.enough':
+        'Không phải mua thêm: nguyên liệu đã có trong kho, hoặc phần thiếu đang về theo đơn mua đã đặt.',
       // The warehouse of the workshop, by its one name; pages with nothing on them yet say where to begin.
       'manufacturingShort.wo.wip': 'Kho xưởng',
       'manufacturingShort.view.wip': 'Kho xưởng',
@@ -213,6 +215,8 @@ const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
         'Đơn mua, đề nghị thanh toán, phiếu kho: mở ra xem, duyệt một lần cho nhiều phiếu.',
     },
     'en-US': {
+      'manufacturingScreens.fromOrder.rawMaterial.enough':
+        'Nothing more to buy: the materials are in the warehouse, or what is short is already on order.',
       // The warehouse of the workshop, by its one name; pages with nothing on them yet say where to begin.
       'manufacturingShort.wo.wip': 'Workshop',
       'manufacturingShort.view.wip': 'Workshop',
@@ -295,6 +299,8 @@ const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
       'assetsOwn.homeText': 'Machines, repairs and maintenance.',
     },
     'zh-CN': {
+      'manufacturingScreens.fromOrder.rawMaterial.enough':
+        '无需再买：原料已在库，或所缺部分已下单在途。',
       // The warehouse of the workshop, by its one name; pages with nothing on them yet say where to begin.
       'manufacturingShort.wo.wip': '车间仓库',
       'manufacturingShort.view.wip': '车间仓库',

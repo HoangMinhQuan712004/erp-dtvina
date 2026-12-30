@@ -28,6 +28,7 @@ import { FeaturesContext } from '../../client/lib/features.js';
 import viVN from '../../client/locales/vi-VN.js';
 import { plainWords } from '../../client/project/dtvina/locales/plain-words.js';
 import {
+  awaitedWords,
   groupsOf,
   missingWords,
   sentencesOf,
@@ -207,7 +208,7 @@ describe('what an order waits for', () => {
     };
     const { unmount } = await show();
     expect(
-      await screen.findByText('Đủ nguyên liệu, lập lệnh được.'),
+      await screen.findByText('Đủ nguyên liệu trong kho, lập lệnh được.'),
     ).toBeInTheDocument();
     unmount();
     next = {
@@ -223,6 +224,8 @@ describe('what an order waits for', () => {
               number: 'YCVT-1',
               date: null,
               status: 'draft',
+              qty: 74,
+              late: 0,
             },
           ],
         },
@@ -234,6 +237,60 @@ describe('what an order waits for', () => {
       '/purchasing/material-requests/r1',
     );
     expect(screen.queryByRole('button', { name: /Đề xuất mua/u })).toBeNull();
+  });
+
+  it('never says "đủ" of what is still on its way: how much is there, which purchase, how late', async () => {
+    const paper = {
+      type: 'purchaseOrder',
+      id: 'p1',
+      number: 'DMH-7',
+      date: '2026-12-30',
+      status: null,
+      qty: 40,
+      late: 2,
+    } as const;
+    next = {
+      step: 'lines',
+      makes: true,
+      lines: [line({ step: 'make', itemName: 'Mặt bích', uncovered: 100 })],
+      materials: [
+        { ...metal, onHand: 128, short: 6, missing: 0, papers: [paper] },
+      ],
+    };
+    const { unmount } = await show();
+    expect(await screen.findByText('Chờ hàng về')).toBeInTheDocument();
+    const frame = document.querySelector('[data-slot="dtv-materials-short"]');
+    expect(frame?.textContent).toContain(
+      'Dao phay: cần 134 cái, kho có 128, thiếu 6. Đang về 40 theo DMH-7, hẹn 30/12/2026, trễ 2 ngày. Không cần mua thêm, nhận hàng về là làm được.',
+    );
+    expect(frame?.textContent).not.toMatch(/đủ/iu);
+    // Whoever writes the slip takes the goods in; the number opens the purchase.
+    expect(await screen.findByText('Nhập kho')).toHaveAttribute(
+      'href',
+      '/stock/goods-receipts/new?source=purchaseOrder%3Ap1',
+    );
+    expect(screen.getByText('DMH-7')).toHaveAttribute(
+      'href',
+      '/purchasing/purchase-orders/p1',
+    );
+    unmount();
+    may = false;
+    await show();
+    expect(await screen.findByText('Mở đơn mua')).toHaveAttribute(
+      'href',
+      '/purchasing/purchase-orders/p1',
+    );
+  });
+
+  it('says what others due earlier take of the stock, so that the figures add up', () => {
+    const words = (key: string, values?: Record<string, unknown>): string =>
+      `${key} ${JSON.stringify(values)}`;
+    const said = (row: Partial<MaterialNeed>) =>
+      awaitedWords({ ...metal, missing: 0, ...row }, words, String);
+    expect(said({ onHand: 128, short: 6 }).have).toContain('short.waits ');
+    const held = said({ onHand: 128, short: 26 }).have;
+    expect(held).toContain('short.waitsHeld');
+    expect(held).toContain('"others":"20"');
   });
 
   it('says when the work cannot be done by its day', () => {
@@ -290,6 +347,8 @@ describe('what an order waits for', () => {
         number: id,
         date: null,
         status: null,
+        qty: 1,
+        late: 0,
       }) as const;
     expect(
       groupsOf([

@@ -4,13 +4,14 @@ import { createElement, Fragment, type ReactNode } from 'react';
 import type { RecordPageContextValue } from '#components/record-page/context';
 
 import { formatAmount, textOf } from '../../../pages/catalogs/form-model.js';
+import { awaitedOf, missingOf } from '../order/model.js';
 import { useWorkNext } from '../order/use-order-next.js';
 
 type Row = Readonly<Record<string, unknown>>;
 
 /**
  * What the table of materials of a work order says beside the core's own words (`client/pages/manufacturing/work-order/view.tsx`):
- * how many kinds are in the warehouse and how many are not, and what the warehouse holds of each one still to be issued.
+ * how many kinds are in the warehouse, how many are on their way and how many have to be bought, and what the warehouse holds of each one still to be issued.
  */
 export function useWorkStock({ bundle: { record } }: RecordPageContextValue): {
   /** In place of the core's count of kinds; undefined where the core's stays. */
@@ -28,14 +29,22 @@ export function useWorkStock({ bundle: { record } }: RecordPageContextValue): {
     (record.lines as { readonly items?: readonly Row[] } | undefined)?.items ??
     [];
   const kinds = new Set(lines.map((row) => textOf(row.itemId))).size;
-  const short = materials.filter((row) => row.short > 0).length;
+  const buy = missingOf(materials).length;
+  const waits = awaitedOf(materials).length;
+  const states = (
+    [
+      ['enough', kinds - buy - waits],
+      ['waits', waits],
+      ['buy', buy],
+    ] as const
+  ).flatMap(([key, count]) =>
+    count > 0 ? [t(`dtvOrder.work.states.${key}`, { count })] : [],
+  );
   return {
     count: materials.length
-      ? t(short ? 'dtvOrder.work.kindsShort' : 'dtvOrder.work.kindsEnough', {
-          count: kinds,
-          enough: kinds - short,
-          short,
-        })
+      ? buy || waits
+        ? t('dtvOrder.work.kinds', { count: kinds, states: states.join(', ') })
+        : t('dtvOrder.work.kindsEnough', { count: kinds })
       : undefined,
     cell: (row, column, drawn) => {
       const held = materials.find((one) => one.itemId === textOf(row.itemId));
@@ -47,7 +56,7 @@ export function useWorkStock({ bundle: { record } }: RecordPageContextValue): {
         createElement(
           'small',
           {
-            className: `block text-13 ${held.short > 0 ? 'text-destructive' : 'text-muted-foreground'}`,
+            className: `block text-13 ${held.missing > 0 ? 'text-destructive' : held.short > 0 ? 'text-tone-amber-foreground' : 'text-muted-foreground'}`,
           },
           t('dtvOrder.work.inStock', {
             qty: formatAmount(String(held.onHand), i18n.language),

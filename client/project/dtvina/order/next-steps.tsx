@@ -12,13 +12,13 @@ import { formatAmount, textOf } from '../../../pages/catalogs/form-model.js';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { useMoneyStep, useOwed } from '../cash/use-money-step.js';
 import { ISSUE_KEY } from '../slip-paths.js';
+import { AwaitedButtons } from './awaited.js';
 import {
   DEPARTMENT,
   groupsOf,
   paperPath,
   sentencesOf,
   shipPath,
-  type Action,
   type Department,
   type NextLine,
   type OrderNext,
@@ -78,13 +78,16 @@ function Steps({
     </Button>
   );
   const buttonOf = ({ action, lines }: StepGroup): ReactElement => {
+    if (action === 'openBuy')
+      return (
+        <AwaitedButtons papers={lines.flatMap(({ paper }) => paper ?? [])} />
+      );
     const paper = paperPath(lines[0]?.paper ?? null);
-    const allowed: Readonly<Record<Action, boolean>> = {
+    const allowed: Readonly<Record<typeof action, boolean>> = {
       ship: canShip,
       make: canMake,
       openWork: Boolean(paper),
       buy: canBuy,
-      openBuy: Boolean(paper),
     };
     if (!allowed[action]) return <DoneBy who={DEPARTMENT[action]} />;
     switch (action) {
@@ -122,16 +125,7 @@ function Steps({
           </PendingButton>
         );
       default:
-        return link(
-          paper ?? '',
-          t(
-            action === 'openWork'
-              ? 'dtvOrder.openWork'
-              : lines[0]?.paper?.type === 'materialRequest'
-                ? 'dtvOrder.openRequest'
-                : 'dtvOrder.openPurchase',
-          ),
-        );
+        return link(paper ?? '', t('dtvOrder.openWork'));
     }
   };
   /** What is there of goods that are short can leave ahead of the rest. */

@@ -25,6 +25,7 @@ import {
   send,
   step,
   TODAY,
+  type Reply,
   type Row,
   type Session,
 } from './accounting-fx-world.js';
@@ -474,6 +475,77 @@ test('lệnh sản xuất thiếu nguyên liệu: nói thiếu, đề xuất đ�
   });
   // What was asked for the work order is its own: the order misses as much as before.
   expect((await next(w.admin, order.id)).materials[0].missing).toBe(770);
+});
+
+const dayFrom = (days: number): string =>
+  new Date(Date.parse(`${TODAY}T00:00:00Z`) + days * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+
+test('hàng còn đang về không phải là đủ: nói đơn mua, ngày hẹn, trễ mấy ngày, và cho xuất trước phần đang có', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const [flange, cutter] = [await newItem(w), await newItem(w)];
+  const bomId = await bomOf(w, flange, { [cutter]: 134 });
+  await received(w, [{ itemId: cutter, qty: 128, rate: 1000 }]);
+  const purchase = await ordered(
+    app,
+    w,
+    await newSupplier(w),
+    [{ itemCode: cutter, qty: 40, rate: 1000 }],
+    { transactionDate: dayFrom(-3), scheduleDate: dayFrom(-2) },
+  );
+  const id = await workOrder(w, { itemId: flange, bomId, qty: 100 });
+  const [need] = (await workNext(w.admin, id)).materials;
+  expect(need).toMatchObject({
+    need: 134,
+    onHand: 128,
+    short: 6,
+    missing: 0,
+    papers: [
+      {
+        type: 'purchaseOrder',
+        id: purchase.id,
+        date: dayFrom(-2),
+        qty: 40,
+        late: 2,
+      },
+    ],
+  });
+  expect(await shortage(w.admin, cutter)).toMatchObject({
+    short: 6,
+    missing: 0,
+    papers: [{ id: purchase.id, late: 2 }],
+  });
+
+  const issue = async (fgCompletedQty: number): Promise<Reply> => {
+    const made = await call(
+      w.admin,
+      '/documents/manufactureTransfer/records',
+      send({
+        sources: [{ type: 'workOrder', id }],
+        values: { workOrderId: id, fgCompletedQty },
+      }),
+    );
+    return step(w.admin, 'manufactureTransfer', ok(made, 201), 'submit');
+  };
+  const refused = await issue(100);
+  expect([refused.status, refused.body.error?.reason]).toEqual([
+    400,
+    'ACCOUNTING_DTV_ISSUE_LATE',
+  ]);
+  const { metadata } = refused.body.error as unknown as { metadata: Row };
+  expect(metadata.days).toBe(2);
+  expect(metadata.items).toContain('128 / 134');
+  // What is there goes ahead.
+  ok(await issue(50), 200);
+  expect((await workNext(w.admin, id)).materials[0]).toMatchObject({
+    need: 67,
+    onHand: 61,
+    short: 6,
+  });
 });
 
 test('lệnh không kịp ngày giao thì nói ngày và số ngày làm còn lại', async ({
