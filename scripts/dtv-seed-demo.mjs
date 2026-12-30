@@ -2256,13 +2256,19 @@ function levelGaps(key, held) {
     let now = held.subsystems[group];
     // Loại đặt riêng làm phân hệ thành "tùy chỉnh": đúng khi chỉ loại đó khác mức, và nó có đúng các quyền đã đặt.
     const own = Object.entries(ownTypes(key, group));
+    const wrong = own.filter(
+      ([type, actions]) =>
+        sorted(held.types?.[type]?.actions) !== sorted(actions),
+    );
+    // Hỏi riêng: vai chưa có quyền nào ở loại đó thì mức của phân hệ vẫn khớp bảng, và quyền đặt riêng không bao giờ được ghi.
+    for (const [type] of wrong)
+      gaps.push(
+        `${type}: ${(held.types?.[type]?.actions ?? []).join(', ') || KHONG}`,
+      );
     if (
       own.length &&
-      sorted(now.differing) === sorted(own.map(([type]) => type)) &&
-      own.every(
-        ([type, actions]) =>
-          sorted(held.types?.[type]?.actions) === sorted(actions),
-      )
+      !wrong.length &&
+      sorted(now.differing) === sorted(own.map(([type]) => type))
     )
       now = { ...now, level: now.base, differing: [] };
     const sided = group === 'money' ? now : { ...now, sides: [] };
