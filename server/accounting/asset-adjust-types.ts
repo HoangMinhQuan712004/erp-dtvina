@@ -28,6 +28,7 @@ import {
   CAPITALIZATION_STOCK_COLLECTION,
   REPAIR_STOCK_COLLECTION,
 } from '../assets/stock-link-names.js';
+import { REPAIR_MONEY } from '../project/dtvina/machines/money.js';
 import { ACCOUNTING_SUBSYSTEM } from './types.js';
 
 
@@ -210,6 +211,8 @@ export function createAssetRepairType(
         },
       },
     ],
+    // Project edition: dtvina, who may not see the cost reads a repair without its money.
+    fieldGroups: REPAIR_MONEY,
     ...(onStep ? { onStep } : {}),
     accounting,
   });

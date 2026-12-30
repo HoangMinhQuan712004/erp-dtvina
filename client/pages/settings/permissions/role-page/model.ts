@@ -179,8 +179,18 @@ export const BLOCKS: Readonly<Record<Column, Block>> = {
     items: [settings('manufacturingSettings')],
   },
   assets: {
-    documents: [paper('asset'), paper('assetMovement')],
-    lists: [list('location')],
+    // Project edition: dtvina, the repair, the maintenance and its log.
+    documents: [
+      paper('asset'),
+      paper('assetMovement'),
+      paper('assetRepair'),
+      paper('assetMaintenanceLog'),
+    ],
+    lists: [
+      list('location'),
+      list('assetMaintenance', 'addEdit'),
+      list('maintenanceTeam'),
+    ],
     items: [report('assetsReports')],
   },
   collect: {

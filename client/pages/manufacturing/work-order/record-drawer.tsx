@@ -35,6 +35,7 @@ import { usePageSearch } from '#hooks/use-page-search';
 import { settleSubmission } from '#hooks/use-submissions';
 import { useVisibleDescription } from '#lib/visible-type';
 
+import { OrderMachineWarnings } from '../../../project/dtvina/machines/order-warnings.js';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { JOB_CARD_KEY, JOB_CARD_PATH } from '../job-card/model.js';
 import {
@@ -476,12 +477,18 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
             shortView: true,
             sideColumn: false,
             leftColumn: (current: RecordPageContextValue) => (
-              <WorkOrderViewLeft
-                page={current}
-                description={description}
-                work={work}
-                papers={papers}
-              />
+              <>
+                {/* Project edition: dtvina, the broken machines the order still needs. */}
+                <OrderMachineWarnings
+                  orderId={textOf(current.bundle.record.id)}
+                />
+                <WorkOrderViewLeft
+                  page={current}
+                  description={description}
+                  work={work}
+                  papers={papers}
+                />
+              </>
             ),
             // "In" stands in the head when the order has a print template (mock `xem-lenh`).
             headerPrintLabel: t('print.button'),

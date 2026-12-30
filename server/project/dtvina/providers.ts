@@ -5,6 +5,7 @@ import { CRM_PARTS } from './crm.js';
 import { figuresMiddleware, slipOfRoutes } from './goods/face.js';
 import { lineFactsRoutes } from './goods/line-facts.js';
 import { registerGoodsSlips } from './goods/register.js';
+import { machineRoutes } from './machines/routes.js';
 
 /** Everything of DT Vina that joins the server at its start (`.agents/rules/project.md`). */
 export default class DtvinaProvider extends ServiceProvider<Application> {
@@ -17,6 +18,7 @@ export default class DtvinaProvider extends ServiceProvider<Application> {
     app.addHttpMiddleware(figuresMiddleware);
     app.addRoutes(slipOfRoutes, { owner: 'dtvina' });
     app.addRoutes(lineFactsRoutes, { owner: 'dtvina' });
+    app.addRoutes(machineRoutes, { owner: 'dtvina' });
     for (const { routes } of CRM_PARTS)
       for (const route of routes) app.addRoutes(route, { owner: 'dtvina' });
   }

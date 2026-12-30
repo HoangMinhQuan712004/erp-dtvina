@@ -36,3 +36,7 @@ tests/client/customer-short.test.tsx
 # Not tests/client/catalogs.test.tsx: "keeps the dialog open and empty..." never finds the dialog of a new unit, in every run since the
 # file was listed, the first of them (6ed4e5c7) before any tab of ours. We changed neither the test nor the dialog, but it was never run
 # on the core alone: do that on `dtv/nen-goc` before the file comes back.
+
+# Broken machines: a repair and the parts it takes from the warehouse, now that its money is an information group.
+tests/server/asset-stock-link.test.ts
+tests/server/assets-own.test.ts
