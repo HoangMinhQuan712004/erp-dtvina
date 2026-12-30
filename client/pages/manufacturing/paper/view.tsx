@@ -27,6 +27,7 @@ import { dayText } from '#lib/day-text';
 import { useFeatureOff } from '#lib/features';
 
 import { formatAmount, textOf } from '../../catalogs/form-model.js';
+import { usePapersWithPage } from '../../../project/dtvina/work-order/card-links.js';
 import { numberOf } from '../../purchasing/model.js';
 import { useCatalogRows } from '../../stock/catalog-rows.js';
 import { WarehouseRow } from '../../stock/entry/short.js';
@@ -687,12 +688,14 @@ export function PaperViewMain({
 /** The papers and cards around this one: the order first, with a link to each the person may open. */
 export function PaperViewLinks({
   page,
-  paths,
+  paths: asked,
 }: {
   readonly page: RecordPageContextValue;
   readonly paths: Readonly<Record<string, string>>;
 }): ReactElement {
   const { t } = useTranslation();
+  // Project edition: dtvina, a job card has no page.
+  const paths = usePapersWithPage(asked);
   const related = [
     ...page.bundle.related.ancestors,
     ...page.bundle.related.descendants,

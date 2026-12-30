@@ -244,6 +244,23 @@ test('vượt số cần làm hay vượt công đoạn trước thì bị chặ
     reason: 'ACCOUNTING_DTV_OUTPUT_LEFT',
     field: 'rows.0.qty',
   });
+  // A run begins before it ends: one of no minutes is no work.
+  const none = await call(
+    w.admin,
+    `/dtv/workOrders/${p.order}/output`,
+    send({
+      rows: [
+        {
+          operationRowId: p.rows[0],
+          qty: 1,
+          employeeName: null,
+          fromTime: at(0),
+          toTime: at(0),
+        },
+      ],
+    }),
+  );
+  expect(none.status).toBe(400);
   // The first row alone would do: it goes with the second.
   expect(refusal(await write(w.admin, p, [4, 5], 0))).toEqual({
     status: 400,

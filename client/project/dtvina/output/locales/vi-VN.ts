@@ -18,6 +18,8 @@ export const outputVi = {
       before:
         'Công đoạn trước ({{before}}) mới đủ cho {{left}}. Ghi công đoạn trước thêm đã.',
       time: 'Giờ bắt đầu phải trước giờ kết thúc.',
+      short:
+        'Lần ghi trước vừa mới xong, chưa đủ giờ cho công đoạn này. Sửa giờ bắt đầu và kết thúc.',
     },
     refusals: {
       ACCOUNTING_MFG_JOB_CARD_OVERLAP:

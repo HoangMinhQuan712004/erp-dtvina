@@ -434,7 +434,7 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
         to: newPaperPath(kind, order),
       }));
     const more =
-      withOperations && allowed.has(JOB_CARD_KEY)
+      withOperations && !dtv.noCards && allowed.has(JOB_CARD_KEY)
         ? [
             {
               key: 'jobCard',

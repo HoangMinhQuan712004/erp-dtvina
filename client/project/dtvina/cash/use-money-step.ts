@@ -6,6 +6,7 @@ import type { RecordStep } from '#components/record-page/record-page';
 import { useListData } from '#hooks/use-list-data';
 
 import { underTest } from '../../../../server/features/project.js';
+import { textOf } from '../../../pages/catalogs/form-model.js';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { ISSUE_KEY, RECEIPT_KEY } from '../slip-paths.js';
 import { moneyPath, owedPath, type Owed } from './model.js';
@@ -83,7 +84,7 @@ type PaidOnOrder = (
 
 function usePaid(...[kind, record, ahead]: Parameters<PaidOnOrder>): number {
   const type = kind === 'order' ? 'purchaseOrder' : '';
-  return useOwed(type, String(record.id ?? ''), record.status)?.paid ?? ahead;
+  return useOwed(type, textOf(record.id), record.status)?.paid ?? ahead;
 }
 
 /**

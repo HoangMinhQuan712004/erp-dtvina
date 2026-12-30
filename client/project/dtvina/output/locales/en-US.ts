@@ -18,6 +18,8 @@ export const outputEn = {
       before:
         'The operation before ({{before}}) has made enough for {{left}} only. Record more there first.',
       time: 'The start must be before the end.',
+      short:
+        'The last output has only just ended, so no time is left for this operation. Change its start and end.',
     },
     refusals: {
       ACCOUNTING_MFG_JOB_CARD_OVERLAP:

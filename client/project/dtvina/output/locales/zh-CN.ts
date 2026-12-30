@@ -17,6 +17,7 @@ export const outputZh = {
       left: '该工序只剩 {{left}} 需要完成。',
       before: '上一道工序（{{before}}）只够 {{left}}，请先记录上一道工序。',
       time: '开始时间必须早于结束时间。',
+      short: '上次记录刚刚结束，本工序没有足够时间，请修改开始和结束时间。',
     },
     refusals: {
       ACCOUNTING_MFG_JOB_CARD_OVERLAP:

@@ -11,6 +11,7 @@ import {
   LinkedDocuments,
   linkedRows,
 } from '../../catalogs/linked-documents.js';
+import { usePapersWithPage } from '../../../project/dtvina/work-order/card-links.js';
 import { relatedDocuments } from '../../purchasing/model.js';
 
 const PATHS: Readonly<Record<string, string>> = {
@@ -30,9 +31,11 @@ export function PapersTab({
   readonly bundle: RecordPageBundle;
 }): ReactElement {
   const { t } = useTranslation();
+  // Project edition: dtvina, a job card has no page.
+  const paths = usePapersWithPage(PATHS);
   return (
     <LinkedDocuments
-      rows={linkedRows(relatedDocuments(bundle), PATHS, t)}
+      rows={linkedRows(relatedDocuments(bundle), paths, t)}
       empty={t('shortForms.view.noPapers')}
       slot='work-order-papers'
     />

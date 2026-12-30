@@ -104,7 +104,7 @@ export default function OutputDialog({
     formatAmount(String(Math.round(value * 1e6) / 1e6), i18n.language);
   const problemOf = ({ id, problem }: SheetRow): string | undefined => {
     if (!problem) return refused?.id === id ? refused.text : undefined;
-    if (problem.key === 'time') return t('dtvOutput.wrong.time');
+    if (!('left' in problem)) return t(`dtvOutput.wrong.${problem.key}`);
     return t(`dtvOutput.wrong.${problem.key}`, {
       left: figure(problem.left),
       ...(problem.key === 'before'

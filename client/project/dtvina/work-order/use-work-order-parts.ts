@@ -14,6 +14,7 @@ import { OrderMachineWarnings } from '../machines/order-warnings.js';
 import type { Row } from '../output/model.js';
 import { useOutputStep } from '../output/use-output-step.js';
 import { useInspectionStep } from '../quality/use-inspection-step.js';
+import { useNoCards } from './card-links.js';
 
 type LeftColumn = (page: RecordPageContextValue) => ReactNode;
 
@@ -23,6 +24,8 @@ type LeftColumn = (page: RecordPageContextValue) => ReactNode;
  * core's edition.
  */
 export function useWorkOrderParts(orderId: string): {
+  /** No page makes a job card here. */
+  readonly noCards: boolean;
   /** A step of ours stands in the head. */
   readonly leads: (record: Row) => boolean;
   /** The buttons of the head, the last the main one; nothing where the core's own stay as they are. */
@@ -40,7 +43,9 @@ export function useWorkOrderParts(orderId: string): {
 } {
   const output = useOutputStep();
   const inspection = useInspectionStep(orderId);
+  const noCards = useNoCards();
   return {
+    noCards,
     leads: output.offered,
     steps: (record, core) => {
       const main = output.offered(record) ? [output.step] : [];

@@ -12,7 +12,8 @@ import { useIsMobile } from '#hooks/use-mobile';
 import { formatAmount, textOf } from '../../catalogs/form-model.js';
 import { numberOf, plain } from '../../purchasing/model.js';
 import { useCatalogRows } from '../../stock/catalog-rows.js';
-import { JOB_CARD_KEY, JOB_CARD_PATH } from '../job-card/model.js';
+import { useCardPath } from '../../../project/dtvina/work-order/card-links.js';
+import { JOB_CARD_KEY } from '../job-card/model.js';
 import { WorkChip } from '../job-card/status.js';
 
 type Row = Readonly<Record<string, unknown>> & { readonly id: string };
@@ -53,6 +54,8 @@ export function StationWork({
     by === 'workstationId'
       ? operations.name(textOf(row.operationId))
       : stations.name(textOf(row.workstationId));
+  // Project edition: dtvina, a card without a page leads to its work order.
+  const cardPath = useCardPath();
   const cards = useStationCards(textOf(page.bundle.record.id), true, by);
   const rank = (row: Row): number => RANK.indexOf(textOf(row.workStatus));
   const rows = [...(cards ?? [])].sort((a, b) => rank(a) - rank(b));
@@ -87,7 +90,7 @@ export function StationWork({
       case 'card':
         return (
           <Link
-            to={`${JOB_CARD_PATH}/${encodeURIComponent(row.id)}`}
+            to={cardPath(row)}
             className='font-semibold text-primary pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'
           >
             {textOf(row.number)}
@@ -134,10 +137,7 @@ export function StationWork({
       >
         {rows.map((row) => (
           <li key={row.id}>
-            <Link
-              to={`${JOB_CARD_PATH}/${encodeURIComponent(row.id)}`}
-              className='grid gap-1 p-3'
-            >
+            <Link to={cardPath(row)} className='grid gap-1 p-3'>
               <span className='flex items-center justify-between gap-3'>
                 <b className='text-sm text-primary'>{textOf(row.number)}</b>
                 <WorkChip status={textOf(row.workStatus)} dot={false} />

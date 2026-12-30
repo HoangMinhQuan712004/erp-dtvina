@@ -39,6 +39,10 @@ import {
   SlipPage,
   UnlessSlip,
 } from '../../client/project/dtvina/slip-forward.js';
+import {
+  useCardPath,
+  usePapersWithPage,
+} from '../../client/project/dtvina/work-order/card-links.js';
 import { openRoutes } from '../../client/routing/feature-routes.js';
 import { createApplicationRoutes } from '../../client/routes.js';
 import packageMetadata from '../../package.json' with { type: 'json' };
@@ -279,6 +283,43 @@ describe('buttons that move money', () => {
       '/',
     );
     expect(await screen.findByText('may pay')).toBeInTheDocument();
+  });
+});
+
+describe('a job card', () => {
+  const Card = () => {
+    const pathOf = useCardPath();
+    const paths = usePapersWithPage({ jobCard: '/cards', workOrder: '/wo' });
+    return (
+      <p>
+        {`${pathOf({ id: 'c1', workOrderId: 'w 1' })} ${Object.keys(paths).join()}`}
+      </p>
+    );
+  };
+
+  it('has its page in the edition of the core', async () => {
+    await show(<Card />, '/');
+    expect(
+      await screen.findByText('/manufacturing/job-cards/c1 jobCard,workOrder'),
+    ).toBeInTheDocument();
+  });
+
+  it('leads to its work order while its pages are closed', async () => {
+    await show(
+      <FeaturesContext.Provider
+        value={{
+          status: 'ready',
+          answer: { disabled: PROJECT_CEILING },
+          reload: () => Promise.resolve(),
+        }}
+      >
+        <Card />
+      </FeaturesContext.Provider>,
+      '/',
+    );
+    expect(
+      await screen.findByText('/manufacturing/work-orders/w%201 workOrder'),
+    ).toBeInTheDocument();
   });
 });
 

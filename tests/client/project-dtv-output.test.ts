@@ -72,6 +72,107 @@ describe('the sheet of output', () => {
       expect(to).toBe('2026-12-30T15:00');
   });
 
+  it('gives every operation a minute at least, and asks for the times where there is no room', () => {
+    const times = (lastEnd: string, done: readonly number[] = [0, 0]) =>
+      sheet(done, {}, Date.parse(`2026-12-30T${lastEnd}+07:00`)).map(
+        ({ from, to, problem }) => [from.slice(11), to.slice(11), problem?.key],
+      );
+    expect(times('14:58:00')).toEqual([
+      ['14:58', '14:59', undefined],
+      ['14:59', '15:00', undefined],
+    ]);
+    // One minute for two operations, then none at all.
+    expect(times('14:59:00')).toEqual([
+      ['14:59', '15:00', undefined],
+      ['15:00', '15:00', 'short'],
+    ]);
+    expect(times('15:00:10').map(([, , key]) => key)).toEqual([
+      'short',
+      'short',
+    ]);
+    // An operation with nothing left asks for nothing.
+    expect(times('15:00:10', [10, 0]).map(([, , key]) => key)).toEqual([
+      undefined,
+      'short',
+    ]);
+    // The times a person types settle it; the same minute twice does not.
+    const lastEnd = Date.parse('2026-12-30T15:00:00+07:00');
+    const own = { from: '2026-12-30T13:00', to: '2026-12-30T14:00' };
+    expect(sheet([0], { r1: own }, lastEnd)[0].problem).toBeUndefined();
+    expect(
+      sheet([0], { r1: { ...own, to: own.from } }, lastEnd)[0].problem,
+    ).toEqual({ key: 'time' });
+  });
+
+  it('proposes the hours of work, and other hours only for want of room', () => {
+    const times = (
+      now: string,
+      {
+        minutes = 60,
+        lastEnd = '',
+      }: { minutes?: number; lastEnd?: string } = {},
+    ) => {
+      const record = order([0, 0]);
+      return sheetOf(
+        operationsOf({
+          ...record,
+          lines: {
+            operations: record.lines.operations.map((operation) => ({
+              ...operation,
+              timeInMins: minutes,
+            })),
+          },
+        }),
+        {},
+        Date.parse(`2026-12-${now}:00+07:00`),
+        lastEnd ? Date.parse(`2026-12-${lastEnd}:00+07:00`) : 0,
+      ).map(({ from, to }) => `${from.slice(8)} ${to.slice(8)}`);
+    };
+    // In the night: the afternoon before.
+    expect(times('30T01:57')).toEqual([
+      '29T15:00 29T16:00',
+      '29T16:00 29T17:00',
+    ]);
+    // On a Monday morning: one fits, and the other goes over the Sunday, not over the night.
+    expect(times('28T08:45')).toEqual([
+      '26T16:00 26T17:00',
+      '28T07:45 28T08:45',
+    ]);
+    // Longer than a day of work: outside the hours, for as long as it takes.
+    expect(times('30T15:00', { minutes: 600 })).toEqual([
+      '29T07:00 29T17:00',
+      '30T05:00 30T15:00',
+    ]);
+    // The last output leaves no room in the hours of work.
+    expect(times('30T20:00', { lastEnd: '30T16:50' })).toEqual([
+      '30T18:00 30T19:00',
+      '30T19:00 30T20:00',
+    ]);
+  });
+
+  it('gives a minute to an operation without a standard time', () => {
+    const record = order([0]);
+    const [row] = sheetOf(
+      operationsOf({
+        ...record,
+        lines: {
+          operations: record.lines.operations.map((operation) => ({
+            ...operation,
+            timeInMins: 0,
+          })),
+        },
+      }),
+      {},
+      NOW,
+      0,
+    );
+    expect([row.from, row.to, row.problem]).toEqual([
+      '2026-12-30T14:59',
+      '2026-12-30T15:00',
+      undefined,
+    ]);
+  });
+
   it('follows what is typed above, and says what is too much', () => {
     expect(sheet([0, 0], { r1: { qty: '4' } }).map(({ qty }) => qty)).toEqual([
       4, 4,

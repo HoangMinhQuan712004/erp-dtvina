@@ -46,7 +46,11 @@ const Body = z
             fromTime: moment,
             toTime: moment,
           })
-          .strict(),
+          .strict()
+          .refine(
+            ({ fromTime, toTime }) => Date.parse(fromTime) < Date.parse(toTime),
+            { path: ['toTime'], message: 'A run ends after it begins.' },
+          ),
       )
       .min(1)
       .max(200)

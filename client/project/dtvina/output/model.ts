@@ -6,6 +6,7 @@ import { textOf } from '../../../pages/catalogs/form-model.js';
 import { stepsOfRows } from '../../../pages/manufacturing/flow/model.js';
 import { progressOf } from '../../../pages/manufacturing/job-card/progress.js';
 import { numberOf } from '../../../pages/purchasing/model.js';
+import { runsOf } from './times.js';
 
 export type Row = Readonly<Record<string, unknown>>;
 
@@ -102,7 +103,8 @@ export interface SheetRow extends Operation {
   readonly problem?:
     | { readonly key: 'left'; readonly left: number }
     | { readonly key: 'before'; readonly left: number; readonly before: string }
-    | { readonly key: 'time' };
+    /** `short`: no minute is left for it since the last output, so a person has to say when it was done. */
+    | { readonly key: 'time' | 'short' };
 }
 
 const MINUTE = 60_000;
@@ -151,8 +153,9 @@ export const namesOf = (
 
 /**
  * The sheet as it stands. A quantity not typed is all the operation may do now, given what is written at those before it. Times
- * not typed follow one another by the standard minutes and end now. They never begin before `lastEnd`, when the order or anybody on
- * the sheet was last written, on this order or another, and are drawn closer to fit: the core refuses a name at two places at once.
+ * not typed follow one another by the standard minutes up to now, in the hours of work (`times.ts`). They never begin before `lastEnd`, when the order or anybody on
+ * the sheet was last written, on this order or another, and are drawn closer to fit, down to a minute each: the core refuses a name
+ * at two places at once. What has no minute left is for a person to say (`short`).
  */
 export function sheetOf(
   operations: readonly Operation[],
@@ -189,30 +192,33 @@ export function sheetOf(
     return { operation, qty, problem };
   });
 
-  const end = Math.floor(now / MINUTE) * MINUTE;
-  const need = rows.reduce(
-    (all, { operation, qty }) => all + operation.minutes * qty * MINUTE,
-    0,
+  // Each run takes a minute at least: the core would hold one of none as work done in no time.
+  const minuteOf = (at: number): number => (at + AHEAD) / MINUTE;
+  const times = runsOf(
+    rows.map(({ operation, qty }) =>
+      qty > 0 ? Math.max(operation.minutes * qty, 1) : 0,
+    ),
+    Math.floor(minuteOf(now)),
+    Math.ceil(minuteOf(lastEnd)),
   );
-  const start = Math.min(
-    end,
-    Math.max(end - need, Math.ceil(lastEnd / MINUTE) * MINUTE),
-  );
-  const scale = need ? (end - start) / need : 0;
-  let passed = 0;
-  const at = (): string => clockOf(start + passed * scale);
-  return rows.map(({ operation, qty, problem }) => {
+  const clock = (minute: number): string =>
+    clockOf(Math.round(minute * MINUTE) - AHEAD);
+  return rows.map(({ operation, qty, problem }, index) => {
     const own = typed[operation.id];
-    const from = own?.from ?? at();
-    passed += operation.minutes * qty * MINUTE;
-    const to = own?.to ?? at();
+    const from = own?.from ?? clock(times[index].from);
+    const to = own?.to ?? clock(times[index].to);
+    const typedTime = own?.from !== undefined || own?.to !== undefined;
     return {
       ...operation,
       qty,
       who: people.get(operation.id) ?? '',
       from,
       to,
-      problem: problem ?? (qty > 0 && from > to ? { key: 'time' } : undefined),
+      problem:
+        problem ??
+        (qty > 0 && from >= to
+          ? { key: typedTime ? 'time' : 'short' }
+          : undefined),
     };
   });
 }
