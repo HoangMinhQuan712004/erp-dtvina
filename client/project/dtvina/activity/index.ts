@@ -10,7 +10,7 @@ export const activityPart: ClientPart = {
       path: '/sales/calendar',
       title: 'dtvActivity.title',
       icon: CalendarDays,
-      // Until the part has a type of its own to ask for.
+      // The rights are those of the customer (`server/project/dtvina/activity/service.ts`).
       authz: viewOf('customer'),
       load: () => import('./page.js'),
     }),
