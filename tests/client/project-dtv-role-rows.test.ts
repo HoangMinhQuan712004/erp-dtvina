@@ -52,6 +52,16 @@ describe('the slips on the page of a role', () => {
     expect(rowsOf('manufacturing')).toEqual([]);
   });
 
+  it('stand beside every paper of the CRM the level of Bán hàng gives', () => {
+    const ours = (types: readonly string[]) =>
+      types.filter((type) => type.startsWith('dtv'));
+    const given = ours(LEVEL_TABLE.sales.work);
+    expect(given).toContain('dtvCosting');
+    expect(ours(BLOCKS.sales.documents.flatMap((row) => row.types))).toEqual(
+      given,
+    );
+  });
+
   it.each([
     ['none', []],
     ['view', ['view']],
