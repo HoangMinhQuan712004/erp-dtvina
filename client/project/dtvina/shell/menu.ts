@@ -74,6 +74,7 @@ export const DTV_MENU: readonly DtvMenuGroup[] = [
     icon: LayoutDashboard,
     rows: [
       row('home', 'home'),
+      row('businessOverview', 'dtvOverview'),
       drawn(ListTodo, row('work', 'work')),
       drawn(Inbox, row('inbox', 'inbox')),
     ],
@@ -84,9 +85,12 @@ export const DTV_MENU: readonly DtvMenuGroup[] = [
     rows: [
       drawn(SquareKanban, row('sales', 'sales')),
       row('customers', 'salesCustomers'),
+      row('activities', 'dtvActivities'),
       // The goods of `materials` below, at the address of Bán hàng.
       { ...row('products', 'salesItems'), twin: true },
+      row('costings', 'dtvCostings'),
       row('quotations', 'salesQuotations'),
+      row('contracts', 'dtvContracts'),
       row('orders', 'salesOrders'),
       row('priceLists', 'salesPriceLists'),
       row('customerGroups', 'salesCustomerGroups'),

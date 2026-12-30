@@ -6,6 +6,7 @@ import { createElement } from 'react';
 
 import { underTest } from '../../../server/features/project.js';
 import { registerSlipEntries } from './create-menu.js';
+import { crmRoutes } from './crm/index.js';
 import { slipRoutes } from './goods/routes.js';
 import type { HiddenVoucher } from './slip-forward.js';
 import { ISSUE_KEY, RECEIPT_KEY, type SlipType } from './slip-paths.js';
@@ -138,29 +139,40 @@ function guarded(
   });
 }
 
-/** The slips' own pages, in the module of the stock entries. */
-function slipPages(
+/** Our own pages by the module they stand in: the slips with the stock entries, the CRM with Bán hàng. */
+const OWN: readonly {
+  readonly feature: string;
+  readonly module: string;
+  readonly pages: typeof slipRoutes;
+}[] = [
+  { feature: 'dtvGoods', module: 'stock', pages: slipRoutes },
+  { feature: 'dtvCrm', module: 'sales', pages: crmRoutes },
+];
+
+function withOwnPages(
   routes: readonly AppClientRegisteredRoute[],
+  disabled: readonly string[] = [],
 ): readonly AppClientRegisteredRoute[] {
-  return routes.map((route) =>
-    route.name === 'stock'
-      ? {
-          ...route,
-          children: [...slipRoutes(route), ...(route.children ?? [])],
-        }
-      : route,
-  );
+  const open = OWN.filter(({ feature }) => !disabled.includes(feature));
+  return routes.map((route) => {
+    const own = open
+      .filter(({ module }) => module === route.name)
+      .flatMap(({ pages }) => pages(route));
+    return own.length
+      ? { ...route, children: [...own, ...(route.children ?? [])] }
+      : route;
+  });
 }
 
 /**
  * The routes before the application knows what is off: an address that is not there then is sent to the first page, so a link to a
- * slip, or a reload on one, needs its page already. It waits for the answer as every page a switch could remove does
+ * page of ours, or a reload on one, needs it already. It waits for the answer as every page a switch could remove does
  * (`isSwitchableRoute`). The core's tests read the core's tree.
  */
 export const withEarlySlips = (
   routes: readonly AppClientRegisteredRoute[],
 ): readonly AppClientRegisteredRoute[] =>
-  underTest ? routes : slipPages(routes);
+  underTest ? routes : withOwnPages(routes);
 
 /** `open`, the routes of what is on, with our first page and the way from a closed paper to the slips. Nothing changes in the core's edition. */
 export function withSlipForwards(
@@ -172,9 +184,7 @@ export function withSlipForwards(
   // The core has registered its entries by now: every module of pages is loaded with the tree.
   registerSlipEntries();
   return [
-    ...(disabled.includes('dtvGoods')
-      ? guarded(open)
-      : slipPages(guarded(open))),
+    ...withOwnPages(guarded(open), disabled),
     ...flat(all).flatMap((route) => forwarding(route) ?? []),
   ];
 }

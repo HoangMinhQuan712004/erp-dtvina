@@ -1,5 +1,13 @@
-/** The words of DT Vina's own papers (`.agents/rules/project.md`), merged into the language's resource at the paths they name. */
-export const dtvinaVi = {
+import { mergeLocale } from '../../../locales/manufacturing/merge.js';
+import { activityVi } from '../activity/locales/vi-VN.js';
+import { contractVi } from '../contract/locales/vi-VN.js';
+import { costingVi } from '../costing/locales/vi-VN.js';
+import { customerVi } from '../customer/locales/vi-VN.js';
+import { itemSpecsVi } from '../item-specs/locales/vi-VN.js';
+import { overviewVi } from '../overview/locales/vi-VN.js';
+
+/** The words no part of the CRM has to itself. */
+const own = {
   appearance: { themes: { dtvina: 'DT Vina' } },
   // The menu (`client/project/dtvina/shell/menu.ts`).
   dtvMenu: {
@@ -19,10 +27,14 @@ export const dtvinaVi = {
       home: 'Trang đầu',
       work: 'Việc cần làm',
       inbox: 'Hộp thư',
+      businessOverview: 'Tổng quan kinh doanh',
       sales: 'Bảng việc bán hàng',
       customers: 'Khách hàng',
+      activities: 'Lịch làm việc',
       products: 'Sản phẩm',
+      costings: 'Tính giá thành',
       quotations: 'Báo giá',
+      contracts: 'Hợp đồng',
       orders: 'Đơn hàng',
       priceLists: 'Bảng giá',
       customerGroups: 'Nhóm khách hàng',
@@ -88,6 +100,7 @@ export const dtvinaVi = {
       workOrders: 'Lệnh sản xuất',
     },
   },
+  dtvCrm: { empty: 'Chưa có gì ở đây' },
   dtvGoods: {
     // In place of a closed paper no slip stands for (`client/project/dtvina/slip-forward.tsx`).
     forward: {
@@ -216,3 +229,16 @@ export const dtvinaVi = {
     },
   },
 };
+
+/**
+ * The words of DT Vina's own papers (`.agents/rules/project.md`), merged into the language's resource at the paths they name. Each
+ * part of the CRM keeps its own in its folder.
+ */
+export const dtvinaVi = [
+  itemSpecsVi,
+  costingVi,
+  customerVi,
+  activityVi,
+  contractVi,
+  overviewVi,
+].reduce<Record<string, unknown>>((all, words) => mergeLocale(all, words), own);

@@ -29,7 +29,22 @@ One column of 252px in the order of the demo, in place of the core's rail and co
 
 ## The first page
 
-`client/project/dtvina/home/` stands at the address of the core's home (`routes.ts` changes its page and nothing else): five shortcuts for what the person may do, then the core's list of what waits, drawn by the core's `WorkTabs` from the reads of its factory home. The core's first setup keeps its place between the two for whoever has steps left (`SetupGuide`, `SetupStrip`), and `CompanySetup` still comes before everything. Nobody is sent on to the overview of their only module, as the core does: the shortcuts are for them too. No chart, and no figure that is not a count of papers.
+`client/project/dtvina/home/` stands at the address of the core's home (`routes.ts` changes its page and nothing else): five shortcuts for what the person may do, then the core's list of what waits, drawn by the core's `WorkTabs` from the reads of its factory home. The core's first setup keeps its place between the two for whoever has steps left (`SetupGuide`, `SetupStrip`), and `CompanySetup` still comes before everything. Nobody is sent on to the overview of their only module, as the core does: the shortcuts are for them too. No chart here, and no figure that is not a count of papers: the charts are on a page of their own, Tổng quan kinh doanh (`client/project/dtvina/overview/`).
+
+## The CRM
+
+Phase 1 (`docs/superpowers/plans/2026-12-30-dtv-dot-1-crm.md`) is six parts, each a folder of the same name under `server/project/dtvina/` and `client/project/dtvina/`: `item-specs`, `costing`, `customer`, `activity`, `contract`, `overview`. The key is `dtvCrm`. A part writes only in its own folders:
+
+| What                                                | Where                                                                         |
+| --------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Document types, paths, page names, refusals         | `server/…/<part>/keys.ts` (name a type only once it is registered)            |
+| Registering types and rules, routes `/api/dtv/…`    | `server/…/<part>/register.ts`                                                 |
+| Pages, and the links search and related papers need | `client/…/<part>/index.ts` (read at the start: load a page behind its loader) |
+| Tabs of a customer or a product                     | `client/…/<part>/tabs.ts` (may import screens)                                |
+| Words in three languages                            | `client/…/<part>/locales/`                                                    |
+| Tests                                               | `project-dtv-<part>*.test.*`                                                  |
+
+What joins them (`crm.ts`, `keys.ts`, `crm/index.ts`, `catalog-parts.ts`, the menu, `dtvina/locales/`) names every part already. Migrations: `202612311000`-`202612311059` for `item-specs` and `costing`, `202612311100`-`202612311159` for the other four. The four pages are in the module Bán hàng; the row of Tổng quan kinh doanh is in the group Tổng quan.
 
 ## Goods slips
 
@@ -76,7 +91,7 @@ Every new key, table, route and string of this layer starts with `dtv`.
 
 ## Seams in core files
 
-One to five lines per file, with a comment `Project edition` (new ones: `Project edition: dtvina`), twenty-four files at most (the last four by the coordinator's rulings of 2026-12-30). Look here first when a merge conflicts, and add a row with every new seam.
+One to five lines per file, with a comment `Project edition` (new ones: `Project edition: dtvina`), twenty-five files at most (the last five by the coordinator's rulings of 2026-12-30). Look here first when a merge conflicts, and add a row with every new seam.
 
 | Core file                                                                    | What it takes from the project                                                                                                                                                                                                                                          |
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -91,8 +106,8 @@ One to five lines per file, with a comment `Project edition` (new ones: `Project
 | `server/accounting/errors.ts`                                                | `ACCOUNTING_ERRORS` ends with `DTV_ERRORS` (`server/project/error-reasons.ts`), so the refusals of the slips are typed and answered like the core's                                                                                                                     |
 | `client/routing/feature-routes.ts`                                           | `openRoutes` adds the forwarders of `client/project/dtvina/routes.ts`, and the pages of the slips before what is off is known (`withEarlySlips`)                                                                                                                        |
 | `client/routing/document-view-access.ts`                                     | `useDocumentCan` asks through `useAskedType`: no to closed papers and money                                                                                                                                                                                             |
-| `client/lib/document-links.ts`                                               | the pages of the slips (`SLIP_LINKS`); the record of an invoice falls back to its forwarder                                                                                                                                                                             |
-| `client/lib/module-map.ts`                                                   | the rows of the slips in the column of Kho (`SLIP_ROWS`)                                                                                                                                                                                                                |
+| `client/lib/document-links.ts`                                               | the pages of the slips and of the CRM (`SLIP_LINKS`); the record of an invoice falls back to its forwarder                                                                                                                                                              |
+| `client/lib/module-map.ts`                                                   | the rows of the slips in the column of Kho (`SLIP_ROWS`) and of the CRM in that of Bán hàng (`CRM_ROWS`)                                                                                                                                                                |
 | `server/permissions/levels.ts`                                               | the slips in `LEVEL_TABLE`: Bán hàng, Mua hàng and Kho                                                                                                                                                                                                                  |
 | `server/home-board/kept-answer.ts`                                           | a repair, one line: the stamp of the home page takes when the roles were last written, not the sum of their revisions, which are random ids: PostgreSQL refuses to add text, so the home page answered 500. Take the core's version once it carries a repair of its own |
 | `client/theme/theme-presets.ts`                                              | the preset `dtvina` first, and so the default (`withDtvTheme`)                                                                                                                                                                                                          |
@@ -102,6 +117,7 @@ One to five lines per file, with a comment `Project edition` (new ones: `Project
 | `client/theme/theme-preferences.ts`                                          | the colour mode is always light and kept under a key of its own, so a dark one kept before is never read (`LIGHT_ONLY`)                                                                                                                                                 |
 | `client/theme/theme-settings.tsx`                                            | no colour mode in the account menu (`LIGHT_ONLY`)                                                                                                                                                                                                                       |
 | `client/pages/me/appearance.tsx`                                             | no colour mode in the personal settings (`LIGHT_ONLY`)                                                                                                                                                                                                                  |
+| `client/pages/catalogs/parts.ts`                                             | the tabs of ours on a customer and a product (`client/project/dtvina/catalog-parts.ts`)                                                                                                                                                                                 |
 
 The name and the mark also change words or drawing in core files, without a seam: `client/config/app.ts`, `client/service-provider.ts`, `client/locales/{rebrand,vi-VN,en-US,zh-CN}.ts`, `client/layouts/components/{app-brand,sidebar-footer,module-rail}.tsx`, `client/pages/auth/brand-mark.tsx`, `client/components/{brand-bolt-geometry.ts,brand-loading-mark.tsx,brand-logo.tsx}`, `index.html`, `server/plugins.ts`, `server/config/auth.ts`, `server/agents/report-guide.ts`, `config.example.yml`, `deploy/config.example.yml`, `scripts/i18n/english-words.mjs`. In a merge keep this repository's name and drawing and take the rest from the core. `client/service-provider.ts` also asks for the picture of the core's home only under test: the first page here draws none.
 

@@ -24,7 +24,7 @@ import {
 
 import type { Tone } from '#components/tone';
 
-import { SLIP_ROWS } from '../project/dtvina/menu.js';
+import { CRM_ROWS, SLIP_ROWS } from '../project/dtvina/menu.js';
 import type { RouteNavigationItem } from '../routing/route-navigation.js';
 
 /**
@@ -363,6 +363,8 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
     tone: 'orange',
     home: 'sales',
     column: [
+      // Project edition: dtvina, the pages of the CRM.
+      ...CRM_ROWS,
       // The order of the approved mock (ban-hang-mau.md, Menu): the flow first, the customers after it.
       page('salesQuotations'),
       page('salesOrders'),

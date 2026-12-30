@@ -1,6 +1,7 @@
 import type { Application } from '@nocobase/app-server/application';
 import { ServiceProvider } from '@nocobase/service-provider';
 
+import { CRM_PARTS } from './crm.js';
 import { figuresMiddleware, slipOfRoutes } from './goods/face.js';
 import { lineFactsRoutes } from './goods/line-facts.js';
 import { registerGoodsSlips } from './goods/register.js';
@@ -16,10 +17,16 @@ export default class DtvinaProvider extends ServiceProvider<Application> {
     app.addHttpMiddleware(figuresMiddleware);
     app.addRoutes(slipOfRoutes, { owner: 'dtvina' });
     app.addRoutes(lineFactsRoutes, { owner: 'dtvina' });
+    for (const { routes } of CRM_PARTS)
+      for (const route of routes) app.addRoutes(route, { owner: 'dtvina' });
   }
 
   override async boot(): Promise<void> {
-    this.releases.push(...registerGoodsSlips(this.app.container));
+    const { container } = this.app;
+    this.releases.push(
+      ...registerGoodsSlips(container),
+      ...CRM_PARTS.flatMap((part) => part.register(container)),
+    );
   }
 
   override async shutdown(): Promise<void> {

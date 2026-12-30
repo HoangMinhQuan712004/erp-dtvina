@@ -1,5 +1,13 @@
-/** The words of DT Vina's own papers (`.agents/rules/project.md`), merged into the language's resource at the paths they name. */
-export const dtvinaEn = {
+import { mergeLocale } from '../../../locales/manufacturing/merge.js';
+import { activityEn } from '../activity/locales/en-US.js';
+import { contractEn } from '../contract/locales/en-US.js';
+import { costingEn } from '../costing/locales/en-US.js';
+import { customerEn } from '../customer/locales/en-US.js';
+import { itemSpecsEn } from '../item-specs/locales/en-US.js';
+import { overviewEn } from '../overview/locales/en-US.js';
+
+/** The words no part of the CRM has to itself. */
+const own = {
   appearance: { themes: { dtvina: 'DT Vina' } },
   // The menu (`client/project/dtvina/shell/menu.ts`).
   dtvMenu: {
@@ -19,10 +27,14 @@ export const dtvinaEn = {
       home: 'Home',
       work: 'To do',
       inbox: 'Inbox',
+      businessOverview: 'Sales overview',
       sales: 'Sales board',
       customers: 'Customers',
+      activities: 'Work calendar',
       products: 'Products',
+      costings: 'Cost estimates',
       quotations: 'Quotations',
+      contracts: 'Contracts',
       orders: 'Orders',
       priceLists: 'Price lists',
       customerGroups: 'Customer groups',
@@ -88,6 +100,7 @@ export const dtvinaEn = {
       workOrders: 'Work orders',
     },
   },
+  dtvCrm: { empty: 'Nothing here yet' },
   dtvGoods: {
     // In place of a closed paper no slip stands for (`client/project/dtvina/slip-forward.tsx`).
     forward: {
@@ -216,3 +229,16 @@ export const dtvinaEn = {
     },
   },
 };
+
+/**
+ * The words of DT Vina's own papers (`.agents/rules/project.md`), merged into the language's resource at the paths they name. Each
+ * part of the CRM keeps its own in its folder.
+ */
+export const dtvinaEn = [
+  itemSpecsEn,
+  costingEn,
+  customerEn,
+  activityEn,
+  contractEn,
+  overviewEn,
+].reduce<Record<string, unknown>>((all, words) => mergeLocale(all, words), own);

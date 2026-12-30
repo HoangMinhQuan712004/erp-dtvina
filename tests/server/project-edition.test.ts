@@ -92,11 +92,31 @@ it('the ceiling closes the keys of the ceiling and nothing the five subsystems n
     'assetStock',
     // Bảo trì và sửa chữa: the machines of the workshop are looked after here.
     'assetMaintenance',
+    'dtvGoods',
+    'dtvCrm',
   ];
   for (const key of wanted) expect(closed.has(key as never)).toBe(false);
   expect(isPathClosed(closed, 'accounting/reports/trialBalance')).toBe(true);
   expect(isPathClosed(closed, 'sales/orders')).toBe(false);
   expect(isPathClosed(closed, 'stock/scan')).toBe(false);
+});
+
+it('the CRM closes with its key, and with Bán hàng', () => {
+  const paths = [
+    'dtv/itemSpecs/x',
+    'dtv/costing/suggest',
+    'dtv/customers/x',
+    'dtv/activities/x',
+    'dtv/contracts/x',
+    'dtv/overview',
+  ];
+  const open = closedBy(withRequirements(PROJECT_CEILING));
+  expect(paths.filter((path) => isPathClosed(open, path))).toEqual([]);
+  for (const key of ['dtvCrm', 'sales'] as const) {
+    const closed = closedBy(withRequirements([...PROJECT_CEILING, key]));
+    expect(paths.filter((path) => !isPathClosed(closed, path))).toEqual([]);
+    expect(isPathClosed(closed, 'dtv/goods/slipOf')).toBe(false);
+  }
 });
 
 it('the switches of the project start on, everything else that started off in the core still does', () => {

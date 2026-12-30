@@ -124,6 +124,27 @@ describe('what the menu holds', () => {
     ]);
   });
 
+  it('has the CRM in the order of the demo', () => {
+    const rows = (key: string) =>
+      groupsFor(NOBODY)
+        .find(({ group }) => group.key === key)
+        ?.rows.map((row) => viVN.dtvMenu.rows[row.key as 'orders']);
+    expect(rows('crm')?.slice(0, 8)).toEqual([
+      'Bảng việc bán hàng',
+      'Khách hàng',
+      'Lịch làm việc',
+      'Sản phẩm',
+      'Tính giá thành',
+      'Báo giá',
+      'Hợp đồng',
+      'Đơn hàng',
+    ]);
+    expect(rows('overview')?.slice(0, 2)).toEqual([
+      'Trang đầu',
+      'Tổng quan kinh doanh',
+    ]);
+  });
+
   it('names pages the application has, each once, and has words for every row', () => {
     const known = new Set(all(open).map((route) => route.name));
     const named = DTV_MENU.flatMap((group) =>
@@ -211,6 +232,10 @@ describe('what the menu holds', () => {
   it('knows the row of a record, of a report without a row and of a page of settings', () => {
     for (const [path, group, row] of [
       ['/', 'overview', 'home'],
+      ['/sales/overview', 'overview', 'businessOverview'],
+      ['/sales/calendar', 'crm', 'activities'],
+      ['/sales/costings', 'crm', 'costings'],
+      ['/sales/contracts', 'crm', 'contracts'],
       ['/sales/orders/abc', 'crm', 'orders'],
       ['/purchasing/purchase-orders/new', 'buying', 'purchaseOrders'],
       ['/stock/goods-receipts/abc', 'stock', 'goodsReceipts'],
@@ -254,11 +279,15 @@ describe('the address of a slip', () => {
       // `ClientRoute` draws such a page only once the answer is there.
       expect(isSwitchableRoute(page!.route)).toBe(true);
     }
-    // Nothing else of ours, and nothing in the menu, stands there before.
+    // So are the pages of the CRM, and nothing else of ours: no forwarder, and no first page.
+    const ours = (routes: readonly AppClientRegisteredRoute[]) =>
+      all(routes)
+        .filter(({ name }) => /^dtv(?!Goods|Forward)/u.test(name))
+        .map((route) => [route.name, isSwitchableRoute(route)]);
+    expect(ours(early)).toEqual(ours(open));
+    expect(ours(early).filter(([, switchable]) => !switchable)).toEqual([]);
     expect(
-      all(early)
-        .map((route) => route.name)
-        .filter((name) => /dtv/iu.test(name) && !/^dtvGoods/u.test(name)),
+      all(early).filter(({ name }) => name.startsWith('dtvForward')),
     ).toEqual([]);
   });
 });

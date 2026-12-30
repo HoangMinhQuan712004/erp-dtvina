@@ -1,3 +1,7 @@
+import type { DocumentTypeRoutes } from '#lib/document-links';
+
+import { CRM_LINKS } from './crm/index.js';
+
 /** Where the two goods slips live (`server/project/dtvina/goods/types.ts`). */
 export const RECEIPT_KEY = 'dtvGoodsReceipt';
 export const ISSUE_KEY = 'dtvGoodsIssue';
@@ -8,8 +12,11 @@ export const SLIP_PATHS: Readonly<Record<SlipType, string>> = {
   [ISSUE_KEY]: '/stock/goods-issues',
 };
 
-/** Their pages by route name (`goods/routes.ts`), for search, related documents and notices (`#lib/document-links`). */
-export const SLIP_LINKS = [
+/**
+ * Their pages by route name (`goods/routes.ts`) and those of the CRM, for search, related documents and notices
+ * (`#lib/document-links`).
+ */
+export const SLIP_LINKS: readonly DocumentTypeRoutes[] = [
   {
     type: RECEIPT_KEY,
     title: 'dtvGoods.receipt.newTitle',
@@ -24,4 +31,5 @@ export const SLIP_LINKS = [
     create: 'dtvGoodsIssuesNew',
     record: 'dtvGoodsIssuesRecord',
   },
-] as const;
+  ...CRM_LINKS,
+];

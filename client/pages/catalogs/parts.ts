@@ -109,6 +109,10 @@ import {
 import { PriceLinesEditor } from './price-lines.js';
 import { TemplateRowLines } from './template-rows.js';
 import { LetterHeadPreview, TermsPreview } from './print-previews.js';
+import {
+  dtvCustomerTabs,
+  dtvItemTabs,
+} from '../../project/dtvina/catalog-parts.js';
 
 export interface CatalogLinesProps {
   readonly place: CatalogPlace;
@@ -305,6 +309,8 @@ export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {
         label: t('stockQuality.itemTab.tab'),
         content: (page) => createElement(ItemQualityTab, { page }),
       },
+      // Project edition: dtvina, the tabs of our own.
+      ...dtvItemTabs(t),
     ],
     Lines: linesFor('item', {
       uoms: ITEM_UOMS_SPEC,
@@ -371,6 +377,8 @@ export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {
   // No summary: the count of lines is the heading of its own section, so "Số dòng giá" would say it twice (R4-4).
   priceList: { Lines: PriceLinesEditor },
   customer: {
+    // Project edition: dtvina, the tabs of our own.
+    tabs: dtvCustomerTabs,
     useSummary: useCustomerSummary,
     Lines: linesFor('customer', {
       accounts: RECEIVABLE_ACCOUNTS_SPEC,

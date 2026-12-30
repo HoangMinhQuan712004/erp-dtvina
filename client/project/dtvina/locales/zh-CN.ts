@@ -1,5 +1,13 @@
-/** The words of DT Vina's own papers (`.agents/rules/project.md`), merged into the language's resource at the paths they name. */
-export const dtvinaZh = {
+import { mergeLocale } from '../../../locales/manufacturing/merge.js';
+import { activityZh } from '../activity/locales/zh-CN.js';
+import { contractZh } from '../contract/locales/zh-CN.js';
+import { costingZh } from '../costing/locales/zh-CN.js';
+import { customerZh } from '../customer/locales/zh-CN.js';
+import { itemSpecsZh } from '../item-specs/locales/zh-CN.js';
+import { overviewZh } from '../overview/locales/zh-CN.js';
+
+/** The words no part of the CRM has to itself. */
+const own = {
   appearance: { themes: { dtvina: 'DT Vina' } },
   // The menu (`client/project/dtvina/shell/menu.ts`).
   dtvMenu: {
@@ -19,10 +27,14 @@ export const dtvinaZh = {
       home: '首页',
       work: '待办事项',
       inbox: '收件箱',
+      businessOverview: '销售概览',
       sales: '销售看板',
       customers: '客户',
+      activities: '工作日历',
       products: '产品',
+      costings: '成本核算',
       quotations: '报价单',
+      contracts: '合同',
       orders: '订单',
       priceLists: '价格表',
       customerGroups: '客户组',
@@ -88,6 +100,7 @@ export const dtvinaZh = {
       workOrders: '生产工单',
     },
   },
+  dtvCrm: { empty: '暂无内容' },
   dtvGoods: {
     // In place of a closed paper no slip stands for (`client/project/dtvina/slip-forward.tsx`).
     forward: {
@@ -213,3 +226,16 @@ export const dtvinaZh = {
     },
   },
 };
+
+/**
+ * The words of DT Vina's own papers (`.agents/rules/project.md`), merged into the language's resource at the paths they name. Each
+ * part of the CRM keeps its own in its folder.
+ */
+export const dtvinaZh = [
+  itemSpecsZh,
+  costingZh,
+  customerZh,
+  activityZh,
+  contractZh,
+  overviewZh,
+].reduce<Record<string, unknown>>((all, words) => mergeLocale(all, words), own);

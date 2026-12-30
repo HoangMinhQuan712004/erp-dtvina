@@ -1,10 +1,11 @@
 import type { FeatureDefinition } from '../features/manifest.js';
+import { CRM_KEYS } from './dtvina/keys.js';
 
 /**
  * The keys of this project (DT Vina, `.agents/rules/project.md`) in the list of what can be switched off. `manifest.ts` joins
  * them to the core's own. Pure data, as that file is.
  */
-export const DTV_KEYS = ['dtvGoods', 'dtvPapers'] as const;
+export const DTV_KEYS = ['dtvGoods', 'dtvCrm', 'dtvPapers'] as const;
 
 export const DTV_FEATURES: readonly FeatureDefinition[] = [
   // Phiếu nhập kho and, with it, Phiếu xuất kho: the only papers through which goods of an order move here.
@@ -16,6 +17,22 @@ export const DTV_FEATURES: readonly FeatureDefinition[] = [
     needs: ['stock'],
     types: ['dtvGoodsReceipt', 'dtvGoodsIssue'],
     apiPaths: [],
+    permissions: [],
+    settingsGroups: [],
+    jobs: [],
+    aiTools: [],
+    printReports: [],
+  },
+  // The CRM of DT Vina beside the core's quotations and orders. Each part says what is its own (`server/project/dtvina/keys.ts`).
+  {
+    key: 'dtvCrm',
+    kind: 'item',
+    parent: 'sales',
+    projectOnly: true,
+    needs: ['sales'],
+    types: CRM_KEYS.flatMap((part) => part.types),
+    apiPaths: CRM_KEYS.flatMap((part) => part.apiPaths),
+    routes: CRM_KEYS.flatMap((part) => part.routes),
     permissions: [],
     settingsGroups: [],
     jobs: [],

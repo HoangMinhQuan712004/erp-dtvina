@@ -25,3 +25,10 @@ tests/client/features.test.tsx
 tests/client/client-theme.test.tsx
 tests/client/theme-preferences.test.ts
 # Not personal-appearance.test.tsx: red in the core itself (688576ff), it asks for a group "Color mode" the page calls "Background".
+
+# Phase 1, the CRM: the core's customer and product beside the tabs of ours. A test of ours is named `project-dtv-<part>` and runs
+# by its name, in the browser, on SQLite and on PostgreSQL: a part adds nothing here.
+tests/client/catalogs.test.tsx
+tests/client/customer-short.test.tsx
+tests/client/item-view.test.tsx
+tests/server/catalogs.test.ts

@@ -1,0 +1,71 @@
+/**
+ * The CRM of DT Vina (`client/project/dtvina/crm/`), in the browser as it is installed: `underTest` is off while the modules load.
+ * What a part does is tested in a file of its own (`project-dtv-<part>.test.tsx`).
+ */
+import {
+  resolveAppClientContributions,
+  type AppClientRegisteredRoute,
+} from '@nocobase/app-client/plugins';
+import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
+import { screen } from '@testing-library/react';
+import { createElement, type ComponentType } from 'react';
+import { expect, it, vi } from 'vitest';
+
+const held = vi.hoisted(() => {
+  const value = process.env.VITEST;
+  delete process.env.VITEST;
+  return value;
+});
+
+import viVN from '../../client/locales/vi-VN.js';
+import { openRoutes } from '../../client/routing/feature-routes.js';
+import { createApplicationRoutes } from '../../client/routes.js';
+import packageMetadata from '../../package.json' with { type: 'json' };
+import { PROJECT_CEILING } from '../../server/features/project.js';
+
+process.env.VITEST = held;
+
+const tree = resolveAppClientContributions([
+  {
+    packageName: '@nocobase/app-template-default',
+    source: 'application',
+    routes: createApplicationRoutes({}),
+  },
+]).routes;
+const all = (
+  routes: readonly AppClientRegisteredRoute[],
+): AppClientRegisteredRoute[] =>
+  routes.flatMap((route) => [route, ...all(route.children ?? [])]);
+
+const PAGES = [
+  ['dtvOverview', '/sales/overview', 'Tổng quan kinh doanh'],
+  ['dtvActivities', '/sales/calendar', 'Lịch làm việc'],
+  ['dtvCostings', '/sales/costings', 'Tính giá thành'],
+  ['dtvContracts', '/sales/contracts', 'Hợp đồng'],
+] as const;
+
+it.each(PAGES)('%s is a page with its name', async (name, path, title) => {
+  const route = all(openRoutes(tree, PROJECT_CEILING)).find(
+    (one) => one.name === name,
+  );
+  expect(route?.path).toBe(path);
+  const page = await route!.componentLoader!();
+  await renderWithApp(createElement(page.default as ComponentType), {
+    route: path,
+    locale: 'vi-VN',
+    namespace: packageMetadata.name,
+    namespaces: { [packageMetadata.name]: { ...viVN } },
+    fetch: answerApi(() => ({ data: [] })),
+  });
+  expect(
+    await screen.findByRole('heading', { level: 1, name: title }),
+  ).toBeInTheDocument();
+});
+
+it('goes with its key', () => {
+  const names = all(openRoutes(tree, [...PROJECT_CEILING, 'dtvCrm'])).map(
+    (route) => route.name,
+  );
+  for (const [name] of PAGES) expect(names).not.toContain(name);
+  expect(names).toContain('dtvGoodsIssues');
+});
