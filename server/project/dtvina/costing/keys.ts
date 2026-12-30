@@ -1,7 +1,7 @@
 import type { PartKeys } from '../part-keys.js';
 
 export const COSTING_KEYS = {
-  types: [],
+  types: ['dtvCosting'],
   apiPaths: ['dtv/costing'],
   routes: ['dtvCostings'],
   errors: {},

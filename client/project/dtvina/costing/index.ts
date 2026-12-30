@@ -10,10 +10,31 @@ export const costingPart: ClientPart = {
       path: '/sales/costings',
       title: 'dtvCosting.title',
       icon: Calculator,
-      // Until the part has a type of its own to ask for.
-      authz: viewOf('quotation'),
+      authz: viewOf('dtvCosting'),
       load: () => import('./page.js'),
+      children: [
+        {
+          name: 'dtvCostingsNew',
+          path: '/sales/costings/new',
+          title: 'dtvCosting.create.title',
+          load: () => import('./create.js'),
+        },
+        {
+          name: 'dtvCostingsRecord',
+          path: '/sales/costings/:id',
+          title: 'dtvCosting.title',
+          load: () => import('./record.js'),
+        },
+      ],
     }),
   ],
-  links: [],
+  links: [
+    {
+      type: 'dtvCosting',
+      title: 'dtvCosting.title',
+      list: 'dtvCostings',
+      create: 'dtvCostingsNew',
+      record: 'dtvCostingsRecord',
+    },
+  ],
 };

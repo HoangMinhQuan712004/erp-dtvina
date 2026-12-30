@@ -55,7 +55,12 @@ it.each(PAGES)('%s is a page with its name', async (name, path, title) => {
     locale: 'vi-VN',
     namespace: packageMetadata.name,
     namespaces: { [packageMetadata.name]: { ...viVN } },
-    fetch: answerApi(() => ({ data: [] })),
+    // A page that is a list asks for its type and its records.
+    fetch: answerApi(({ path }) => ({
+      data: path.startsWith('documents/')
+        ? { items: [], hasMore: false, statuses: [], fields: [], lines: [] }
+        : [],
+    })),
   });
   expect(
     await screen.findByRole('heading', { level: 1, name: title }),
