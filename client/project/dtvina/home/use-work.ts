@@ -82,6 +82,10 @@ export function useWork() {
         key === 'returned' && figure.count === 1
           ? figures.returned?.latest
           : undefined;
+      const to =
+        (one && links.recordPath(one.type, one.recordId)) ?? target(key);
+      // A list that is closed here (money in and out) would leave a row that opens nothing.
+      if (!to) return [];
       return [
         {
           key,
@@ -96,7 +100,7 @@ export function useWork() {
             ? t('homeDashboard.focus.reason', { reason: one.reason })
             : undefined,
           count: figure.count,
-          to: (one && links.recordPath(one.type, one.recordId)) ?? target(key),
+          to,
         },
       ];
     });

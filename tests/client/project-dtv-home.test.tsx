@@ -275,6 +275,21 @@ describe('the first page', () => {
     );
   });
 
+  it('leaves out work whose page is closed, from the rows and from the count', async () => {
+    await show({
+      summary: {
+        returned: { count: 2, capped: false, group: 'waiting' },
+        unallocatedPayments: { count: 3, capped: false, group: 'open' },
+      },
+    });
+    const tab = await screen.findByRole('tab', { name: /Còn dở/u });
+    await vi.waitFor(() => expect(tab).toHaveTextContent('2'));
+    expect(tab).not.toHaveTextContent('5');
+    expect(
+      screen.queryByText(viVN.homeDashboard.todo.items.unallocatedPayments),
+    ).toBeNull();
+  });
+
   it('says nothing waits, and says when the list could not be read', async () => {
     await show();
     expect(
