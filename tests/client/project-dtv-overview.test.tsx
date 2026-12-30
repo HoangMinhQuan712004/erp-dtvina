@@ -4,7 +4,7 @@
  */
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
 import { screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../client/project/dtvina/overview/charts.js', () => ({
   MonthsChart: ({ withProfit }: { readonly withProfit: boolean }) => (
@@ -176,6 +176,8 @@ const show = async ({
 };
 const words = viVN.dtvOverview;
 
+// The stand-in is made before a page asks: two loads at once gave one of them the real drawings, which need a browser.
+beforeAll(() => import('../../client/project/dtvina/overview/charts.js'));
 beforeEach(() => localStorage.clear());
 
 describe('the page', () => {
@@ -195,6 +197,7 @@ describe('the page', () => {
     expect(await screen.findByText('40 triệu')).toBeInTheDocument();
     expect(await screen.findByText('DBH-1')).toBeInTheDocument();
     expect(await screen.findByText('bars with profit')).toBeInTheDocument();
+    expect(await screen.findByText('ring')).toBeInTheDocument();
   });
 
   it('leaves the profit out without the right to the cost', async () => {
