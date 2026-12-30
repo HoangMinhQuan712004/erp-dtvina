@@ -1,10 +1,13 @@
 import type { DocumentTypeDescription } from '#components/document-list';
+import type { RecordPageBundle } from '#components/record-page/model';
 
 import {
   createBody,
+  textOf,
   type CatalogDraft,
   type LineDraft,
 } from '../../../pages/catalogs/form-model.js';
+import { relatedDocuments } from '../../../pages/purchasing/model.js';
 import { numberOf, writtenLines } from '../goods/model.js';
 
 export const CONTRACT_KEY = 'dtvContract';
@@ -75,6 +78,18 @@ export const figuresIn = (
         vatAmount: numberOf(record.vatAmount),
         totalAmount: numberOf(record.totalAmount),
       };
+
+/** The number of the quotation, for who may open it. */
+export function quotationNumberOf(page: {
+  readonly bundle: RecordPageBundle;
+}): string {
+  const id = textOf(page.bundle.record.quotation);
+  return (
+    relatedDocuments(page.bundle).find(
+      (item) => item.type === 'quotation' && item.id === id && !item.forbidden,
+    )?.number ?? ''
+  );
+}
 
 /** The day six months after `day`, both as `yyyy-mm-dd`; the last day of a shorter month. */
 export function sixMonthsAfter(day: string): string {

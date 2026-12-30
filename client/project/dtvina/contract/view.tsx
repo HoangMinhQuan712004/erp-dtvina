@@ -13,7 +13,6 @@ import {
   textOf,
   type LineDraft,
 } from '../../../pages/catalogs/form-model.js';
-import { relatedDocuments } from '../../../pages/purchasing/model.js';
 import { QUOTATION_PATH } from '../../../pages/sales/selling/config.js';
 import { useCatalogRows } from '../../../pages/stock/catalog-rows.js';
 import {
@@ -22,20 +21,8 @@ import {
   ViewLines,
 } from '../../../pages/stock/view-parts.js';
 import { contractColumns } from './columns.js';
-import { figuresIn } from './model.js';
+import { figuresIn, quotationNumberOf } from './model.js';
 import { ContractTotals } from './totals.js';
-
-/** The number of the quotation, for who may open it. */
-export const quotationNumberOf = (
-  page: Pick<RecordPageContextValue, 'bundle'>,
-): string => {
-  const id = textOf(page.bundle.record.quotation);
-  return (
-    relatedDocuments(page.bundle).find(
-      (item) => item.type === 'quotation' && item.id === id && !item.forbidden,
-    )?.number ?? ''
-  );
-};
 
 export function ContractViewLeft({
   page,

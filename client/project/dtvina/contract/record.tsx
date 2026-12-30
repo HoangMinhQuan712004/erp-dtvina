@@ -54,15 +54,12 @@ import {
   CONTRACT_KEY,
   CONTRACT_PATH,
   figuresIn,
+  quotationNumberOf,
   splitProblems,
 } from './model.js';
 import { ContractPrintDialog } from './print.js';
 import { ContractStatus } from './status.js';
-import {
-  ContractViewLeft,
-  ContractViewMain,
-  quotationNumberOf,
-} from './view.js';
+import { ContractViewLeft, ContractViewMain } from './view.js';
 
 interface Edits {
   readonly stamp: string;
