@@ -44,6 +44,7 @@ import {
   orderAsked,
   recordOf,
   slipBody,
+  takeAsked,
   writtenLines,
   type SourceDraft,
 } from './model.js';
@@ -159,7 +160,10 @@ function CreateSlip({ kind }: { readonly kind: SlipKind }): ReactElement {
     if (!description) return undefined;
     if (orderId)
       return source.draft
-        ? draftOf(description, recordOf(kind, orderId, source.draft, day))
+        ? draftOf(
+            description,
+            recordOf(kind, orderId, source.draft, day, takeAsked(params)),
+          )
         : undefined;
     const empty = draftOf(description, undefined, { postingDate: day });
     // A slip of no order opens with one line to type in; left blank, it is not saved.

@@ -113,7 +113,15 @@ const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
       'accounting.assetRepair.fields.assetName': 'Máy',
       'accounting.assetRepair.options.repairStatus.pending': 'Đang sửa',
       'accounting.assetRepair.options.repairStatus.completed': 'Đã sửa xong',
-      'shortForms.view.makeDelivery': 'Xuất kho',
+      // The buttons and the column of an order (`client/project/dtvina/order/`).
+      'shortForms.view.makeDelivery': 'Xuất kho giao khách',
+      'manufacturingScreens.fromOrder.workOrder.title': 'Lập lệnh sản xuất',
+      'sales.screens.order.deliveredColumn': 'Đã xuất kho',
+      // The button of a work order; the page of the menu keeps its name.
+      'manufacturingScreens.workOrder.overview.issue':
+        'Xuất nguyên liệu cho xưởng',
+      'manufacturingScreens.workOrder.create.issue':
+        'Xuất nguyên liệu cho xưởng',
       'purchasingScreens.order.receive': 'Nhập kho',
       // Job cards have no page: the way out is a button of the order.
       'accounting.errors.ACCOUNTING_MFG_PAPER_OPERATIONS_NOT_DONE':
@@ -125,7 +133,7 @@ const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
       'moduleMap.entries.collections': 'Phiếu thu',
       'salesCollect.title': 'Phiếu thu',
       'salesCollect.modes.orders': 'Đặt cọc theo đơn hàng',
-      'shortForms.view.advanceReceipt': 'Thu đặt cọc',
+      'shortForms.view.advanceReceipt': 'Thu tiền cọc',
       'purchasingPay.title': 'Phiếu chi',
       // Mua hàng, by the names of the menu.
       'purchasingScreens.request.new': 'Lập đề xuất',
@@ -151,7 +159,13 @@ const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
       'sales.screens.order.status.toDeliverAndBill': 'To issue',
       'sales.screens.order.update.progress': '{{delivered}} issued',
       'salesCollect.payables.unbilledLead': 'Ordered, not issued yet',
-      'shortForms.view.makeDelivery': 'Issue goods',
+      'shortForms.view.makeDelivery': 'Issue goods to customer',
+      'manufacturingScreens.fromOrder.workOrder.title': 'Make work order',
+      'sales.screens.order.deliveredColumn': 'Issued',
+      'manufacturingScreens.workOrder.overview.issue':
+        'Issue materials to the workshop',
+      'manufacturingScreens.workOrder.create.issue':
+        'Issue materials to the workshop',
       'purchasingPay.home.items.unbilledReceipts': 'Goods not received yet',
       'accounting.errors.ACCOUNTING_MFG_PAPER_OPERATIONS_NOT_DONE':
         'An operation of the work order has not made this quantity yet. Press Record output on the work order first.',
@@ -178,7 +192,11 @@ const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
       'sales.screens.order.status.toDeliverAndBill': '待出库',
       'sales.screens.order.update.progress': '已出库 {{delivered}}',
       'salesCollect.payables.unbilledLead': '已下单，未出库',
-      'shortForms.view.makeDelivery': '出库',
+      'shortForms.view.makeDelivery': '出库给客户',
+      'manufacturingScreens.fromOrder.workOrder.title': '开工单',
+      'sales.screens.order.deliveredColumn': '已出库',
+      'manufacturingScreens.workOrder.overview.issue': '向车间发料',
+      'manufacturingScreens.workOrder.create.issue': '向车间发料',
       'purchasingScreens.order.receive': '入库',
       'purchasingPay.home.items.unbilledReceipts': '未入库的货物',
       'accounting.errors.ACCOUNTING_MFG_PAPER_OPERATIONS_NOT_DONE':

@@ -34,25 +34,48 @@ export function orderAsked(kind: SlipKind, params: URLSearchParams): string {
   return params.get('order') ?? '';
 }
 
+/**
+ * What the slip takes of each line of the order, when the screen of the order says so (`order/model.ts`, `shipPath`):
+ * `?take=<line>:<quantity>,…`. Left out, the slip takes all the order still waits for.
+ */
+export function takeAsked(
+  params: URLSearchParams,
+): ReadonlyMap<string, number> | undefined {
+  const take = new Map(
+    (params.get('take') ?? '').split(',').flatMap((part) => {
+      const at = part.lastIndexOf(':');
+      const qty = Number(part.slice(at + 1));
+      return at > 0 && qty > 0 ? [[part.slice(0, at), qty] as const] : [];
+    }),
+  );
+  return take.size ? take : undefined;
+}
+
 /** A record the form can open on: the head and the lines still waited for, each naming its order line. */
 export function recordOf(
   kind: SlipKind,
   orderId: string,
   draft: SourceDraft,
   day: string,
+  take?: ReadonlyMap<string, number>,
 ): Record<string, unknown> {
+  const lines = (draft.lines.items ?? []).map((line) => ({
+    ...line.values,
+    [kind.orderId]: orderId,
+    [kind.orderLineId]: line.source?.lineId ?? line.values[kind.orderLineId],
+  }));
+  const taken = take
+    ? lines.flatMap((line: Record<string, unknown>) => {
+        const qty = take.get(textOf(line[kind.orderLineId]));
+        // Read a moment ago: another slip may have taken some since.
+        return qty ? [{ ...line, qty: Math.min(qty, numberOf(line.qty)) }] : [];
+      })
+    : [];
   return {
     ...draft.values,
     [kind.orderId]: orderId,
     postingDate: day,
-    lines: {
-      items: (draft.lines.items ?? []).map((line) => ({
-        ...line.values,
-        [kind.orderId]: orderId,
-        [kind.orderLineId]:
-          line.source?.lineId ?? line.values[kind.orderLineId],
-      })),
-    },
+    lines: { items: taken.length ? taken : lines },
   };
 }
 

@@ -5,6 +5,7 @@ import { contractEn } from '../contract/locales/en-US.js';
 import { costingEn } from '../costing/locales/en-US.js';
 import { customerEn } from '../customer/locales/en-US.js';
 import { itemSpecsEn } from '../item-specs/locales/en-US.js';
+import { orderEn } from '../order/locales/en-US.js';
 import { outputEn } from '../output/locales/en-US.js';
 import { machinesEn } from '../machines/locales/en-US.js';
 import { overviewEn } from '../overview/locales/en-US.js';
@@ -249,6 +250,7 @@ export const dtvinaEn = [
   activityEn,
   contractEn,
   overviewEn,
+  orderEn,
   outputEn,
   machinesEn,
   qualityEn,

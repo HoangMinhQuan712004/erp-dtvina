@@ -68,6 +68,9 @@ import { useCreditStatus } from './credit-status.js';
 import { documentTax } from './document-tax.js';
 import { CustomerDebt, PartySub } from './view-bits.js';
 import { MailCard } from './mail-card.js';
+// Project edition: dtvina, what the order waits for, and one box and column for the slip of goods out.
+import { OrderNextSteps } from '../../../project/dtvina/order/next-steps.js';
+import { oneIssue } from '../../../project/dtvina/order/one-issue.js';
 import { mailsOf } from './mail-words.js';
 
 export type ViewKind = 'quotation' | 'order' | 'delivery';
@@ -1167,13 +1170,18 @@ export function SellingViewMain({
   const advance = numberOf(record.advancePaid);
   return (
     <div data-slot='view-main'>
+      <OrderNextSteps kind={kind} page={page} />
       <ViewProgress
-        steps={steps.map((step) =>
-          step.key === 'invoice'
-            ? draftStep(t, step, 'salesInvoice', invoiceDrafts)
-            : step.key === 'delivery' && kind === 'order'
-              ? draftStep(t, step, 'deliveryNote', deliveryDrafts)
-              : step,
+        steps={oneIssue.steps(
+          kind,
+          steps.map((step) =>
+            step.key === 'invoice'
+              ? draftStep(t, step, 'salesInvoice', invoiceDrafts)
+              : step.key === 'delivery' && kind === 'order'
+                ? draftStep(t, step, 'deliveryNote', deliveryDrafts)
+                : step,
+          ),
+          t('dtvOrder.issued'),
         )}
         label={t('sales.screens.groups.progress')}
       />
@@ -1184,7 +1192,7 @@ export function SellingViewMain({
           short
           tableId={`${KEYS[kind]}.view`}
           rows={lines}
-          columns={columns}
+          columns={oneIssue.columns(kind, columns, lines.some(service))}
           readQuantityLeads={delivery}
           renderCell={(row, column, _index, surface) =>
             cell(row, column, surface)

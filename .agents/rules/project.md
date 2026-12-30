@@ -66,7 +66,7 @@ Slips are numbered `PN-{YYYY}-{#####}` (in) and `PX-{YYYY}-{#####}` (out). What 
 
 Phiếu thu and Phiếu chi are the core's own pages, forms and rights (`/sales/receipts`, `/purchasing/payments`, the type `paymentEntry`, "Tiền" on the role page), so a debt, a deposit and a cancellation are the core's arithmetic. `cash` is a part as those of the CRM are, on both sides, and holds only what is ours:
 
-- `GET /api/dtv/cash/owed` answers who owes, how much is paid and left (only with the right to the price), and the voucher to open the form on, for a slip, an order or the voucher a debt names. `use-money-step.ts` makes the button of it: the slips ask for it themselves, the two orders through the seam in `record-page.tsx`. A deposit is the core's entry "Thu đặt cọc" under "Tạo" of an order.
+- `GET /api/dtv/cash/owed` answers who owes, how much is paid and left (only with the right to the price), and the voucher to open the form on, for a slip, an order or the voucher a debt names. `use-money-step.ts` makes the button of it: the slips ask for it themselves, the two orders through the seam in `record-page.tsx`. A deposit is the core's entry "Thu tiền cọc" under "Tạo" of an order.
 - `cash/forward.tsx` stands before the core's forms (`MONEY` in `routes.ts`): the core reads the customer off the invoice, which is closed, so the address is given the customer first. A receipt opened at the address of a payment is sent to its own.
 - Sổ quỹ (`/sales/cash-book`, `GET /api/dtv/cash/book`) reads the lines of the ledger on the accounts of cash and bank; `gl_entries.bank_account` tells the bank accounts apart, because with Kế toán off they share one account. It needs view of every receipt and payment and both prices, since a balance tells them all.
 
@@ -87,6 +87,16 @@ Phiếu thu and Phiếu chi are the core's own pages, forms and rights (`/sales/
 - Who may not see the price gets a description without it, and the screen then draws no column and no total. The money of a receipt slip is the group `cost`, that of an issue slip the group `price`, as on their orders.
 - **Who writes them.** The quick levels of a role (`server/permissions/levels.ts`): Bán hàng holds the issue slip, Mua hàng the receipt slip, Kho both.
 - A refusal that names a cell the slip does not have (a hidden voucher's) is said at the head of the form (`splitProblems`), never swallowed.
+
+## What an order waits for
+
+`client/project/dtvina/order/` and `server/project/dtvina/order/`. Over a confirmed sales order stands "Việc tiếp theo": for each line not delivered, how much is there, how much is missing, why, and one button, or the department that does the step for who may not. `GET /api/dtv/orders/:id/next` reads it each time (`next.ts`) and stores nothing; a paper the person may not open loses its id and number, and `owed` is left out without the price.
+
+- Stock goes to the order due first and to the work orders that start by then, so two orders after the same goods are not both told that it is theirs, nor both told to buy. The core's own figure (`stock/usable.ts`) counts every claim against every order.
+- Two requests are made here (`requests.ts`, `POST /api/dtv/orders/:id/request`): of materials, from a box of ours under the core's key `rawMaterial` that shows the whole sum before anything is made, and of goods sold as they are bought. Both take a lock on the order, count its own drafts, and open the draft already made instead of a second. What the order asked for is taken off its own need first.
+- A request belongs to its order by the note "Từ đơn bán hàng <số>", as the core's does (`server/sales/order-work.ts`, `requestsOf`): change that note and the order no longer knows it.
+- "Tạo" of an order offers only what suits it, with a line under each name (`use-order-parts.ts`), and the chip of its state says "Thiếu hàng", "Đang sản xuất" or "Đang mua hàng" on the page of the order; the list keeps the core's words.
+- Goods out and their slip are one box and one column (`one-issue.ts`). A slip opened with `?take=<line>:<quantity>` takes no more than that.
 
 ## The output of a work order
 
@@ -120,7 +130,7 @@ Every new key, table, route and string of this layer starts with `dtv`.
 
 ## Seams in core files
 
-One to five lines per file, with a comment `Project edition` (new ones: `Project edition: dtvina`), thirty-seven files at most (by the coordinator's rulings of 2026-12-30). Look here first when a merge conflicts, and add a row with every new seam.
+One to five lines per file, with a comment `Project edition` (new ones: `Project edition: dtvina`), thirty-eight files at most (by the coordinator's rulings of 2026-12-30). Look here first when a merge conflicts, and add a row with every new seam.
 
 | Core file                                                                    | What it takes from the project                                                                                                                                                                                                                                          |
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -156,7 +166,8 @@ One to five lines per file, with a comment `Project edition` (new ones: `Project
 | `client/pages/manufacturing/short/station-work.tsx`                          | a job card in the work of a station or an operation leads to its work order while it has no page (`useCardPath`, the same file)                                                                                                                                         |
 | `server/accounting/asset-adjust-types.ts`                                    | the money of a repair is the information group `cost` (`REPAIR_MONEY`, `server/project/dtvina/machines/money.ts`)                                                                                                                                                       |
 | `client/components/catalog-picker.tsx`                                       | the customers and suppliers a closed invoice would list are listed by the slip (`client/project/dtvina/picked-from.ts`)                                                                                                                                                 |
-| `client/components/record-page/record-page.tsx`                              | "Thu tiền" and "Trả tiền" beside the main step of an order that owes (`client/project/dtvina/cash/use-money-step.ts`)                                                                                                                                                   |
+| `client/components/record-page/record-page.tsx`                              | "Thu tiền" and "Trả tiền" beside the main step of an order that owes; of a sales order also its state, the entries of "Tạo" that suit it and what each is for (`client/project/dtvina/order/use-order-parts.ts`)                                                        |
+| `client/pages/sales/selling/selling-view.tsx`                                | "Việc tiếp theo" over a sales order, and one box and one column where the core has the goods and their invoice (`client/project/dtvina/order/`)                                                                                                                         |
 | `client/pages/purchasing/view/purchase-view.tsx`                             | the step of money of a purchase order counts what was paid on its slips too (`usePaidOnOrder`, `client/project/dtvina/cash/use-money-step.ts`)                                                                                                                          |
 | `client/pages/accounting/doc-screen/record-screen.tsx`                       | the first tab of a card counts the movements only when it is the tab of movements: ours is the work on the machine                                                                                                                                                      |
 

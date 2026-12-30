@@ -103,7 +103,7 @@ it('every page of the slips is guarded by the right on its slip', () => {
 
 it('the words a person reads name the slips', () => {
   expect(viVN.purchasingScreens.order.receive).toBe('Nhập kho');
-  expect(viVN.shortForms.view.makeDelivery).toBe('Xuất kho');
+  expect(viVN.shortForms.view.makeDelivery).toBe('Xuất kho giao khách');
   // A real invoice, such as the one a supplier sends, keeps its name (`REAL_INVOICE`).
   const said = (value: unknown, path = ''): string[] =>
     typeof value === 'string'

@@ -2180,6 +2180,18 @@ const ROLES = {
     [true, true],
   ],
 };
+/**
+ * Hai vai thấy thiếu hàng đầu tiên: lập được đề xuất mua hàng (nháp) dù không có mức nào ở Mua hàng. Xác nhận vẫn là việc của Mua hàng,
+ * và loại này không có ô giá. App đọc phân hệ Mua hàng của hai vai là "tùy chỉnh", vì chỉ một loại khác mức.
+ */
+const REQUEST_DRAFTERS = new Set(['kinhdoanh', 'quandoc']);
+const DRAFTED = {
+  purchasing: {
+    materialRequest: ['view', 'create', 'update', 'duplicate'],
+  },
+};
+const ownTypes = (key, group) =>
+  REQUEST_DRAFTERS.has(key) ? (DRAFTED[group] ?? {}) : {};
 const emailOf = (key) => `${key}@dtvina.superbai.vip`;
 /** Mức ở một phân hệ của một vai. */
 const levelOf = (key, group) => ROLES[key][4][NHOM.indexOf(group)];
@@ -2196,8 +2208,14 @@ function levelsOf(key) {
   const [low, high] = [...money].sort(
     (a, b) => MUC.indexOf(a) - MUC.indexOf(b),
   );
+  const types = Object.fromEntries(
+    NHOM.flatMap((group) => Object.entries(ownTypes(key, group))).map(
+      ([type, actions]) => [type, { actions, scope: 'erp.all' }],
+    ),
+  );
   return {
     prices: { sell, buy },
+    ...(Object.keys(types).length ? { types } : {}),
     subsystems: {
       ...Object.fromEntries(
         NHOM.map((group, at) => [group, scoped(levels[at])]),
@@ -2227,8 +2245,20 @@ function levelGaps(key, held) {
       sideLevels.collect ?? level,
       sideLevels.pay ?? level,
     ]);
+  const sorted = (list) => JSON.stringify([...(list ?? [])].sort());
   for (const [group, state] of Object.entries(wanted.subsystems)) {
-    const now = held.subsystems[group];
+    let now = held.subsystems[group];
+    // Loại đặt riêng làm phân hệ thành "tùy chỉnh": đúng khi chỉ loại đó khác mức, và nó có đúng các quyền đã đặt.
+    const own = Object.entries(ownTypes(key, group));
+    if (
+      own.length &&
+      sorted(now.differing) === sorted(own.map(([type]) => type)) &&
+      own.every(
+        ([type, actions]) =>
+          sorted(held.types?.[type]?.actions) === sorted(actions),
+      )
+    )
+      now = { ...now, level: now.base, differing: [] };
     const sided = group === 'money' ? now : { ...now, sides: [] };
     if (plain(sided) !== plain(state)) {
       const differing = now.differing?.length ? ` (${now.differing})` : '';
@@ -2422,7 +2452,10 @@ async function reachOf(key) {
       shown(can(type, 'view'), can(type, 'create')),
       shown(
         some(XEM) || (source && atLeast(levelOf(key, 'stock'), LAM)),
-        some(LAM),
+        some(LAM) ||
+          groups.some((group) =>
+            ownTypes(key, group)[type]?.includes('create'),
+          ),
       ),
     ]);
   }
@@ -2458,6 +2491,11 @@ async function reachOf(key) {
   const does = (title, real, right) =>
     rows.push([title, real ? 'được' : '-', right ? 'được' : '-']);
   const working = (group, least) => atLeast(levelOf(key, group), least);
+  does(
+    'Xác nhận đề xuất',
+    can('materialRequest', 'submit'),
+    working('purchasing', LAM),
+  );
   does('Lập lịch với khách', can('customer', 'update'), working('sales', LAM));
   does(
     'Ghi sản lượng',

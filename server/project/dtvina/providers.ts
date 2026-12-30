@@ -7,6 +7,7 @@ import { lineFactsRoutes } from './goods/line-facts.js';
 import { registerGoodsSlips } from './goods/register.js';
 import { outputRoutes } from './output/routes.js';
 import { machineRoutes } from './machines/routes.js';
+import { orderRoutes } from './order/routes.js';
 import { qualityPart } from './quality/register.js';
 
 /** Everything of DT Vina that joins the server at its start (`.agents/rules/project.md`). */
@@ -22,6 +23,7 @@ export default class DtvinaProvider extends ServiceProvider<Application> {
     app.addRoutes(lineFactsRoutes, { owner: 'dtvina' });
     app.addRoutes(outputRoutes, { owner: 'dtvina' });
     app.addRoutes(machineRoutes, { owner: 'dtvina' });
+    app.addRoutes(orderRoutes, { owner: 'dtvina' });
     for (const { routes } of CRM_PARTS)
       for (const route of routes) app.addRoutes(route, { owner: 'dtvina' });
     for (const route of qualityPart.routes)

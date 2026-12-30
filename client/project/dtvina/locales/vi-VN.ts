@@ -5,6 +5,7 @@ import { contractVi } from '../contract/locales/vi-VN.js';
 import { costingVi } from '../costing/locales/vi-VN.js';
 import { customerVi } from '../customer/locales/vi-VN.js';
 import { itemSpecsVi } from '../item-specs/locales/vi-VN.js';
+import { orderVi } from '../order/locales/vi-VN.js';
 import { outputVi } from '../output/locales/vi-VN.js';
 import { machinesVi } from '../machines/locales/vi-VN.js';
 import { overviewVi } from '../overview/locales/vi-VN.js';
@@ -249,6 +250,7 @@ export const dtvinaVi = [
   activityVi,
   contractVi,
   overviewVi,
+  orderVi,
   outputVi,
   machinesVi,
   qualityVi,

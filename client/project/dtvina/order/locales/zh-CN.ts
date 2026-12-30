@@ -1,0 +1,102 @@
+/** The words of `client/project/dtvina/order/`. */
+export const orderZh = {
+  dtvOrder: {
+    ship: '出库给客户',
+    shipEarly: '先出库 {{qty}} {{uom}}',
+    shipEarlyAll: '先出库现有部分',
+    make: '开工单',
+    openWork: '打开工单',
+    buy: '申请采购 {{qty}} {{uom}}',
+    buyAll: '申请采购缺货',
+    openPurchase: '打开采购订单',
+    openRequest: '打开采购申请',
+    issued: '出库',
+    states: {
+      ship: '待出库',
+      short: '缺货',
+      making: '生产中',
+      buying: '采购中',
+    },
+    next: {
+      title: '下一步',
+      doneBy: '此步骤由{{department}}处理',
+      departments: {
+        stock: '仓库',
+        production: '生产部',
+        buying: '采购部',
+        accounting: '会计',
+      },
+      paper: '，{{number}}',
+      papers: '，{{number}} 等另有 {{more}} 张',
+      due: '，需于 {{date}} 到货',
+      ship: '仓库有足够的 {{left}} {{uom}}。请出库给客户。',
+      service: '这是服务，不从仓库取货。完成后开出库单向客户计费。',
+      short: '需要 {{left}} {{uom}}，库存 {{onHand}}，缺 {{missing}}。',
+      shortHeld:
+        '需要 {{left}} {{uom}}，库存 {{onHand}}，其中 {{held}} 已留给更早到期的工作，缺 {{missing}}。',
+      make: '此产品由车间生产：请开工单。',
+      makeRest:
+        '车间正在生产 {{covered}}{{paper}}，还有 {{rest}} 没有工单：请再开工单。',
+      making:
+        '车间正在生产 {{covered}} {{uom}}{{paper}}，已完成 {{operations}} 道工序中的 {{done}} 道。',
+      makingPlain: '车间正在生产 {{covered}} {{uom}}{{paper}}。',
+      makingDone:
+        '车间已完成 {{covered}} {{uom}}{{paper}} 的全部工序。请先成品入库，再出库给客户。',
+      makingDraft:
+        '已开工单生产 {{covered}} {{uom}}{{paper}}，但尚未确认，车间还没开始。请打开工单确认。',
+      buy: '此产品为外购销售：请申请采购。',
+      buyRest:
+        '正在采购 {{covered}}{{paper}}，还有 {{rest}} 无人采购：请再申请采购。',
+      buying: '正在采购 {{covered}} {{uom}}{{paper}}{{due}}。',
+      requested:
+        '已申请采购 {{covered}} {{uom}}{{paper}}{{due}}。由采购部确认后向供应商下单。',
+      partly: '可先交付 {{ready}} {{uom}}。',
+      elsewhere:
+        '{{warehouse}} 还有 {{qty}} {{uom}}：请调拨，或在出库单上更换仓库。',
+      owed: '已全部交付。客户还欠 {{amount}} đ。',
+      owes: '已全部交付。客户尚未付清。',
+      done: '订单已完成。',
+    },
+    menu: {
+      rawMaterial: '申请采购原料',
+      buyGoods: '申请采购商品',
+      hints: {
+        workOrder: '让车间为此订单生产',
+        rawMaterial: '采购车间生产此订单所需物料',
+        buyGoods: '补购直接销售的缺货商品',
+        advance: '客户在交货前付款',
+      },
+    },
+    materials: {
+      lines: '为以下产品采购原料',
+      line: '{{item}}，{{qty}} {{uom}}',
+      rule: '需采购 = 需要量减去可用量（库存 + 在途 - 已留用）。在途包括尚未下单的申请。',
+      item: '原料',
+      need: '需要',
+      onHand: '库存',
+      held: '已留用',
+      coming: '在途',
+      missing: '需采购',
+      heldBy: '留给',
+      asked: '此订单已申请采购 {{qty}}',
+      heldMore: '等另有 {{count}} 张',
+      workOrder: '一张工单',
+      salesOrder: '一张销售订单',
+      count: '需采购 {{count}} 种原料',
+      enough: '原料充足，无需采购',
+      plenty: '足够',
+      before: '此订单已在以下申请中提出：',
+      oneRequest: '一张您无权打开的申请',
+      beforeRest: '下表只计算仍然缺少的部分。',
+      make: '生成采购申请',
+      empty: '此订单已没有需要车间生产的产品。',
+      failed: '未能计算原料。请关闭后重新打开。',
+    },
+    request: {
+      made: '已生成采购申请 {{number}}，仍为草稿',
+      had: '此订单已有采购申请 {{number}}',
+      enough: '缺少的部分已申请或已下单，无需再采购',
+      failed: '未能生成采购申请。请重试。',
+    },
+  },
+};

@@ -264,6 +264,11 @@ describe('a slip of an order', () => {
     expect(screen.queryByText(/1\.000|6\.600/u)).toBeNull();
   });
 
+  it('takes no more than the screen of the order asked it to', async () => {
+    await show(ISSUE_KIND, '?source=salesOrder:o1&take=l1:4');
+    expect(await quantity()).toHaveValue('4');
+  });
+
   it('says so when nothing is waiting', async () => {
     left = '';
     await show(RECEIPT_KIND, '?source=purchaseOrder:o1');
@@ -369,7 +374,7 @@ describe('the way in from an order', () => {
   const offered = (order: Record<string, unknown>) =>
     createMenuEntries('salesOrder')
       .filter((entry) => entry.visible?.({ id: 'o1', ...order }) ?? true)
-      .filter((entry) => entry.creates !== 'workOrder');
+      .filter((entry) => ['deliveryNote', 'salesInvoice'].includes(entry.key));
 
   it('is on a sales order that is approved and has goods to go out, never the invoice', () => {
     registerSlipEntries();
