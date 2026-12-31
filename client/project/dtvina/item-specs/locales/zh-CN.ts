@@ -19,4 +19,22 @@ export const itemSpecsZh = {
     loadFailed: '无法加载参数。',
     cost: '核算成本',
   },
+  // The BOM of a product (`bom-tab.tsx`, `bom-column.tsx`).
+  dtvBom: {
+    title: '物料清单',
+    none: '暂无',
+    unnumbered: '无编号的物料清单',
+    notStandard: '非默认',
+    notStandardHint: '该物料清单未确认或未设为默认，工单不会自动采用。',
+    failed: '无法读取物料清单，请重新打开页面。',
+    noneYet: '该产品还没有物料清单',
+    noneHint: '有了物料清单，系统才能计算订单和工单所需的原料。',
+    create: '新建物料清单',
+    open: '打开物料清单',
+    lines: '{{count}} 种原料',
+    material: '原料',
+    perUnit: '每 1 {{uom}} 用量',
+    uom: '单位',
+    product: '产出产品',
+  },
 };

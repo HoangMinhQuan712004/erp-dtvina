@@ -72,7 +72,8 @@ export function CustomerDeclared(props: PartyShortFormProps): ReactElement {
     // The rows' own colours, which the short form's frame would otherwise give: this is a tab, not a form.
     <div className='@container/item [--short-frame:var(--border)] [--short-hair:var(--table-column-line)] [&_[data-short-facts]]:block!'>
       <div data-slot='customer-declared' className='grid gap-4'>
-        <div className='grid min-w-0 items-start gap-x-4 gap-y-5 @min-[48rem]/item:grid-cols-2'>
+        {/* Project edition: dtvina, one block under the other, each the whole width. */}
+        <div className='grid min-w-0 items-start gap-y-5'>
           {block(t('shortForms.view.general'), GENERAL.map(row))}
           {block(t('muaForm.contact'), CONTACT.map(row))}
           {card

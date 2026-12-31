@@ -29,6 +29,7 @@ import {
   type Session,
 } from './accounting-fx-world.js';
 import {
+  bomOf,
   DTV_CONFIG,
   dtvWorld,
   ISSUE,
@@ -121,35 +122,6 @@ const linesOf = (app: Application, requestId: string): Promise<Row[]> =>
     .where('documentId', '=', requestId)
     .execute<Row>();
 
-/** An approved default BOM: for 100 pieces, so much of each material. */
-async function bomOf(
-  w: DtvWorld,
-  item: string,
-  materials: Readonly<Record<string, number>>,
-): Promise<string> {
-  const id = ok(
-    await call(
-      w.admin,
-      '/documents/bom/records',
-      send({
-        values: {
-          itemId: item,
-          quantity: 100,
-          isActive: true,
-          isDefault: true,
-        },
-        lines: {
-          items: Object.entries(materials).map(([itemId, qty]) => ({
-            values: { itemId, qty, sourceWarehouseId: w.warehouse },
-          })),
-        },
-      }),
-    ),
-    201,
-  );
-  ok(await step(w.admin, 'bom', id, 'submit'), 200);
-  return id;
-}
 async function workOrder(
   w: DtvWorld,
   values: Row,

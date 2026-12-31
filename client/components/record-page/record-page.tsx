@@ -128,7 +128,7 @@ import { refusalData } from '#lib/refusal-metadata';
 import { useRouteAccess, useRouteTree } from '../../routing/route-context.js';
 import { usePageLeave } from '../../routing/route-leave-boundary.js';
 import { CreateWords } from '../../project/dtvina/order/create-words.js';
-import { useRecordParts } from '../../project/dtvina/order/use-order-parts.js';
+import { useRecordParts } from '../../project/dtvina/record-parts.js';
 import { routeKey } from '../../routing/route-navigation.js';
 import { RefusalWords } from './refusal-words.js';
 import { useLinkTo } from './use-link-to.js';

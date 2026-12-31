@@ -7,9 +7,9 @@ import type {
 } from '#components/record-page/record-page';
 import { StatusBadge } from '#components/status-badge';
 
-import { underTest } from '../../../../server/features/project.js';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { useStepsWithMoney } from '../cash/use-money-step.js';
+import type { RecordParts } from '../record-parts.js';
 import { stateOf } from './model.js';
 import { useOrderNext } from './use-order-next.js';
 import { useRequest } from './use-request.js';
@@ -18,11 +18,6 @@ import { useRequest } from './use-request.js';
 const WORKSHOP: ReadonlySet<string> = new Set(['workOrder', 'rawMaterial']);
 const ORDERS: ReadonlySet<string> = new Set(['salesOrder', 'purchaseOrder']);
 const HINTED: ReadonlySet<string> = new Set([...WORKSHOP, 'advance']);
-
-/** What of the core's record page we answer in its place; nothing for a type we say nothing of. */
-type RecordParts = Partial<
-  Pick<RecordPageProps, 'stateSteps' | 'createItems' | 'badges'>
->;
 
 const TONE = {
   ship: 'border-tone-amber-border bg-tone-amber-surface text-tone-amber-foreground',
@@ -34,7 +29,7 @@ const TONE = {
     'border-tone-cyan-border bg-tone-cyan-surface text-tone-cyan-foreground',
 } as const;
 
-/** For the record page of the core (`client/components/record-page/record-page.tsx`), over what the screen of the type gave it. */
+/** An order on the record page (`../record-parts.ts`): the step of money, its state and what of "Tạo" suits it. */
 export function useOrderParts(
   { type, recordId, stateSteps, createItems, badges }: RecordPageProps,
   status: unknown,
@@ -93,8 +88,3 @@ export function useOrderParts(
         : badges?.(bundle),
   };
 }
-
-/** The core's tests, which know nothing of the parts, draw the core's page. */
-export const useRecordParts: typeof useOrderParts = underTest
-  ? () => ({})
-  : useOrderParts;

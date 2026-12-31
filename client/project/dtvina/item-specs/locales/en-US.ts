@@ -20,4 +20,24 @@ export const itemSpecsEn = {
     loadFailed: 'The technical data could not be loaded.',
     cost: 'Estimate the cost',
   },
+  // The BOM of a product (`bom-tab.tsx`, `bom-column.tsx`).
+  dtvBom: {
+    title: 'BOM',
+    none: 'None yet',
+    unnumbered: 'BOM without a number',
+    notStandard: 'not the default',
+    notStandardHint:
+      'This BOM is not confirmed or not the default, so a work order does not take it by itself.',
+    failed: 'The BOM could not be read. Open the page again.',
+    noneYet: 'This product has no BOM yet',
+    noneHint:
+      'With a BOM the material an order or a work order needs is worked out for you.',
+    create: 'Create a BOM',
+    open: 'Open the BOM',
+    lines: '{{count}} materials',
+    material: 'Material',
+    perUnit: 'For 1 {{uom}}',
+    uom: 'Unit',
+    product: 'Makes the product',
+  },
 };
