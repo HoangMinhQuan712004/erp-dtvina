@@ -10,6 +10,52 @@ export const contractEn = {
     empty: 'No contracts yet',
     emptyHint: 'Make one from an approved quotation, or write it by hand.',
     listFailed: 'The contracts of this customer could not be read.',
+    money: {
+      total: 'Value',
+      paid: 'Collected',
+      owed: 'Still to collect',
+    },
+    list: {
+      anyCustomer: 'All customers',
+      anyStatus: 'Not cancelled',
+      money: 'Money collected',
+      all: 'All',
+      owing: 'Still to collect',
+      paid: 'Collected in full',
+      sum: 'Total, {{count}} contracts',
+      noMatch: 'No contract matches the filters',
+      failed: 'The contracts could not be read',
+      retry: 'Try again',
+    },
+    // The orders of a contract (`orders-tab.tsx`), and the contract of an order (`contract-of-order.tsx`).
+    orders: {
+      title: 'Orders',
+      number: 'Order',
+      unnumbered: 'Order without a number',
+      date: 'Date',
+      status: 'Status',
+      delivered: 'Delivered',
+      total: 'Value',
+      paid: 'Collected',
+      owed: 'Left',
+      sum: 'Total of the confirmed orders',
+      empty: 'This contract has no order yet',
+      emptyHint:
+        'Create an order from this contract, or open an order there is and choose its contract.',
+      emptyUnsigned:
+        'Confirm that the contract is signed, then create the order.',
+      beyond:
+        'The orders come to {{value}} dong more than the contract, for goods or prices outside it.',
+      hidden:
+        '{{count}} more orders you may not open. Their money is in the total.',
+      failed: 'The orders of the contract could not be read.',
+    },
+    ofOrder: {
+      none: 'No contract',
+      choose: 'Choose a contract',
+      change: 'Change',
+      failed: 'The contract of the order was not changed. Try again.',
+    },
     lines: {
       items: 'Goods',
     },

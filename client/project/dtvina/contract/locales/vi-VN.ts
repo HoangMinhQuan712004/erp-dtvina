@@ -10,6 +10,51 @@ export const contractVi = {
     empty: 'Chưa có hợp đồng nào',
     emptyHint: 'Lập từ một báo giá đã duyệt, hoặc lập tay.',
     listFailed: 'Chưa đọc được hợp đồng của khách này.',
+    money: {
+      total: 'Giá trị',
+      paid: 'Đã thu',
+      owed: 'Còn phải thu',
+    },
+    list: {
+      anyCustomer: 'Mọi khách hàng',
+      anyStatus: 'Chưa hủy',
+      money: 'Tiền thu',
+      all: 'Tất cả',
+      owing: 'Còn phải thu',
+      paid: 'Đã thu đủ',
+      sum: 'Tổng, {{count}} hợp đồng',
+      noMatch: 'Không có hợp đồng nào khớp bộ lọc',
+      failed: 'Chưa đọc được danh sách hợp đồng',
+      retry: 'Thử lại',
+    },
+    // The orders of a contract (`orders-tab.tsx`), and the contract of an order (`contract-of-order.tsx`).
+    orders: {
+      title: 'Đơn hàng',
+      number: 'Mã đơn',
+      unnumbered: 'Đơn chưa có số',
+      date: 'Ngày',
+      status: 'Trạng thái',
+      delivered: 'Đã giao',
+      total: 'Giá trị',
+      paid: 'Đã thu',
+      owed: 'Còn lại',
+      sum: 'Tổng các đơn đã xác nhận',
+      empty: 'Hợp đồng chưa có đơn hàng',
+      emptyHint:
+        'Tạo đơn từ hợp đồng này, hoặc mở một đơn đã có rồi chọn hợp đồng cho đơn.',
+      emptyUnsigned: 'Xác nhận đã ký hợp đồng rồi tạo đơn hàng.',
+      beyond:
+        'Các đơn vượt giá trị hợp đồng {{value}} đồng, vì có hàng hoặc giá ngoài hợp đồng.',
+      hidden:
+        'Còn {{count}} đơn bạn chưa được xem. Tiền của các đơn đó đã nằm trong tổng.',
+      failed: 'Chưa đọc được đơn hàng của hợp đồng.',
+    },
+    ofOrder: {
+      none: 'Chưa gắn hợp đồng',
+      choose: 'Chọn hợp đồng',
+      change: 'Đổi',
+      failed: 'Chưa đổi được hợp đồng của đơn. Thử lại.',
+    },
     lines: {
       items: 'Hàng hóa',
     },

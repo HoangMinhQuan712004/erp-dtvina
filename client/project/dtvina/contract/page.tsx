@@ -1,286 +1,312 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import type { ColumnDef } from '@tanstack/react-table';
+import { cn } from 'cn';
 import { Handshake, Plus } from 'lucide-react';
-import { useCallback, type ReactElement } from 'react';
-import { Link } from 'react-router';
+import type { ReactElement } from 'react';
+import { Link, Outlet, useSearchParams } from 'react-router';
 
-import {
-  DocumentListPage,
-  type DocumentListContext,
-  type DocumentListView,
-  type DocumentRecord,
-  type DocumentTypeDescription,
-} from '#components/document-list';
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { EmptyState } from '#components/empty-state';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { RecordLink } from '#components/record-link';
+import { SegmentedButtons } from '#components/segmented-buttons';
 import { Button } from '#components/ui/button';
+import { Input } from '#components/ui/input';
 import { Skeleton } from '#components/ui/skeleton';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '#components/ui/table';
 import { useListData } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
 import { dayText } from '#lib/day-text';
 
-import { formatAmount, textOf } from '../../../pages/catalogs/form-model.js';
+import { useViewText } from '../../../pages/stock/view-parts.js';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { CONTRACT_KEY, CONTRACT_PATH } from './model.js';
+import {
+  CONTRACTS_API,
+  contractsShown,
+  MONEY_SCOPES,
+  MONEY_STATES,
+  sumOf,
+  type ContractRow,
+} from './money.js';
 import { ContractStatus } from './status.js';
 
-const hrefOf = (record: DocumentRecord): string =>
-  `${CONTRACT_PATH}/${encodeURIComponent(record.id)}`;
+const STATUSES = ['draft', 'approved', 'cancelled'] as const;
+const FIGURES = ['total', 'paid', 'owed'] as const;
+const NUMBER = 'text-right tabular-nums';
 
-const customerOf = (
-  context: DocumentListContext,
-  record: DocumentRecord,
-): string =>
-  textOf(context.refs?.catalogs?.customer?.[textOf(record.customerId)]?.name);
-
+/** Hợp đồng: each with what it is worth, what was collected on its orders and what is still to collect, and the sums of those shown. */
 export default function ContractPage(): ReactElement {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const { money } = useViewText();
   const search = usePageSearch();
+  const [params, setParams] = useSearchParams();
   const create = useDocumentCan(CONTRACT_KEY, 'create').can;
-  // The name of the page stands while the type is read; the list below reads the same answer.
-  const described = useListData<{ data: DocumentTypeDescription }>(
-    `documents/${CONTRACT_KEY}`,
-  );
-  const money = useCallback(
-    (value: unknown): string =>
-      formatAmount(textOf(value) || '0', i18n.language),
-    [i18n.language],
-  );
-
-  const columns = useCallback(
-    (context: DocumentListContext): ColumnDef<DocumentRecord>[] => {
-      const label = (name: string): string => t(`dtvContract.fields.${name}`);
-      const day = (
-        name: 'signDate' | 'endDate',
-      ): ColumnDef<DocumentRecord> => ({
-        id: name,
-        accessorFn: (record) => record[name],
-        header: label(name),
-        meta: { label: label(name), fitWidth: 120, minWidth: 108 },
-        cell: ({ row }) => (
-          <span className='tabular-nums'>
-            {dayText(textOf(row.original[name]))}
-          </span>
-        ),
-      });
-      return [
-        {
-          id: 'number',
-          accessorFn: (record) => record.number,
-          header: t('documents.columns.number'),
-          enableHiding: false,
-          meta: {
-            label: t('documents.columns.number'),
-            fitWidth: 160,
-            minWidth: 140,
-          },
-          cell: ({ row }) => (
-            <RecordLink
-              to={{ pathname: hrefOf(row.original), search: context.search }}
-              className='font-medium tabular-nums'
-            >
-              {textOf(row.original.number)}
-            </RecordLink>
-          ),
-        },
-        {
-          id: 'title',
-          accessorFn: (record) => record.title,
-          header: label('title'),
-          meta: {
-            label: label('title'),
-            fitWidth: 280,
-            minWidth: 160,
-            wrap: true,
-          },
-          cell: ({ row }) => (
-            <span className='whitespace-normal'>
-              {textOf(row.original.title)}
-            </span>
-          ),
-        },
-        {
-          id: 'customerId',
-          accessorFn: (record) => record.customerId,
-          header: label('customerId'),
-          meta: {
-            label: label('customerId'),
-            fitWidth: 240,
-            minWidth: 150,
-            wrap: true,
-          },
-          cell: ({ row }) => (
-            <span className='whitespace-normal'>
-              {customerOf(context, row.original)}
-            </span>
-          ),
-        },
-        day('signDate'),
-        day('endDate'),
-        {
-          id: 'totalAmount',
-          accessorFn: (record) => record.totalAmount,
-          header: label('totalAmount'),
-          meta: {
-            label: label('totalAmount'),
-            align: 'end',
-            fitWidth: 140,
-            minWidth: 110,
-          },
-          cell: ({ row }) => (
-            <span className='tabular-nums'>
-              {money(row.original.totalAmount)}
-            </span>
-          ),
-        },
-        {
-          id: 'status',
-          accessorFn: (record) => record.status,
-          header: t('documents.columns.status'),
-          meta: {
-            label: t('documents.columns.status'),
-            fitWidth: 130,
-            minWidth: 110,
-          },
-          cell: ({ row }) => (
-            <ContractStatus status={textOf(row.original.status)} />
-          ),
-        },
-      ];
-    },
-    [money, t],
-  );
-
-  const renderCard = useCallback(
-    (
-      context: DocumentListContext,
-    ): ReturnType<DocumentListView['renderCard']> =>
-      function drawCard(row, card) {
-        const record = row.original;
-        return (
-          <div className='relative flex flex-col gap-1.5 rounded-lg border border-border bg-card py-2 pr-1 pl-3 text-sm'>
-            <div className='flex min-h-11 items-center gap-2'>
-              {card.select ? (
-                <span className='relative z-10 flex'>{card.select}</span>
-              ) : null}
-              <RecordLink
-                to={{ pathname: hrefOf(record), search: context.search }}
-                className='font-medium tabular-nums after:absolute after:inset-0 after:rounded-lg'
-              >
-                {textOf(record.number)}
-              </RecordLink>
-              <span className='ml-auto'>
-                <ContractStatus status={textOf(record.status)} />
-              </span>
-              <span className='relative z-10'>{card.actions}</span>
-            </div>
-            <span>{textOf(record.title)}</span>
-            <span className='text-muted-foreground'>
-              {customerOf(context, record)}
-            </span>
-            <span className='flex flex-wrap items-center gap-x-3 gap-y-1 pr-2 text-muted-foreground'>
-              <span className='tabular-nums'>
-                {dayText(textOf(record.signDate))}
-              </span>
-              {record.totalAmount === undefined ? null : (
-                <b className='ml-auto text-foreground tabular-nums'>
-                  {money(record.totalAmount)}
-                </b>
-              )}
-            </span>
-          </div>
-        );
-      },
-    [money],
-  );
-
-  const add = <Link to={{ pathname: `${CONTRACT_PATH}/new`, search }} />;
-  const header = (
-    <PageHeader
-      title={t('dtvContract.title')}
-      icon={Handshake}
-      tone='orange'
-      primaryAction={
-        create
-          ? { label: t('dtvContract.new'), icon: Plus, render: add }
-          : undefined
-      }
-    />
-  );
-  if (!described.data?.data.fields && !described.error)
-    return (
-      <PageContainer>
-        {header}
-        <Skeleton className='h-40 w-full' />
-      </PageContainer>
-    );
-  const view: DocumentListView = {
-    tableId: `documents.${CONTRACT_KEY}`,
-    header,
-    searchPlaceholder: t('dtvContract.search'),
-    defaultSorting: [{ id: 'signDate', desc: true }],
-    hideByDefault: 'cancelled',
-    savedViews: true,
-    common: ['customerId', 'signDate', 'endDate'],
-    columns,
-    // The quotation is held by its id, which nobody types.
-    filterFields: (_description, fields) =>
-      fields.filter((field) => field.name !== 'quotation'),
-    serverConditions: (conditions) => conditions,
-    renderCard,
-    emptyState: () => (
-      <EmptyState
-        icon={Handshake}
-        tone='orange'
-        title={t('dtvContract.empty')}
-        description={t('dtvContract.emptyHint')}
-        action={
-          create ? (
-            <Button
-              nativeButton={false}
-              className='pointer-coarse:min-h-11'
-              render={add}
-            >
-              <Plus aria-hidden />
-              {t('dtvContract.new')}
-            </Button>
-          ) : undefined
-        }
-      />
-    ),
-    noResultsState: (context) => (
-      <EmptyState
-        variant='filtered'
-        icon={Handshake}
-        tone='orange'
-        description={
-          context.q
-            ? t('dataTable.noMatch.search', { q: context.q })
-            : t('catalogs.common.noMatchFilters', {
-                count: context.conditions.length,
-              })
-        }
-        actionLabel={t('dataTable.clearSearchAndFilters')}
-        onClearFilters={context.clear}
-      />
-    ),
+  const read = useListData<{ data: readonly ContractRow[] }>(CONTRACTS_API, {
+    keepPreviousData: true,
+    scopes: MONEY_SCOPES,
+  });
+  const all = read.data?.data;
+  const filter = {
+    q: params.get('q') ?? '',
+    customer: params.get('customer') ?? '',
+    status: params.get('status') ?? '',
+    money: params.get('money') ?? '',
   };
+  const set = (name: keyof typeof filter, value: string): void =>
+    setParams(
+      (held) => {
+        const next = new URLSearchParams(held);
+        if (value) next.set(name, value);
+        else next.delete(name);
+        return next;
+      },
+      { replace: true },
+    );
+  const rows = all && contractsShown(all, filter);
+  const sums = rows && sumOf(rows);
+  const word = (key: string): string => t(`dtvContract.list.${key}`);
+  const field = (name: string): string => t(`dtvContract.fields.${name}`);
+  const add = <Link to={{ pathname: `${CONTRACT_PATH}/new`, search }} />;
+  const number = (row: ContractRow): ReactElement => (
+    <Link
+      to={{
+        pathname: `${CONTRACT_PATH}/${encodeURIComponent(row.id)}`,
+        search,
+      }}
+      className='font-medium text-primary tabular-nums hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'
+    >
+      {row.number ?? row.title}
+    </Link>
+  );
+  const owing = (row: ContractRow): string =>
+    cn(row.money && row.money.owed > 0 && 'font-semibold');
   return (
-    <DocumentListPage
-      type={CONTRACT_KEY}
-      columns={[
-        'number',
-        'title',
-        'customerId',
-        'signDate',
-        'endDate',
-        'totalAmount',
-        'status',
-      ]}
-      recordHref={hrefOf}
-      view={view}
-    />
+    <PageContainer className='space-y-4' data-slot='dtv-contracts'>
+      <PageHeader
+        title={t('dtvContract.title')}
+        icon={Handshake}
+        tone='orange'
+        primaryAction={
+          create
+            ? { label: t('dtvContract.new'), icon: Plus, render: add }
+            : undefined
+        }
+      />
+      <div className='flex flex-wrap items-center gap-2'>
+        <Input
+          type='search'
+          aria-label={t('dtvContract.search')}
+          placeholder={t('dtvContract.search')}
+          className='w-full sm:w-72'
+          value={filter.q}
+          onChange={(event) => set('q', event.target.value)}
+        />
+        <ChoiceCombobox
+          label={field('customerId')}
+          value={filter.customer}
+          options={[
+            ...new Map(
+              (all ?? []).flatMap((row) =>
+                row.customerId ? [[row.customerId, row.customerName]] : [],
+              ),
+            ),
+          ]
+            .map(([value, label]) => ({ value, label }))
+            .sort((a, b) => a.label.localeCompare(b.label, 'vi'))}
+          placeholder={word('anyCustomer')}
+          clearable
+          className='w-full sm:w-60'
+          onChange={(value) => set('customer', value)}
+        />
+        <ChoiceCombobox
+          label={t('documents.columns.status')}
+          value={filter.status}
+          options={STATUSES.map((value) => ({
+            value,
+            label:
+              value === 'approved'
+                ? t('dtvContract.signed')
+                : t(`docs.statuses.${value}`),
+          }))}
+          placeholder={word('anyStatus')}
+          clearable
+          className='w-full sm:w-44'
+          onChange={(value) => set('status', value)}
+        />
+        {all?.some((row) => row.money) ? (
+          <SegmentedButtons
+            ariaLabel={word('money')}
+            value={filter.money || 'all'}
+            options={['all', ...MONEY_STATES].map((value) => ({
+              value,
+              label: word(value),
+            }))}
+            onChange={(value) => set('money', value === 'all' ? '' : value)}
+          />
+        ) : null}
+      </div>
+      {read.error && !all ? (
+        <EmptyState
+          icon={Handshake}
+          tone='orange'
+          title={word('failed')}
+          action={
+            <Button type='button' variant='outline' onClick={read.reload}>
+              {word('retry')}
+            </Button>
+          }
+        />
+      ) : !rows ? (
+        <Skeleton className='h-96 w-full rounded-xl' />
+      ) : !rows.length ? (
+        <EmptyState
+          icon={Handshake}
+          tone='orange'
+          title={all?.length ? word('noMatch') : t('dtvContract.empty')}
+          description={all?.length ? undefined : t('dtvContract.emptyHint')}
+          action={
+            create && !all?.length ? (
+              <Button
+                nativeButton={false}
+                className='pointer-coarse:min-h-11'
+                render={add}
+              >
+                <Plus aria-hidden />
+                {t('dtvContract.new')}
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : (
+        <>
+          {sums ? (
+            <dl className='grid grid-cols-3 gap-2 rounded-lg border bg-card p-3 text-sm md:hidden'>
+              {FIGURES.map((key) => (
+                <div key={key} className='min-w-0'>
+                  <dt className='text-xs text-muted-foreground'>
+                    {t(`dtvContract.money.${key}`)}
+                  </dt>
+                  <dd className='font-semibold break-words tabular-nums'>
+                    {money(sums[key])}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
+          <ul className='grid gap-2 md:hidden'>
+            {rows.map((row) => (
+              <li
+                key={row.id}
+                className='grid gap-1 rounded-lg border bg-card p-3 text-sm'
+              >
+                <span className='flex items-center justify-between gap-2'>
+                  {number(row)}
+                  <ContractStatus status={row.status} />
+                </span>
+                <span>{row.title}</span>
+                <span className='text-muted-foreground'>
+                  {row.customerName}
+                </span>
+                {row.money ? (
+                  <span className='grid grid-cols-3 gap-2 text-muted-foreground'>
+                    {FIGURES.map((key) => (
+                      <span key={key} className='min-w-0'>
+                        <small className='block text-xs'>
+                          {t(`dtvContract.money.${key}`)}
+                        </small>
+                        <span className='break-words text-foreground tabular-nums'>
+                          {money(row.money?.[key])}
+                        </span>
+                      </span>
+                    ))}
+                  </span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+          <div className='hidden rounded-lg border bg-card md:block'>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t('documents.columns.number')}</TableHead>
+                  <TableHead>{field('title')}</TableHead>
+                  <TableHead>{field('customerId')}</TableHead>
+                  <TableHead>{field('signDate')}</TableHead>
+                  <TableHead>{field('endDate')}</TableHead>
+                  {sums
+                    ? FIGURES.map((key) => (
+                        <TableHead key={key} className={NUMBER}>
+                          {t(`dtvContract.money.${key}`)}
+                        </TableHead>
+                      ))
+                    : null}
+                  <TableHead>{t('documents.columns.status')}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((row) => (
+                  <TableRow key={row.id}>
+                    <TableCell>{number(row)}</TableCell>
+                    <TableCell className='min-w-40 whitespace-normal'>
+                      {row.title}
+                    </TableCell>
+                    <TableCell className='min-w-36 whitespace-normal'>
+                      {row.customerName}
+                    </TableCell>
+                    <TableCell className='tabular-nums'>
+                      {dayText(row.signDate ?? '')}
+                    </TableCell>
+                    <TableCell className='tabular-nums'>
+                      {dayText(row.endDate ?? '')}
+                    </TableCell>
+                    {sums ? (
+                      <>
+                        <TableCell className={NUMBER}>
+                          {money(row.money?.total)}
+                        </TableCell>
+                        <TableCell className={NUMBER}>
+                          {money(row.money?.paid)}
+                        </TableCell>
+                        <TableCell className={cn(NUMBER, owing(row))}>
+                          {money(row.money?.owed)}
+                        </TableCell>
+                      </>
+                    ) : null}
+                    <TableCell>
+                      <ContractStatus status={row.status} />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+              {sums ? (
+                <TableFooter>
+                  <TableRow>
+                    <TableCell colSpan={5}>
+                      {t('dtvContract.list.sum', { count: rows.length })}
+                    </TableCell>
+                    {FIGURES.map((key) => (
+                      <TableCell key={key} className={NUMBER}>
+                        {money(sums[key])}
+                      </TableCell>
+                    ))}
+                    <TableCell />
+                  </TableRow>
+                </TableFooter>
+              ) : null}
+            </Table>
+          </div>
+        </>
+      )}
+      {/* The drawers of a new contract and of one contract. */}
+      <Outlet />
+    </PageContainer>
   );
 }

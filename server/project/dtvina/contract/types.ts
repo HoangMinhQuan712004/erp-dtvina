@@ -9,7 +9,7 @@ import { QUOTATION, SALES_SUBSYSTEM } from '../../../sales/documents.js';
  * Hợp đồng: what is signed with a customer, from a quotation or written by hand. Confirming it means it is signed, and nothing of
  * it changes afterwards. A contract of a quotation holds the quotation's lines, VAT and total (`rules.ts`), because the order is
  * made from the quotation too; one written by hand has lines of its own. What was collected is not kept here: money moves on
- * receipts.
+ * receipts, and is added up from the orders of the contract (`orders.ts`).
  *
  * The tables are those of `202612311120_dtv_contracts`; a change to a field here needs a new migration.
  */

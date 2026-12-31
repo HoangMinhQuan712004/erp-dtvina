@@ -52,7 +52,9 @@ Phase 1 (`docs/superpowers/plans/2026-12-30-dtv-dot-1-crm.md`) is six parts, eac
 
 What joins them (`crm.ts`, `keys.ts`, `crm/index.ts`, `catalog-parts.ts`, the menu, `dtvina/locales/`) names every part already. Migrations: `202612311000`-`202612311059` for `item-specs` and `costing`, `202612311100`-`202612311159` for the other four. The four pages are in the module Bán hàng; the row of Tổng quan kinh doanh is in the group Tổng quan.
 
-**The parts of a record** (`client/project/dtvina/record-parts.ts`) are what we answer in place of the core's record page, whatever its type: no comments on a quotation or a contract, no tab "Chứng từ" on a customer, the way from a BOM to its product, and what an order adds (`order/use-order-parts.ts`). Change a record there before asking for another seam.
+**The parts of a record** (`client/project/dtvina/record-parts.ts`) are what we answer in place of the core's record page, whatever its type: no comments on a quotation, no tab "Chứng từ" on a customer, the way from a BOM to its product, the contract of an order, and what an order adds (`order/use-order-parts.ts`). Change a record there before asking for another seam.
+
+**The money of a contract** (`contract/orders.ts`) is added up from its orders each time, never kept: value, collected with deposits (`salesOrdersMoney` in `cash/owed.ts`, the one count of an order too), still to collect. An order belongs to the contract somebody chose for it (`dtvContractOrders`); else to the contract made from its quotation, the last one written before the order when there are several. An order written from a contract is told its contract on the page that opens when it is saved (`contract/new-order.ts`), for the core's form knows nothing of contracts. The list of contracts is a page of ours, not `DocumentListPage`: it filters by what is owed and sums what is shown.
 
 **The BOM of a product** (`item-specs/boms.ts`): the column of the list of products, read once for all its rows, and the tab of a product. A product is an item with a BOM, or in the groups Thành phẩm and Bán thành phẩm, or of no group of bought goods and never bought nor put in a BOM.
 

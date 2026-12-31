@@ -7,6 +7,15 @@ import viVN from '../../client/locales/vi-VN.js';
 import zhCN from '../../client/locales/zh-CN.js';
 import { withAmount } from '../../client/project/dtvina/cash/follow-amount.js';
 import { typedCells } from '../../client/project/dtvina/contract/model.js';
+import {
+  contractsShown,
+  sumOf,
+  type ContractRow,
+} from '../../client/project/dtvina/contract/money.js';
+import {
+  leaveNewOrder,
+  takeNewOrder,
+} from '../../client/project/dtvina/contract/new-order.js';
 import { REFUSALS } from '../../client/project/dtvina/locales/plain-errors.js';
 import { plainWords } from '../../client/project/dtvina/locales/plain-words.js';
 import {
@@ -28,6 +37,62 @@ describe('a new contract', () => {
     expect(typed({ customerId: 'c1' })).toBe(0);
     expect(typed({ customerId: 'c1', place: 'Hà Nội' })).toBe(1);
     expect(typed({ customerId: 'c1' }, false)).toBe(1);
+  });
+});
+
+describe('the list of contracts', () => {
+  const row = (id: string, values: Partial<ContractRow>): ContractRow => ({
+    id,
+    number: id,
+    title: 'Khuôn dập',
+    customerId: 'c1',
+    customerName: 'Hanwool',
+    signDate: null,
+    endDate: null,
+    status: 'approved',
+    orders: 0,
+    ...values,
+  });
+  const rows = [
+    row('owing', { money: { total: 100, paid: 30, owed: 70 } }),
+    row('paid', { money: { total: 50, paid: 50, owed: 0 } }),
+    row('draft', {
+      status: 'draft',
+      money: { total: 10, paid: 0, owed: 10 },
+    }),
+    row('gone', {
+      status: 'cancelled',
+      money: { total: 5, paid: 0, owed: 5 },
+    }),
+  ];
+  const none = { q: '', customer: '', status: '', money: '' };
+  const ids = (filter: Partial<typeof none>) =>
+    contractsShown(rows, { ...none, ...filter }).map(({ id }) => id);
+
+  it('leaves out the cancelled unless asked, and only a signed one owes', () => {
+    expect(ids({})).toEqual(['owing', 'paid', 'draft']);
+    expect(ids({ status: 'cancelled' })).toEqual(['gone']);
+    expect(ids({ money: 'owing' })).toEqual(['owing']);
+    expect(ids({ money: 'paid' })).toEqual(['paid']);
+    expect(ids({ q: 'khuon' })).toHaveLength(3);
+  });
+
+  it('sums what is shown, and nothing for who sees no money', () => {
+    expect(sumOf(contractsShown(rows, none))).toEqual({
+      total: 160,
+      paid: 80,
+      owed: 80,
+    });
+    expect(sumOf([row('a', {})])).toBeUndefined();
+  });
+
+  it('gives its contract to the order just made, once, and to no older one', () => {
+    const now = new Date().toISOString();
+    leaveNewOrder('c');
+    expect(takeNewOrder(now)).toBe('c');
+    expect(takeNewOrder(now)).toBeUndefined();
+    leaveNewOrder('c');
+    expect(takeNewOrder('2026-01-01T00:00:00.000Z')).toBeUndefined();
   });
 });
 

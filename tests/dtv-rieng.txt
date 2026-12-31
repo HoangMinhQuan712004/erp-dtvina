@@ -1,4 +1,5 @@
 # The server tests a branch `dtv/rieng-*` runs on PostgreSQL: those of what is being worked on now. One path a line.
+tests/server/project-dtv-contract-orders.test.ts
 tests/server/project-dtv-item-boms.test.ts
 tests/server/project-dtv-order-next.test.ts
 tests/server/project-dtv-output.test.ts
