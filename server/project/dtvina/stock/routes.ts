@@ -19,6 +19,8 @@ import { z } from 'zod';
 import { documentServiceToken } from '../../../documents/service.js';
 import { callerOf } from '../../../routes/documents.js';
 import { reachFor } from '../../../stock/reports-reach.js';
+import { hiderOf } from '../order/hide.js';
+import { Holder } from '../order/routes.js';
 import { onHandList } from './on-hand.js';
 
 const PATH = '/dtv/stock/onHand';
@@ -36,7 +38,7 @@ export const stockRoutes: AppApiRouteContribution<Application> =
         tags: ['Stock'],
         summary: 'What every warehouse holds of every item',
         description:
-          'One row for each item in each warehouse, in the stock unit: on hand, held for orders and work orders, coming, being made and the least there should be. Its value only for who may see costs. Needs the right to the stock reports; the items and warehouses are those the caller may open.',
+          'One row for each item in each warehouse, in the stock unit: on hand, of that what is kept for orders and work orders and for which (`holders`; a paper the caller may not open has no id and no number), coming, being made and the least there should be. Its value only for who may see costs. Needs the right to the stock reports; the items and warehouses are those the caller may open.',
         operationId: 'listDtvOnHand',
         responses: {
           '200': dataResponse(
@@ -51,6 +53,7 @@ export const stockRoutes: AppApiRouteContribution<Application> =
                 warehouseName: z.string().nullable(),
                 qty: z.number(),
                 held: z.number(),
+                holders: z.array(Holder),
                 coming: z.number(),
                 making: z.number(),
                 min: z.number().nullable(),
@@ -80,12 +83,21 @@ export const stockRoutes: AppApiRouteContribution<Application> =
             domain: 'documents',
             message: 'You may not view the stock.',
           });
+        const rows = await onHandList(
+          app.container.resolve(databaseManagerToken).connection(),
+          reach,
+          await documents.seesMoney(caller, 'cost'),
+        );
+        const hide = await hiderOf(
+          documents,
+          caller,
+          rows.flatMap(({ holders }) => holders),
+        );
         return context.json({
-          data: await onHandList(
-            app.container.resolve(databaseManagerToken).connection(),
-            reach,
-            await documents.seesMoney(caller, 'cost'),
-          ),
+          data: rows.map((row) => ({
+            ...row,
+            holders: row.holders.map(hide),
+          })),
         });
       },
     );

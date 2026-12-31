@@ -28,10 +28,12 @@ import {
   dtvWorld,
   figuresOf,
   named,
+  newCustomer,
   newItem,
   ok,
   personWith,
   received,
+  sold,
   traces,
   type DtvWorld,
 } from './project-dtv-world.js';
@@ -151,6 +153,39 @@ async function paper(
     : made;
 }
 
+/** The output of all 10 pieces at every operation, which the core asks for before finished goods come in. */
+async function outputOf(
+  app: Application,
+  w: DtvWorld,
+  order: string,
+): Promise<void> {
+  const rows = await connectionOf(app)
+    .query.selectFrom('workOrderOperations')
+    .select(['id'])
+    .where('documentId', '=', order)
+    .orderBy('sort')
+    .execute<Row>();
+  const started = Date.now() - 24 * 3_600_000;
+  const at = (hours: number): string =>
+    new Date(started + hours * 3_600_000).toISOString();
+  ok(
+    await call(
+      w.admin,
+      `/dtv/workOrders/${order}/output`,
+      send({
+        rows: rows.map((row, index) => ({
+          operationRowId: row.id,
+          qty: 10,
+          employeeName: null,
+          fromTime: at(index),
+          toTime: at(index + 1),
+        })),
+      }),
+    ),
+    200,
+  );
+}
+
 const draft = (
   session: Session,
   order: string,
@@ -250,32 +285,7 @@ test('mỗi công đoạn một kết quả: công đoạn khác đạt không g
 }) => {
   const w = await world(app, testApp);
   const p = await plant(w, ['Phay', 'Mài']);
-  const rows = await connectionOf(app)
-    .query.selectFrom('workOrderOperations')
-    .select(['id'])
-    .where('documentId', '=', p.order)
-    .orderBy('sort')
-    .execute<Row>();
-  const started = Date.now() - 24 * 3_600_000;
-  const at = (hours: number): string =>
-    new Date(started + hours * 3_600_000).toISOString();
-  // The core asks for the output of every operation first.
-  ok(
-    await call(
-      w.admin,
-      `/dtv/workOrders/${p.order}/output`,
-      send({
-        rows: rows.map((row, index) => ({
-          operationRowId: row.id,
-          qty: 10,
-          employeeName: null,
-          fromTime: at(index),
-          toTime: at(index + 1),
-        })),
-      }),
-    ),
-    200,
-  );
+  await outputOf(app, w, p.order);
   const [first, second] = p.operations;
   const facts = async () =>
     (await call(w.admin, `/dtv/inspections/orders/${p.order}`)).body
@@ -458,6 +468,99 @@ test('danh sách lỗi có phiếu và lệnh; không có quyền thì không đ
     [INSPECTION]: ['view', 'create'],
   });
   expect((await draft(blind, p.order)).status).not.toBe(201);
+});
+
+test('báo cáo lỗi: lỗi theo kỳ, vụ chưa xong, lệnh bị chặn, tổng làm ra; mỗi người chỉ thấy phần mình xem được', async ({
+  app,
+  testApp,
+}) => {
+  interface Report {
+    readonly defects: readonly Row[];
+    readonly withCustomers: boolean;
+    readonly more: boolean;
+    readonly made: number | null;
+    readonly blocked: readonly { readonly id: string }[];
+  }
+  const w = await world(app, testApp);
+  const p = await plant(w, ['Phay']);
+  const customer = await newCustomer(w);
+  const sale = await sold(app, w, customer, [
+    { itemCode: p.item, qty: 1, rate: 1000 },
+  ]);
+  await connectionOf(app)
+    .query.updateTable('workOrders')
+    .set({ salesOrderId: sale.id })
+    .where('id', '=', p.order)
+    .execute();
+  const report = async (
+    session: Session,
+    from = TODAY,
+    to = TODAY,
+  ): Promise<Report> => {
+    const reply = await call(
+      session,
+      `/dtv/inspections/report?from=${from}&to=${to}`,
+    );
+    expect(reply.status).toBe(200);
+    return reply.body.data as unknown as Report;
+  };
+  const own = ({ defects }: Report): readonly Row[] =>
+    defects.filter((row) => row.workOrderId === p.order);
+  const isBlocked = ({ blocked }: Report): boolean =>
+    blocked.some((order) => order.id === p.order);
+
+  const before = await report(w.admin);
+  expect([own(before).length, isBlocked(before)]).toEqual([0, false]);
+  const operationId = p.operations[0];
+  await inspected(w, p.order, { ...FAILED, operationId }, [
+    DEFECT,
+    { kind: 'overdue', qty: 2 },
+  ]);
+  const failed = await report(w.admin);
+  expect(own(failed)).toMatchObject([
+    {
+      kind: 'spec',
+      qty: 3,
+      waiting: true,
+      itemId: p.item,
+      operationId,
+      customers: [{ id: customer }],
+    },
+    { kind: 'overdue', qty: 2, waiting: true },
+  ]);
+  expect(isBlocked(failed)).toBe(true);
+  expect(failed.made).toBe(before.made);
+
+  // Inspected again with success: the case is over, and it stays in the figures.
+  await inspected(w, p.order, { operationId });
+  await outputOf(app, w, p.order);
+  ok(await paper(w, 'manufactureEntry', p.order, 10), 200);
+  const passed = await report(w.admin);
+  expect(own(passed).map((row) => row.waiting)).toEqual([false, false]);
+  expect(isBlocked(passed)).toBe(false);
+  expect(passed.made).toBe(Number(before.made) + 10);
+
+  expect(await report(w.admin, '2000-01-01', '2000-01-31')).toMatchObject({
+    defects: [],
+    made: 0,
+    more: false,
+  });
+
+  const inspector = await personWith(app, testApp, w, {
+    [INSPECTION]: ['view'],
+  });
+  const read = await report(inspector);
+  expect(own(read).map((row) => row.customers)).toEqual([[], []]);
+  expect(read).toMatchObject({
+    withCustomers: false,
+    made: null,
+    blocked: [],
+  });
+  const stranger = await personWith(app, testApp, w, { item: ['view'] });
+  expect(
+    (await call(stranger, `/dtv/inspections/report?from=${TODAY}&to=${TODAY}`))
+      .status,
+  ).toBe(403);
 });
 
 test('mức Xem, Làm, Quản lý của Sản xuất gồm phiếu KCS, và chỉ Quản lý được cho qua', ({

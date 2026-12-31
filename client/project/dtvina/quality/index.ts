@@ -1,4 +1,4 @@
-import { ClipboardCheck, TriangleAlert } from 'lucide-react';
+import { ChartColumn, ClipboardCheck, TriangleAlert } from 'lucide-react';
 
 import { crmPage, viewOf, type ClientPart } from '../crm/part.js';
 
@@ -35,6 +35,14 @@ export const qualityPart: ClientPart = {
       authz: viewOf('dtvInspection'),
       load: () => import('./defects.js'),
     }),
+    crmPage(parent, {
+      name: 'dtvDefectReport',
+      path: '/manufacturing/defect-report',
+      title: 'dtvInspection.report.title',
+      icon: ChartColumn,
+      authz: viewOf('dtvInspection'),
+      load: () => import('./report.js'),
+    }),
   ],
   links: [
     {
@@ -48,4 +56,8 @@ export const qualityPart: ClientPart = {
 };
 
 /** The pages with a row in the menu (`../menu.ts`). */
-export const QUALITY_PAGES = ['dtvInspections', 'dtvDefects'] as const;
+export const QUALITY_PAGES = [
+  'dtvInspections',
+  'dtvDefects',
+  'dtvDefectReport',
+] as const;

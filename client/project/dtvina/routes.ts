@@ -133,6 +133,9 @@ function machinesNamed(
   return named;
 }
 
+/** A new order made from a contract belongs to it (`contract/order-for-contract.tsx`). */
+const ORDER_NEW = 'salesOrdersNew';
+
 /** Over the list of requests to buy: what is missing, before anybody looks for it (`order/shortages.tsx`). */
 const REQUESTS = 'materialRequests';
 
@@ -191,6 +194,24 @@ function guarded(
               createElement(
                 PaperNew,
                 { type: paper },
+                createElement(form.default),
+              ),
+          };
+        },
+      };
+    if (route.name === ORDER_NEW && load)
+      return {
+        ...route,
+        componentLoader: async () => {
+          const [form, { OrderForContract }] = await Promise.all([
+            load(),
+            import('./contract/order-for-contract.js'),
+          ]);
+          return {
+            default: () =>
+              createElement(
+                OrderForContract,
+                null,
                 createElement(form.default),
               ),
           };

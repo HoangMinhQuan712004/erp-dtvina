@@ -42,10 +42,6 @@ import {
   textOf,
   type CatalogDraft,
 } from '../../../pages/catalogs/form-model.js';
-import {
-  FROM_QUOTATION_PARAM,
-  ORDER_PATH,
-} from '../../../pages/sales/selling/config.js';
 import { editedCells } from '../../../pages/stock/entry/model.js';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { writtenLines } from '../goods/model.js';
@@ -57,6 +53,9 @@ import {
   quotationNumberOf,
   splitProblems,
 } from './model.js';
+import { useContractOrders } from './money.js';
+import { newOrderPath } from './new-order.js';
+import { ContractMoneyFacts, ContractOrdersTab } from './orders-tab.js';
 import { ContractPrintDialog } from './print.js';
 import { ContractStatus } from './status.js';
 import { ContractViewLeft, ContractViewMain } from './view.js';
@@ -246,7 +245,15 @@ function ContractRecord({ id }: { readonly id: string }): ReactElement {
 
   const status = textOf(bundle?.record.status);
   const viewing = Boolean(status) && !isDraft(status);
-  const quotation = textOf(bundle?.record.quotation);
+  const newOrder =
+    bundle && status === 'approved' && canOrder
+      ? newOrderPath({
+          id,
+          quotation: textOf(bundle.record.quotation),
+          customerId: textOf(bundle.record.customerId),
+        })
+      : undefined;
+  const orders = useContractOrders(id).data?.data;
   const steps: RecordStep[] = [
     {
       key: 'print',
@@ -256,16 +263,13 @@ function ContractRecord({ id }: { readonly id: string }): ReactElement {
       // The paper is read from the server.
       onSelect: () => void afterSave(() => setPrinting(true)),
     },
-    ...(status === 'approved' && quotation && canOrder
+    ...(newOrder
       ? [
           {
             key: 'order',
             label: t('dtvContract.makeOrder'),
             icon: ClipboardList,
-            onSelect: () =>
-              void navigate(
-                `${ORDER_PATH}/new?${FROM_QUOTATION_PARAM}=${encodeURIComponent(quotation)}`,
-              ),
+            onSelect: () => void navigate(newOrder),
           },
         ]
       : []),
@@ -293,7 +297,7 @@ function ContractRecord({ id }: { readonly id: string }): ReactElement {
         )}
         singleStatus={() => true}
         blocks={['quickActions', 'approval', 'assignments', 'related', 'owner']}
-        comments
+        comments={false}
         stateSteps={() => steps}
         fieldLabel={(name) => {
           const field = description
@@ -331,6 +335,14 @@ function ContractRecord({ id }: { readonly id: string }): ReactElement {
               );
             },
           },
+          {
+            value: 'orders',
+            label: t('dtvContract.orders.title'),
+            count: orders && orders.orders.length + orders.hidden,
+            content: () => (
+              <ContractOrdersTab contractId={id} newOrder={newOrder} />
+            ),
+          },
         ]}
         submitGate={gate}
         frame={viewing ? 'record' : 'document'}
@@ -349,7 +361,10 @@ function ContractRecord({ id }: { readonly id: string }): ReactElement {
               shortView: true,
               sideColumn: false,
               leftColumn: (page: RecordPageContextValue) => (
-                <ContractViewLeft page={page} />
+                <>
+                  <ContractMoneyFacts contractId={id} />
+                  <ContractViewLeft page={page} />
+                </>
               ),
               typeLabel: () => 'dtvContract.title',
             }

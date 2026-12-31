@@ -3,7 +3,7 @@ import type { PartKeys } from '../part-keys.js';
 export const QUALITY_KEYS = {
   types: ['dtvInspection'],
   apiPaths: ['dtv/inspections'],
-  routes: ['dtvInspections', 'dtvDefects'],
+  routes: ['dtvInspections', 'dtvDefects', 'dtvDefectReport'],
   errors: {
     /** Finished goods come in while the newest inspection of an operation of the work order failed and nobody let it pass. */
     ACCOUNTING_DTV_KCS_FAILED: 'FAILED_PRECONDITION',

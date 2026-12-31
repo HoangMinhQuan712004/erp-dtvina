@@ -8,16 +8,20 @@ import { dayOf } from '#lib/day-format';
 import { dayText } from '#lib/day-text';
 
 import type { Activity } from '../../../../server/project/dtvina/activity/kinds.js';
-import { byTime, isLate, monthDays } from './model.js';
+import { byTime, isLate, monthDays, standingOf } from './model.js';
 
 const WEEK = [0, 1, 2, 3, 4, 5, 6] as const;
+/** What a day gone by comes to; a plan nobody updated stands out. */
+const PAST = ['done', 'late', 'cancelled'] as const;
+/** Cards of a day to come; the rest are counted. */
+const CARDS = 3;
 /** The weekend is narrower where there is room for words, as in the demo. */
 const COLUMNS =
   'grid grid-cols-7 sm:grid-cols-[repeat(5,minmax(0,1fr))_repeat(2,minmax(0,0.7fr))]';
 
 /**
- * A month in whole weeks. From 640px a day names its first pieces of work in the colour of who is in charge; on a phone it shows
- * how many there are, and the day opens them.
+ * A month in whole weeks. From 640px a day gone by says how many were done and how many nobody updated, and a day to come names its
+ * first pieces of work in the colour of who is in charge; on a phone a day shows how many there are. The day opens them.
  */
 export function MonthGrid({
   month,
@@ -58,7 +62,8 @@ export function MonthGrid({
       <div className={COLUMNS}>
         {days.map((day) => {
           const work = sorted.filter((one) => one.day === day);
-          const shown = work.length > 3 ? work.slice(0, 2) : work;
+          const past = day < today;
+          const shown = past ? [] : work.slice(0, CARDS);
           const late = work.some((one) => isLate(one, today));
           return (
             <div
@@ -105,6 +110,26 @@ export function MonthGrid({
                   {work.length}
                 </span>
               ) : null}
+              {past
+                ? PAST.map((standing) => {
+                    const count = work.filter(
+                      (one) => standingOf(one, today) === standing,
+                    ).length;
+                    return count ? (
+                      <span
+                        key={standing}
+                        className={cn(
+                          'pointer-events-none relative truncate rounded-md px-1.5 py-0.5 text-12 max-sm:hidden',
+                          standing === 'late'
+                            ? 'bg-(--status-warning-background) font-medium text-(--status-warning)'
+                            : 'bg-muted text-muted-foreground',
+                        )}
+                      >
+                        {t(`dtvActivity.past.${standing}`, { count })}
+                      </span>
+                    ) : null;
+                  })
+                : null}
               {shown.map((one) => (
                 <button
                   key={one.id}
@@ -129,7 +154,7 @@ export function MonthGrid({
                   </span>
                 </button>
               ))}
-              {work.length > shown.length ? (
+              {!past && work.length > shown.length ? (
                 <span
                   aria-hidden
                   className='pointer-events-none relative px-1.5 text-12 text-primary max-sm:hidden'

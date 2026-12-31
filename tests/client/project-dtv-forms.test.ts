@@ -5,15 +5,283 @@ import type { DocumentTypeDescription } from '../../client/components/document-l
 import enUS from '../../client/locales/en-US.js';
 import viVN from '../../client/locales/vi-VN.js';
 import zhCN from '../../client/locales/zh-CN.js';
+import {
+  activitiesShown,
+  customerFigures,
+  minutesIn,
+  minutesOf,
+  nextKind,
+  outcomeInput,
+  outcomeProblem,
+  usualNextDay,
+  weekDays,
+} from '../../client/project/dtvina/activity/model.js';
 import { withAmount } from '../../client/project/dtvina/cash/follow-amount.js';
 import { typedCells } from '../../client/project/dtvina/contract/model.js';
+import { contractSheet } from '../../client/project/dtvina/contract/excel.js';
+import {
+  contractsShown,
+  sumOf,
+  type ContractRow,
+} from '../../client/project/dtvina/contract/money.js';
+import {
+  leaveNewOrder,
+  takeNewOrder,
+} from '../../client/project/dtvina/contract/new-order.js';
 import { REFUSALS } from '../../client/project/dtvina/locales/plain-errors.js';
 import { plainWords } from '../../client/project/dtvina/locales/plain-words.js';
 import {
   quotationsOf,
   type OpenQuotation,
 } from '../../client/project/dtvina/order/quotations.js';
+import {
+  byMonth,
+  pareto,
+  picked,
+  SEVERAL,
+  sumOf as piecesIn,
+  tally,
+  totalsOf,
+  type ReportedDefect,
+} from '../../client/project/dtvina/quality/report-model.js';
 import { pickedFirst } from '../../client/project/dtvina/work-order/first-picks.js';
+import type { Activity } from '../../server/project/dtvina/activity/kinds.js';
+
+describe('the calendar', () => {
+  const work = (id: string, values: Partial<Activity>): Activity => ({
+    id,
+    code: `LH-${id}`,
+    customerId: 'c',
+    customerName: 'Cơ khí Hòa Bình',
+    salesUserId: 'u',
+    salesUserName: 'Lan',
+    kind: 'meeting',
+    day: '2026-12-20',
+    time: '09:00',
+    minutes: 30,
+    place: null,
+    content: 'Gặp phòng mua hàng',
+    status: 'done',
+    result: null,
+    nextStep: null,
+    nextDay: null,
+    papers: { quotation: null, salesOrder: null, contract: null },
+    files: [],
+    canEdit: true,
+    canPlan: true,
+    ...values,
+  });
+  const today = '2026-12-31';
+
+  it('has weeks from Monday, over the end of a year too', () => {
+    expect(weekDays('2026-12-31')).toEqual([
+      '2026-12-28',
+      '2026-12-29',
+      '2026-12-30',
+      '2026-12-31',
+      '2027-01-01',
+      '2027-01-02',
+      '2027-01-03',
+    ]);
+    // A Sunday belongs to the week before it.
+    expect(weekDays('2027-01-03')[0]).toBe('2026-12-28');
+    expect(usualNextDay('2026-12-27')).toBe('2027-01-04');
+    expect(usualNextDay('2026-12-31')).toBe('2027-01-07');
+  });
+
+  it('reads the kind of the next appointment from the next step', () => {
+    expect(nextKind('Gọi lại hỏi về báo giá', 'meeting')).toBe('call');
+    expect(nextKind('Gửi báo giá điều chỉnh', 'meeting')).toBe('quote');
+    expect(nextKind('Gửi hồ sơ năng lực', 'call')).toBe('email');
+    expect(nextKind('Chờ khách trả lời', 'quote')).toBe('call');
+    expect(nextKind('Chờ khách trả lời', 'survey')).toBe('survey');
+  });
+
+  it('makes the next appointment only from a step and a day still to come', () => {
+    const draft = {
+      result: 'Xong',
+      nextStep: ' Gọi lại ',
+      nextDay: '2027-01-07',
+      follow: true,
+    };
+    const held = { kind: 'meeting', time: '09:00' } as const;
+    expect(outcomeInput(draft, held, true)).toEqual({
+      nextStep: 'Gọi lại',
+      nextDay: '2027-01-07',
+      next: { kind: 'call', day: '2027-01-07', time: '09:00' },
+    });
+    expect(outcomeInput(draft, held, false).next).toBeNull();
+    expect(
+      outcomeInput({ ...draft, follow: false }, held, true).next,
+    ).toBeNull();
+    expect(outcomeInput({ ...draft, nextDay: '' }, held, true).next).toBeNull();
+    expect(outcomeProblem(draft, true, today)).toBeUndefined();
+    expect(outcomeProblem({ ...draft, nextStep: ' ' }, true, today)).toBe(
+      'step',
+    );
+    expect(
+      outcomeProblem({ ...draft, nextDay: '2026-12-30' }, true, today),
+    ).toBe('past');
+    expect(
+      outcomeProblem({ ...draft, nextStep: '', follow: false }, true, today),
+    ).toBeUndefined();
+  });
+
+  it('takes whole minutes or none', () => {
+    expect(['', '45', '4', '1441', '7,5', 'x'].map(minutesOf)).toEqual([
+      null,
+      45,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it('says how often a customer was dealt with, last met and is met next', () => {
+    const rows = [
+      work('1', { day: '2026-11-30' }),
+      work('2', { day: '2026-12-01', kind: 'call' }),
+      work('3', { day: '2026-12-30', kind: 'email' }),
+      work('4', { day: '2026-12-29', status: 'cancelled' }),
+      work('5', { day: '2027-01-09', status: 'planned' }),
+      work('6', { day: '2027-01-05', status: 'planned' }),
+      work('7', { day: '2026-12-15', status: 'planned' }),
+    ];
+    expect(customerFigures(rows, today)).toMatchObject({
+      times: 2,
+      met: '2026-11-30',
+      longAgo: true,
+      next: { id: '6' },
+    });
+    expect(
+      customerFigures([work('8', { day: '2026-12-01' })], today).longAgo,
+    ).toBe(false);
+    expect(customerFigures([], today)).toEqual({
+      times: 0,
+      met: null,
+      longAgo: true,
+      next: null,
+    });
+  });
+
+  it('finds without accents, and a plan nobody updated is no plan to come', () => {
+    const rows = [
+      work('1', { status: 'planned', day: '2026-12-30' }),
+      work('2', { status: 'planned', day: '2027-01-02' }),
+      work('3', { content: 'Khảo sát máy cắt', minutes: 90 }),
+      work('4', { status: 'cancelled', minutes: 60 }),
+    ];
+    const none = { kind: '', person: '', standing: '', q: '' };
+    const found = (filter: Partial<typeof none>): string[] =>
+      activitiesShown(rows, { ...none, ...filter }, today).map(({ id }) => id);
+    expect(found({})).toEqual(['1', '2', '3', '4']);
+    expect(found({ standing: 'late' })).toEqual(['1']);
+    expect(found({ standing: 'planned' })).toEqual(['2']);
+    expect(found({ q: 'khao sat' })).toEqual(['3']);
+    expect(found({ q: 'lh-2' })).toEqual(['2']);
+    expect(minutesIn(rows)).toBe(150);
+  });
+});
+
+describe('the report of defects', () => {
+  const defect = (
+    id: string,
+    values: Partial<ReportedDefect>,
+  ): ReportedDefect => ({
+    id,
+    inspectionId: `i${id}`,
+    inspectionNumber: `KCS-${id}`,
+    inspectedOn: '2026-12-10',
+    workOrderId: 'w',
+    workOrderNumber: 'LSX-1',
+    itemId: 'gear',
+    itemName: 'Bánh răng',
+    operationId: null,
+    operationName: '',
+    kind: 'spec',
+    qty: 1,
+    note: '',
+    waiting: false,
+    customers: [],
+    ...values,
+  });
+  const HOA = { id: 'h', name: 'Hòa Bình' };
+  const defects = [
+    defect('1', { qty: 70, waiting: true, customers: [HOA] }),
+    defect('2', { qty: 15, kind: 'broken', inspectedOn: '2026-10-02' }),
+    defect('3', { qty: 15, kind: 'dirty', itemId: 'axle', itemName: 'Trục' }),
+    // Days, not pieces; of the first inspection.
+    defect('4', {
+      qty: 40,
+      kind: 'overdue',
+      inspectionId: 'i1',
+      waiting: true,
+    }),
+    defect('5', {
+      qty: 10,
+      customers: [HOA, { id: 'l', name: 'Long' }],
+    }),
+  ];
+  const report = {
+    defects,
+    withCustomers: true,
+    more: false,
+    made: 890,
+    blocked: [],
+  };
+
+  it('never adds the days of a late one to the pieces', () => {
+    expect(piecesIn(defects)).toBe(110);
+    expect(totalsOf(report)).toEqual({
+      cases: 4,
+      waiting: 1,
+      pieces: 110,
+      rate: 0.11,
+      late: 1,
+    });
+    // Everything found bad and nothing good came in: all of it, never more.
+    expect(totalsOf({ ...report, made: 0 }).rate).toBe(1);
+    expect(totalsOf({ ...report, defects: [], made: 0 }).rate).toBeNull();
+    expect(totalsOf({ ...report, defects: [] }).rate).toBe(0);
+    expect(totalsOf({ ...report, made: null }).rate).toBeNull();
+  });
+
+  it('marks the kinds that make up the first 80 percent', () => {
+    expect(
+      pareto(defects).map(({ id, qty, first }) => [id, qty, first]),
+    ).toEqual([
+      ['spec', 80, true],
+      ['broken', 15, true],
+      ['dirty', 15, false],
+    ]);
+    expect(pareto(defects)[2].upTo).toBe(1);
+    expect(pareto([])).toEqual([]);
+  });
+
+  it('shows under a chart exactly the defects the part of it stands for', () => {
+    expect(tally(defects, 'customer')).toEqual([
+      { id: 'h', name: 'Hòa Bình', qty: 70 },
+      { id: '', name: '', qty: 30 },
+      { id: SEVERAL, name: '', qty: 10 },
+    ]);
+    for (const by of ['kind', 'item', 'operation', 'customer'] as const)
+      for (const { id, qty } of tally(defects, by))
+        expect(piecesIn(picked(defects, { by, id }))).toBe(qty);
+    expect(
+      picked(defects, { by: 'kind', id: 'overdue' }).map(({ id }) => id),
+    ).toEqual(['4']);
+    expect(
+      byMonth(defects, { from: '2026-10-01', to: '2026-12-31' }).map(
+        ({ name, qty }) => [name, qty],
+      ),
+    ).toEqual([
+      ['10/2026', 15],
+      ['11/2026', 0],
+      ['12/2026', 95],
+    ]);
+  });
+});
 
 describe('a new contract', () => {
   const start = { values: { customerId: '', place: '' }, lines: {} };
@@ -28,6 +296,131 @@ describe('a new contract', () => {
     expect(typed({ customerId: 'c1' })).toBe(0);
     expect(typed({ customerId: 'c1', place: 'Hà Nội' })).toBe(1);
     expect(typed({ customerId: 'c1' }, false)).toBe(1);
+  });
+});
+
+describe('the list of contracts', () => {
+  const row = (id: string, values: Partial<ContractRow>): ContractRow => ({
+    id,
+    number: id,
+    title: 'Khuôn dập',
+    customerId: 'c1',
+    customerName: 'Hanwool',
+    signDate: null,
+    endDate: null,
+    status: 'approved',
+    orders: 0,
+    ...values,
+  });
+  const rows = [
+    row('owing', { money: { total: 100, paid: 30, owed: 70 } }),
+    row('paid', { money: { total: 50, paid: 50, owed: 0 } }),
+    row('draft', {
+      status: 'draft',
+      money: { total: 10, paid: 0, owed: 10 },
+    }),
+    row('gone', {
+      status: 'cancelled',
+      money: { total: 5, paid: 0, owed: 5 },
+    }),
+  ];
+  const none = { q: '', customer: '', status: '', money: '' };
+  const ids = (filter: Partial<typeof none>) =>
+    contractsShown(rows, { ...none, ...filter }).map(({ id }) => id);
+
+  it('leaves out the cancelled unless asked, and only a signed one owes', () => {
+    expect(ids({})).toEqual(['owing', 'paid', 'draft']);
+    expect(ids({ status: 'cancelled' })).toEqual(['gone']);
+    expect(ids({ money: 'owing' })).toEqual(['owing']);
+    expect(ids({ money: 'paid' })).toEqual(['paid']);
+    expect(ids({ q: 'khuon' })).toHaveLength(3);
+  });
+
+  it('sums what is shown, and nothing for who sees no money', () => {
+    expect(sumOf(contractsShown(rows, none))).toEqual({
+      total: 160,
+      paid: 80,
+      owed: 80,
+    });
+    expect(sumOf([row('a', {})])).toBeUndefined();
+  });
+
+  it('goes to Excel as shown, with the money only for who sees it', () => {
+    const words = {
+      title: 'Hợp đồng',
+      subtitle: '31/12/2026',
+      number: 'Số',
+      name: 'Tên',
+      customer: 'Khách',
+      signed: 'Ngày ký',
+      ends: 'Hết hạn',
+      total: 'Giá trị',
+      paid: 'Đã thu',
+      owed: 'Còn phải thu',
+      status: 'Trạng thái',
+      sum: 'Tổng',
+      statusOf: (status: string) => `[${status}]`,
+      day: (day: string) => day,
+    };
+    const base: ContractRow = {
+      id: 'a',
+      number: 'HD-1',
+      title: 'Bánh răng',
+      customerId: 'c',
+      customerName: 'Hòa Bình',
+      signDate: '2026-12-01',
+      endDate: null,
+      status: 'approved',
+      orders: 1,
+    };
+    const priced = [{ ...base, money: { total: 10, paid: 3, owed: 7 } }];
+    const sheet = contractSheet(priced, sumOf(priced), words);
+    expect(sheet.columns.map(({ title }) => title)).toEqual([
+      'Số',
+      'Tên',
+      'Khách',
+      'Ngày ký',
+      'Hết hạn',
+      'Giá trị',
+      'Đã thu',
+      'Còn phải thu',
+      'Trạng thái',
+    ]);
+    expect(sheet.rows.map(({ cells }) => cells)).toEqual([
+      [
+        'HD-1',
+        'Bánh răng',
+        'Hòa Bình',
+        '2026-12-01',
+        '',
+        10,
+        3,
+        7,
+        '[approved]',
+      ],
+      ['Tổng', null, null, null, null, 10, 3, 7, null],
+    ]);
+    const plain = contractSheet([base], sumOf([base]), words);
+    expect(plain.columns.map(({ title }) => title)).toEqual([
+      'Số',
+      'Tên',
+      'Khách',
+      'Ngày ký',
+      'Hết hạn',
+      'Trạng thái',
+    ]);
+    expect(plain.rows.map(({ cells }) => cells)).toEqual([
+      ['HD-1', 'Bánh răng', 'Hòa Bình', '2026-12-01', '', '[approved]'],
+    ]);
+  });
+
+  it('gives its contract to the order just made, once, and to no older one', () => {
+    const now = new Date().toISOString();
+    leaveNewOrder('c');
+    expect(takeNewOrder(now)).toBe('c');
+    expect(takeNewOrder(now)).toBeUndefined();
+    leaveNewOrder('c');
+    expect(takeNewOrder('2026-01-01T00:00:00.000Z')).toBeUndefined();
   });
 });
 

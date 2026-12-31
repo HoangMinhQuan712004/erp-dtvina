@@ -1,82 +1,11 @@
-/** The two drawings of the page. Loaded apart from it: this file is the only one that brings echarts in. */
-import { BarChart, PieChart } from 'echarts/charts';
-import {
-  GridComponent,
-  LegendComponent,
-  TooltipComponent,
-} from 'echarts/components';
-import { init, use as register, type EChartsCoreOption } from 'echarts/core';
-import { SVGRenderer } from 'echarts/renderers';
-import { useEffect, useRef, type ReactElement } from 'react';
+/** The two drawings of the page. Loaded apart from it, for they bring echarts in. */
+import type { EChartsCoreOption } from 'echarts/core';
+import type { ReactElement } from 'react';
 
+import { FONT, LINE, TOOLTIP } from '../chart-style.js';
+import { Chart } from '../chart.js';
 import { GROUP_COLORS, PROFIT_COLOR, SALES_COLOR } from './colors.js';
 import type { Month, Named } from './model.js';
-
-register([
-  BarChart,
-  PieChart,
-  GridComponent,
-  LegendComponent,
-  TooltipComponent,
-  SVGRenderer,
-]);
-
-const INK = '#1d1d1f';
-const SOFT = '#6e6e73';
-const LINE = '#f0f0f3';
-/**
- * Named, not `inherit`: echarts measures a word with a canvas, which knows no `inherit` and measures another, narrower font, so
- * the figures of the axis and the last word of the legend were cut.
- */
-const FONT = {
-  fontFamily:
-    "-apple-system, BlinkMacSystemFont, 'Inter Variable', 'Segoe UI', sans-serif",
-  fontSize: 12,
-  color: SOFT,
-};
-const TOOLTIP = {
-  backgroundColor: '#ffffff',
-  borderColor: 'rgba(0,0,0,0.08)',
-  borderRadius: 10,
-  textStyle: { ...FONT, color: INK },
-  confine: true,
-};
-
-function Chart({
-  option,
-  label,
-  className,
-  onPick,
-}: {
-  readonly option: EChartsCoreOption;
-  readonly label: string;
-  readonly className: string;
-  readonly onPick: (index: number) => void;
-}): ReactElement {
-  const box = useRef<HTMLDivElement>(null);
-  const chart = useRef<ReturnType<typeof init> | undefined>(undefined);
-  const pick = useRef(onPick);
-  useEffect(() => {
-    pick.current = onPick;
-  }, [onPick]);
-  useEffect(() => {
-    if (!box.current) return;
-    const made = init(box.current, undefined, { renderer: 'svg' });
-    chart.current = made;
-    made.on('click', ({ dataIndex }) => pick.current(dataIndex));
-    const watch = new ResizeObserver(() => made.resize());
-    watch.observe(box.current);
-    return () => {
-      watch.disconnect();
-      made.dispose();
-      chart.current = undefined;
-    };
-  }, []);
-  useEffect(() => {
-    chart.current?.setOption(option, true);
-  }, [option]);
-  return <div ref={box} role='img' aria-label={label} className={className} />;
-}
 
 export interface MonthsChartProps {
   readonly months: readonly Month[];

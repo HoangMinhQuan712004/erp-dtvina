@@ -23,9 +23,13 @@ import {
 import { useListData } from '#hooks/use-list-data';
 
 import { formatAmount } from '../../../pages/catalogs/form-model.js';
+import { WORK_ORDER_PATH } from '../../../pages/manufacturing/work-order/model.js';
+import { PaperLink } from '../plan/refs.js';
 import { choicesOf, filtered, valueOf, type OnHand } from './model.js';
 
 const PAGE = 100;
+/** How many orders a row names before it says how many more there are. */
+const NAMED = 2;
 const NUMBER = 'text-right tabular-nums';
 
 /** Tồn kho: what each warehouse holds of each item now, what of it is owed, what is coming, and what has run low. */
@@ -71,7 +75,33 @@ export default function StockPage(): ReactElement {
   const figure = (value: number): string =>
     formatAmount(String(value), i18n.language);
   const word = (key: string): string => t(`dtvStock.${key}`);
-  const held = (row: OnHand): ReactNode => (row.held ? figure(row.held) : '');
+  const held = (row: OnHand): ReactNode =>
+    row.held ? (
+      <>
+        {figure(row.held)}
+        <small className='block text-xs whitespace-normal text-muted-foreground'>
+          {row.holders.slice(0, NAMED).map(({ type, id, number }, index) => (
+            <span key={id ?? index}>
+              {index ? ', ' : ''}
+              <PaperLink
+                to={
+                  id
+                    ? `${type === 'workOrder' ? WORK_ORDER_PATH : '/sales/orders'}/${encodeURIComponent(id)}`
+                    : undefined
+                }
+              >
+                {number ?? t(`dtvOrder.materials.${type}`)}
+              </PaperLink>
+            </span>
+          ))}
+          {row.holders.length > NAMED
+            ? ` ${t('dtvOrder.materials.heldMore', { count: row.holders.length - NAMED })}`
+            : ''}
+        </small>
+      </>
+    ) : (
+      ''
+    );
   const coming = (row: OnHand): ReactNode => (
     <>
       {row.coming ? figure(row.coming) : ''}

@@ -49,7 +49,7 @@ it('runs with the data of DT Vina', () => {
   expect(underTest).toBe(false);
 });
 
-it('the menu of Kho starts with the two slips, and no menu names a closed paper', () => {
+it('the menu of Kho starts with Tồn kho and the two slips, and no menu names a closed paper', () => {
   const menu = buildRouteNavigation(open, new Set());
   const names = menu
     .filter((item) => item.subsystem)
@@ -57,9 +57,9 @@ it('the menu of Kho starts with the two slips, and no menu names a closed paper'
     .flatMap((item) => item.pages ?? []);
   const stock = menu.find((item) => item.subsystem === 'stock');
   expect(stock?.children.slice(0, 3).map((item) => item.route.name)).toEqual([
+    'dtvStock',
     'dtvGoodsReceipts',
     'dtvGoodsIssues',
-    'stockEntries',
   ]);
   for (const name of [
     'salesDeliveryNotes',

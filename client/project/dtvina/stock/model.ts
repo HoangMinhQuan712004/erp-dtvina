@@ -1,5 +1,7 @@
 import { matchesSearch } from '#lib/search-text';
 
+import type { StockHolder } from '../../../../server/project/dtvina/stock/on-hand.js';
+
 /** A row of `GET /api/dtv/stock/onHand` (`server/project/dtvina/stock/on-hand.ts`). */
 export interface OnHand {
   readonly item: string;
@@ -10,7 +12,9 @@ export interface OnHand {
   readonly warehouse: string | null;
   readonly warehouseName: string | null;
   readonly qty: number;
+  /** Of `qty`, what is kept for orders, and for which. */
   readonly held: number;
+  readonly holders: readonly StockHolder[];
   readonly coming: number;
   readonly making: number;
   readonly min: number | null;

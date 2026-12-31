@@ -18,6 +18,7 @@ import type {
   WorkStep,
 } from '../../server/project/dtvina/plan/steps.js';
 import type { PlanOperation } from '../../server/project/dtvina/plan/store.js';
+import type { OnHandRow } from '../../server/project/dtvina/stock/on-hand.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import {
   call,
@@ -293,6 +294,15 @@ test('hàng làm ra từ lệnh của đơn nào để dành cho đơn đó: đ�
     beyond: null,
     rivals: [{ id: late.id, earlier: false }],
   });
+  // Tồn kho keeps them for the same order, and no more than there are.
+  const stock = await read<OnHandRow[]>(w.admin, '/dtv/stock/onHand');
+  expect(stock.filter(({ item }) => item === part)).toMatchObject([
+    {
+      qty: 100,
+      held: 100,
+      holders: [{ type: 'salesOrder', id: late.id, qty: 100 }],
+    },
+  ]);
   // So "Lên lệnh" of the line the plan shows is taken.
   ok(await makeFor(w, soon.lines[0], 100, 0), 200);
   expect(await lineOf(w.admin, soon.lines[0])).toBeUndefined();

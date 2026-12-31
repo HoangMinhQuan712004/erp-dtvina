@@ -1,17 +1,14 @@
-import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useEffect, useRef, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 
 import { AttachmentList } from '#components/attachment-list';
-import { useCommentUploads } from '#components/record-page/comment-upload';
 import { recordPath, type RecordComment } from '#components/record-page/model';
-import { Spinner } from '#components/ui/spinner';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
 
+import { RecordFileSender } from '../record-files.js';
 import { INSPECTION } from './model.js';
 
-const NONE = (): readonly never[] => [];
 /** Announced once the pictures of an inspection are kept. */
 const PHOTOS = `documents/${INSPECTION}/photos`;
 
@@ -26,66 +23,16 @@ export function PhotoSender({
   readonly onDone: () => void;
 }): ReactElement {
   const { t } = useTranslation();
-  const api = useApiClient();
-  const toaster = useToaster();
-  const submission = useSubmission();
-  const { items, add } = useCommentUploads(INSPECTION, recordId, NONE);
-  const begun = useRef(false);
-  const ended = useRef(false);
-  useEffect(() => {
-    if (begun.current) return;
-    begun.current = true;
-    add(files);
-  }, [add, files]);
-  useEffect(() => {
-    if (
-      ended.current ||
-      !items.length ||
-      items.some(({ state }) => state === 'sending')
-    )
-      return;
-    ended.current = true;
-    void (async () => {
-      const fileIds = items.flatMap(({ file }) => (file ? [file.id] : []));
-      let kept = 0;
-      try {
-        if (fileIds.length) {
-          const path = `${recordPath(INSPECTION, recordId)}/comments`;
-          const json = { body: '', mentions: [], fileIds };
-          await submission.run({ path, body: json }, (key) =>
-            api
-              .request({
-                path,
-                method: 'POST',
-                headers: { 'Idempotency-Key': key },
-                json,
-              })
-              .then(() => true),
-          );
-          kept = fileIds.length;
-          announceDataChange({ scopes: [PHOTOS] });
-        }
-      } catch {
-        // Said below: the inspection itself is saved.
-      }
-      if (kept < files.length)
-        toaster.show({
-          type: 'error',
-          title: t('dtvInspection.photos.failed', {
-            count: files.length - kept,
-          }),
-        });
-      onDone();
-    })();
-  }, [api, files, items, onDone, recordId, submission, t, toaster]);
   return (
-    <p
-      role='status'
-      className='flex items-center gap-2 py-6 text-sm text-muted-foreground'
-    >
-      <Spinner />
-      {t('dtvInspection.photos.sending')}
-    </p>
+    <RecordFileSender
+      type={INSPECTION}
+      recordId={recordId}
+      files={files}
+      sending={t('dtvInspection.photos.sending')}
+      failed={(count) => t('dtvInspection.photos.failed', { count })}
+      onKept={() => announceDataChange({ scopes: [PHOTOS] })}
+      onDone={onDone}
+    />
   );
 }
 

@@ -7,6 +7,7 @@ import { useFeatureOff } from '#lib/features';
 import { underTest } from '../../../server/features/project.js';
 import { textOf } from '../../pages/catalogs/form-model.js';
 import { BOM_KEY } from '../../pages/manufacturing/bom/model.js';
+import { ContractOfOrder } from './contract/contract-of-order.js';
 import { ProductOfBom } from './item-specs/bom-tab.js';
 import { useItemBom } from './item-specs/item-boms.js';
 import { useOrderParts } from './order/use-order-parts.js';
@@ -26,9 +27,6 @@ export type RecordParts = Partial<
   >
 >;
 
-/** Nobody discusses these on their page (owner, 2026-12-31). */
-const NO_COMMENTS: ReadonlySet<string> = new Set(['quotation', 'dtvContract']);
-
 const without = (
   tabs: RecordPageProps['tabs'],
   value: string,
@@ -40,7 +38,8 @@ function useOwnParts(props: RecordPageProps, status: unknown): RecordParts {
   const order = useOrderParts(props, status);
   const { made } = useItemBom(type === 'item' ? recordId : '');
   const ours = useFeatureOff('dtvPapers');
-  if (NO_COMMENTS.has(type)) return { comments: false };
+  // Nobody discusses it on its page (owner, 2026-12-31); a contract says so itself.
+  if (type === 'quotation') return { comments: false };
   // The papers of a customer are in the tabs of their own: orders, contracts.
   if (type === 'customer') return { tabs: without(tabs, 'papers') };
   if (type === 'item')
@@ -61,6 +60,20 @@ function useOwnParts(props: RecordPageProps, status: unknown): RecordParts {
           leftColumn(page),
         );
       },
+    };
+  if (type === 'salesOrder' && leftColumn)
+    return {
+      ...order,
+      leftColumn: (page) =>
+        createElement(
+          Fragment,
+          null,
+          createElement(ContractOfOrder, {
+            orderId: recordId,
+            createdAt: textOf(page.bundle.record.createdAt),
+          }),
+          leftColumn(page),
+        ),
     };
   return { ...order, ...(ours ? aboveOf(type) : {}) };
 }

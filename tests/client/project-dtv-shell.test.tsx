@@ -151,10 +151,7 @@ describe('what the menu holds', () => {
     const named = DTV_MENU.flatMap((group) =>
       group.rows.flatMap((row) => row.routes),
     );
-    // The report of defects joins with its page; until then its row is not drawn.
-    expect(named.filter((name) => !known.has(name))).toEqual([
-      'dtvDefectReport',
-    ]);
+    expect(named.filter((name) => !known.has(name))).toEqual([]);
     expect(new Set(named).size).toBe(named.length);
     const keys = DTV_MENU.flatMap((group) => group.rows.map((row) => row.key));
     expect(new Set(keys).size).toBe(keys.length);
