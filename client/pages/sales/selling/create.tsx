@@ -190,6 +190,7 @@ export function QuotationCreatePage(): ReactElement {
     described.data?.data,
   );
   const defaults = useSalesDefaults();
+  // eslint-disable-next-line react/hook-use-state -- read once when the page opens, never set
   const day = useState(today)[0];
   const params = useSearchParams()[0];
   const customer = params.get('customer');
@@ -290,6 +291,7 @@ export function OrderCreatePage(): ReactElement {
   );
   const description = useVisibleDescription(ORDER_KEY, described.data?.data);
   const defaults = useSalesDefaults();
+  // eslint-disable-next-line react/hook-use-state -- read once when the page opens, never set
   const day = useState(today)[0];
   // The short order asks for "Ngày giao": nothing is filled in for the person (chủ dự án 2026-12-22).
   const shortEntry = useFeatureOff('fullEntry');
@@ -445,6 +447,7 @@ export function DeliveryCreatePage(): ReactElement {
   );
   const description = useVisibleDescription(DELIVERY_KEY, described.data?.data);
   const defaults = useSalesDefaults();
+  // eslint-disable-next-line react/hook-use-state -- read once when the page opens, never set
   const day = useState(today)[0];
   const params = useSearchParams()[0];
   const [sourceType, sourceId] = (params.get(FROM_ORDER_PARAM) ?? '').split(
