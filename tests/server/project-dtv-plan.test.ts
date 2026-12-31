@@ -36,7 +36,9 @@ import {
   named,
   newCustomer,
   newItem,
+  newSupplier,
   ok,
+  ordered,
   personWith,
   received,
   sold,
@@ -213,12 +215,13 @@ test('còn phải làm: trừ phần đã giao, phần trong kho và phần đã
   expect(await lineOf(w.admin, order.lines[0])).toBeUndefined();
 });
 
-test('hàng chưa có BOM vẫn hiện, nói rõ là chưa có hay còn nháp', async ({
+test('hàng xưởng làm mà chưa có BOM vẫn hiện, nói rõ là chưa có hay còn nháp; hàng mua về bán thì không', async ({
   app,
   testApp,
 }) => {
   const w = await world(app, testApp);
-  const [bare, drafted, steel] = [
+  const [bare, drafted, steel, bought] = [
+    await newItem(w),
     await newItem(w),
     await newItem(w),
     await newItem(w),
@@ -234,10 +237,15 @@ test('hàng chưa có BOM vẫn hiện, nói rõ là chưa có hay còn nháp', 
     ),
     201,
   );
+  await ordered(app, w, await newSupplier(w), [
+    { itemCode: bought, qty: 1, rate: 1000 },
+  ]);
   const order = await sold(app, w, await newCustomer(w), [
     { itemCode: bare, qty: 5, rate: 1000 },
     { itemCode: drafted, qty: 6, rate: 1000 },
+    { itemCode: bought, qty: 7, rate: 1000 },
   ]);
+  expect(await lineOf(w.admin, order.lines[2])).toBeUndefined();
   expect(await lineOf(w.admin, order.lines[0])).toMatchObject({
     toMake: 5,
     bom: { state: 'none', id: null },

@@ -1,0 +1,31 @@
+/** The words of `client/project/dtvina/stock/`. */
+export const stockEn = {
+  dtvStock: {
+    title: 'Stock on hand',
+    search: 'Search code or name',
+    item: 'Item',
+    warehouse: 'Warehouse',
+    anyWarehouse: 'All warehouses',
+    group: 'Item group',
+    anyGroup: 'All item groups',
+    qty: 'On hand',
+    uom: 'Unit',
+    held: 'Held for orders',
+    coming: 'Coming',
+    making: '{{qty}} being made',
+    min: 'Minimum',
+    low: 'At or under the minimum',
+    onlyLow: 'At or under the minimum ({{count}})',
+    value: 'Value',
+    noPlace: 'No warehouse chosen',
+    total: 'Total value, {{count}} rows',
+    more: 'Show {{count}} more rows',
+    failed: 'The stock could not be read',
+    retry: 'Try again',
+    noMatch: 'No item matches the filters',
+    empty: 'Nothing in stock yet',
+    emptyHint: 'Goods show here once the first receipt is confirmed.',
+    entriesNote:
+      'For moving goods between two warehouses, taking goods in or out without an order, and opening stock. Use Receipts for goods bought and Issues for goods delivered to a customer.',
+  },
+};

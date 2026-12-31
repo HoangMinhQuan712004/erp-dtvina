@@ -605,6 +605,36 @@ export async function personAtLevel(
   return person;
 }
 
+/** An approved default BOM: for 100 pieces, so much of each material. */
+export async function bomOf(
+  w: DtvWorld,
+  item: string,
+  materials: Readonly<Record<string, number>>,
+): Promise<string> {
+  const id = ok(
+    await call(
+      w.admin,
+      '/documents/bom/records',
+      send({
+        values: {
+          itemId: item,
+          quantity: 100,
+          isActive: true,
+          isDefault: true,
+        },
+        lines: {
+          items: Object.entries(materials).map(([itemId, qty]) => ({
+            values: { itemId, qty, sourceWarehouseId: w.warehouse },
+          })),
+        },
+      }),
+    ),
+    201,
+  );
+  ok(await step(w.admin, 'bom', id, 'submit'), 200);
+  return id;
+}
+
 /** An issue of so much of one material to the workshop of a work order, confirmed; the first refusal, when there is one. */
 export async function issueMaterial(
   app: Application,

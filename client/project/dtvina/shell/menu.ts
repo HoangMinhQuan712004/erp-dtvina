@@ -7,7 +7,6 @@ import {
   ArrowUpFromLine,
   BadgeCheck,
   Banknote,
-  CalendarClock,
   ClipboardList,
   ClipboardCheck,
   Cog,
@@ -27,7 +26,6 @@ import {
   Users,
   Wallet,
   Warehouse,
-  Workflow,
 } from 'lucide-react';
 
 import { ROW_OF_UNLISTED } from '#lib/module-map';
@@ -44,7 +42,7 @@ import {
 /**
  * The menu of DT Vina, in the order of the demo the owner approved: names of pages and nothing else. Whether a page is there
  * and what it asks for are the core's to say (`linksOf` reads the menu it made for the person), so this menu, Ctrl+K and the
- * addresses never disagree. A page of the demo that is not built yet is not named here.
+ * addresses never disagree. A row of several pages shows them as tabs over each (`tabs.ts`).
  */
 export interface DtvMenuRow {
   readonly key: string;
@@ -96,14 +94,7 @@ export const DTV_MENU: readonly DtvMenuGroup[] = [
       row('quotations', 'salesQuotations'),
       row('contracts', 'dtvContracts'),
       row('orders', 'salesOrders'),
-      row('priceLists', 'salesPriceLists'),
       row('customerGroups', 'salesCustomerGroups'),
-      row(
-        'salesReports',
-        'reportSalesProfit',
-        'reportSalesOrders',
-        'reportSalesDebt',
-      ),
     ],
   },
   {
@@ -111,13 +102,17 @@ export const DTV_MENU: readonly DtvMenuGroup[] = [
     icon: Factory,
     rows: [
       drawn(SquareKanban, row('manufacturing', 'manufacturing')),
+      // Not there until its page is (`dtvPlan` of `server/project/feature-items.ts`): a row with nowhere to go is not drawn.
+      row('plan', 'dtvPlan'),
       drawn(ClipboardList, row('workOrders', 'manufacturingWorkOrders')),
-      row('transfers', 'manufacturingTransfers'),
-      row('entries', 'manufacturingEntries'),
-      row('boms', 'manufacturingBoms'),
-      row('operations', 'manufacturingOperations'),
-      row('routings', 'manufacturingRoutings'),
-      row('workstations', 'manufacturingWorkstations'),
+      row('shopPapers', 'manufacturingTransfers', 'manufacturingEntries'),
+      row(
+        'methods',
+        'manufacturingBoms',
+        'manufacturingRoutings',
+        'manufacturingOperations',
+        'manufacturingWorkstations',
+      ),
       row(
         'productionReports',
         'reportMfgOpen',
@@ -133,12 +128,12 @@ export const DTV_MENU: readonly DtvMenuGroup[] = [
     icon: Drill,
     rows: [
       drawn(Cog, row('machines', 'accountingAssets', 'fixedAssetsHome')),
-      row('repairs', 'accountingAssetRepairs'),
-      row('maintenances', 'accountingAssetMaintenances'),
-      row('maintenanceLogs', 'accountingMaintenanceLogs'),
-      drawn(CalendarClock, row('maintenanceDue', 'assetsReportMaintenanceDue')),
-      row('maintenanceTeams', 'accountingMaintenanceTeams'),
-      row('machineReports', 'reportAssetsPlace'),
+      row(
+        'upkeep',
+        'accountingAssetRepairs',
+        'accountingAssetMaintenances',
+        'accountingMaintenanceLogs',
+      ),
     ],
   },
   {
@@ -147,6 +142,7 @@ export const DTV_MENU: readonly DtvMenuGroup[] = [
     rows: [
       drawn(ClipboardCheck, row('inspections', 'dtvInspections')),
       drawn(TriangleAlert, row('defects', 'dtvDefects')),
+      row('defectReport', 'dtvDefectReport'),
     ],
   },
   {
@@ -154,10 +150,9 @@ export const DTV_MENU: readonly DtvMenuGroup[] = [
     icon: Warehouse,
     rows: [
       drawn(SquareKanban, row('stock', 'stock')),
-      row('goodsReceipts', 'dtvGoodsReceipts'),
-      row('goodsIssues', 'dtvGoodsIssues'),
+      row('onHand', 'dtvStock'),
+      row('slips', 'dtvGoodsReceipts', 'dtvGoodsIssues', 'stockEntries'),
       row('materials', 'stockItems'),
-      row('stockEntries', 'stockEntries'),
       row('counts', 'stockCounts'),
       row('warehouses', 'stockWarehouses'),
       // One catalog at two addresses: who sells and does not keep the warehouse has only the other.
@@ -180,21 +175,14 @@ export const DTV_MENU: readonly DtvMenuGroup[] = [
       row('requests', 'materialRequests'),
       drawn(ShoppingCart, row('purchaseOrders', 'purchaseOrders')),
       row('suppliers', 'purchasingSuppliers'),
-      row('supplierGroups', 'purchasingSupplierGroups'),
-      row(
-        'buyingReports',
-        'reportBuyingMoney',
-        'reportBuyingIncoming',
-        'reportBuyingRequests',
-        'reportBuyingPrices',
-      ),
     ],
   },
   {
     key: 'finance',
     icon: Wallet,
     rows: [
-      row('receivables', 'salesReceivables'),
+      // With the ledger of a customer, which the core keeps under a report closed here.
+      row('receivables', 'salesReceivables', 'salesPartyLedger'),
       drawn(Banknote, row('payables', 'purchasingPayables')),
       drawn(ArrowDownToLine, row('moneyIn', 'salesReceipts')),
       drawn(ArrowUpFromLine, row('moneyOut', 'purchasingPayments')),
@@ -209,7 +197,6 @@ export const DTV_MENU: readonly DtvMenuGroup[] = [
       // Named here because the page of System settings leaves some out, such as the roles while there is one person.
       row('users', 'settingsUsers'),
       row('roles', 'settingsPermissions'),
-      drawn(Workflow, row('approvalFlows', 'processManagement')),
       row('numbering', 'numberingSettings'),
       drawn(Printer, row('printTemplates', 'printAdmin')),
       drawn(History, row('auditLog', 'auditManagement')),

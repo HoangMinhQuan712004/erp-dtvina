@@ -44,8 +44,7 @@ export const planVi = {
       all: 'Chọn tất cả',
       someWork: 'lệnh khác',
       bomNone: 'Chưa có BOM',
-      bomNoneHint:
-        'Tạo BOM xong thì lên lệnh được. Hàng mua về bán thì mở đơn hàng và đề xuất mua.',
+      bomNoneHint: 'Tạo BOM xong thì lên lệnh được.',
       bomDraft: 'BOM chưa dùng được',
       bomDraftHint: 'Xác nhận BOM này và đặt làm mặc định thì lên lệnh được.',
       makeBom: 'Tạo BOM',

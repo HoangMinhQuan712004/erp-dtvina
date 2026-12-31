@@ -59,7 +59,9 @@ import { OwnerCell } from './owner-cell.js';
 import { OwnerTransferDialog } from '#components/owner-transfer/transfer-dialog';
 import type { TransferRecord } from '#components/owner-transfer/model';
 import { ACTIVE, activeConditions, stateOf } from './list-model.js';
-import { commonFieldsOf, quickTabsOf } from './list-options.js';
+import { commonFieldsOf } from './list-options.js';
+// Project edition: dtvina, the BOM of a product, and its kind as a filter.
+import { ownQuickTabs, useOwnColumns } from '../../project/dtvina/item-specs/product-list.js';
 import { DynamicLinkText } from './dynamic-link.js';
 import { SourceText } from './source-field.js';
 import { catalogModule, type CatalogPlace } from './modules.js';
@@ -355,6 +357,7 @@ function CatalogList({
       ) : null,
     [config.key],
   );
+  const ownColumns = useOwnColumns(config.key);
   const columns = useCallback(
     (context: DocumentListContext): ColumnDef<DocumentRecord>[] => {
       const byName = new Map(
@@ -586,6 +589,7 @@ function CatalogList({
                   : {},
             ),
           ),
+        ...ownColumns,
         // No status column while records out of use are hidden: every row would say "Đang dùng". The "Ngừng dùng" chip
         // brings the column with it (docs/design/accounting-ui.md, "Làm lại 4", luật 8).
         ...(context.inactiveHidden
@@ -690,6 +694,7 @@ function CatalogList({
       thumbOf,
       changeOwner,
       closed,
+      ownColumns,
     ],
   );
 
@@ -966,7 +971,7 @@ function CatalogList({
         switcher
       ),
     selectOnDemand: true,
-    quickTabs: quickTabsOf(config.key, (path) => t(path)),
+    quickTabs: ownQuickTabs(config.key, (path) => t(path)),
     hideByDefault: 'inactive',
     savedViews: true,
     // ERPNext's "in_standard_filter" fields, first in the Filter popover (they were boxes on the toolbar).

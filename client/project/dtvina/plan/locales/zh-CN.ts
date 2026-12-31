@@ -44,7 +44,7 @@ export const planZh = {
       all: '全选',
       someWork: '其他工单',
       bomNone: '没有 BOM',
-      bomNoneHint: '先建立 BOM 才能下工单。外购转售的货品请在订单中申请采购。',
+      bomNoneHint: '先建立 BOM 才能下工单。',
       bomDraft: 'BOM 未生效',
       bomDraftHint: '确认该 BOM 并设为默认后即可下工单。',
       makeBom: '新建 BOM',

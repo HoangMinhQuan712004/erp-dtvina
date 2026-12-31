@@ -47,8 +47,7 @@ export const planEn = {
       all: 'Choose all',
       someWork: 'another work order',
       bomNone: 'No BOM',
-      bomNoneHint:
-        'Create its BOM first. For goods bought to be sold, open the order and request a purchase.',
+      bomNoneHint: 'Create its BOM first.',
       bomDraft: 'BOM not in use',
       bomDraftHint: 'Confirm this BOM and make it the default first.',
       makeBom: 'Create a BOM',

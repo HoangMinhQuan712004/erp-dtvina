@@ -20,4 +20,24 @@ export const itemSpecsVi = {
     loadFailed: 'Không tải được thông số.',
     cost: 'Tính giá thành',
   },
+  // The BOM of a product (`bom-tab.tsx`, `bom-cell.tsx`).
+  dtvBom: {
+    title: 'BOM',
+    none: 'Chưa có',
+    unnumbered: 'BOM chưa có số',
+    notStandard: 'chưa dùng làm mặc định',
+    notStandardHint:
+      'BOM này chưa xác nhận hoặc chưa đặt làm mặc định, nên lệnh sản xuất chưa tự lấy.',
+    failed: 'Chưa đọc được BOM. Thử mở lại trang.',
+    noneYet: 'Sản phẩm này chưa có BOM',
+    noneHint:
+      'Có BOM thì phần mềm mới tính được nguyên liệu cần cho đơn hàng và lệnh sản xuất.',
+    create: 'Tạo BOM',
+    open: 'Mở BOM',
+    lines: '{{count}} dòng nguyên liệu',
+    material: 'Nguyên liệu',
+    perUnit: 'Lượng cho 1 {{uom}}',
+    uom: 'ĐVT',
+    product: 'Làm ra sản phẩm',
+  },
 };

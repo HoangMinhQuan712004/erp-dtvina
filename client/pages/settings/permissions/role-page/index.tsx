@@ -129,6 +129,8 @@ export default function RolePage({
     manufacturing: useFeatureOff('manufacturing'),
     assets: useFeatureOff('fixedAssets'),
   };
+  // Project edition: dtvina, nobody draws the way of a paper, so no role is a step of one.
+  const fixedWay = useFeatureOff('dtvPapers');
   const columns = COLUMNS.filter((column) => !off[column]);
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [open, setOpen] = useState<Column | null>(null);
@@ -512,7 +514,7 @@ export default function RolePage({
             }
           />
           <div className='grid gap-3 xl:grid-cols-2'>
-            <ApprovalCard steps={approvals.data?.data ?? []} />
+            {fixedWay ? null : <ApprovalCard steps={approvals.data?.data ?? []} />}
             {saved.items.assistant ? (
               <AssistantCard
                 on={itemLevel('assistant') === 'edit'}

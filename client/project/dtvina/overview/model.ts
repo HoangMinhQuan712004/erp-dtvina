@@ -1,6 +1,6 @@
 /**
  * The figures of Tổng quan kinh doanh, worked out from the rows of the core's report tabs with the arithmetic of the report page
- * itself (`client/pages/reports/specs.ts`), so a card and the report it opens never disagree.
+ * itself (`client/pages/reports/specs.ts`), and a card opens the papers it adds up: the reports have no page here.
  */
 import { num, type Fact, type Value } from '../../../pages/reports/model.js';
 import { SPECS } from '../../../pages/reports/specs.js';
@@ -265,18 +265,27 @@ export const orderFilter = ({ from, to }: Span): string =>
     { field: 'transactionDate', op: 'lte', value: to },
   ]);
 
-/** The report a figure comes from, on the same days. */
-export const reportPath = (
-  key: 'sales-profit' | 'sales-debt' | 'sales-orders',
-  span?: Span,
-  more: Readonly<Record<string, string>> = {},
-): string => {
-  const query = new URLSearchParams({
-    ...(span ? { period: 'range', ...span } : {}),
-    ...more,
-  }).toString();
-  return `${SPECS[key].path}${query ? `?${query}` : ''}`;
-};
+/** The confirmed issue slips behind what was sold on these days, of one customer when one is named. */
+export const slipsPath = ({ from, to }: Span, customer?: string): string =>
+  `/stock/goods-issues?${new URLSearchParams({
+    filter: JSON.stringify([
+      {
+        field: 'status',
+        op: 'in',
+        value: ['approved', 'active', 'completed'],
+      },
+      { field: 'postingDate', op: 'gte', value: from },
+      { field: 'postingDate', op: 'lte', value: to },
+      ...(customer
+        ? [{ field: 'customerId', op: 'in', value: [customer] }]
+        : []),
+    ]),
+  }).toString()}`;
+
+/** The orders not delivered in full. */
+export const OPEN_ORDERS_FILTER = JSON.stringify([
+  { field: 'status', op: 'in', value: ['approved', 'active'] },
+]);
 
 /** A large amount in a few characters: "1,25 tỷ", "850 triệu", "1.25B". The whole amount is on hover. */
 export function shortMoney(value: number, language: string): string {

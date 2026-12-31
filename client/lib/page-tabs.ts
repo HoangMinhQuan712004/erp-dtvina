@@ -3,6 +3,9 @@
  * one place. This is the one list; the App layout draws the strip above the page's title (`#components/page-tabs`), and
  * a settings module whose page is in one draws no strip of its own. Only route names: paths, ids and permissions stay.
  */
+// Project edition: dtvina, the rows of our menu that hold several pages.
+import { DTV_PAGE_TABS } from '../project/dtvina/shell/tabs.js';
+
 export interface PageTab {
   /** The route name the tab opens. */
   readonly page: string;
@@ -27,6 +30,7 @@ export interface PageTabsDefinition {
 }
 
 export const PAGE_TABS: readonly PageTabsDefinition[] = [
+  ...DTV_PAGE_TABS,
   {
     key: 'exchangeRates',
     title: 'pageTabs.exchangeRates.title',

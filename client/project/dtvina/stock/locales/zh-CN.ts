@@ -1,0 +1,31 @@
+/** The words of `client/project/dtvina/stock/`. */
+export const stockZh = {
+  dtvStock: {
+    title: '现有库存',
+    search: '搜索编码或名称',
+    item: '物料',
+    warehouse: '仓库',
+    anyWarehouse: '全部仓库',
+    group: '物料组',
+    anyGroup: '全部物料组',
+    qty: '现有量',
+    uom: '单位',
+    held: '订单占用',
+    coming: '在途',
+    making: '生产中 {{qty}}',
+    min: '最低库存',
+    low: '低于最低库存',
+    onlyLow: '低于最低库存（{{count}}）',
+    value: '金额',
+    noPlace: '未选仓库',
+    total: '总金额，共 {{count}} 行',
+    more: '再显示 {{count}} 行',
+    failed: '无法读取库存',
+    retry: '重试',
+    noMatch: '没有符合筛选条件的物料',
+    empty: '仓库暂无库存',
+    emptyHint: '确认第一张入库单后，物料会显示在这里。',
+    entriesNote:
+      '用于仓库间调拨、无订单的出入库，以及录入期初库存。采购收货请用入库单，向客户交货请用出库单。',
+  },
+};

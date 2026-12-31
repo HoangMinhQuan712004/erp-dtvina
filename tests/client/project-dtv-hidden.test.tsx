@@ -47,6 +47,7 @@ import { openRoutes } from '../../client/routing/feature-routes.js';
 import { createApplicationRoutes } from '../../client/routes.js';
 import packageMetadata from '../../package.json' with { type: 'json' };
 import { PROJECT_CEILING } from '../../server/features/project.js';
+import { DTV_FEATURES } from '../../server/project/feature-items.js';
 
 /** As an administrator, who holds every right: what is missing then is hidden, not refused. */
 const show = (page: ReactElement, route: string, slip: object | null = null) =>
@@ -127,6 +128,17 @@ describe('the pages', () => {
       'salesTerritoriesNew',
       'salesTerritoriesRecord',
       'reportBuyingUnbilled',
+      'salesPriceLists',
+      'salesPriceListsRecord',
+      'reportSalesProfit',
+      'reportSalesDebt',
+      'purchasingSupplierGroups',
+      'reportBuyingMoney',
+      'accountingMaintenanceTeams',
+      'assetsReportMaintenanceDue',
+      'reportAssetsPlace',
+      'processManagement',
+      'processDefinitions',
     ]) {
       // A name the core no longer has would make this test say nothing.
       expect([name, before.has(name)]).toEqual([name, true]);
@@ -153,7 +165,6 @@ describe('the pages', () => {
       'accountingAssets',
       'accountingAssetMaintenances',
       'accountingMaintenanceLogs',
-      'accountingMaintenanceTeams',
     ])
       expect([name, names.has(name)]).toEqual([name, true]);
   });
@@ -192,6 +203,23 @@ describe('the pages', () => {
     expect(links.creates.map((entry) => entry.type)).not.toContain(
       'purchaseInvoice',
     );
+  });
+
+  it('says so at the address of a page nobody uses here', () => {
+    // A settings group has no address of its own.
+    const closed = DTV_FEATURES.find(({ key }) => key === 'dtvPapers')?.routes;
+    const pages = all(tree).filter(
+      (route) => closed?.includes(route.name) && route.componentLoader,
+    );
+    expect(pages.length).toBeGreaterThan(40);
+    for (const { path } of pages) {
+      const at = all(open).filter((route) => route.path === path);
+      expect([path, at.map(({ name }) => name)]).toEqual([
+        path,
+        [expect.stringMatching(/^dtvForward/u)],
+      ]);
+      expect(at[0].navigation).toBeUndefined();
+    }
   });
 
   it('change nothing in the edition of the core', () => {

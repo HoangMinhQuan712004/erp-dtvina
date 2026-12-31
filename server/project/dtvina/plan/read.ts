@@ -5,6 +5,7 @@ import { numberOf, roundTo } from '../../../accounting/posting-math.js';
 import { dateText, text } from '../../../accounting/records.js';
 import { upWhole } from '../../../catalogs/uom.js';
 import { shortItems } from '../../../manufacturing/work-order-products.js';
+import { bomsByItem } from '../item-specs/boms.js';
 import { workTag, type Balance } from '../order/balance.js';
 import {
   lateOf,
@@ -92,39 +93,27 @@ export async function ordersNamed(
   );
 }
 
-/** The first tab: what of the confirmed orders no work order makes yet, the first due first. */
+/**
+ * The first tab: what of the confirmed orders no work order makes yet, the first due first. Of goods without a BOM in force only
+ * those the workshop makes (`../item-specs/boms.ts`); what is bought to be sold is asked for on its order.
+ */
 export async function waitingLines(
   tx: DatabaseConnection,
   balance: Balance,
 ): Promise<WaitingLine[]> {
+  const made = await bomsByItem(tx);
   const waiting = balance.lines.flatMap((line) => {
-    const share = line.goods ? shareOfLine(balance, line) : undefined;
+    if (!line.goods || !(line.hasBom || made.has(line.itemId))) return [];
+    const share = shareOfLine(balance, line);
     return share && share.missing > EPSILON ? [{ line, share }] : [];
   });
   const orders = await ordersNamed(
     tx,
     waiting.map(({ line }) => line.orderId),
   );
-  const without = [
-    ...new Set(
-      waiting.flatMap(({ line }) => (line.hasBom ? [] : [line.itemId])),
-    ),
-  ];
-  const drafts = new Map(
-    (without.length
-      ? await tx.query
-          .selectFrom('boms')
-          .select(['id', 'itemId'])
-          .where('itemId', 'in', without)
-          .where('status', '!=', 'cancelled')
-          .orderBy('createdAt')
-          .execute<Row>()
-      : []
-    ).map((row) => [String(row.itemId), String(row.id)]),
-  );
   return waiting
     .map(({ line, share }): WaitingLine => {
-      const draft = drafts.get(line.itemId) ?? null;
+      const draft = made.get(line.itemId)?.id ?? null;
       return {
         lineId: line.id,
         order: orders.get(line.orderId) ?? {

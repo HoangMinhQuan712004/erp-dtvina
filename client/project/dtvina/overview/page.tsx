@@ -45,6 +45,7 @@ import {
 } from '../../../pages/reports/model.js';
 import { shortName, useReportLinks } from '../../../pages/reports/words.js';
 import { ORDER_PATH } from '../../../pages/sales/selling/config.js';
+import { COLLECT_PATH } from '../cash/paths.js';
 import { GROUP_COLORS } from './colors.js';
 import {
   collectedOf,
@@ -54,12 +55,13 @@ import {
   FIRST_PERIOD,
   largest,
   monthSpan,
+  OPEN_ORDERS_FILTER,
   orderFilter,
   ordersOf,
   PERIODS,
-  reportPath,
   salesOf,
   shortMoney,
+  slipsPath,
   spanOf,
   type Due,
   type Named,
@@ -277,7 +279,7 @@ function Figures({
             icon={TrendingUp}
             tone='blue'
             label={t('dtvOverview.cards.sales')}
-            to={reportPath('sales-profit', span)}
+            to={slipsPath(span)}
             value={sales && money(sales.amount)}
             whole={sales && fmt.money(sales.amount)}
             hint={sales && changeText(sales.amount, sales.before, t, fmt)}
@@ -321,7 +323,7 @@ function Figures({
             icon={Package}
             tone='orange'
             label={t('dtvOverview.cards.quantity')}
-            to={reportPath('sales-profit', span, { group: 'none' })}
+            to={slipsPath(span)}
             value={sales && quantity(sales.quantities[0], fmt)}
             hint={sales?.quantities
               .slice(1, 4)
@@ -334,7 +336,6 @@ function Figures({
             icon={Percent}
             tone='green'
             label={t('dtvOverview.cards.margin')}
-            to={reportPath('sales-profit', span)}
             value={
               sales &&
               (sales.rate === null
@@ -359,7 +360,7 @@ function Figures({
             icon={Banknote}
             tone='green'
             label={t('dtvOverview.cards.collected')}
-            to={reportPath('sales-debt', span)}
+            to={COLLECT_PATH}
             value={collected === undefined ? undefined : money(collected)}
             whole={collected === undefined ? undefined : fmt.money(collected)}
             hint={t('dtvOverview.withDeposits')}
@@ -370,7 +371,7 @@ function Figures({
             icon={HandCoins}
             tone='rose'
             label={t('dtvOverview.cards.debt')}
-            to={reportPath('sales-debt', undefined, { period: 'month' })}
+            to='/sales/receivables'
             value={debt && money(debt.owed)}
             whole={debt && fmt.money(debt.owed)}
             hint={
@@ -394,10 +395,7 @@ function Figures({
         )}
       >
         {mayProfit ? (
-          <Card
-            title={t('dtvOverview.customers.title')}
-            more={reportPath('sales-profit', span, { group: 'customer' })}
-          >
+          <Card title={t('dtvOverview.customers.title')} more={slipsPath(span)}>
             {!sales ? (
               <Waiting />
             ) : sales.customers.some(({ amount }) => amount > 0) ? (
@@ -416,7 +414,7 @@ function Figures({
         {mayOrders ? (
           <Card
             title={t('dtvOverview.due.title')}
-            more={reportPath('sales-orders')}
+            more={`${ORDER_PATH}?${new URLSearchParams({ filter: OPEN_ORDERS_FILTER }).toString()}`}
           >
             {!due ? (
               <Waiting />
@@ -589,14 +587,14 @@ function SalesCharts({
     ...group,
     name: group.name || t('dtvOverview.groups.other'),
   }));
-  const byGroup = reportPath('sales-profit', span, { group: 'group' });
+  const byGroup = slipsPath(span);
   const title = t(`dtvOverview.months.${cost ? 'title' : 'salesOnly'}`);
   const sold = sales?.months.some(({ amount }) => amount !== 0);
   return (
     <div className='grid gap-4 @[56rem]:grid-cols-3'>
       <Card
         title={title}
-        more={reportPath('sales-profit', span, { group: 'month' })}
+        more={slipsPath(span)}
         className='@[56rem]:col-span-2'
       >
         {!sales ? (
@@ -614,9 +612,7 @@ function SalesCharts({
               short={(value) => shortMoney(value, i18n.language)}
               money={fmt.money}
               onPick={(month) =>
-                void navigate(
-                  reportPath('sales-profit', monthSpan(month, span)),
-                )
+                void navigate(slipsPath(monthSpan(month, span)))
               }
             />
           </Suspense>
@@ -695,7 +691,7 @@ function Customers({
       {customers.map(({ id, name, amount }) => (
         <li key={id}>
           <Link
-            to={reportPath('sales-profit', span, { customer: id })}
+            to={slipsPath(span, id)}
             title={name}
             className='block rounded-md px-1 py-1.5 text-sm outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50'
           >

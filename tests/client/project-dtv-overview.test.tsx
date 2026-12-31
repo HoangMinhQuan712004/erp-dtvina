@@ -20,6 +20,7 @@ import {
   monthSpan,
   salesOf,
   shortMoney,
+  slipsPath,
   spanOf,
 } from '../../client/project/dtvina/overview/model.js';
 import OverviewPage from '../../client/project/dtvina/overview/page.js';
@@ -195,7 +196,7 @@ describe('the page', () => {
     expect(await within(sales).findByText('1,05 tỷ')).toBeInTheDocument();
     expect(sales).toHaveAttribute(
       'href',
-      '/sales/reports/profit?period=range&from=2026-10-01&to=2026-12-30',
+      slipsPath({ from: '2026-10-01', to: '2026-12-30' }),
     );
     for (const card of Object.values(words.cards))
       expect(screen.getByText(card)).toBeInTheDocument();

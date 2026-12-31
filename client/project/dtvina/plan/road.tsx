@@ -392,7 +392,7 @@ function RoadHead({ road }: { readonly road: Road }): ReactElement {
 }
 
 /**
- * The road of a work order over its page (`client/project/dtvina/order/use-order-parts.ts`): the six steps from its release to the
+ * The road of a work order over its page (`../record-parts.ts`): the six steps from its release to the
  * customer, each with where it stands, one figure, its papers and its button; under them what is missing, said once.
  */
 export default function WorkRoad({
