@@ -23,6 +23,7 @@ import { useFeatureOff } from '#lib/features';
 
 import { useCatalogRows } from '../stock/catalog-rows.js';
 import { PartyDebtCard } from './party-debt-card.js';
+import { TerritoryFact } from '../../project/dtvina/customer/territory-fact.js';
 
 interface OpenRow {
   readonly id: string;
@@ -515,6 +516,8 @@ export function CustomerViewLeft({
           <ViewFact label={t('shortForms.view.taxId')}>
             {text(record.taxId)}
           </ViewFact>
+          {/* Project edition: dtvina, the territory over the address. */}
+          <TerritoryFact />
           <ViewFact label={t('shortForms.view.partyAddress')}>
             {text(record.address)}
           </ViewFact>
