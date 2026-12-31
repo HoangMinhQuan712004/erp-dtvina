@@ -4,6 +4,7 @@ import type { Application } from '@nocobase/app-server/application';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { expect, vi } from 'vitest';
 
+import type { Board } from '../../server/project/dtvina/plan/board.js';
 import type { Chain } from '../../server/project/dtvina/plan/chain.js';
 import type {
   PlanMaterial,
@@ -444,6 +445,65 @@ test('tự xếp lịch: qua cuối ngày, máy bận thì lùi, giờ gõ tay �
   ).toBe('endsAt');
 });
 
+test('lịch sản xuất: thanh công đoạn, lệnh xong sau hạn, trùng máy và lệnh chưa xếp giờ', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const [part, steel] = [await newItem(w), await newItem(w)];
+  const mill = await station(w, 'Phay');
+  await bomOf(w, part, { [steel]: 100 }, [
+    { id: await operation(w, 'Phay'), station: mill, minutes: 600 },
+  ]);
+  // Another month, so the other tests leave this machine and these days alone.
+  const values = { itemId: part, qty: 100, plannedStartDate: '2027-05-03' };
+  const late = await workOrder(w, { ...values, expectedEndDate: '2027-05-03' });
+  const clashing = await workOrder(w, values);
+  const bare = await workOrder(w, values);
+  ok(await call(w.admin, `/dtv/plan/orders/${late}/schedule`, send({})), 200);
+  ok(
+    await call(
+      w.admin,
+      `/dtv/plan/orders/${clashing}/steps/0`,
+      send({ startsAt: '2027-05-04T07:30:00+07:00' }, 'PATCH'),
+    ),
+    200,
+  );
+  const board = await read<Board>(
+    w.admin,
+    '/dtv/plan/board?from=2027-05-03&to=2027-05-09',
+  );
+  const own = board.works.filter(({ stationId }) => stationId === mill);
+  expect(own.map(({ orderId }) => orderId).sort()).toEqual(
+    [late, clashing].sort(),
+  );
+  // 600 minutes from Monday end on Tuesday, the day after it is due, while the other begins.
+  expect(own.find(({ orderId }) => orderId === late)).toMatchObject({
+    late: true,
+    clash: true,
+    status: 'pending',
+  });
+  expect(own.find(({ orderId }) => orderId === clashing)).toMatchObject({
+    late: false,
+    clash: true,
+  });
+  expect(board.unplanned.map(({ id }) => id)).toContain(bare);
+  expect(board.stations.map(({ id }) => id)).toContain(mill);
+  // The week after holds neither.
+  expect(
+    (
+      await read<Board>(
+        w.admin,
+        '/dtv/plan/board?from=2027-05-10&to=2027-05-16',
+      )
+    ).works.filter(({ stationId }) => stationId === mill),
+  ).toEqual([]);
+  expect(
+    (await call(w.admin, '/dtv/plan/board?from=2027-05-10&to=2027-07-16'))
+      .status,
+  ).toBe(400);
+});
+
 test('ưu tiên, người phụ trách và ngày: ngày ghi vào chính lệnh, lệnh gấp đứng trước', async ({
   app,
   testApp,
@@ -835,6 +895,7 @@ test('quyền: xem lệnh thì xem kế hoạch, không sửa hay phát hành đ
     '/dtv/plan/lines',
     '/dtv/plan/orders',
     `/dtv/plan/materials?orders=${work}`,
+    '/dtv/plan/board?from=2027-05-03&to=2027-05-09',
   ])
     expect((await call(stranger, path)).status).toBe(403);
   for (const path of [

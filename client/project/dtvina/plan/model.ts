@@ -30,7 +30,7 @@ export const planOrder = (id: string): string =>
 export const planHref = (id: string): string =>
   `${PLAN_PATH}?${new URLSearchParams({ tab: 'orders', order: id }).toString()}`;
 
-export const TABS = ['lines', 'orders'] as const;
+export const TABS = ['lines', 'orders', 'calendar'] as const;
 export type Tab = (typeof TABS)[number];
 export const FILTERS = ['short', 'late'] as const;
 export type Filter = (typeof FILTERS)[number];
@@ -40,18 +40,21 @@ export const isShort = ({ material }: PlanOrder): boolean =>
 
 /**
  * The orders of the tab: those to release; with "Thiếu nguyên liệu" or "Trễ hạn" those at work too, because an order the workshop
- * already has is as late as any.
+ * already has is as late as any. The one opened by a link is there whatever it is.
  */
 export const ordersShown = (
   orders: readonly PlanOrder[],
   filter: Filter | undefined,
+  opened = '',
 ): readonly PlanOrder[] =>
-  orders.filter((order) =>
-    filter === 'short'
-      ? isShort(order)
-      : filter === 'late'
-        ? order.late !== null
-        : !order.released,
+  orders.filter(
+    (order) =>
+      order.id === opened ||
+      (filter === 'short'
+        ? isShort(order)
+        : filter === 'late'
+          ? order.late !== null
+          : !order.released),
   );
 
 /** The four figures over the page, each what pressing it leaves on screen. */

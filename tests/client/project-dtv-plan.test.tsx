@@ -19,6 +19,15 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { FeaturesContext } from '../../client/lib/features.js';
 import viVN from '../../client/locales/vi-VN.js';
+import {
+  barOf,
+  lanesOf,
+  mondayOf,
+  placeOf,
+  rowsOf,
+  type Board,
+  type BoardWork,
+} from '../../client/project/dtvina/plan/board-model.js';
 import { chosenLines } from '../../client/project/dtvina/order/first-lines.js';
 import {
   boxOf,
@@ -80,6 +89,7 @@ const order = (values: Partial<PlanOrder> = {}): PlanOrder => ({
   ...values,
 });
 
+let board: Board;
 let lines: WaitingLine[];
 let orders: PlanOrder[];
 let may = true;
@@ -94,6 +104,7 @@ const api = (call: ApiCall): unknown => {
     };
   if (path === 'dtv/plan/lines') return { data: lines };
   if (path === 'dtv/plan/orders') return { data: orders };
+  if (path.startsWith('dtv/plan/board')) return { data: board };
   if (path.startsWith('dtv/plan/')) {
     sent.push(call);
     return path.endsWith('/release')
@@ -137,6 +148,7 @@ const show = (route = '/manufacturing/plan') =>
   );
 
 beforeEach(() => {
+  board = { works: [], blocks: [], stations: [], unplanned: [] };
   lines = [line()];
   orders = [order()];
   may = true;
@@ -170,6 +182,8 @@ describe('the figures of the plan', () => {
       'w1',
       'w2',
     ]);
+    // The one a link opens is there, whatever it is.
+    expect(ordersShown(all, undefined, 'w3')).toHaveLength(3);
   });
 
   it('open the box of work orders with the lines chosen, never one without a BOM', () => {
@@ -204,6 +218,104 @@ describe('the figures of the plan', () => {
     });
     expect(clockOf(null)).toEqual({ day: '', time: '' });
     expect(momentOf('2027-03-01', '')).toBe('2027-03-01T07:30:00+07:00');
+  });
+});
+
+const work = (values: Partial<BoardWork> = {}): BoardWork => ({
+  orderId: 'w1',
+  number: 'LSX-1',
+  itemName: 'Mặt bích',
+  priority: 'normal',
+  end: '2027-03-05',
+  late: false,
+  place: 0,
+  operationName: 'Phay',
+  stationId: 'm1',
+  person: null,
+  // Monday 07:30 to Tuesday 08:27, a tenth of the day.
+  from: '2027-03-01T00:30:00.000Z',
+  to: '2027-03-02T01:27:00.000Z',
+  status: 'pending',
+  clash: false,
+  ...values,
+});
+
+describe('the calendar', () => {
+  it('draws a day as wide as the hours of the workshop', () => {
+    expect(mondayOf('2027-03-07')).toBe('2027-03-01');
+    expect(mondayOf('2027-03-01')).toBe('2027-03-01');
+    expect(placeOf('2027-03-01T00:30:00.000Z', '2027-03-01')).toBe(0);
+    expect(placeOf('2027-03-02T01:27:00.000Z', '2027-03-01')).toBeCloseTo(1.1);
+    // Nine in the evening stands at the end of its day.
+    expect(placeOf('2027-03-01T14:00:00.000Z', '2027-03-01')).toBe(1);
+    const bar = barOf(work(), '2027-03-01', 10);
+    expect(bar?.left).toBe(0);
+    expect(bar?.width).toBeCloseTo(0.11);
+    // Begun before the first day it is cut there; over before it, it is not drawn.
+    expect(barOf(work(), '2027-03-02', 10)?.width).toBeCloseTo(0.01);
+    expect(barOf(work(), '2027-03-08', 7)).toBeUndefined();
+  });
+
+  it('puts works at one hour on lanes of their own, and uses a lane again', () => {
+    const at = (from: string, to: string) => ({ from, to });
+    expect(
+      lanesOf([
+        at('2027-03-01T00:30:00Z', '2027-03-01T03:00:00Z'),
+        at('2027-03-01T01:00:00Z', '2027-03-01T02:00:00Z'),
+        at('2027-03-01T02:00:00Z', '2027-03-01T04:00:00Z'),
+      ]),
+    ).toEqual([0, 1, 1]);
+  });
+
+  it('shows every machine, a free one too, and last the work given to none', () => {
+    const shown = rowsOf(
+      {
+        works: [work(), work({ place: 1, stationId: null })],
+        blocks: [
+          {
+            stationId: 'm2',
+            kind: 'repair',
+            machine: 'Máy mài',
+            from: '2027-03-01T00:30:00Z',
+            to: '2027-03-01T10:00:00Z',
+          },
+        ],
+        stations: [
+          { id: 'm1', name: 'Phay 1' },
+          { id: 'm2', name: 'Mài 1' },
+        ],
+        unplanned: [],
+      },
+      'machine',
+    );
+    expect(
+      shown.map(({ key, works, blocks }) => [key, works.length, blocks.length]),
+    ).toEqual([
+      ['m1', 1, 0],
+      ['m2', 0, 1],
+      ['', 1, 0],
+    ]);
+  });
+
+  it('opens the work order from its bar, says it is late or on a machine twice, and what has no hours', async () => {
+    board = {
+      works: [work({ late: true, clash: true })],
+      blocks: [],
+      stations: [],
+      unplanned: [{ type: 'workOrder', id: 'w7', number: 'LSX-7' }],
+    };
+    await show('/manufacturing/plan?tab=calendar&from=2027-03-01&span=7');
+    const bar = await screen.findByRole('link', {
+      name: /LSX-1, Phay, 01\/03\/2027 07:30 đến 02\/03\/2027 08:27, lệnh trễ hạn, trùng giờ trên máy này/u,
+    });
+    expect(bar).toHaveAttribute(
+      'href',
+      expect.stringContaining('/manufacturing/work-orders/w1'),
+    );
+    expect(screen.getByRole('link', { name: 'LSX-7' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/manufacturing/plan?tab=orders&order=w7'),
+    );
   });
 });
 

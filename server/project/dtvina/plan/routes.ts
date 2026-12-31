@@ -43,6 +43,7 @@ import {
   Paper,
   WorkStepNow,
 } from '../order/routes.js';
+import { boardOf } from './board.js';
 import { CHAINED, chainOf } from './chain.js';
 import {
   clashesOf,
@@ -94,6 +95,18 @@ const StepBody = z
     endsAt: moment.nullable().optional(),
   })
   .strict();
+/** The longest calendar is a month. */
+const MOST_DAYS = 31;
+const Days = z
+  .object({ from: day, to: day })
+  .strict()
+  .refine(
+    ({ from, to }) => {
+      const days = (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1;
+      return days >= 1 && days <= MOST_DAYS;
+    },
+    { path: ['to'], message: 'Ask for one to 31 days.' },
+  );
 const PaperParams = z.object({ type: z.enum(CHAINED), id }).strict();
 const RequestBody = z.object({ orders: z.array(id).min(1).max(100) }).strict();
 
@@ -190,6 +203,39 @@ const PlanMaterialRow = z.object({
   coming: z.number(),
   papers: z.array(Paper),
   missing: z.number(),
+});
+const BoardShape = z.object({
+  works: z.array(
+    z.object({
+      orderId: z.string(),
+      number: name,
+      itemName: z.string(),
+      priority: z.enum(PRIORITIES),
+      end: name,
+      late: z.boolean(),
+      place: z.number(),
+      operationName: z.string(),
+      stationId: name,
+      person: name,
+      from: z.string(),
+      to: z.string(),
+      status: z.enum(['pending', 'inProgress', 'completed']),
+      clash: z.boolean(),
+    }),
+  ),
+  blocks: z.array(
+    z.object({
+      stationId: z.string(),
+      kind: z.enum(['repair', 'maintenance']),
+      machine: z.string(),
+      from: z.string(),
+      to: z.string(),
+    }),
+  ),
+  stations: z.array(z.object({ id: z.string(), name: z.string() })),
+  unplanned: z.array(
+    z.object({ type: z.literal(WORK_ORDER), id: z.string(), number: name }),
+  ),
 });
 const ChainShape = z.object({
   works: z.array(
@@ -689,6 +735,31 @@ export const planRoutes: AppApiRouteContribution<Application> = defineApiRoutes(
           ),
         );
         markReplayed(context, receipt);
+        return context.json({ data });
+      },
+    );
+    router.get(
+      '/dtv/plan/board',
+      describeRoute({
+        tags: ['Manufacturing'],
+        summary: 'The calendar of the workshop between two days',
+        description:
+          'The operations of the unfinished work orders the caller may open that have hours in those days, at most 31: whether the order is late and whether the machine has other work at that hour; the days a machine is due for maintenance and the breakdowns not mended; and the orders with an operation that has no hours yet. Needs view on the work order.',
+        operationId: 'getDtvPlanBoard',
+        responses: { '200': dataResponse(BoardShape), ...errors },
+      }),
+      apiValidator('query', Days),
+      async (context) => {
+        const days = context.req.valid('query');
+        const caller = callerOf(context);
+        const data = await translate(async () => {
+          await seesWork(caller);
+          const balance = await balanceOf(connection());
+          const seen = await documents().viewable(caller, WORK_ORDER, [
+            ...balance.work.keys(),
+          ]);
+          return boardOf(connection(), balance, seen, days);
+        });
         return context.json({ data });
       },
     );
