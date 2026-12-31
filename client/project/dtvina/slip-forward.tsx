@@ -68,6 +68,16 @@ export function NoPage(): ReactElement {
   return <Nothing words='noPage' />;
 }
 
+/** At the address of the report of prices paid: the page of the item the address names. */
+export function PricesOfItem(): ReactElement {
+  const item = new URLSearchParams(useLocation().search).get('item');
+  return item ? (
+    <Navigate replace to={`/stock/items/${encodeURIComponent(item)}`} />
+  ) : (
+    <NoPage />
+  );
+}
+
 /** In the drawer of a debt entered from before the application. */
 export function OpeningDebt(): ReactElement {
   return <Nothing words='opening' />;

@@ -5,6 +5,7 @@ import type {
 import { createElement, Fragment } from 'react';
 
 import { underTest } from '../../../server/features/project.js';
+import { DTV_FEATURES } from '../../../server/project/feature-items.js';
 import { registerSlipEntries } from './create-menu.js';
 import { crmRoutes } from './crm/index.js';
 import { slipRoutes } from './goods/routes.js';
@@ -51,13 +52,14 @@ const FORWARDS: Readonly<Record<string, Loader | undefined>> = {
   purchaseInvoicesNew: slips(RECEIPT_KEY, '/new'),
   purchaseReceipts: slips(RECEIPT_KEY),
   purchaseReceiptsNew: slips(RECEIPT_KEY, '/new'),
-  accountingAssetMovements: none,
-  accountingAssetMovementsNew: none,
-  accountingAssetMovementsRecord: none,
-  manufacturingJobCards: none,
-  manufacturingJobCardsNew: none,
-  manufacturingJobCardsRecord: none,
+  // The history of a price, from the page of a supplier: the goods themselves say what was paid for them.
+  reportBuyingPrices: () =>
+    page().then((loaded) => ({ default: loaded.PricesOfItem })),
 };
+/** Every other page closed by name says that it is not used here, whoever still holds its address. */
+const CLOSED_PAGES: ReadonlySet<string> = new Set(
+  DTV_FEATURES.find(({ key }) => key === 'dtvPapers')?.routes,
+);
 const forwardName = (name: string): string =>
   `dtvForward${name[0].toUpperCase()}${name.slice(1)}`;
 
@@ -133,6 +135,9 @@ function machinesNamed(
 /** Over the list of requests to buy: what is missing, before anybody looks for it (`order/shortages.tsx`). */
 const REQUESTS = 'materialRequests';
 
+/** Over the list of the other papers of the warehouse: what they are for (`goods/entries-note.tsx`). */
+const ENTRIES = 'stockEntries';
+
 /** The type stays open: only the record of a slip forwards. */
 const STOCK_ENTRY = 'stockEntriesRecord';
 
@@ -145,7 +150,9 @@ function flat(
 function forwarding(
   route: AppClientRegisteredRoute,
 ): AppClientRegisteredRoute | undefined {
-  const componentLoader = FORWARDS[route.name];
+  const componentLoader =
+    FORWARDS[route.name] ??
+    (CLOSED_PAGES.has(route.name) && route.path ? none : undefined);
   return (
     componentLoader && {
       id: `${route.id}.dtvForward`,
@@ -206,6 +213,26 @@ function guarded(
               ),
           };
         },
+      };
+    if (route.name === ENTRIES && load)
+      return {
+        ...route,
+        componentLoader: async () => {
+          const [list, { EntriesNote }] = await Promise.all([
+            load(),
+            import('./goods/entries-note.js'),
+          ]);
+          return {
+            default: () =>
+              createElement(
+                Fragment,
+                null,
+                createElement(EntriesNote),
+                createElement(list.default),
+              ),
+          };
+        },
+        ...(route.children ? { children: guarded(route.children) } : {}),
       };
     if (route.name === STOCK_ENTRY && load)
       return {

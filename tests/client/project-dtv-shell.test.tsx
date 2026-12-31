@@ -44,6 +44,7 @@ import {
   openMenu,
   placeOf,
 } from '../../client/project/dtvina/shell/menu.js';
+import { DTV_PAGE_TABS } from '../../client/project/dtvina/shell/tabs.js';
 import { RouteTreeProvider } from '../../client/routing/route-context.js';
 import {
   isSwitchableRoute,
@@ -150,7 +151,11 @@ describe('what the menu holds', () => {
     const named = DTV_MENU.flatMap((group) =>
       group.rows.flatMap((row) => row.routes),
     );
-    expect(named.filter((name) => !known.has(name))).toEqual([]);
+    // The plan of production and the report of defects join with their pages; until then their rows are not drawn.
+    expect(named.filter((name) => !known.has(name))).toEqual([
+      'dtvPlan',
+      'dtvDefectReport',
+    ]);
     expect(new Set(named).size).toBe(named.length);
     const keys = DTV_MENU.flatMap((group) => group.rows.map((row) => row.key));
     expect(new Set(keys).size).toBe(keys.length);
@@ -185,9 +190,7 @@ describe('what the menu holds', () => {
       keeper
         .filter(({ group }) => group.key !== 'overview')
         .map(({ group, rows }) => [group.key, rows.map((row) => row.key)]),
-    ).toEqual([
-      ['stock', ['stock', 'goodsReceipts', 'goodsIssues', 'stockEntries']],
-    ]);
+    ).toEqual([['stock', ['stock', 'slips']]]);
     // The catalog of goods is one, at an address of Kho and one of Bán hàng: who keeps the warehouse does not see CRM for it.
     expect(
       groupsFor(onlyFor('doc.dtvGoodsReceipt', 'doc.item')).map(
@@ -201,18 +204,17 @@ describe('what the menu holds', () => {
       groupsFor(denied)
         .find(({ group }) => group.key === 'system')
         ?.rows.map(({ key, path }) => [key, path]);
-    expect(system(NOBODY)?.slice(0, 7)).toEqual([
+    expect(system(NOBODY)?.slice(0, 6)).toEqual([
       ['settings', '/settings'],
       ['users', '/settings/users'],
       ['roles', '/settings/permissions'],
-      ['approvalFlows', '/settings/process/definitions'],
       ['numbering', '/settings/numbering'],
       ['printTemplates', '/settings/print/templates'],
       ['auditLog', '/settings/audit/events'],
     ]);
     const keeper = system(onlyFor('authorization.permission-sets'));
     expect(keeper).toContainEqual(['roles', '/settings/permissions']);
-    for (const key of ['users', 'approvalFlows', 'numbering', 'auditLog'])
+    for (const key of ['users', 'numbering', 'auditLog'])
       expect(keeper?.map(([name]) => name)).not.toContain(key);
   });
 
@@ -238,9 +240,14 @@ describe('what the menu holds', () => {
       ['/sales/contracts', 'crm', 'contracts'],
       ['/sales/orders/abc', 'crm', 'orders'],
       ['/purchasing/purchase-orders/new', 'buying', 'purchaseOrders'],
-      ['/stock/goods-receipts/abc', 'stock', 'goodsReceipts'],
+      ['/stock/goods-receipts/abc', 'stock', 'slips'],
+      ['/stock/entries', 'stock', 'slips'],
+      ['/stock/on-hand', 'stock', 'onHand'],
+      ['/manufacturing/operations', 'production', 'methods'],
+      ['/fixed-assets/asset-maintenances', 'machines', 'upkeep'],
       ['/stock/reports/ledger', 'stock', 'stockReports'],
       ['/sales/receivables', 'finance', 'receivables'],
+      ['/sales/reports/customer-ledger', 'finance', 'receivables'],
       ['/sales/receipts/abc', 'finance', 'moneyIn'],
       ['/purchasing/payments/new', 'finance', 'moneyOut'],
       ['/sales/cash-book', 'finance', 'cashBook'],
@@ -249,14 +256,29 @@ describe('what the menu holds', () => {
       ['/settings/features', 'system', 'settings'],
       ['/settings/users/abc', 'system', 'users'],
       ['/settings/permissions', 'system', 'roles'],
-      ['/settings/process/definitions/salesOrder', 'system', 'approvalFlows'],
-      ['/settings/process/runs', 'system', 'approvalFlows'],
       ['/settings/numbering', 'system', 'numbering'],
       ['/settings/print/tags', 'system', 'printTemplates'],
       ['/settings/audit/events', 'system', 'auditLog'],
       ['/settings/general/stock', 'system', 'stockSettings'],
     ])
       expect([path, placeOf(open, path)]).toEqual([path, { group, row }]);
+  });
+
+  it('shows a row of several pages as tabs, the same pages in both', () => {
+    const several = DTV_MENU.flatMap((group) => group.rows)
+      .filter(({ key }) =>
+        DTV_PAGE_TABS.some(({ title }) => title.endsWith(`.${key}`)),
+      )
+      .map(({ routes }) => routes);
+    expect(DTV_PAGE_TABS).toHaveLength(4);
+    expect(several.map((routes) => [...routes].sort()).sort()).toEqual(
+      DTV_PAGE_TABS.map(({ tabs }) =>
+        tabs.map(({ page }) => page).sort(),
+      ).sort(),
+    );
+    const words = viVN.dtvMenu.tabs as Readonly<Record<string, string>>;
+    for (const { title } of DTV_PAGE_TABS.flatMap(({ tabs }) => tabs))
+      expect(words[title.replace('dtvMenu.tabs.', '')]).toBeTruthy();
   });
 
   it('is the side of the shell', () => {

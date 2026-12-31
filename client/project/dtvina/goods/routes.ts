@@ -3,11 +3,15 @@ import type {
   AppClientRouteComponentLoader,
 } from '@nocobase/app-client/plugins';
 
+import { PackageSearch } from 'lucide-react';
+
 import { ISSUE_KIND, RECEIPT_KIND, type SlipKind } from './kinds.js';
 
 /** The names the menu calls the two lists by (`../menu.ts`). */
 export const RECEIPTS_PAGE = 'dtvGoodsReceipts';
 export const ISSUES_PAGE = 'dtvGoodsIssues';
+/** What every warehouse holds now (`../stock/page.tsx`). */
+export const STOCK_PAGE = 'dtvStock';
 
 function pagesOf(
   kind: SlipKind,
@@ -59,10 +63,26 @@ const list = () => import('./list.js');
 const create = () => import('./create.js');
 const record = () => import('./record.js');
 
-/** The list, the create form and the record of each slip, inside the module `parent`. */
+/** Tồn kho, then the list, the create form and the record of each slip, inside the module `parent`. */
 export const slipRoutes = (
   parent: AppClientRegisteredRoute,
 ): readonly AppClientRegisteredRoute[] => [
+  {
+    id: `${parent.id}.${STOCK_PAGE}`,
+    name: STOCK_PAGE,
+    packageName: parent.packageName,
+    source: parent.source,
+    auth: 'required',
+    // The right to the core's stock reports: the same figures.
+    authz: {
+      resource: { type: 'settings', id: 'stock.ledger' },
+      action: 'read',
+    },
+    path: '/stock/on-hand',
+    navigation: { title: 'dtvStock.title', icon: PackageSearch },
+    breadcrumb: { title: 'dtvStock.title' },
+    componentLoader: () => import('../stock/page.js'),
+  },
   pagesOf(RECEIPT_KIND, RECEIPTS_PAGE, parent, {
     list: () => list().then((page) => ({ default: page.ReceiptListPage })),
     create: () =>

@@ -1,0 +1,31 @@
+/** The words of `client/project/dtvina/stock/`. */
+export const stockVi = {
+  dtvStock: {
+    title: 'Tồn kho',
+    search: 'Tìm mã, tên hàng',
+    item: 'Mặt hàng',
+    warehouse: 'Kho',
+    anyWarehouse: 'Mọi kho',
+    group: 'Nhóm hàng',
+    anyGroup: 'Mọi nhóm hàng',
+    qty: 'Tồn',
+    uom: 'ĐVT',
+    held: 'Giữ cho đơn',
+    coming: 'Đang về',
+    making: 'đang làm {{qty}}',
+    min: 'Tồn tối thiểu',
+    low: 'Dưới mức tối thiểu',
+    onlyLow: 'Dưới mức tối thiểu ({{count}})',
+    value: 'Giá trị',
+    noPlace: 'Chưa chọn kho',
+    total: 'Tổng giá trị, {{count}} dòng',
+    more: 'Xem thêm {{count}} dòng',
+    failed: 'Chưa đọc được tồn kho',
+    retry: 'Thử lại',
+    noMatch: 'Không có mặt hàng nào khớp bộ lọc',
+    empty: 'Kho chưa có hàng',
+    emptyHint: 'Nhập kho phiếu đầu tiên thì hàng hiện ở đây.',
+    entriesNote:
+      'Dùng khi chuyển hàng giữa hai kho, nhập hoặc xuất không theo đơn, hoặc ghi tồn đầu kỳ. Nhận hàng mua thì dùng Phiếu nhập, giao hàng cho khách thì dùng Phiếu xuất.',
+  },
+};

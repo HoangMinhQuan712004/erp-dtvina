@@ -9,7 +9,7 @@ import { ISSUE_KEY, RECEIPT_KEY } from './slip-paths.js';
  *
  * - Making a purchase receipt or a delivery note is making a slip: the core's button stays, under the core's own condition on
  *   the order, and its address forwards to the slip (`routes.ts`).
- * - Moving a machine has no page. The right and the API stay.
+ * - Moving a machine and adding a price list have no page. The right and the API stay.
  */
 const STANDS_FOR: Readonly<Record<string, string>> = {
   purchaseReceipt: RECEIPT_KEY,
@@ -23,6 +23,7 @@ const EXPORTED_AS: Readonly<Record<string, string>> = {
 };
 const NO_PAGE: Readonly<Record<string, readonly string[]>> = {
   assetMovement: ['create'],
+  priceList: ['create'],
 };
 
 export function askedType(
