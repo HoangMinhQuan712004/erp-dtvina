@@ -153,6 +153,39 @@ async function paper(
     : made;
 }
 
+/** The output of all 10 pieces at every operation, which the core asks for before finished goods come in. */
+async function outputOf(
+  app: Application,
+  w: DtvWorld,
+  order: string,
+): Promise<void> {
+  const rows = await connectionOf(app)
+    .query.selectFrom('workOrderOperations')
+    .select(['id'])
+    .where('documentId', '=', order)
+    .orderBy('sort')
+    .execute<Row>();
+  const started = Date.now() - 24 * 3_600_000;
+  const at = (hours: number): string =>
+    new Date(started + hours * 3_600_000).toISOString();
+  ok(
+    await call(
+      w.admin,
+      `/dtv/workOrders/${order}/output`,
+      send({
+        rows: rows.map((row, index) => ({
+          operationRowId: row.id,
+          qty: 10,
+          employeeName: null,
+          fromTime: at(index),
+          toTime: at(index + 1),
+        })),
+      }),
+    ),
+    200,
+  );
+}
+
 const draft = (
   session: Session,
   order: string,
@@ -252,32 +285,7 @@ test('mỗi công đoạn một kết quả: công đoạn khác đạt không g
 }) => {
   const w = await world(app, testApp);
   const p = await plant(w, ['Phay', 'Mài']);
-  const rows = await connectionOf(app)
-    .query.selectFrom('workOrderOperations')
-    .select(['id'])
-    .where('documentId', '=', p.order)
-    .orderBy('sort')
-    .execute<Row>();
-  const started = Date.now() - 24 * 3_600_000;
-  const at = (hours: number): string =>
-    new Date(started + hours * 3_600_000).toISOString();
-  // The core asks for the output of every operation first.
-  ok(
-    await call(
-      w.admin,
-      `/dtv/workOrders/${p.order}/output`,
-      send({
-        rows: rows.map((row, index) => ({
-          operationRowId: row.id,
-          qty: 10,
-          employeeName: null,
-          fromTime: at(index),
-          toTime: at(index + 1),
-        })),
-      }),
-    ),
-    200,
-  );
+  await outputOf(app, w, p.order);
   const [first, second] = p.operations;
   const facts = async () =>
     (await call(w.admin, `/dtv/inspections/orders/${p.order}`)).body
@@ -525,6 +533,7 @@ test('báo cáo lỗi: lỗi theo kỳ, vụ chưa xong, lệnh bị chặn, t�
 
   // Inspected again with success: the case is over, and it stays in the figures.
   await inspected(w, p.order, { operationId });
+  await outputOf(app, w, p.order);
   ok(await paper(w, 'manufactureEntry', p.order, 10), 200);
   const passed = await report(w.admin);
   expect(own(passed).map((row) => row.waiting)).toEqual([false, false]);

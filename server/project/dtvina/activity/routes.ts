@@ -75,7 +75,8 @@ const Done = z
     next,
   })
   .strict();
-const Files = z.object({ fileIds: z.array(id).min(1).max(10) }).strict();
+/** A file of the core has a uuid; PostgreSQL answers anything else with an error. */
+const Files = z.object({ fileIds: z.array(z.uuid()).min(1).max(10) }).strict();
 const PaperQuery = z
   .object({
     paper: z.enum(ACTIVITY_PAPERS),

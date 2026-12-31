@@ -570,17 +570,26 @@ export class ActivityService {
   private async filesOf(
     ids: readonly string[],
   ): Promise<Map<string, ActivityFile[]>> {
-    const found = new Map<string, ActivityFile[]>();
+    const { query } = this.connection;
+    const workOf = new Map<string, string>();
     for (const some of chunks(ids, MAX_IN_VALUES))
-      for (const row of await this.connection.query
-        .selectFrom(`${FILES} as k`)
-        .innerJoin(`${ATTACHMENTS_COLLECTION} as f`, 'f.id', 'k.id')
-        .select(['k.activityId', 'f.id', 'f.filename', 'f.size'])
-        .where('k.activityId', 'in', some)
-        .orderBy('f.createdAt')
-        .orderBy('f.id')
+      for (const row of await query
+        .selectFrom(FILES)
+        .select(['id', 'activityId'])
+        .where('activityId', 'in', some)
+        .execute<Row>())
+        workOf.set(asString(row.id), asString(row.activityId));
+    const found = new Map<string, ActivityFile[]>();
+    // Two reads and no join: the core keeps the id of a file as a uuid, which PostgreSQL never compares with our text.
+    for (const some of chunks([...workOf.keys()], MAX_IN_VALUES))
+      for (const row of await query
+        .selectFrom(ATTACHMENTS_COLLECTION)
+        .select(['id', 'filename', 'size'])
+        .where('id', 'in', some)
+        .orderBy('createdAt')
+        .orderBy('id')
         .execute<Row>()) {
-        const id = asString(row.activityId);
+        const id = workOf.get(asString(row.id)) ?? '';
         const files = found.get(id) ?? [];
         files.push({
           id: asString(row.id),
