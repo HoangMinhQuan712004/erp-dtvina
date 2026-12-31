@@ -7,7 +7,8 @@ import { INSPECTIONS } from './types.js';
 
 type Row = Record<string, unknown>;
 
-const IN_FORCE = ['approved', 'active', 'completed'];
+/** The states of a paper that counts. */
+export const IN_FORCE = ['approved', 'active', 'completed'];
 
 export interface LatestInspection {
   readonly id: string;
@@ -20,31 +21,63 @@ export interface LatestInspection {
   readonly waived: boolean;
 }
 
+/** As many values as one statement takes on either database without a thought. */
+const MOST = 500;
+
 /**
  * The newest confirmed inspection of each operation of an order, and of the order as a whole, the newest first: by the day of the
- * check, then by which was confirmed last.
+ * check, then by which was confirmed last. By order, for those that have any.
  */
-export async function latestInspections(
+export async function latestInspectionsOf(
+  connection: DatabaseConnection,
+  workOrderIds: readonly string[],
+): Promise<Map<string, LatestInspection[]>> {
+  const found = new Map<string, LatestInspection[]>();
+  for (let from = 0; from < workOrderIds.length; from += MOST) {
+    const orders = new Map<string, Row[]>();
+    for (const row of await inspectionsOf(
+      connection,
+      workOrderIds.slice(from, from + MOST),
+    )) {
+      const id = String(row.workOrderId);
+      orders.set(id, [...(orders.get(id) ?? []), row]);
+    }
+    for (const [id, rows] of orders) found.set(id, newestOf(rows));
+  }
+  return found;
+}
+
+export const latestInspections = async (
   connection: DatabaseConnection,
   workOrderId: string,
-): Promise<LatestInspection[]> {
-  const rows = await connection.query
+): Promise<LatestInspection[]> =>
+  (await latestInspectionsOf(connection, [workOrderId])).get(workOrderId) ?? [];
+
+const inspectionsOf = (
+  connection: DatabaseConnection,
+  workOrderIds: readonly string[],
+): Promise<Row[]> =>
+  connection.query
     .selectFrom(INSPECTIONS)
     .select([
       'id',
+      'workOrderId',
       'number',
       'operationId',
       'result',
       'inspectedOn',
       'waivedAt',
     ])
-    .where('workOrderId', '=', workOrderId)
+    .where('workOrderId', 'in', [...workOrderIds])
     .where('status', 'in', IN_FORCE)
     .orderBy('inspectedOn', 'desc')
     .orderBy('statusChangedAt', 'desc')
     .orderBy('createdAt', 'desc')
     .orderBy('number', 'desc')
     .execute<Row>();
+
+/** The first of each operation of rows that come newest first. */
+function newestOf(rows: readonly Row[]): LatestInspection[] {
   const newest = new Map<string | null, LatestInspection>();
   for (const row of rows) {
     const operationId = text(row.operationId);

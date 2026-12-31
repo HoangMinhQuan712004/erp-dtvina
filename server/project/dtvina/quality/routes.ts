@@ -15,7 +15,7 @@ import { z } from 'zod';
 
 import { AccountingError } from '../../../accounting/errors.js';
 import { numberOf } from '../../../accounting/posting-math.js';
-import { dateText, text } from '../../../accounting/records.js';
+import { text } from '../../../accounting/records.js';
 import { diffFields, auditServiceToken } from '../../../audit/service.js';
 import {
   documentServiceToken,
@@ -27,20 +27,13 @@ import { PRODUCT_ORDERS } from '../../../manufacturing/work-order-products.js';
 import { WORK_ORDER } from '../../../manufacturing/work-order-types.js';
 import { callerOf, translate } from '../../../routes/documents.js';
 import { SALES_ORDER } from '../../../sales/documents.js';
+import { columnOf, DefectSchema, defectsOf, MOST_DEFECTS } from './defects.js';
 import { holds, latestInspections } from './gate.js';
+import { defectReport, MOST_REPORTED, ReportSchema } from './report.js';
 import { INSPECTED_ORDERS } from './rules.js';
-import {
-  DEFECT_KINDS,
-  DTV_INSPECTION,
-  INSPECTION_DEFECTS,
-  INSPECTIONS,
-  RESULTS,
-} from './types.js';
+import { DTV_INSPECTION, INSPECTIONS, RESULTS } from './types.js';
 
 type Row = Record<string, unknown>;
-
-/** The newest defects the list holds. */
-const MOST_DEFECTS = 300;
 
 const Nullable = z.string().nullable();
 const OrderSchema = z.object({
@@ -72,20 +65,8 @@ const OrderSchema = z.object({
   /** The name of the person asking, to begin a new inspection with. */
   me: z.string(),
 });
-const DefectSchema = z.object({
-  id: z.string(),
-  inspectionId: z.string(),
-  inspectionNumber: z.string(),
-  inspectedOn: Nullable,
-  workOrderId: z.string(),
-  workOrderNumber: z.string(),
-  itemName: z.string(),
-  operationName: z.string(),
-  kind: z.enum(DEFECT_KINDS),
-  qty: z.number(),
-  note: z.string(),
-});
 const Params = z.object({ id: z.string().min(1).max(64) }).strict();
+const Span = z.object({ from: z.iso.date(), to: z.iso.date() }).strict();
 const WaiveBody = z
   .object({ reason: z.string().trim().min(1).max(500) })
   .strict();
@@ -95,23 +76,6 @@ const errors = {
   '403': apiErrorResponse(403),
   '404': apiErrorResponse(404),
 };
-
-/** One column of the rows of `ids`, by id. */
-async function columnOf(
-  connection: DatabaseConnection,
-  table: string,
-  column: string,
-  ids: readonly unknown[],
-): Promise<Map<string, string>> {
-  const wanted = [...new Set(ids.map(text).filter((id) => id !== null))];
-  if (!wanted.length) return new Map();
-  const rows = await connection.query
-    .selectFrom(table)
-    .select(['id', column])
-    .where('id', 'in', wanted)
-    .execute<Row>();
-  return new Map(rows.map((row) => [String(row.id), text(row[column]) ?? '']));
-}
 
 /** Cancelling a work order is given with "Quản lý" of Sản xuất and with no lower level. */
 const mayWaive = (
@@ -193,92 +157,6 @@ async function orderFacts(
   };
 }
 
-async function defectsOf(
-  connection: DatabaseConnection,
-  documents: DocumentService,
-  caller: DocumentCaller,
-): Promise<z.infer<typeof DefectSchema>[]> {
-  if (
-    (await documents.roleScope(
-      caller,
-      documents.type(DTV_INSPECTION),
-      'view',
-    )) === false
-  )
-    throw new DocumentError('ACTION_DENIED', 'You may not view inspections.');
-  const heads = await connection.query
-    .selectFrom(INSPECTIONS)
-    .select([
-      'id',
-      'number',
-      'inspectedOn',
-      'workOrderId',
-      'itemId',
-      'operationId',
-    ])
-    .where('status', 'in', ['approved', 'active', 'completed'])
-    // The rules ask for a defect of exactly these.
-    .where((eb) => eb.or([eb('result', '=', 'fail'), eb('failedQty', '>', 0)]))
-    .orderBy('inspectedOn', 'desc')
-    .orderBy('createdAt', 'desc')
-    .limit(MOST_DEFECTS)
-    .execute<Row>();
-  const seen = await documents.viewable(
-    caller,
-    DTV_INSPECTION,
-    heads.map((row) => String(row.id)),
-  );
-  const kept = heads.filter((row) => seen.has(String(row.id)));
-  if (!kept.length) return [];
-  const lines = await connection.query
-    .selectFrom(INSPECTION_DEFECTS)
-    .select(['id', 'documentId', 'kind', 'qty', 'note'])
-    .where(
-      'documentId',
-      'in',
-      kept.map((row) => String(row.id)),
-    )
-    .orderBy('sort')
-    .execute<Row>();
-  const [orders, items, operations] = [
-    await columnOf(
-      connection,
-      'workOrders',
-      'number',
-      kept.map((row) => row.workOrderId),
-    ),
-    await columnOf(
-      connection,
-      'items',
-      'name',
-      kept.map((row) => row.itemId),
-    ),
-    await columnOf(
-      connection,
-      'operations',
-      'name',
-      kept.map((row) => row.operationId),
-    ),
-  ];
-  return kept.flatMap((head) =>
-    lines
-      .filter((line) => line.documentId === head.id)
-      .map((line) => ({
-        id: String(line.id),
-        inspectionId: String(head.id),
-        inspectionNumber: text(head.number) ?? '',
-        inspectedOn: dateText(head.inspectedOn),
-        workOrderId: String(head.workOrderId),
-        workOrderNumber: orders.get(String(head.workOrderId)) ?? '',
-        itemName: items.get(String(head.itemId)) ?? '',
-        operationName: operations.get(String(head.operationId)) ?? '',
-        kind: DEFECT_KINDS.find((kind) => kind === line.kind) ?? 'broken',
-        qty: numberOf(line.qty),
-        note: text(line.note) ?? '',
-      })),
-  );
-}
-
 export const qualityRoutes: AppApiRouteContribution<Application> =
   defineApiRoutes((app) => {
     const router = new Hono();
@@ -325,6 +203,27 @@ export const qualityRoutes: AppApiRouteContribution<Application> =
         return context.json({
           data: await translate(() =>
             defectsOf(connection(), documents(), caller),
+          ),
+        });
+      },
+    );
+
+    router.get(
+      '/dtv/inspections/report',
+      describeRoute({
+        tags: ['Manufacturing'],
+        summary: 'The defects of a period, and the work orders held back now',
+        description: `The defects of the confirmed inspections between two days, of the ${MOST_REPORTED} newest at most (\`more\` says when there are others), those the person may open; which of them still wait; what was made in those days, null for who may not see finished goods. Customers only for who may see customers. Needs view on inspections.`,
+        operationId: 'reportDtvDefects',
+        responses: { '200': dataResponse(ReportSchema), ...errors },
+      }),
+      apiValidator('query', Span),
+      async (context) => {
+        const caller = callerOf(context);
+        const span = context.req.valid('query');
+        return context.json({
+          data: await translate(() =>
+            defectReport(connection(), documents(), caller, span),
           ),
         });
       },

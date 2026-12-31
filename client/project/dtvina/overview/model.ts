@@ -71,7 +71,7 @@ export function monthSpan(month: string, span: Span): Span {
   };
 }
 
-const monthsOf = ({ from, to }: Span): string[] => {
+export const monthsOf = ({ from, to }: Span): string[] => {
   const months = [from.slice(0, 7)];
   while (months[months.length - 1] < to.slice(0, 7))
     months.push(monthOf(`${months[months.length - 1]}-01`, 1));

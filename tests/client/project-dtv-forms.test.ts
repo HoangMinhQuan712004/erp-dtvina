@@ -33,6 +33,16 @@ import {
   quotationsOf,
   type OpenQuotation,
 } from '../../client/project/dtvina/order/quotations.js';
+import {
+  byMonth,
+  pareto,
+  picked,
+  SEVERAL,
+  sumOf as piecesIn,
+  tally,
+  totalsOf,
+  type ReportedDefect,
+} from '../../client/project/dtvina/quality/report-model.js';
 import { pickedFirst } from '../../client/project/dtvina/work-order/first-picks.js';
 import type { Activity } from '../../server/project/dtvina/activity/kinds.js';
 
@@ -170,6 +180,102 @@ describe('the calendar', () => {
     expect(found({ q: 'khao sat' })).toEqual(['3']);
     expect(found({ q: 'lh-2' })).toEqual(['2']);
     expect(minutesIn(rows)).toBe(150);
+  });
+});
+
+describe('the report of defects', () => {
+  const defect = (
+    id: string,
+    values: Partial<ReportedDefect>,
+  ): ReportedDefect => ({
+    id,
+    inspectionId: `i${id}`,
+    inspectionNumber: `KCS-${id}`,
+    inspectedOn: '2026-12-10',
+    workOrderId: 'w',
+    workOrderNumber: 'LSX-1',
+    itemId: 'gear',
+    itemName: 'Bánh răng',
+    operationId: null,
+    operationName: '',
+    kind: 'spec',
+    qty: 1,
+    note: '',
+    waiting: false,
+    customers: [],
+    ...values,
+  });
+  const HOA = { id: 'h', name: 'Hòa Bình' };
+  const defects = [
+    defect('1', { qty: 70, waiting: true, customers: [HOA] }),
+    defect('2', { qty: 15, kind: 'broken', inspectedOn: '2026-10-02' }),
+    defect('3', { qty: 15, kind: 'dirty', itemId: 'axle', itemName: 'Trục' }),
+    // Days, not pieces; of the first inspection.
+    defect('4', {
+      qty: 40,
+      kind: 'overdue',
+      inspectionId: 'i1',
+      waiting: true,
+    }),
+    defect('5', {
+      qty: 10,
+      customers: [HOA, { id: 'l', name: 'Long' }],
+    }),
+  ];
+  const report = {
+    defects,
+    withCustomers: true,
+    more: false,
+    made: 1000,
+    blocked: [],
+  };
+
+  it('never adds the days of a late one to the pieces', () => {
+    expect(piecesIn(defects)).toBe(110);
+    expect(totalsOf(report)).toEqual({
+      cases: 4,
+      waiting: 1,
+      pieces: 110,
+      rate: 0.11,
+      late: 1,
+    });
+    expect(totalsOf({ ...report, made: 0 }).rate).toBeNull();
+    expect(totalsOf({ ...report, made: null }).rate).toBeNull();
+  });
+
+  it('marks the kinds that make up the first 80 percent', () => {
+    expect(
+      pareto(defects).map(({ id, qty, first }) => [id, qty, first]),
+    ).toEqual([
+      ['spec', 80, true],
+      ['broken', 15, true],
+      ['dirty', 15, false],
+    ]);
+    expect(pareto(defects)[2].upTo).toBe(1);
+    expect(pareto([])).toEqual([]);
+  });
+
+  it('shows under a chart exactly the defects the part of it stands for', () => {
+    expect(tally(defects, 'customer')).toEqual([
+      { id: 'h', name: 'Hòa Bình', qty: 70 },
+      { id: '', name: '', qty: 30 },
+      { id: SEVERAL, name: '', qty: 10 },
+    ]);
+    for (const by of ['kind', 'item', 'operation', 'customer'] as const)
+      for (const { id, qty } of tally(defects, by))
+        expect(piecesIn(picked(defects, { by, id }))).toBe(qty);
+    expect(
+      picked(defects, { by: 'kind', id: 'overdue' }).map(({ id }) => id),
+    ).toEqual(['4']);
+    expect(
+      byMonth(defects, { from: '2026-10-01', to: '2026-12-31' }).map(
+        ({ name, qty }) => [name, qty],
+      ),
+    ).toEqual([
+      ['10/2026', 15],
+      ['11/2026', 0],
+      ['12/2026', 95],
+    ]);
   });
 });
 

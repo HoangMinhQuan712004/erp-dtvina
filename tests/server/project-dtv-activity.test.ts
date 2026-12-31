@@ -232,7 +232,9 @@ test('giấy tờ và tệp chỉ của đúng khách; người không xem đư�
   const customer = await newCustomer(w);
   const other = await newCustomer(w);
   const item = await newItem(w);
-  const order = await sold(app, w, customer, [{ item, qty: 1, rate: 1000 }]);
+  const order = await sold(app, w, customer, [
+    { itemCode: item, qty: 1, rate: 1000 },
+  ]);
   expect((await plan(w.admin, other, { salesOrderId: order.id })).status).toBe(
     400,
   );
