@@ -38,7 +38,11 @@ export function ItemBomTab({
       </p>
     );
   if (!made) return <Skeleton className='h-40 w-full' />;
-  const { bom, materials } = made;
+  const { bom, materials, hidden } = made;
+  if (hidden)
+    return (
+      <p className='py-6 text-sm text-muted-foreground'>{t('dtvBom.hidden')}</p>
+    );
   if (!bom)
     return (
       <EmptyState

@@ -29,7 +29,7 @@ const Party = z.object({ id: z.string(), name: z.string() });
 export const ReportSchema = z.object({
   defects: z.array(
     DefectSchema.extend({
-      /** The inspection still holds its order back: nobody inspected again with success or let it pass. */
+      /** The inspection still holds an order in work back: nobody inspected again with success or let it pass. */
       waiting: z.boolean(),
       /** Who the work order is for: nobody for one that fills the warehouse, several for one that serves several orders. */
       customers: z.array(Party),
@@ -170,7 +170,7 @@ export async function defectReport(
   return {
     defects: defects.map((row) => ({
       ...row,
-      waiting: holding.has(row.inspectionId),
+      waiting: running.has(row.workOrderId) && holding.has(row.inspectionId),
       customers: [...(buyers.get(row.workOrderId) ?? [])].flatMap((id) => {
         const name = names.get(id);
         return name === undefined ? [] : [{ id, name }];

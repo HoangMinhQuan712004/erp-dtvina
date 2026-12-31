@@ -30,6 +30,7 @@ export const itemSpecsEn = {
       'This BOM is not confirmed or not the default, so a work order does not take it by itself.',
     failed: 'The BOM could not be read. Open the page again.',
     noneYet: 'This product has no BOM yet',
+    hidden: 'You may not open the BOM of this product',
     noneHint:
       'With a BOM the material an order or a work order needs is worked out for you.',
     create: 'Create a BOM',

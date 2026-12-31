@@ -46,6 +46,8 @@ const MoneySchema = z.object({
   paid: z.number(),
   owed: z.number(),
 });
+/** Nothing is owed on a contract that is not signed. */
+const ContractMoney = MoneySchema.extend({ owed: z.number().nullable() });
 const Contract = z.object({
   id: z.string(),
   number: Nullable,
@@ -57,7 +59,7 @@ const Contract = z.object({
   status: z.string(),
   orders: z.number(),
   /** Left out for who may not see the money of the contract and of the orders. */
-  money: MoneySchema.optional(),
+  money: ContractMoney.optional(),
 });
 const Order = z.object({
   id: z.string(),
@@ -66,13 +68,14 @@ const Order = z.object({
   status: z.string(),
   /** Percent. */
   delivered: z.number(),
+  /** Left out while the order is not confirmed too: it is in no sum. */
   money: MoneySchema.optional(),
 });
 const Orders = z.object({
   orders: z.array(Order),
   /** Orders of the contract the caller may not open; their money is in the sums. */
   hidden: z.number(),
-  money: MoneySchema.optional(),
+  money: ContractMoney.optional(),
   /** What its confirmed orders come to. */
   ordered: z.number().optional(),
 });
@@ -133,7 +136,7 @@ export const contractOrderRoutes: AppApiRouteContribution<Application> =
         tags: ['Sales'],
         summary: 'The contracts with what was collected',
         description:
-          'Every contract the caller may open, the latest signed first. `money`: its value, what came in on its orders with their deposits, and what is still to come in; left out for who may not see it. Needs view on contracts.',
+          'Every contract the caller may open, the latest signed first. `money`: its value, what came in on its orders with their deposits, and what is still to come in, null while it is not signed; left out for who may not see it. Needs view on contracts.',
         operationId: 'listDtvContracts',
         responses: { '200': dataResponse(z.array(Contract)), ...errors },
       }),
@@ -209,7 +212,7 @@ export const contractOrderRoutes: AppApiRouteContribution<Application> =
               ...(money
                 ? {
                     money: contractMoney(
-                      numberOf(row.totalAmount),
+                      { status: row.status, totalAmount: row.totalAmount },
                       own.flatMap((order) => money.get(order) ?? []),
                     ),
                   }
@@ -281,12 +284,20 @@ export const contractOrderRoutes: AppApiRouteContribution<Application> =
                 date: dateText(row.transactionDate),
                 status: asString(row.status),
                 delivered: roundTo(numberOf(row.progressDelivered), 1),
-                ...(money ? { money: money.get(asString(row.id)) } : {}),
+                ...(money && COUNTED.includes(row.status)
+                  ? { money: money.get(asString(row.id)) }
+                  : {}),
               })),
             hidden: all.length - open.size,
             ...(money
               ? {
-                  money: contractMoney(numberOf(contract.totalAmount), counted),
+                  money: contractMoney(
+                    {
+                      status: contract.status,
+                      totalAmount: contract.totalAmount,
+                    },
+                    counted,
+                  ),
                   ordered: roundTo(
                     counted.reduce((sum, { total }) => sum + total, 0),
                     2,
@@ -298,6 +309,33 @@ export const contractOrderRoutes: AppApiRouteContribution<Application> =
         return context.json({ data });
       },
     );
+
+    /** The person made the order, may make orders, and nobody said yet which contract it is of. */
+    const firstWord = async (
+      caller: DocumentCaller,
+      orderId: string,
+    ): Promise<boolean> => {
+      const { query } = connection();
+      const said = await query
+        .selectFrom(CONTRACT_ORDERS)
+        .select(['id'])
+        .where('id', '=', orderId)
+        .executeTakeFirst<Row>();
+      const order = await query
+        .selectFrom('salesOrders')
+        .select(['createdById'])
+        .where('id', '=', orderId)
+        .executeTakeFirst<Row>();
+      return (
+        !said &&
+        order?.createdById === caller.userId &&
+        (await documents().roleScope(
+          caller,
+          documents().type(SALES_ORDER),
+          'create',
+        )) !== false
+      );
+    };
 
     const ofOrder = async (
       caller: DocumentCaller,
@@ -366,7 +404,7 @@ export const contractOrderRoutes: AppApiRouteContribution<Application> =
         tags: ['Sales'],
         summary: 'Says which contract an order belongs to',
         description:
-          'A contract of the same customer that is not cancelled, or null for none. Needs view on the order and on the contract, and create on contracts.',
+          'A contract of the same customer that is not cancelled, or null for none. Needs view on the order and on the contract, and create on contracts; whoever made the order may say it once, as it is made, with create on orders alone.',
         operationId: 'setDtvContractOfOrder',
         responses: { '200': dataResponse(OfOrder), ...errors },
       }),
@@ -382,7 +420,7 @@ export const contractOrderRoutes: AppApiRouteContribution<Application> =
             SALES_ORDER,
             orderId,
           );
-          if (!(await mayWrite(caller)))
+          if (!(await mayWrite(caller)) && !(await firstWord(caller, orderId)))
             throw new DocumentError(
               'ACTION_DENIED',
               'You may not change the contract of an order.',

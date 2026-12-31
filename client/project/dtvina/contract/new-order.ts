@@ -1,10 +1,17 @@
+import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { useSearchParams } from 'react-router';
+
+import { announceDataChange } from '#hooks/use-data-changes';
+
 import {
   FROM_QUOTATION_PARAM,
   ORDER_PATH,
 } from '../../../pages/sales/selling/config.js';
+import { CONTRACTS_API } from './money.js';
 
 /** Names the contract a new order is made for, beside what the core's form reads. */
-export const CONTRACT_PARAM = 'contract';
+const CONTRACT_PARAM = 'contract';
 
 /** A new order of a contract: from its quotation, or for its customer when it was written by hand. */
 export const newOrderPath = (contract: {
@@ -19,26 +26,33 @@ export const newOrderPath = (contract: {
     [CONTRACT_PARAM]: contract.id,
   }).toString()}`;
 
-/** The form and then the page of the order it saved follow each other at once; a visit later is another story. */
-const FOLLOWS_WITHIN = 10_000;
-const JUST_MADE = 5 * 60_000;
-
-let leaving: { readonly contractId: string; readonly at: number } | undefined;
-
-/** The form of a new order made for a contract is gone: saved, or left. */
-export function leaveNewOrder(contractId: string): void {
-  leaving = { contractId, at: Date.now() };
-}
+/** Which contract an order belongs to, asked and said. */
+export const contractOfOrderPath = (orderId: string): string =>
+  `${CONTRACTS_API}/ofOrder/${encodeURIComponent(orderId)}`;
 
 /**
- * The contract the order on screen was just made for. The core's form knows nothing of contracts, so it is told once, on the page
- * that opens when the form has saved. An order that was there before is not taken for it.
+ * For the core's form of a new order (`client/pages/sales/selling/create.tsx`), which knows nothing of contracts: gives the order it
+ * has just made to the contract the address names, a draft as well. A refusal is said, for the order itself is there.
  */
-export function takeNewOrder(createdAt: string): string | undefined {
-  const held = leaving;
-  leaving = undefined;
-  if (!held || Date.now() - held.at > FOLLOWS_WITHIN) return undefined;
-  return Math.abs(Date.now() - Date.parse(createdAt)) < JUST_MADE
-    ? held.contractId
-    : undefined;
+export function useOrderForContract(): (orderId: string) => void {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const contractId = useSearchParams()[0].get(CONTRACT_PARAM);
+  return (orderId) => {
+    if (!contractId) return;
+    void api
+      .request({
+        path: contractOfOrderPath(orderId),
+        method: 'PUT',
+        json: { contractId },
+      })
+      .then(() => announceDataChange({ scopes: [CONTRACTS_API] }))
+      .catch(() =>
+        toaster.show({
+          type: 'error',
+          title: t('dtvContract.ofOrder.notGiven'),
+        }),
+      );
+  };
 }

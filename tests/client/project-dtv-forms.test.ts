@@ -1,7 +1,7 @@
 /** What DT Vina adds to the forms of the core: what is filled in for the person, and what the screens say. */
 import { describe, expect, it } from 'vitest';
 
-import type { DocumentTypeDescription } from '../../client/components/document-list/index.js';
+import type { DocumentTypeDescription } from '../../client/components/document-list.js';
 import enUS from '../../client/locales/en-US.js';
 import viVN from '../../client/locales/vi-VN.js';
 import zhCN from '../../client/locales/zh-CN.js';
@@ -24,10 +24,6 @@ import {
   sumOf,
   type ContractRow,
 } from '../../client/project/dtvina/contract/money.js';
-import {
-  leaveNewOrder,
-  takeNewOrder,
-} from '../../client/project/dtvina/contract/new-order.js';
 import { REFUSALS } from '../../client/project/dtvina/locales/plain-errors.js';
 import { plainWords } from '../../client/project/dtvina/locales/plain-words.js';
 import {
@@ -44,6 +40,10 @@ import {
   totalsOf,
   type ReportedDefect,
 } from '../../client/project/dtvina/quality/report-model.js';
+import {
+  filtered,
+  type OnHand,
+} from '../../client/project/dtvina/stock/model.js';
 import { pickedFirst } from '../../client/project/dtvina/work-order/first-picks.js';
 import type { Activity } from '../../server/project/dtvina/activity/kinds.js';
 
@@ -317,11 +317,11 @@ describe('the list of contracts', () => {
     row('paid', { money: { total: 50, paid: 50, owed: 0 } }),
     row('draft', {
       status: 'draft',
-      money: { total: 10, paid: 0, owed: 10 },
+      money: { total: 10, paid: 0, owed: null },
     }),
     row('gone', {
       status: 'cancelled',
-      money: { total: 5, paid: 0, owed: 5 },
+      money: { total: 5, paid: 0, owed: null },
     }),
   ];
   const none = { q: '', customer: '', status: '', money: '' };
@@ -336,11 +336,17 @@ describe('the list of contracts', () => {
     expect(ids({ q: 'khuon' })).toHaveLength(3);
   });
 
-  it('sums what is shown, and nothing for who sees no money', () => {
+  it('sums the signed ones shown, and nothing for who sees no money', () => {
     expect(sumOf(contractsShown(rows, none))).toEqual({
-      total: 160,
+      total: 150,
       paid: 80,
-      owed: 80,
+      owed: 70,
+    });
+    // Drafts alone: nothing is owed, which is not a debt of nought.
+    expect(sumOf(contractsShown(rows, { ...none, status: 'draft' }))).toEqual({
+      total: 0,
+      paid: 0,
+      owed: null,
     });
     expect(sumOf([row('a', {})])).toBeUndefined();
   });
@@ -400,6 +406,23 @@ describe('the list of contracts', () => {
       ],
       ['Tổng', null, null, null, null, 10, 3, 7, null],
     ]);
+    const drafted = [
+      {
+        ...base,
+        status: 'draft',
+        money: { total: 500, paid: 0, owed: null },
+      },
+      ...priced,
+    ];
+    expect(
+      contractSheet(drafted, sumOf(drafted), words).rows.map(({ cells }) =>
+        cells.slice(5, 8),
+      ),
+    ).toEqual([
+      [500, 0, '–'],
+      [10, 3, 7],
+      [10, 3, 7],
+    ]);
     const plain = contractSheet([base], sumOf([base]), words);
     expect(plain.columns.map(({ title }) => title)).toEqual([
       'Số',
@@ -413,14 +436,47 @@ describe('the list of contracts', () => {
       ['HD-1', 'Bánh răng', 'Hòa Bình', '2026-12-01', '', '[approved]'],
     ]);
   });
+});
 
-  it('gives its contract to the order just made, once, and to no older one', () => {
-    const now = new Date().toISOString();
-    leaveNewOrder('c');
-    expect(takeNewOrder(now)).toBe('c');
-    expect(takeNewOrder(now)).toBeUndefined();
-    leaveNewOrder('c');
-    expect(takeNewOrder('2026-01-01T00:00:00.000Z')).toBeUndefined();
+describe('the stock of one warehouse', () => {
+  const at = (
+    item: string,
+    warehouse: string | null,
+    values: Partial<OnHand> = {},
+  ): OnHand => ({
+    item,
+    name: item,
+    code: null,
+    group: '',
+    uom: 'Cái',
+    warehouse,
+    warehouseName: warehouse,
+    qty: 0,
+    held: 0,
+    holders: [],
+    coming: 0,
+    making: 0,
+    min: null,
+    low: false,
+    ...values,
+  });
+  it('keeps what an order without a warehouse waits for', () => {
+    const rows = [
+      at('thép', 'A', { qty: 10 }),
+      at('thép', 'B', { qty: 3 }),
+      at('thép', null, { held: 4 }),
+      at('ốc', null, { coming: 5 }),
+    ];
+    const shown = filtered(rows, {
+      q: '',
+      warehouse: 'A',
+      group: '',
+      low: false,
+    });
+    expect(shown.map((row) => [row.item, row.warehouse, row.held])).toEqual([
+      ['thép', 'A', 0],
+      ['thép', null, 4],
+    ]);
   });
 });
 

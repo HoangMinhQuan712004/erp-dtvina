@@ -22,7 +22,7 @@ export const contractVi = {
       all: 'Tất cả',
       owing: 'Còn phải thu',
       paid: 'Đã thu đủ',
-      sum: 'Tổng, {{count}} hợp đồng',
+      sum: 'Tổng, {{count}} hợp đồng đã ký',
       noMatch: 'Không có hợp đồng nào khớp bộ lọc',
       failed: 'Chưa đọc được danh sách hợp đồng',
       retry: 'Thử lại',
@@ -55,6 +55,8 @@ export const contractVi = {
       choose: 'Chọn hợp đồng',
       change: 'Đổi',
       failed: 'Chưa đổi được hợp đồng của đơn. Thử lại.',
+      notGiven:
+        'Đơn đã lưu nhưng chưa gắn được vào hợp đồng. Hãy chọn hợp đồng ở đầu đơn.',
     },
     lines: {
       items: 'Hàng hóa',

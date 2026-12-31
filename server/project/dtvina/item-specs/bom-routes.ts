@@ -54,6 +54,15 @@ export const itemBomRoutes: AppApiRouteContribution<Application> =
       )
         throw new DocumentError('ACTION_DENIED', 'You may not view BOMs.');
     };
+    /** Of these records, those the caller may open; nothing is read for who may open all. */
+    const seen = async (
+      caller: DocumentCaller,
+      type: string,
+      ids: readonly string[],
+    ): Promise<ReadonlySet<string>> =>
+      (await documents().viewScope(caller, documents().type(type))) === true
+        ? new Set(ids)
+        : documents().viewable(caller, type, ids);
     router.use('/dtv/itemBoms', auth.required(), authz.middleware());
     router.use('/dtv/itemBoms/:id', auth.required(), authz.middleware());
     router.get(
@@ -62,7 +71,7 @@ export const itemBomRoutes: AppApiRouteContribution<Application> =
         tags: ['Manufacturing'],
         summary: 'The BOM of every product',
         description:
-          'By the id of the item: the BOM in use, else the newest, or null while it has none. What is bought and services are not there. Needs view on BOMs.',
+          'By the id of the item: the BOM in use, else the newest, or null while it has none. What is bought and services are not there, nor what the caller may not open. Needs view on BOMs.',
         operationId: 'listDtvItemBoms',
         responses: {
           '200': dataResponse(z.record(z.string(), Bom)),
@@ -73,7 +82,18 @@ export const itemBomRoutes: AppApiRouteContribution<Application> =
         const caller = callerOf(context);
         const data = await translate(async () => {
           await mayView(caller);
-          return Object.fromEntries(await bomsByItem(connection()));
+          const boms = await bomsByItem(connection());
+          const items = await seen(caller, 'item', [...boms.keys()]);
+          const open = await seen(
+            caller,
+            BOM,
+            [...boms.values()].flatMap((bom) => bom?.id ?? []),
+          );
+          return Object.fromEntries(
+            [...boms].filter(
+              ([item, bom]) => items.has(item) && (!bom || open.has(bom.id)),
+            ),
+          );
         });
         return context.json({ data });
       },
@@ -90,6 +110,8 @@ export const itemBomRoutes: AppApiRouteContribution<Application> =
           '200': dataResponse(
             z.object({
               product: z.boolean(),
+              /** It has a BOM the caller may not open. */
+              hidden: z.boolean(),
               bom: Bom,
               materials: z.array(
                 z.object({
@@ -112,9 +134,14 @@ export const itemBomRoutes: AppApiRouteContribution<Application> =
         const data = await translate(async () => {
           await documents().get(caller, 'item', id);
           await mayView(caller);
-          const bom = (await bomsByItem(connection())).get(id);
+          const made = (await bomsByItem(connection())).get(id);
+          const hidden =
+            Boolean(made) &&
+            !(await documents().canView(caller, BOM, made?.id ?? ''));
+          const bom = hidden ? null : made;
           return {
-            product: bom !== undefined,
+            product: made !== undefined,
+            hidden,
             bom: bom ?? null,
             materials: bom ? await materialsOf(connection(), bom.id) : [],
           };

@@ -36,7 +36,10 @@ export const filtered = (
 ): OnHand[] =>
   rows.filter(
     (row) =>
-      (!warehouse || row.warehouse === warehouse) &&
+      (!warehouse ||
+        row.warehouse === warehouse ||
+        // Kept for an order and in no warehouse named: it may be this one's.
+        (row.warehouse === null && row.held > 0)) &&
       (!group || row.group === group) &&
       (!low || row.low) &&
       (!q.trim() || matchesSearch(`${row.code ?? ''} ${row.name}`, q)),

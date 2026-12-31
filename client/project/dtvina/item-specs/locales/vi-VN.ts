@@ -30,6 +30,7 @@ export const itemSpecsVi = {
       'BOM này chưa xác nhận hoặc chưa đặt làm mặc định, nên lệnh sản xuất chưa tự lấy.',
     failed: 'Chưa đọc được BOM. Thử mở lại trang.',
     noneYet: 'Sản phẩm này chưa có BOM',
+    hidden: 'Bạn không xem được BOM của sản phẩm này',
     noneHint:
       'Có BOM thì phần mềm mới tính được nguyên liệu cần cho đơn hàng và lệnh sản xuất.',
     create: 'Tạo BOM',

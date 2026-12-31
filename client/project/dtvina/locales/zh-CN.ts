@@ -4,6 +4,7 @@ import { cashZh } from '../cash/locales/zh-CN.js';
 import { contractZh } from '../contract/locales/zh-CN.js';
 import { costingZh } from '../costing/locales/zh-CN.js';
 import { customerZh } from '../customer/locales/zh-CN.js';
+import { filesZh } from '../files-words.js';
 import { itemSpecsZh } from '../item-specs/locales/zh-CN.js';
 import { orderZh } from '../order/locales/zh-CN.js';
 import { outputZh } from '../output/locales/zh-CN.js';
@@ -259,5 +260,6 @@ export const dtvinaZh = [
   qualityZh,
   planZh,
   stockZh,
+  filesZh,
   cashZh,
 ].reduce<Record<string, unknown>>((all, words) => mergeLocale(all, words), own);

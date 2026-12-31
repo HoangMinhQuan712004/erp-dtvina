@@ -1,6 +1,6 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
 
 import { ChoiceCombobox } from '#components/choice-combobox';
@@ -14,22 +14,20 @@ import {
   MONEY_SCOPES,
   type ContractOfOrderAnswer,
 } from './money.js';
-import { takeNewOrder } from './new-order.js';
+import { contractOfOrderPath } from './new-order.js';
 
 /** Over what a sales order says of itself (`../record-parts.ts`): the contract it belongs to, and the way to say another. */
 export function ContractOfOrder({
   orderId,
-  createdAt,
 }: {
   readonly orderId: string;
-  readonly createdAt: string;
 }): ReactElement | null {
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
   const [changing, setChanging] = useState(false);
   const [saving, setSaving] = useState(false);
-  const path = `${CONTRACTS_API}/ofOrder/${encodeURIComponent(orderId)}`;
+  const path = contractOfOrderPath(orderId);
   const read = useListData<{ data: ContractOfOrderAnswer }>(path, {
     scopes: MONEY_SCOPES,
   }).data?.data;
@@ -46,23 +44,6 @@ export function ContractOfOrder({
       setSaving(false);
     }
   };
-  // Made a moment ago from a contract: it is that one's, whatever its quotation says.
-  const told = useRef(false);
-  const latest = useRef(write);
-  useEffect(() => {
-    latest.current = write;
-  });
-  useEffect(() => {
-    if (!read || told.current) return;
-    told.current = true;
-    const made = takeNewOrder(createdAt);
-    if (
-      made &&
-      made !== read.contract?.id &&
-      read.choices.some(({ id }) => id === made)
-    )
-      void latest.current(made);
-  }, [read, createdAt]);
 
   if (!read || (!read.contract && !read.canChange)) return null;
   const { contract, canChange, choices } = read;

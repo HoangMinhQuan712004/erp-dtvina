@@ -66,6 +66,9 @@ export function ContractOrdersTab({
       />
     );
   const sums = read.money;
+  // An order not confirmed yet is in no sum, so its row says no money either.
+  const figure = (value: number | undefined): string =>
+    value === undefined ? '–' : money(value);
   const beyond = sums && read.ordered ? read.ordered - sums.total : 0;
   return (
     <div data-slot='dtv-contract-orders' className='grid gap-3'>
@@ -117,13 +120,13 @@ export function ContractOrdersTab({
                 {sums ? (
                   <>
                     <TableCell className={NUMBER}>
-                      {money(order.money?.total)}
+                      {figure(order.money?.total)}
                     </TableCell>
                     <TableCell className={NUMBER}>
-                      {money(order.money?.paid)}
+                      {figure(order.money?.paid)}
                     </TableCell>
                     <TableCell className={NUMBER}>
-                      {money(order.money?.owed)}
+                      {figure(order.money?.owed)}
                     </TableCell>
                   </>
                 ) : null}
@@ -175,12 +178,12 @@ export function ContractMoneyFacts({
           </dt>
           <dd
             className={
-              key === 'owed' && sums.owed > 0
+              key === 'owed' && sums.owed
                 ? 'text-base font-bold text-destructive tabular-nums'
                 : 'text-base font-bold tabular-nums'
             }
           >
-            {money(sums[key])}
+            {sums[key] === null ? '–' : money(sums[key])}
           </dd>
         </div>
       ))}

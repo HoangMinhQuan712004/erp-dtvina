@@ -63,6 +63,7 @@ test('sản phẩm nói BOM nào và lượng cho một đơn vị; hàng mua v�
     ok(reply, 200);
     return reply.body.data as unknown as {
       product: boolean;
+      hidden: boolean;
       bom: ItemBom | null;
       materials: Material[];
     };
@@ -73,6 +74,7 @@ test('sản phẩm nói BOM nào và lượng cho một đơn vị; hàng mua v�
   ]);
   expect(await of(bracket)).toEqual({
     product: true,
+    hidden: false,
     bom: null,
     materials: [],
   });
@@ -81,4 +83,22 @@ test('sản phẩm nói BOM nào và lượng cho một đơn vị; hàng mua v�
   const reader = await personWith(app, testApp, w, { item: ['view'] });
   expect((await call(reader, '/dtv/itemBoms')).status).toBe(403);
   expect((await call(reader, `/dtv/itemBoms/${plate}`)).status).toBe(403);
+
+  // Only BOMs of their own: that of the plate is not theirs, and it is not said to be missing either.
+  const own = await personWith(app, testApp, w, {
+    item: ['view'],
+    'bom@personal': ['view'],
+  });
+  const theirs = await call(own, '/dtv/itemBoms');
+  ok(theirs, 200);
+  expect(theirs.body.data).not.toHaveProperty(plate);
+  expect(theirs.body.data).toHaveProperty(bracket, null);
+  const hidden = await call(own, `/dtv/itemBoms/${plate}`);
+  ok(hidden, 200);
+  expect(hidden.body.data).toEqual({
+    product: true,
+    hidden: true,
+    bom: null,
+    materials: [],
+  });
 });

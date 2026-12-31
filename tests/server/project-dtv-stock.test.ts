@@ -78,10 +78,13 @@ test('tồn kho nói đủ tồn, giữ cho đơn, đang về, mức tối thi�
   // Nothing held, owed or coming, and no least: not a row of nought.
   expect(all.some((row) => row.item === never)).toBe(false);
 
-  const keeper = await personAtLevel(app, testApp, w, 'stock', 'work');
-  const own = (await list(keeper)).find((row) => row.item === item);
-  expect(own?.qty).toBe(10);
-  expect(own).not.toHaveProperty('value');
+  // The six roles of the demo hold Kho at one of these: Kinh doanh, Mua hàng, Quản đốc and Kế toán see, Thủ kho works, Giám đốc runs.
+  for (const level of ['view', 'work', 'manage'] as const) {
+    const person = await personAtLevel(app, testApp, w, 'stock', level);
+    const own = (await list(person)).find((row) => row.item === item);
+    expect([level, own?.qty]).toEqual([level, 10]);
+    expect(own).not.toHaveProperty('value');
+  }
   const none = await personWith(app, testApp, w, { item: ['view'] });
   expect((await call(none, '/dtv/stock/onHand')).status).toBe(403);
 });

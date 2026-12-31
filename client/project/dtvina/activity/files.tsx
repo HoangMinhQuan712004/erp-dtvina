@@ -5,69 +5,18 @@ import { useRef, type ReactElement } from 'react';
 
 import { AttachmentList } from '#components/attachment-list';
 import { FormDialog, OverlayHeader, TileLead } from '#components/overlay';
-import {
-  FILE_ACCEPT,
-  kindOfName,
-  MAX_ITEMS,
-} from '#components/record-page/comment-upload';
+import { kindOfName } from '#components/record-page/comment-upload';
 import { recordPath } from '#components/record-page/model';
 import { Button } from '#components/ui/button';
 
 import type { Activity } from '../../../../server/project/dtvina/activity/kinds.js';
-import { RecordFileSender } from '../record-files.js';
+import { fileKey } from '../file-key.js';
+import { AddFiles, RecordFileSender } from '../record-files.js';
+import { useFileLabels } from '../use-file-labels.js';
 import type { ActivityBox } from './model.js';
 import { useActivityWrite } from './use-activity-write.js';
 
 const CUSTOMER = 'customer';
-const fileKey = (file: File): string =>
-  `${file.name}-${file.size}-${file.lastModified}`;
-
-/** The button that asks for files; each file once. */
-export function AddFiles({
-  busy,
-  held = [],
-  onFiles,
-}: {
-  readonly busy: boolean;
-  readonly held?: readonly File[];
-  readonly onFiles: (files: readonly File[]) => void;
-}): ReactElement {
-  const { t } = useTranslation();
-  const picker = useRef<HTMLInputElement>(null);
-  return (
-    <>
-      <input
-        ref={picker}
-        type='file'
-        accept={FILE_ACCEPT}
-        multiple
-        hidden
-        onChange={(event) => {
-          const added = [...(event.target.files ?? [])];
-          event.target.value = '';
-          if (added.length)
-            onFiles(
-              [
-                ...new Map(
-                  [...held, ...added].map((file) => [fileKey(file), file]),
-                ).values(),
-              ].slice(0, MAX_ITEMS),
-            );
-        }}
-      />
-      <Button
-        type='button'
-        variant='outline'
-        className='self-start pointer-coarse:min-h-11'
-        disabled={busy || held.length >= MAX_ITEMS}
-        onClick={() => picker.current?.click()}
-      >
-        <Paperclip aria-hidden />
-        {t('dtvActivity.files.add')}
-      </Button>
-    </>
-  );
-}
 
 /** "Tệp đính kèm" of a form: the files wait here and are sent once the work is saved. */
 export function FilesField({
@@ -82,9 +31,7 @@ export function FilesField({
   const { t } = useTranslation();
   return (
     <div className='col-span-full flex flex-col gap-2'>
-      <span className='text-[13px] font-medium'>
-        {t('dtvActivity.files.title')}
-      </span>
+      <span className='text-[13px] font-medium'>{t('dtvFiles.title')}</span>
       {files.length ? (
         <ul className='flex flex-wrap gap-2 text-sm'>
           {files.map((file) => (
@@ -119,31 +66,13 @@ export function ActivityFiles({
 }: {
   readonly activity: Activity;
 }): ReactElement | null {
-  const { t, i18n } = useTranslation();
+  const { i18n } = useTranslation();
+  const labels = useFileLabels();
   if (!activity.files.length) return null;
-  const word = (key: string): string => t(`dtvActivity.files.${key}`);
-  const title = word('title');
   return (
     <AttachmentList
       locale={i18n.language}
-      labels={{
-        title,
-        images: title,
-        files: title,
-        pending: title,
-        upload: word('add'),
-        preview: word('open'),
-        download: word('download'),
-        // Nobody removes one here: these are never read.
-        remove: title,
-        uploading: word('sending'),
-        removeTitle: title,
-        removeDescription: title,
-        removeConfirm: title,
-        cancel: t('actions.close'),
-        previous: word('previous'),
-        next: word('next'),
-      }}
+      labels={labels}
       files={activity.files.map((file) => {
         const url = resolveAppUrl(
           `/api/${recordPath(CUSTOMER, activity.customerId)}/commentFiles/${encodeURIComponent(file.id)}/content`,
@@ -183,7 +112,7 @@ export function FilesDialog({
         <OverlayHeader
           lead={<TileLead icon={Paperclip} tone='orange' />}
           eyebrow={activity.code}
-          title={t('dtvActivity.files.title')}
+          title={t('dtvFiles.title')}
         />
       }
       footer={null}
@@ -196,7 +125,7 @@ export function FilesDialog({
           code: activity.code,
           kind: t(`dtvActivity.kinds.${activity.kind}`),
         })}
-        sending={t('dtvActivity.files.sending')}
+        sending={t('dtvFiles.sending')}
         failed={(count) => t('dtvActivity.files.failed', { count })}
         onKept={async (fileIds) => {
           const saved = await write(

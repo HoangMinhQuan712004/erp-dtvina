@@ -22,7 +22,7 @@ export const contractZh = {
       all: '全部',
       owing: '待收款',
       paid: '已收齐',
-      sum: '合计 {{count}} 份合同',
+      sum: '合计 {{count}} 份已签合同',
       noMatch: '没有符合筛选条件的合同',
       failed: '无法读取合同列表',
       retry: '重试',
@@ -52,6 +52,7 @@ export const contractZh = {
       choose: '选择合同',
       change: '更改',
       failed: '订单的合同未能更改，请重试。',
+      notGiven: '订单已保存，但未能关联到合同。请在订单顶部选择合同。',
     },
     lines: {
       items: '货物',

@@ -38,6 +38,7 @@ import {
   QUOTATION_PATH,
 } from './config.js';
 import { useCreditStatus } from './credit-status.js';
+import { useOrderForContract } from '../../../project/dtvina/contract/new-order.js';
 
 interface DraftAnswer {
   readonly values: Readonly<Record<string, unknown>>;
@@ -297,6 +298,8 @@ export function OrderCreatePage(): ReactElement {
   const quotation = params.get(FROM_QUOTATION_PARAM);
   const customer = params.get('customer');
   const taken = useQuotationDraft(description, quotation);
+  // Project edition: dtvina, an order made for a contract is given to it as it is saved, a draft too.
+  const toContract = useOrderForContract();
   return (
     <PurchaseCreateDrawer
       typeKey={ORDER_KEY}
@@ -306,6 +309,7 @@ export function OrderCreatePage(): ReactElement {
       title={t('sales.screens.order.newTitle')}
       description={description}
       body={(made) => withQuotation(made)}
+      onCreated={toContract}
       notice={
         taken.failed ? t('sales.screens.order.quotationFailed') : undefined
       }
