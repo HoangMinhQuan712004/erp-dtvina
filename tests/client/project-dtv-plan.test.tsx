@@ -40,6 +40,7 @@ import {
 } from '../../client/project/dtvina/plan/model.js';
 import PlanPage from '../../client/project/dtvina/plan/page.js';
 import packageMetadata from '../../package.json' with { type: 'json' };
+import { closedBy } from '../../server/features/closed.js';
 import { PROJECT_CEILING } from '../../server/features/project.js';
 
 const line = (values: Partial<WaitingLine> = {}): WaitingLine => ({
@@ -153,6 +154,18 @@ beforeEach(() => {
   orders = [order()];
   may = true;
   sent.length = 0;
+});
+
+describe('the days of a work order', () => {
+  it('are both open here: the plan writes them on the order itself', () => {
+    const { fields } = closedBy(PROJECT_CEILING).hiddenFields.workOrder ?? {
+      fields: [],
+    };
+    // The box is still closed that the short form leaves to the server.
+    expect(fields).toContain('wipWarehouseId');
+    expect(fields).not.toContain('plannedStartDate');
+    expect(fields).not.toContain('expectedEndDate');
+  });
 });
 
 describe('the figures of the plan', () => {
@@ -333,11 +346,16 @@ describe('the page of the plan', () => {
     expect(await screen.findAllByText('40 cái')).not.toHaveLength(0);
     expect(screen.getByText('Mặt bích')).toBeInTheDocument();
     expect(screen.getByText('Chưa có BOM')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Tạo BOM' })).toHaveAttribute(
+    // The rights are read after the lines.
+    expect(
+      await screen.findByRole('link', { name: 'Tạo BOM' }),
+    ).toHaveAttribute(
       'href',
       expect.stringContaining('/manufacturing/boms/new?itemId=i1'),
     );
-    expect(screen.getAllByRole('button', { name: 'Lên lệnh' })).toHaveLength(1);
+    expect(
+      await screen.findAllByRole('button', { name: 'Lên lệnh' }),
+    ).toHaveLength(1);
   });
 
   it('a figure pressed shows just its orders', async () => {

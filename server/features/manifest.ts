@@ -1571,9 +1571,9 @@ export const FEATURES: readonly FeatureDefinition[] = [
         ],
       },
       uom: { fields: ['symbol', 'description'] },
+      // Project edition: dtvina, the day a work order starts stays open: the plan of production begins from it.
       workOrder: {
         fields: [
-          'plannedStartDate',
           'wipWarehouseId',
           'transferMaterialAgainst',
           'skipTransfer',

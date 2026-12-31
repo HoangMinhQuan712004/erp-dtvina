@@ -24,9 +24,8 @@ import {
   type StepKey,
   type WorkStep,
 } from '../../client/project/dtvina/plan/road-model.js';
-import PaperChain, {
-  nextAfter,
-} from '../../client/project/dtvina/plan/paper-chain.js';
+import { nextAfter } from '../../client/project/dtvina/plan/next-after.js';
+import PaperChain from '../../client/project/dtvina/plan/paper-chain.js';
 import WorkRoad from '../../client/project/dtvina/plan/road.js';
 import packageMetadata from '../../package.json' with { type: 'json' };
 import { PROJECT_CEILING } from '../../server/features/project.js';

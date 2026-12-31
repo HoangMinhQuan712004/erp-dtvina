@@ -45,7 +45,7 @@ export function LinesTab({
 }): ReactElement {
   const { t, i18n } = useTranslation();
   const canMake = useDocumentCan('workOrder', 'create').can;
-  const canBom = useDocumentCan('bom', 'create').can;
+  const bomRight = useDocumentCan('bom', 'create');
   const wide = useWide('64rem');
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [box, setBox] = useState<ReturnType<typeof boxOf>>();
@@ -123,11 +123,11 @@ export function LinesTab({
         <span className='text-pretty text-muted-foreground'>
           {words(draft ? 'bomDraftHint' : 'bomNoneHint')}
         </span>
-        {draft || canBom ? (
+        {draft || bomRight.can ? (
           <Link to={to} className={LINK}>
             {words(draft ? 'openBom' : 'makeBom')}
           </Link>
-        ) : (
+        ) : bomRight.isPending ? null : (
           <span className='text-muted-foreground'>{words('bomBy')}</span>
         )}
       </span>

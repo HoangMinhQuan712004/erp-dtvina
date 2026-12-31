@@ -33,6 +33,8 @@ import {
 import { receipted } from '../../../stock/receipted.js';
 import { owedOf } from '../cash/owed.js';
 import { DTV_GOODS_RECEIPT, GOODS_RECEIPT_ITEMS } from '../goods/types.js';
+import { worksNow } from '../plan/chain.js';
+import { STEP_KEYS } from '../plan/steps.js';
 import { hidden, hiderOf, refsOf, type Hide, type PaperRef } from './hide.js';
 import { allShortages, orderNext, workNext } from './next.js';
 import { openQuotations } from './quotations.js';

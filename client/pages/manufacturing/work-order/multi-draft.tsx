@@ -332,7 +332,7 @@ export function WorkOrderMultiDraft({
           head={values}
           refs={refs}
           invalid={Boolean(problems[name])}
-          clearable={name === 'expectedEndDate'}
+          clearable={name.endsWith('Date')}
           bare
           clamp={name.endsWith('WarehouseId') ? 2 : 1}
           className='w-full min-w-0'
@@ -347,6 +347,8 @@ export function WorkOrderMultiDraft({
       strip={<DocErrorStrip errors={errors} />}
       left={
         <ShortFacts>
+          {/* Project edition: dtvina, the day the plan of production lays the work out from. */}
+          {control('plannedStartDate', t('dtvPlan.orders.start'))}
           {control('expectedEndDate', short('end'))}
           {noStock ? null : control('sourceWarehouseId', short('from'))}
           {noStock ? null : control('fgWarehouseId', short('to'), true)}
