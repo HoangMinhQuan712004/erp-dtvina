@@ -65,6 +65,7 @@ const line = (values: Partial<NextLine>): NextLine => ({
   morePapers: 0,
   work: null,
   elsewhere: null,
+  works: [],
   ...values,
 });
 const all = line({ step: 'ship', missing: 0, uncovered: 0 });
@@ -151,6 +152,42 @@ beforeEach(() => {
 });
 
 describe('what an order waits for', () => {
+  it('names the work order that makes a line, its step and its day, as a link', async () => {
+    next = {
+      ...next,
+      lines: [
+        line({
+          step: 'making',
+          works: [
+            {
+              id: 'w1',
+              number: 'LSX-1',
+              end: '2099-01-08',
+              plannedEnd: '2099-01-05T02:00:00.000Z',
+              step: {
+                key: 'make',
+                state: 'doing',
+                operation: 'Phay',
+                done: 40,
+                total: 100,
+              },
+            },
+          ],
+        }),
+      ],
+    };
+    await show();
+    expect(await screen.findByRole('link', { name: 'LSX-1' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/manufacturing/work-orders/w1'),
+    );
+    expect(
+      screen.getByText(
+        /đang ở bước Gia công, Phay 40\/100, dự kiến xong 05\/01\/2099 09:00/u,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('says how much, why and what to do, and the button does it and opens the request', async () => {
     await show();
     expect(
@@ -326,13 +363,11 @@ describe('what an order waits for', () => {
       ),
     ).toBeInTheDocument();
     expect(document.querySelector('[role="alert"]')).toBeNull();
-    await userEvent
-      .setup()
-      .click(
-        await screen.findByRole('button', {
-          name: 'Đề xuất mua thêm 115,2 kg',
-        }),
-      );
+    await userEvent.setup().click(
+      await screen.findByRole('button', {
+        name: 'Đề xuất mua thêm 115,2 kg',
+      }),
+    );
     await screen.findByText('/purchasing/material-requests/r1');
     expect(sent.map((call) => call.json)).toEqual([
       { kind: 'materials', lines: ['l1'] },

@@ -2,7 +2,7 @@ import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { CircleCheck, ClipboardCheck } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 
 import { DRAWER_WIDTH } from '#components/drawer-widths';
 import {
@@ -29,8 +29,6 @@ import { dayText, momentText } from '#lib/day-text';
 import { refusalData } from '#lib/refusal-metadata';
 
 import { formatAmount, textOf } from '../../../pages/catalogs/form-model.js';
-import { WORK_ORDER_PATH } from '../../../pages/manufacturing/work-order/model.js';
-import { ORDER_PATH } from '../../../pages/sales/selling/config.js';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import {
   DEFECT_KINDS,
@@ -64,9 +62,6 @@ const OWN_FIELDS: ReadonlySet<string> = new Set([
   'waiveReason',
 ]);
 
-const LINK =
-  'font-medium text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center';
-
 function InspectionView({
   bundle,
   order,
@@ -83,34 +78,8 @@ function InspectionView({
     textOf(bundle.refs?.catalogs?.[catalog]?.[textOf(record[field])]?.name);
   const defects =
     (record.lines as { defects?: readonly Row[] } | undefined)?.defects ?? [];
+  // Its work order and order stand over the page (`../plan/paper-chain.tsx`).
   const facts: readonly (readonly [string, ReactNode])[] = [
-    [
-      'workOrderId',
-      order ? (
-        <Link
-          to={`${WORK_ORDER_PATH}/${encodeURIComponent(order.id)}`}
-          className={LINK}
-        >
-          {order.number}
-        </Link>
-      ) : null,
-    ],
-    [
-      'salesOrder',
-      order?.salesOrders.length ? (
-        <span className='flex flex-wrap gap-x-3'>
-          {order.salesOrders.map(({ id, number }) => (
-            <Link
-              key={id}
-              to={`${ORDER_PATH}/${encodeURIComponent(id)}`}
-              className={LINK}
-            >
-              {number}
-            </Link>
-          ))}
-        </span>
-      ) : null,
-    ],
     ['itemId', order?.itemName || nameOf('item', 'itemId')],
     ['operationId', nameOf('operation', 'operationId')],
     ['inspectedOn', dayText(textOf(record.inspectedOn))],

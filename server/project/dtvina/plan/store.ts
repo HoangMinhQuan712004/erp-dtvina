@@ -51,6 +51,8 @@ export interface PlanOperation {
   /** The machine of the plan, else the one the routing says. */
   readonly stationId: string | null;
   readonly stationName: string | null;
+  /** The machine of the routing, where the plan names another: the core's cost and the warning of a broken machine go by it. */
+  readonly routedName: string | null;
   readonly person: string | null;
   readonly minutes: number;
   readonly startsAt: string | null;
@@ -183,7 +185,8 @@ export async function operationsOf(
         const plan = kept.get(`${orderId}|${place}`);
         // A draft whose BOM changed has another operation there: what was planned is not about it.
         const mine = plan?.operationId === operationId ? plan : undefined;
-        const stationId = text(mine?.workstationId) ?? text(row.workstationId);
+        const routed = text(row.workstationId);
+        const stationId = text(mine?.workstationId) ?? routed;
         const minutes = numberOf(row.timeInMins);
         const begun = timeMs(row.actualStartTime);
         const startsAt = begun ?? timeMs(mine?.startsAt);
@@ -201,6 +204,10 @@ export async function operationsOf(
           operationName: operations.get(operationId) ?? '',
           stationId,
           stationName: stationId ? (stations.get(stationId) ?? '') : null,
+          routedName:
+            routed && routed !== stationId
+              ? (stations.get(routed) ?? '')
+              : null,
           person: text(mine?.person),
           minutes,
           startsAt: iso(startsAt),

@@ -128,6 +128,8 @@ export const planEn = {
     typed: 'Typed by hand, kept when laid out again.',
     untype: 'Drop the typed hours',
     clash: '{{station}} is also given to',
+    routed:
+      'The routing says {{station}}: the cost of the operation and the warning of a broken machine still go by it.',
     materials: 'Material',
     needHave: '{{need}} {{uom}} needed, {{onHand}} in stock',
     release: {
@@ -194,6 +196,43 @@ export const planEn = {
         stock: 'The warehouse',
         quality: 'Quality control',
       },
+    },
+    chain: {
+      work: 'For work order',
+      order: 'order',
+      customer: 'customer',
+      onlyOrder: 'For order',
+      next: 'Next:',
+      on: '{{number}}:',
+      steps: {
+        release: 'Production releases the work order.',
+        materials: 'The warehouse issues the material.',
+        make: 'The workshop does {{operation}}.',
+        makePlain: 'The workshop makes it.',
+        check: 'Quality control inspects it.',
+        receive: 'The warehouse takes in the finished goods.',
+        ship: 'The warehouse delivers to the customer.',
+        missing: 'Purchasing buys the missing material.',
+        waits: 'The warehouse receives what is on its way, then issues it.',
+        noMaterial:
+          'The warehouse issues the material; the workshop waits for it.',
+        failed:
+          'Quality control inspects again, or the production manager lets it pass.',
+        lacking: 'The warehouse issues more material, then takes in the goods.',
+        paused: 'Production resumes the work order.',
+        request: 'Purchasing orders from the supplier.',
+        collect: 'Accounting collects from the customer.',
+        over: 'The work order is done.',
+      },
+    },
+    works: {
+      at: 'at {{step}}',
+      blocked: 'held up at {{step}}',
+      waiting: 'waiting for {{step}}',
+      over: 'done',
+      planned: 'planned to end {{moment}}',
+      due: 'due {{date}}',
+      noDay: 'no end planned',
     },
     plan: {
       open: 'Material of {{count}} work orders',

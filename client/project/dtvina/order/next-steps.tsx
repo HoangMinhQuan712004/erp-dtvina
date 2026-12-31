@@ -11,6 +11,7 @@ import { dayText } from '#lib/day-text';
 import { formatAmount, textOf } from '../../../pages/catalogs/form-model.js';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { useMoneyStep, useOwed } from '../cash/use-money-step.js';
+import { WorksOfLine } from '../plan/works-line.js';
 import { ISSUE_KEY } from '../slip-paths.js';
 import { AwaitedButtons } from './awaited.js';
 import {
@@ -199,6 +200,7 @@ function Steps({
                   figure,
                   dayText,
                 ).join(' ')}
+                <WorksOfLine works={line.works} />
               </p>
             ))}
           </div>

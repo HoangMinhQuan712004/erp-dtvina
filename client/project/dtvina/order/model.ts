@@ -63,6 +63,24 @@ export interface NextLine {
     readonly warehouse: string;
     readonly qty: number;
   } | null;
+  /** The work orders that make it: where each stands, and when it is planned to end, or else due. */
+  readonly works: readonly WorkOfLine[];
+}
+export interface WorkOfLine {
+  readonly id: string | null;
+  readonly number: string | null;
+  readonly end: string | null;
+  readonly plannedEnd: string | null;
+  /** Null once every step is done. */
+  readonly step: StepNow | null;
+}
+/** A step of the road of a work order (`../plan/road-model.ts`). */
+export interface StepNow {
+  readonly key: string;
+  readonly state: 'waiting' | 'doing' | 'done' | 'blocked';
+  readonly operation: string | null;
+  readonly done: number | null;
+  readonly total: number | null;
 }
 export interface OrderNext {
   readonly step: 'none' | 'lines' | 'collect' | 'done';

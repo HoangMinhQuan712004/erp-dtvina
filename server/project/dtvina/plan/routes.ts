@@ -35,7 +35,15 @@ import { balanceOf, workTag } from '../order/balance.js';
 import { hidden, hiderOf, refsOf, type Hide } from '../order/hide.js';
 import { materialsOf } from '../order/next.js';
 import { requestFor } from '../order/requests.js';
-import { Holder, Late, Made, Material, Paper } from '../order/routes.js';
+import {
+  Holder,
+  Late,
+  Made,
+  Material,
+  Paper,
+  WorkStepNow,
+} from '../order/routes.js';
+import { CHAINED, chainOf } from './chain.js';
 import {
   clashesOf,
   materialPlan,
@@ -86,6 +94,7 @@ const StepBody = z
     endsAt: moment.nullable().optional(),
   })
   .strict();
+const PaperParams = z.object({ type: z.enum(CHAINED), id }).strict();
 const RequestBody = z.object({ orders: z.array(id).min(1).max(100) }).strict();
 
 const name = z.string().nullable();
@@ -146,6 +155,7 @@ const Operation = z.object({
   operationName: z.string(),
   stationId: name,
   stationName: name,
+  routedName: name,
   person: name,
   minutes: z.number(),
   startsAt: name,
@@ -180,6 +190,20 @@ const PlanMaterialRow = z.object({
   coming: z.number(),
   papers: z.array(Paper),
   missing: z.number(),
+});
+const ChainShape = z.object({
+  works: z.array(
+    z.object({
+      type: z.literal(WORK_ORDER),
+      id: name,
+      number: name,
+      step: WorkStepNow.nullable(),
+      why: name,
+      plannedEnd: name,
+      orders: z.array(Order),
+    }),
+  ),
+  orders: z.array(Order),
 });
 const RoadPaper = z.object({
   type: z.string(),
@@ -665,6 +689,38 @@ export const planRoutes: AppApiRouteContribution<Application> = defineApiRoutes(
           ),
         );
         markReplayed(context, receipt);
+        return context.json({ data });
+      },
+    );
+    router.get(
+      '/dtv/plan/papers/:type/:id',
+      describeRoute({
+        tags: ['Manufacturing'],
+        summary: 'The work order and the order a paper belongs to',
+        description:
+          'Of an issue of material, finished goods, an inspection, a request to buy or a goods issue: its work orders, six at most, with the step each stands at now and why it is held up, and the orders they are for. Needs view on the paper; a work order or an order the caller may not open has no id, number or customer.',
+        operationId: 'getDtvPaperChain',
+        responses: { '200': dataResponse(ChainShape), ...errors },
+      }),
+      apiValidator('param', PaperParams),
+      async (context) => {
+        const { type, id: paperId } = context.req.valid('param');
+        const caller = callerOf(context);
+        const data = await translate(async () => {
+          await documents().get(caller, type, paperId);
+          const chain = await chainOf(connection(), type, paperId);
+          const hide = await hiderOf(documents(), caller, [
+            ...chain.orders,
+            ...chain.works.flatMap((work) => [work, ...work.orders]),
+          ]);
+          return {
+            works: chain.works.map((work) => ({
+              ...hide(work),
+              orders: work.orders.map((order) => hideOrder(hide, order)),
+            })),
+            orders: chain.orders.map((order) => hideOrder(hide, order)),
+          };
+        });
         return context.json({ data });
       },
     );

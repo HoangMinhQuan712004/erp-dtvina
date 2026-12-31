@@ -130,6 +130,14 @@ export const Material = z.object({
   missing: z.number(),
   papers: z.array(Paper),
 });
+/** Where a work order stands (`../plan/steps.ts`). */
+export const WorkStepNow = z.object({
+  key: z.enum(STEP_KEYS),
+  state: z.enum(['waiting', 'doing', 'done', 'blocked']),
+  operation: name,
+  done: z.number().nullable(),
+  total: z.number().nullable(),
+});
 const Next = z.object({
   step: z.enum(['none', 'lines', 'collect', 'done']),
   makes: z.boolean(),
@@ -163,6 +171,16 @@ const Next = z.object({
       elsewhere: z
         .object({ warehouse: z.string(), qty: z.number() })
         .nullable(),
+      works: z.array(
+        z.object({
+          type: z.literal(WORK_ORDER),
+          id: name,
+          number: name,
+          end: name,
+          plannedEnd: name,
+          step: WorkStepNow.nullable(),
+        }),
+      ),
       warehouseId: name,
       due: name,
     }),
@@ -278,7 +296,7 @@ export const orderRoutes: AppApiRouteContribution<Application> =
         tags: ['Sales'],
         summary: 'What a sales order waits for next',
         description:
-          'For each line not delivered: what is left, what the warehouse holds for it, what is missing, and the work order or purchase that brings it; the material of what no work order makes yet (`materials`, the short ones first); once all is delivered, whether the customer still owes. Needs view on the order. `owed` is left out without the right to its price; a paper the caller may not open has no id and no number.',
+          'For each line not delivered: what is left, what the warehouse holds for it, what is missing, and the work order or purchase that brings it, with the work orders that make it, where each stands and when it is planned to end (`works`); the material of what no work order makes yet (`materials`, the short ones first); once all is delivered, whether the customer still owes. Needs view on the order. `owed` is left out without the right to its price; a paper the caller may not open has no id and no number.',
         operationId: 'getDtvOrderNext',
         responses: { '200': dataResponse(Next), ...errors },
       }),
@@ -293,10 +311,15 @@ export const orderRoutes: AppApiRouteContribution<Application> =
             return { ...nothing, step: 'none' as const };
           const found = await orderNext(connection(), orderId);
           if (found.lines.length) {
+            const now = await worksNow(
+              connection(),
+              found.lines.flatMap(({ works }) => works.map(({ id }) => id)),
+            );
             const hide = await shown(caller, [
-              ...found.lines.flatMap(({ paper, rivals }) => [
+              ...found.lines.flatMap(({ paper, rivals, works }) => [
                 ...(paper ? [paper] : []),
                 ...rivals,
+                ...works,
               ]),
               ...refsOf(found.materials),
             ]);
@@ -307,6 +330,11 @@ export const orderRoutes: AppApiRouteContribution<Application> =
                 ...line,
                 paper: line.paper && hide(line.paper),
                 rivals: line.rivals.map(hide),
+                works: line.works.map((work) => ({
+                  ...hide(work),
+                  plannedEnd: now.get(work.id)?.plannedEnd ?? null,
+                  step: now.get(work.id)?.step ?? null,
+                })),
               })),
               materials: hidden(found.materials, hide),
             };

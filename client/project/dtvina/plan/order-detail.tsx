@@ -202,6 +202,11 @@ function OperationRow({
           ) : null}
         </span>
       ) : null}
+      {step.routedName ? (
+        <span className='text-13 text-pretty text-muted-foreground md:col-span-full'>
+          {words('routed', { station: step.routedName })}
+        </span>
+      ) : null}
       {step.clashes.length ? (
         <span
           role='alert'
@@ -211,7 +216,7 @@ function OperationRow({
           <span>
             {words('clash', { station: step.stationName ?? '' })}{' '}
             {step.clashes.map((clash, index) => (
-              <span key={`${clash.id ?? ''}${index}`}>
+              <span key={`${clash.id ?? ''}:${clash.operationName}`}>
                 {index ? ', ' : ''}
                 <PaperLink
                   to={

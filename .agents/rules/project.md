@@ -125,6 +125,7 @@ The pages of job cards are closed (`dtvPapers`), and the core takes no finished 
 - "Còn phải làm" and every "thiếu" are `order/balance.ts`: ordered less delivered, in stock for the line, on work orders (drafts too) and being bought. "Lên lệnh" opens the core's box with the lines chosen (`first` of `WorkOrderMakeBox`), those of other orders among them.
 - The tab of orders to release holds drafts; under "Thiếu nguyên liệu" and "Trễ hạn" the orders at work stand there too. One request serves several work orders (`requestFor`, kind `work`): each line names its own in `workOrder`.
 - **The road** (`steps.ts`, `road.tsx`, `GET /api/dtv/workOrders/:id/road`): Phát hành, Nguyên liệu, Gia công, KCS, Nhập thành phẩm, Giao khách, each waiting, doing, done or blocked, with one figure, its papers and its button. It decides nothing: it asks `output/material.ts`, `quality/gate.ts` and the balance. The head of a work order therefore has no step of its own, no result of the inspection and no line of who has a paper; do not add one there. What is missing is said once, under the steps (`next-details.tsx`).
+- **The papers of the workshop** (`chain.ts`, `paper-chain.tsx`): an issue of material, finished goods, an inspection, a request to buy and a goods issue say over their page which work order, order and customer they belong to, and once confirmed what comes next and who does it, by where the work order stands. A line of a sales order names the work orders that make it the same way (`works` of `GET /api/dtv/orders/:id/next`).
 
 ## Broken machines
 

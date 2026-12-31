@@ -101,6 +101,13 @@ export interface NextLine {
     readonly warehouse: string;
     readonly qty: number;
   } | null;
+  /** The work orders that still make something of the line, drafts too. */
+  readonly works: readonly {
+    readonly type: 'workOrder';
+    readonly id: string;
+    readonly number: string | null;
+    readonly end: string | null;
+  }[];
   /** For a purchase: where the goods are to come, and by when. */
   readonly warehouseId: string | null;
   readonly due: string | null;
@@ -246,6 +253,9 @@ function lineNext(
 ): NextLine {
   const item = balance.items.get(line.itemId);
   const share = shareOfLine(balance, line);
+  const works = [...balance.work.values()].filter(
+    ({ makes }) => (makes.get(line.id) ?? 0) > EPSILON,
+  );
   const base = {
     lineId: line.id,
     itemId: line.itemId,
@@ -254,6 +264,12 @@ function lineNext(
     left: line.left,
     warehouseId: line.warehouse,
     due: line.due,
+    works: works.map(({ id, number, end }) => ({
+      type: 'workOrder' as const,
+      id,
+      number,
+      end,
+    })),
   };
   if (!line.goods || !share)
     return {
@@ -287,9 +303,6 @@ function lineNext(
   // What is there can go out, whoever else needs it: the slip would pass, so no screen says it is missing.
   const ready = Math.min(line.left, here);
   const missing = roundTo(line.left - ready, 6);
-  const works = [...balance.work.values()].filter(
-    ({ makes }) => (makes.get(line.id) ?? 0) > EPSILON,
-  );
   const step: LineStep =
     missing <= EPSILON
       ? 'ship'

@@ -27,6 +27,16 @@ type RecordParts = Partial<
 
 /** The road of a work order (`../plan/road.tsx`), drawn only where the page of one is open. */
 const WorkRoad = lazy(() => import('../plan/road.js'));
+/** What a paper belongs to and who goes on after it (`../plan/paper-chain.tsx`). */
+const PaperChain = lazy(() => import('../plan/paper-chain.js'));
+/** As `CHAINED` of `server/project/dtvina/plan/chain.ts`. */
+const CHAINED: ReadonlySet<string> = new Set([
+  'manufactureTransfer',
+  'manufactureEntry',
+  'dtvInspection',
+  'materialRequest',
+  'dtvGoodsIssue',
+]);
 
 const TONE = {
   ship: 'border-tone-amber-border bg-tone-amber-surface text-tone-amber-foreground',
@@ -51,13 +61,15 @@ export function useOrderParts(
   const request = useRequest(`dtv/orders/${encodeURIComponent(recordId)}`);
   const state = stateOf(next);
   const ours = useFeatureOff('dtvPapers');
-  if (ours && type === 'workOrder')
+  if (ours && (type === 'workOrder' || CHAINED.has(type)))
     return {
       above: (page) =>
         createElement(
           Suspense,
           { fallback: null },
-          createElement(WorkRoad, { page }),
+          type === 'workOrder'
+            ? createElement(WorkRoad, { page })
+            : createElement(PaperChain, { type, page }),
         ),
     };
   if (!ORDERS.has(type)) return {};

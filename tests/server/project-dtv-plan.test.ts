@@ -4,6 +4,7 @@ import type { Application } from '@nocobase/app-server/application';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { expect, vi } from 'vitest';
 
+import type { Chain } from '../../server/project/dtvina/plan/chain.js';
 import type {
   PlanMaterial,
   PlanOrder,
@@ -382,6 +383,32 @@ test('tự xếp lịch: qua cuối ngày, máy bận thì lùi, giờ gõ tay �
   expect((await detail(w.admin, second)).operations[0].clashes).toMatchObject([
     { id: first },
   ]);
+  // Another machine than the routing's is the plan's alone, and the routing's is still named.
+  ok(
+    await call(
+      w.admin,
+      `/dtv/plan/orders/${first}/steps/1`,
+      send({ stationId: mill }, 'PATCH'),
+    ),
+    200,
+  );
+  const [cut, moved] = (await detail(w.admin, first)).operations;
+  expect(cut.routedName).toBeNull();
+  expect(moved.stationId).toBe(mill);
+  expect(moved.routedName).toMatch(/^Mài /u);
+  ok(
+    await call(
+      w.admin,
+      `/dtv/plan/orders/${first}/steps/1`,
+      send({ stationId: null }, 'PATCH'),
+    ),
+    200,
+  );
+  expect((await detail(w.admin, first)).operations[1]).toMatchObject({
+    stationId: grinder,
+    routedName: null,
+  });
+
   // Taken away, the hours are the plan's again.
   ok(
     await call(
@@ -704,6 +731,83 @@ test('gia công bị chặn khi công đoạn đầu đã xong mà chưa xuất 
     state: 'waiting',
     why: { code: 'forStock' },
   });
+});
+
+test('phiếu nói thuộc lệnh, đơn, khách nào và lệnh đang ở bước nào; đơn hàng nói lệnh nào đang làm cho nó', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const [part, steel] = [await newItem(w), await newItem(w)];
+  await bomOf(w, part, { [steel]: 100 });
+  await received(w, [{ itemId: steel, qty: 60, rate: 1000 }]);
+  const order = await sold(app, w, await newCustomer(w), [
+    { itemCode: part, qty: 100, rate: 2000 },
+  ]);
+  const work = await workOrder(
+    w,
+    { itemId: part, qty: 100, ...forLine(order) },
+    true,
+  );
+  const chain = (session: Session, type: string, id: string): Promise<Chain> =>
+    read(session, `/dtv/plan/papers/${type}/${id}`);
+
+  const asked = await call(
+    w.admin,
+    '/dtv/plan/request',
+    send({ orders: [work] }),
+  );
+  const request = ok(asked, 200);
+  expect(await chain(w.admin, 'materialRequest', request)).toMatchObject({
+    works: [
+      {
+        id: work,
+        step: { key: 'materials', state: 'blocked' },
+        why: 'waits',
+        orders: [{ id: order.id }],
+      },
+    ],
+    orders: [{ id: order.id, due: TODAY }],
+  });
+
+  ok(await issueMaterial(app, w, work, steel, 60), 200);
+  const transfer = await connectionOf(app)
+    .query.selectFrom('manufactureTransfers')
+    .select(['id'])
+    .where('workOrderId', '=', work)
+    .executeTakeFirst<Row>();
+  expect(
+    (await chain(w.admin, 'manufactureTransfer', String(transfer?.id))).works,
+  ).toMatchObject([{ id: work }]);
+
+  const next = await read<{
+    lines: { works: { id: string | null; step: Row | null }[] }[];
+  }>(w.admin, `/dtv/orders/${order.id}/next`);
+  expect(next.lines[0].works).toMatchObject([
+    { id: work, step: { key: 'materials' }, plannedEnd: null },
+  ]);
+
+  // Goods of the order that left by another way still name the work order of the line.
+  await received(w, [{ itemId: part, qty: 5, rate: 1000 }]);
+  const slip = await issued(
+    w,
+    [{ itemId: part, qty: 5, rate: 2000, from: 0 }],
+    order,
+  );
+  expect(await chain(w.admin, 'dtvGoodsIssue', slip)).toMatchObject({
+    works: [{ id: work }],
+    orders: [{ id: order.id }],
+  });
+  const keeper = await personWith(app, testApp, w, {
+    dtvGoodsIssue: ['view'],
+  });
+  expect(await chain(keeper, 'dtvGoodsIssue', slip)).toMatchObject({
+    works: [{ id: null, number: null }],
+    orders: [{ id: null, number: null, customerName: null }],
+  });
+  expect([403, 404]).toContain(
+    (await call(keeper, `/dtv/plan/papers/materialRequest/${request}`)).status,
+  );
 });
 
 test('quyền: xem lệnh thì xem kế hoạch, không sửa hay phát hành được; không xem đơn thì không thấy số đơn và khách', async ({

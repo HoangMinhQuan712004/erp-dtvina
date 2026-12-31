@@ -24,6 +24,9 @@ import {
   type StepKey,
   type WorkStep,
 } from '../../client/project/dtvina/plan/road-model.js';
+import PaperChain, {
+  nextAfter,
+} from '../../client/project/dtvina/plan/paper-chain.js';
 import WorkRoad from '../../client/project/dtvina/plan/road.js';
 import packageMetadata from '../../package.json' with { type: 'json' };
 import { PROJECT_CEILING } from '../../server/features/project.js';
@@ -68,6 +71,29 @@ const api = ({ path }: { readonly path: string }): unknown => {
   if (path === 'dtv/workOrders/w1/road') return { data: road };
   if (path === 'dtv/workOrders/w1/next')
     return { data: { materials: [], late: null, issued: null, held: null } };
+  if (path === 'dtv/plan/papers/manufactureTransfer/w1')
+    return {
+      data: {
+        works: [
+          {
+            type: 'workOrder',
+            id: 'w9',
+            number: 'LSX-9',
+            step: {
+              key: 'make',
+              state: 'doing',
+              operation: 'Phay',
+              done: 0,
+              total: 100,
+            },
+            why: null,
+            plannedEnd: null,
+            orders: [],
+          },
+        ],
+        orders: road.orders,
+      },
+    };
   if (path === 'manufacturing/workOrders/w1/overview') return { data: {} };
   if (/^documents\/manufacture(?:Entry|Transfer)\/records/u.test(path))
     return { data: { items: [] } };
@@ -77,7 +103,7 @@ function Where() {
   const { pathname, search } = useLocation();
   return <output>{pathname + search}</output>;
 }
-const show = () =>
+const show = (element = <WorkRoad page={page} />) =>
   renderWithApp(
     <AuthenticationProvider>
       <FeaturesContext.Provider
@@ -87,7 +113,7 @@ const show = () =>
           reload: () => Promise.resolve(),
         }}
       >
-        <WorkRoad page={page} />
+        {element}
         <Where />
       </FeaturesContext.Provider>
     </AuthenticationProvider>,
@@ -240,5 +266,39 @@ describe('the road of a work order', () => {
         status: 'approved',
       }),
     ).toBeUndefined();
+  });
+});
+
+describe('a paper of the workshop', () => {
+  it('says what it belongs to, and once confirmed what comes next and who does it', async () => {
+    await show(<PaperChain type='manufactureTransfer' page={page} />);
+    expect(await screen.findByRole('link', { name: 'LSX-9' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/manufacturing/work-orders/w9'),
+    );
+    expect(screen.getByRole('link', { name: 'DBH-1' })).toBeInTheDocument();
+    expect(screen.getByText('Xưởng làm Phay.')).toBeInTheDocument();
+  });
+
+  it('sends the work to who frees it when a step is held up', () => {
+    const at = (values: Partial<WorkStep>, why: string | null = null) => ({
+      step: step('materials', values),
+      why,
+    });
+    expect(
+      nextAfter('manufactureTransfer', at({ state: 'blocked' }, 'waits')),
+    ).toBe('waits');
+    expect(nextAfter('dtvInspection', at({ state: 'doing' }))).toBe(
+      'materials',
+    );
+    expect(nextAfter('materialRequest', at({ state: 'doing' }))).toBe(
+      'request',
+    );
+    expect(nextAfter('dtvGoodsIssue', { step: null, why: null })).toBe(
+      'collect',
+    );
+    expect(nextAfter('manufactureEntry', { step: null, why: null })).toBe(
+      'over',
+    );
   });
 });
