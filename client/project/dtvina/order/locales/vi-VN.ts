@@ -137,7 +137,7 @@ export const orderVi = {
     rivals: {
       earlier:
         '{{paper}} hẹn trước cũng cần {{qty}}: xuất ở đây thì phiếu đó phải chờ hàng về.',
-      own: '{{paper}} cũng cần {{qty}} và có hàng mua riêng trong kho: xuất ở đây thì phiếu đó phải chờ hàng về.',
+      own: '{{paper}} cũng cần {{qty}} và có hàng mua hoặc làm riêng cho nó trong kho: xuất ở đây thì phiếu đó phải chờ hàng về.',
       many: '{{papers}} cũng cần: xuất ở đây thì các phiếu đó phải chờ hàng về.',
       more: '{{count}} phiếu khác',
     },

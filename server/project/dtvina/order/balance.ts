@@ -4,8 +4,11 @@ import { numberOf, roundTo } from '../../../accounting/posting-math.js';
 import { dateText, flag, text } from '../../../accounting/records.js';
 import { upWhole, wholeUnitsOf } from '../../../catalogs/uom.js';
 import {
+  ANY_ORDER,
   PRODUCT_ORDERS,
   PRODUCTS,
+  workOfLines,
+  type LineWork,
 } from '../../../manufacturing/work-order-products.js';
 import { usableParts } from '../../../stock/usable.js';
 import {
@@ -89,6 +92,8 @@ export interface Balance {
   readonly supplies: ReadonlyMap<string, readonly Supply[]>;
   /** What the lines with a BOM still need made that no work order makes, in the stock unit. */
   readonly toMake: ReadonlyMap<string, number>;
+  /** By line, what the work orders not cancelled bring for it, those done as well: the core's own count. */
+  readonly worked: ReadonlyMap<string, LineWork>;
 }
 
 export const orderTag = (id: string): string => `salesOrder:${id}`;
@@ -577,6 +582,30 @@ export async function balanceOf(
     own.set(whose, { tags, qty: (own.get(whose)?.qty ?? 0) + came });
     reserved.set(item, own);
   }
+  // Goods made for a line are that line's until they are delivered, like those bought for it. Nobody writes whether a delivery took
+  // them or goods that lay there before: what is there even if it took them is kept first, for everybody, then the rest.
+  const worked = await workOfLines(
+    tx,
+    lines.flatMap((line) => (line.goods ? [line.id] : [])),
+    ANY_ORDER,
+  );
+  const keptOf = (
+    qtyOf: (made: number, delivered: number) => number,
+  ): Map<string, Reserved[]> => {
+    const kept = new Map<string, Reserved[]>();
+    for (const line of lines) {
+      const made = worked.get(line.id)?.made ?? 0;
+      const qty = roundTo(qtyOf(made, line.delivered), 6);
+      if (qty > EPSILON)
+        kept.set(line.itemId, [
+          ...(kept.get(line.itemId) ?? []),
+          { tags: new Set([lineTag(line.id)]), qty },
+        ]);
+    }
+    return kept;
+  };
+  const sure = keptOf((made, delivered) => made - delivered);
+  const maybe = keptOf((made, delivered) => Math.min(made, delivered));
   const none: ReadonlySet<string> = new Set();
   const supplies = new Map<string, Supply[]>();
   const put = (item: string, supply: Supply): void => {
@@ -694,7 +723,9 @@ export async function balanceOf(
   }
   const share = (item: string): Share[] =>
     shareOut(supplies.get(item) ?? [], demands.get(item) ?? [], [
+      ...(sure.get(item) ?? []),
       ...(reserved.get(item)?.values() ?? []),
+      ...(maybe.get(item) ?? []),
     ]);
 
   // What no work order makes yet needs its material all the same: said before anybody presses "Lập lệnh sản xuất".
@@ -739,6 +770,7 @@ export async function balanceOf(
     requests,
     items,
     toMake,
+    worked,
     supplies,
     shares: new Map([...demands.keys()].map((item) => [item, share(item)])),
   };

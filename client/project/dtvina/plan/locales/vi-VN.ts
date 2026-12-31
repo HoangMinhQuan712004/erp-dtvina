@@ -55,6 +55,11 @@ export const planVi = {
       openBom: 'Mở BOM',
       bomBy: 'Quản lý sản xuất tạo BOM',
     },
+    beyond: {
+      why: 'Lệnh của đơn đã đủ số đặt mà vẫn thiếu {{qty}} {{uom}}, nên không lên thêm lệnh cho đơn này được.',
+      todo: 'Hàng làm ra đã xuất cho đơn khác, hụt kho hoặc đang nằm ở kho khác. Kiểm lại kho trước; phải làm bù thì tạo lệnh mới không gắn đơn, làm xong hàng vẫn dùng cho đơn này được.',
+      make: 'Tạo lệnh làm bù {{qty}} {{uom}}',
+    },
     orders: {
       hint: {
         release:
@@ -122,7 +127,7 @@ export const planVi = {
     states: { inProgress: 'đang làm', completed: 'đã xong' },
     operations: 'Công đoạn',
     noOperations: 'BOM của sản phẩm này không khai công đoạn.',
-    rule: 'Xếp nối tiếp từ 07:30 ngày bắt đầu, làm 07:30 đến 17:00, nghỉ Chủ nhật. Máy bận thì lùi.',
+    rule: 'Xếp nối tiếp từ 07:30 ngày bắt đầu, ngày đó đã qua thì từ bây giờ. Làm 07:30 đến 17:00, nghỉ Chủ nhật, cách nhau 15 phút. Máy bận, tới ngày bảo trì hoặc đang hỏng thì lùi.',
     schedule: 'Tự xếp lịch',
     typed: 'Giờ gõ tay, xếp lại vẫn giữ.',
     untype: 'Bỏ giờ gõ tay',
@@ -159,10 +164,13 @@ export const planVi = {
       figures: {
         materials: 'Đã xuất {{done}}/{{total}} loại',
         make: '{{operation}} {{done}}/{{total}}',
-        check: 'Đạt {{done}}/{{total}}',
+        check: 'Đã kiểm {{done}}/{{total}} công đoạn',
         receive: 'Đã nhập {{done}}/{{total}}',
-        ship: 'Đã giao {{done}}/{{total}}',
+        ship: 'Đơn đã giao {{done}}/{{total}}',
+        shipLines: 'Đơn đã giao đủ {{done}}/{{total}} dòng hàng',
       },
+      passed: 'Đạt {{passed}}/{{checked}}',
+      passedAt: '{{operation}}: đạt {{passed}}/{{checked}}',
       why: {
         draft:
           'Lệnh nháp. Xếp máy và phát hành ở Kế hoạch, hoặc xác nhận ngay trên lệnh.',

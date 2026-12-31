@@ -55,6 +55,11 @@ export const planEn = {
       openBom: 'Open the BOM',
       bomBy: 'The production manager creates BOMs',
     },
+    beyond: {
+      why: 'The work orders of this order already cover all that was ordered, yet {{qty}} {{uom}} are missing, so no more can be made for it.',
+      todo: 'What was made went to another order, was lost, or lies in another warehouse. Check the stock first; to make up for it, make a work order that names no sales order: its goods can still serve this one.',
+      make: 'Make up for {{qty}} {{uom}}',
+    },
     orders: {
       hint: {
         release:
@@ -123,7 +128,7 @@ export const planEn = {
     states: { inProgress: 'in progress', completed: 'done' },
     operations: 'Operations',
     noOperations: 'The BOM of this product has no operations.',
-    rule: 'One after the other from 07:30 of the start day, 07:30 to 17:00, never on a Sunday. Moved back while a machine is busy.',
+    rule: 'One after the other from 07:30 of the start day, or from now once that has passed. 07:30 to 17:00, never on a Sunday, 15 minutes apart. Moved back while a machine is busy, due for maintenance or broken.',
     schedule: 'Lay out',
     typed: 'Typed by hand, kept when laid out again.',
     untype: 'Drop the typed hours',
@@ -160,10 +165,13 @@ export const planEn = {
       figures: {
         materials: '{{done}}/{{total}} kinds issued',
         make: '{{operation}} {{done}}/{{total}}',
-        check: '{{done}}/{{total}} passed',
+        check: '{{done}}/{{total}} operations inspected',
         receive: '{{done}}/{{total}} received',
-        ship: '{{done}}/{{total}} delivered',
+        ship: 'Order delivered {{done}}/{{total}}',
+        shipLines: '{{done}}/{{total}} lines of the order delivered',
       },
+      passed: '{{passed}}/{{checked}} passed',
+      passedAt: '{{operation}}: {{passed}}/{{checked}} passed',
       why: {
         draft:
           'A draft. Give it machines and release it from the plan, or confirm it here.',

@@ -9,6 +9,7 @@ import { DocumentError } from '../../../documents/values.js';
 import { timeMs } from '../../../manufacturing/job-card.js';
 import { numberOf } from '../../../manufacturing/material-common.js';
 import { directPredecessors } from '../../../manufacturing/operation-graph.js';
+import { blocksOf } from './blocks.js';
 import {
   layOut,
   minutesOf,
@@ -419,10 +420,14 @@ export const runOf = (step: PlanOperation): Run | null =>
       }
     : null;
 
-/** What the other unfinished orders hold of the machines, by station. */
+/** How far ahead maintenance is looked for: a schedule never reaches that far. */
+const AHEAD_DAYS = 366;
+
+/** What the other unfinished orders hold of the machines, and the days those stand still for maintenance or are broken, by station. */
 async function busyWithout(
   tx: DatabaseConnection,
   orderId: string,
+  from: number,
 ): Promise<Map<string, Run[]>> {
   const others = await tx.query
     .selectFrom('workOrders')
@@ -442,10 +447,24 @@ async function busyWithout(
       if (!step.stationId || !run || step.status === 'completed') continue;
       busy.set(step.stationId, [...(busy.get(step.stationId) ?? []), run]);
     }
+  const stations = await tx.query
+    .selectFrom('workstations')
+    .select(['id', 'assetId'])
+    .where('assetId', 'is not', null)
+    .execute<Row>();
+  const until = companyToday(new Date(from + AHEAD_DAYS * 86_400_000));
+  for (const block of await blocksOf(tx, stations, until))
+    busy.set(block.stationId, [
+      ...(busy.get(block.stationId) ?? []),
+      {
+        from: minutesOf(Date.parse(block.from)),
+        to: minutesOf(Date.parse(block.to)),
+      },
+    ]);
   return busy;
 }
 
-/** "Tự xếp lịch": every operation not begun and not typed, from the day the order starts, or today when none is said. */
+/** "Tự xếp lịch": every operation not begun and not typed, from the day the order starts, and never before now. */
 export async function schedule(
   tx: DatabaseConnection,
   orderId: string,
@@ -453,7 +472,10 @@ export async function schedule(
 ): Promise<void> {
   await lockPlans(tx);
   const order = await planned(tx, orderId);
-  const start = startOf(dateText(order.plannedStartDate) ?? companyToday());
+  const start = Math.max(
+    startOf(dateText(order.plannedStartDate) ?? companyToday()),
+    minutesOf(Date.now()),
+  );
   const steps = (await operationsOf(tx, [orderId])).get(orderId) ?? [];
   // Work begun or done stays where it is, and so do the hours a person typed.
   const held = steps.map((step) =>
@@ -467,7 +489,7 @@ export async function schedule(
       held: held[place],
     })),
     start,
-    await busyWithout(tx, orderId),
+    await busyWithout(tx, orderId, momentOf(start).getTime()),
   );
   for (const [place, step] of steps.entries())
     if (step.status === 'pending' && !step.typed)
@@ -482,4 +504,19 @@ export async function schedule(
         },
         userId,
       );
+}
+
+/** The start of the order moved: hours laid out before go with it. An order never laid out stays so, and typed hours stay. */
+export async function moved(
+  tx: DatabaseConnection,
+  orderId: string,
+  userId: string,
+): Promise<void> {
+  const steps = (await operationsOf(tx, [orderId])).get(orderId) ?? [];
+  if (
+    steps.some(
+      (step) => step.status === 'pending' && !step.typed && step.startsAt,
+    )
+  )
+    await schedule(tx, orderId, userId);
 }

@@ -43,7 +43,9 @@ const step = (key: StepKey, values: Partial<WorkStep> = {}): WorkStep => ({
   state: 'waiting',
   done: null,
   total: null,
+  byLine: false,
   operation: null,
+  inspected: null,
   why: null,
   papers: [],
   ...values,
@@ -207,8 +209,9 @@ describe('the road of a work order', () => {
         make: { state: 'done', operation: 'Mài', done: 100, total: 100 },
         check: {
           state: 'blocked',
-          done: 90,
-          total: 100,
+          done: 2,
+          total: 3,
+          inspected: { operation: 'Mài', passed: 90, checked: 100 },
           why: { code: 'failed', count: 0, date: null, paper },
         },
       }),
@@ -216,7 +219,8 @@ describe('the road of a work order', () => {
     await show();
     const held = (await screen.findAllByRole('listitem'))[3];
     expect(within(held).getByText('Bị chặn')).toBeInTheDocument();
-    expect(within(held).getByText('Đạt 90/100')).toBeInTheDocument();
+    expect(within(held).getByText('Đã kiểm 2/3 công đoạn')).toBeInTheDocument();
+    expect(within(held).getByText('Mài: đạt 90/100')).toBeInTheDocument();
     expect(within(held).getByRole('link', { name: 'KCS-1' })).toHaveAttribute(
       'href',
       expect.stringContaining('/manufacturing/inspections/k1'),
@@ -230,12 +234,25 @@ describe('the road of a work order', () => {
       ready: [{ orderId: 'o1', lineId: 'l1', take: 60 }],
     };
     await show();
+    // Of the order, which may be more than this work order makes.
+    expect(await screen.findByText('Đơn đã giao 0/100')).toBeInTheDocument();
     await userEvent.click(
       await screen.findByRole('button', { name: 'Xuất kho giao khách' }),
     );
     expect(screen.getByRole('status')).toHaveTextContent(
       '/stock/goods-issues/new?source=salesOrder%3Ao1&take=l1%3A60',
     );
+  });
+
+  it('of a cancelled order still says for whom it was made, and no step', async () => {
+    road = { ...road, status: 'cancelled' };
+    await show();
+    expect(await screen.findByRole('link', { name: 'DBH-1' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/sales/orders/o1'),
+    );
+    expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+    expect(screen.queryByText('Gấp')).toBeNull();
   });
 
   it('names who does the step to a person who may not', async () => {

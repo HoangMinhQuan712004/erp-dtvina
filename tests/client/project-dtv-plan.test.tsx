@@ -61,6 +61,7 @@ const line = (values: Partial<WaitingLine> = {}): WaitingLine => ({
   working: 30,
   buying: 0,
   toMake: 40,
+  beyond: null,
   due: '2099-01-10',
   bom: { state: 'ready', id: null },
   works: [],
@@ -212,6 +213,13 @@ describe('the figures of the plan', () => {
       ]),
     ).toEqual({ orderId: 'o1', first: { l1: 40, l2: 5 } });
     expect(boxOf([line({ bom: { state: 'none', id: null } })])).toBeUndefined();
+    // No more than the core makes work orders for, and nothing where it makes none.
+    const works = [{ type: 'workOrder', id: 'w1', number: 'LSX-1' }] as const;
+    expect(boxOf([line({ beyond: { qty: 15, works } })])).toEqual({
+      orderId: 'o1',
+      first: { l1: 25 },
+    });
+    expect(boxOf([line({ beyond: { qty: 40, works } })])).toBeUndefined();
     // Somebody made an order meanwhile: no more than the box still offers.
     expect(
       chosenLines(
@@ -356,6 +364,48 @@ describe('the page of the plan', () => {
     expect(
       await screen.findAllByRole('button', { name: 'Lên lệnh' }),
     ).toHaveLength(1);
+  });
+
+  it('offers no work order the core refuses: says which made it all, and the way out', async () => {
+    lines = [
+      line({
+        beyond: {
+          qty: 40,
+          works: [{ type: 'workOrder', id: 'w5', number: 'LSX-5' }],
+        },
+      }),
+    ];
+    await show();
+    expect(
+      await screen.findByText(
+        'Lệnh của đơn đã đủ số đặt mà vẫn thiếu 40 cái, nên không lên thêm lệnh cho đơn này được.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'LSX-5' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/manufacturing/work-orders/w5'),
+    );
+    // The rights are read after the lines.
+    expect(
+      await screen.findByRole('link', { name: 'Tạo lệnh làm bù 40 cái' }),
+    ).toHaveAttribute(
+      'href',
+      expect.stringContaining(
+        '/manufacturing/work-orders/new?itemId=i1&qty=40',
+      ),
+    );
+    expect(screen.queryByRole('button', { name: 'Lên lệnh' })).toBeNull();
+  });
+
+  it('shows the days of an order on hold or waiting for approval, which the core refuses to change, as text', async () => {
+    const start = /^Bắt đầu LSX-1/u;
+    const { unmount } = await show('/manufacturing/plan?tab=orders');
+    expect(await screen.findAllByLabelText(start)).not.toHaveLength(0);
+    unmount();
+    orders = [order({ status: 'paused', released: true })];
+    await show('/manufacturing/plan?tab=orders&order=w1');
+    expect(await screen.findAllByText('02/01/2099')).not.toHaveLength(0);
+    expect(screen.queryByLabelText(start)).toBeNull();
   });
 
   it('a figure pressed shows just its orders', async () => {

@@ -55,6 +55,11 @@ export const planZh = {
       openBom: '打开 BOM',
       bomBy: '由生产主管建立 BOM',
     },
+    beyond: {
+      why: '该订单的工单已覆盖全部订购数量，但仍缺 {{qty}} {{uom}}，因此不能再为它开工单。',
+      todo: '产出的货物已发给其他订单、库存短少或在其他仓库。请先核对库存；需要补做时，新建不关联订单的工单，完工后仍可用于该订单。',
+      make: '补做 {{qty}} {{uom}}',
+    },
     orders: {
       hint: {
         release:
@@ -119,7 +124,7 @@ export const planZh = {
     states: { inProgress: '进行中', completed: '已完成' },
     operations: '工序',
     noOperations: '该产品的 BOM 没有工序。',
-    rule: '从开始日 07:30 起依次安排，07:30 至 17:00，周日休息。机器占用时顺延。',
+    rule: '从开始日 07:30 起依次安排，开始日已过则从现在起。07:30 至 17:00，周日休息，间隔 15 分钟。机器占用、到保养日或故障时顺延。',
     schedule: '自动排程',
     typed: '手工填写的时间，重新排程时保留。',
     untype: '取消手工时间',
@@ -154,10 +159,13 @@ export const planZh = {
       figures: {
         materials: '已发料 {{done}}/{{total}} 种',
         make: '{{operation}} {{done}}/{{total}}',
-        check: '合格 {{done}}/{{total}}',
+        check: '已检验 {{done}}/{{total}} 道工序',
         receive: '已入库 {{done}}/{{total}}',
-        ship: '已交付 {{done}}/{{total}}',
+        ship: '订单已交付 {{done}}/{{total}}',
+        shipLines: '订单已交清 {{done}}/{{total}} 行',
       },
+      passed: '合格 {{passed}}/{{checked}}',
+      passedAt: '{{operation}}：合格 {{passed}}/{{checked}}',
       why: {
         draft: '草稿工单。可在计划中安排机器并下达，或直接在工单上确认。',
         review: '等待审批，批准后车间开工。',

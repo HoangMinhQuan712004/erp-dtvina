@@ -87,6 +87,13 @@ export const orderMatches = (order: PlanOrder, typed: string): boolean =>
     typed,
   );
 
+/** What of a line a work order can still be made for. */
+export const makeable = ({
+  toMake,
+  beyond,
+}: Pick<WaitingLine, 'toMake' | 'beyond'>): number =>
+  Math.max(toMake - (beyond?.qty ?? 0), 0);
+
 /** What the box of work orders opens with: the first order, and how much of each chosen line to make. */
 export function boxOf(lines: readonly WaitingLine[]):
   | {
@@ -95,14 +102,14 @@ export function boxOf(lines: readonly WaitingLine[]):
     }
   | undefined {
   const own = lines.filter(
-    ({ bom, order }) => bom.state === 'ready' && order.id,
+    (line) => line.bom.state === 'ready' && line.order.id && makeable(line) > 0,
   );
   const orderId = own[0]?.order.id;
   return orderId
     ? {
         orderId,
         first: Object.fromEntries(
-          own.map((line) => [line.lineId, line.toMake]),
+          own.map((line) => [line.lineId, makeable(line)]),
         ),
       }
     : undefined;

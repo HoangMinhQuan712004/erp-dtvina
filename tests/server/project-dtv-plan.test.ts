@@ -4,6 +4,7 @@ import type { Application } from '@nocobase/app-server/application';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { expect, vi } from 'vitest';
 
+import type { OrderNext } from '../../server/project/dtvina/order/next.js';
 import type { Board } from '../../server/project/dtvina/plan/board.js';
 import type { Chain } from '../../server/project/dtvina/plan/chain.js';
 import type {
@@ -61,7 +62,7 @@ const world = (
 ): Promise<DtvWorld> => (built ??= dtvWorld(app, testApp, ['manufacturing']));
 
 /** A Monday far enough away that nothing else is laid out there. */
-const MONDAY = '2027-03-01';
+const MONDAY = '2083-03-01';
 const reasonOf = (reply: Reply) => [reply.status, reply.body.error?.reason];
 
 async function read<T>(session: Session, path: string): Promise<T> {
@@ -216,6 +217,179 @@ test('còn phải làm: trừ phần đã giao, phần trong kho và phần đã
   expect(await lineOf(w.admin, order.lines[0])).toBeUndefined();
 });
 
+/** Material issued, finished goods taken in: so many pieces come out of the work order. */
+async function produce(
+  app: Application,
+  w: DtvWorld,
+  work: string,
+  steel: string,
+  qty: number,
+): Promise<void> {
+  ok(await issueMaterial(app, w, work, steel, qty), 200);
+  const entry = ok(
+    await call(
+      w.admin,
+      '/documents/manufactureEntry/records',
+      send({
+        sources: [{ type: 'workOrder', id: work }],
+        values: { workOrderId: work, fgCompletedQty: qty },
+      }),
+    ),
+    201,
+  );
+  ok(await step(w.admin, 'manufactureEntry', entry, 'submit'), 200);
+}
+const nextLine = async (
+  session: Session,
+  { id }: Order,
+): Promise<OrderNext['lines'][number]> =>
+  (await read<OrderNext>(session, `/dtv/orders/${id}/next`)).lines[0];
+const makeFor = (w: DtvWorld, lineId: string, qty: number, seen: number) =>
+  call(
+    w.admin,
+    '/manufacturing/workOrders/make',
+    send({ lines: [{ lineId, qty, seen }], mode: 'each', send: false }),
+  );
+
+test('hàng làm ra từ lệnh của đơn nào để dành cho đơn đó: đơn giao trước mà chưa có lệnh mới là đơn còn phải làm', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const [part, steel] = [await newItem(w), await newItem(w)];
+  await bomOf(w, part, { [steel]: 100 });
+  await received(w, [{ itemId: steel, qty: 100, rate: 1000 }]);
+  const customer = await newCustomer(w);
+  const orderOf = (deliveryDate: string) =>
+    sold(app, w, customer, [{ itemCode: part, qty: 100, rate: 2000 }], {
+      deliveryDate,
+    });
+  const soon = await orderOf('2083-01-04');
+  const late = await orderOf('2083-02-01');
+  const work = await workOrder(
+    w,
+    { itemId: part, qty: 100, ...forLine(late) },
+    true,
+  );
+  await produce(app, w, work, steel, 100);
+
+  expect(await lineOf(w.admin, late.lines[0])).toBeUndefined();
+  expect(await lineOf(w.admin, soon.lines[0])).toMatchObject({
+    ordered: 100,
+    stock: 0,
+    working: 0,
+    toMake: 100,
+    beyond: null,
+  });
+  // The page of the order says the same of both, and whose the goods that lie there are.
+  expect(await nextLine(w.admin, late)).toMatchObject({
+    step: 'ship',
+    uncovered: 0,
+    rivals: [],
+  });
+  expect(await nextLine(w.admin, soon)).toMatchObject({
+    onHand: 100,
+    uncovered: 100,
+    beyond: null,
+    rivals: [{ id: late.id, earlier: false }],
+  });
+  // So "Lên lệnh" of the line the plan shows is taken.
+  ok(await makeFor(w, soon.lines[0], 100, 0), 200);
+  expect(await lineOf(w.admin, soon.lines[0])).toBeUndefined();
+});
+
+test('làm và giao từng phần: phần đơn này đã nhận không giữ hàng làm riêng cho đơn khác', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const [part, steel] = [await newItem(w), await newItem(w)];
+  await bomOf(w, part, { [steel]: 100 });
+  await received(w, [{ itemId: steel, qty: 100, rate: 1000 }]);
+  const customer = await newCustomer(w);
+  const halfMade = async (deliveryDate: string): Promise<Order> => {
+    const order = await sold(
+      app,
+      w,
+      customer,
+      [{ itemCode: part, qty: 10, rate: 2000 }],
+      { deliveryDate },
+    );
+    const work = await workOrder(
+      w,
+      { itemId: part, qty: 5, ...forLine(order) },
+      true,
+    );
+    await produce(app, w, work, steel, 5);
+    return order;
+  };
+  const soon = await halfMade('2083-01-04');
+  await issued(w, [{ itemId: part, qty: 5, rate: 2000, from: 0 }], soon);
+  const late = await halfMade('2083-02-01');
+  // The five that lie there were made for the later one; both still have five to make.
+  expect(await lineOf(w.admin, soon.lines[0])).toMatchObject({
+    delivered: 5,
+    stock: 0,
+    toMake: 5,
+    beyond: null,
+  });
+  expect(await lineOf(w.admin, late.lines[0])).toMatchObject({
+    delivered: 0,
+    stock: 5,
+    toMake: 5,
+    beyond: null,
+  });
+});
+
+test('hàng làm riêng đã xuất cho đơn khác: lõi không nhận thêm lệnh, nên nói rõ và lệnh không gắn đơn thì bù được', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const [part, steel] = [await newItem(w), await newItem(w)];
+  await bomOf(w, part, { [steel]: 100 });
+  await received(w, [{ itemId: steel, qty: 100, rate: 1000 }]);
+  const customer = await newCustomer(w);
+  const orderOf = (qty: number, deliveryDate: string) =>
+    sold(app, w, customer, [{ itemCode: part, qty, rate: 2000 }], {
+      deliveryDate,
+    });
+  const other = await orderOf(60, '2083-01-04');
+  const own = await orderOf(100, '2083-02-01');
+  const work = await workOrder(
+    w,
+    { itemId: part, qty: 100, ...forLine(own) },
+    true,
+  );
+  await produce(app, w, work, steel, 100);
+  await issued(w, [{ itemId: part, qty: 60, rate: 2000, from: 0 }], other);
+
+  const beyond = { qty: 60, works: [{ type: 'workOrder', id: work }] };
+  expect(await lineOf(w.admin, own.lines[0])).toMatchObject({
+    stock: 40,
+    toMake: 60,
+    beyond,
+  });
+  expect(await nextLine(w.admin, own)).toMatchObject({
+    step: 'make',
+    uncovered: 60,
+    beyond,
+  });
+  // What the note says is true: the core refuses one more for the line.
+  expect((await makeFor(w, own.lines[0], 60, 100)).body.error?.reason).toBe(
+    'ACCOUNTING_MFG_WO_PICK_TAKEN',
+  );
+  // A person who may not open the work order is not told its number.
+  const seller = await personWith(app, testApp, w, { salesOrder: ['view'] });
+  expect((await nextLine(seller, own)).beyond).toMatchObject({
+    qty: 60,
+    works: [{ id: null, number: null }],
+  });
+  // The way out it names: an order for no sales order makes up for them.
+  await workOrder(w, { itemId: part, qty: 60 }, true);
+  expect(await lineOf(w.admin, own.lines[0])).toBeUndefined();
+});
+
 test('hàng xưởng làm mà chưa có BOM vẫn hiện, nói rõ là chưa có hay còn nháp; hàng mua về bán thì không', async ({
   app,
   testApp,
@@ -352,13 +526,13 @@ test('tự xếp lịch: qua cuối ngày, máy bận thì lùi, giờ gõ tay �
     return hours((reply.body.data as unknown as Detail).operations);
   };
   expect(await lay(first)).toEqual([
-    '2027-03-01T07:30 2027-03-02T08:00',
-    '2027-03-02T08:15 2027-03-02T09:15',
+    '2083-03-01T07:30 2083-03-02T08:00',
+    '2083-03-02T08:15 2083-03-02T09:15',
   ]);
-  // The mill is taken until 08:00 on Tuesday.
+  // The mill is taken until 08:00 on Tuesday, and has a quarter of an hour to change over.
   expect(await lay(second)).toEqual([
-    '2027-03-02T08:00 2027-03-03T08:30',
-    '2027-03-03T08:45 2027-03-03T09:45',
+    '2083-03-02T08:15 2083-03-03T08:45',
+    '2083-03-03T09:00 2083-03-03T10:00',
   ]);
   expect(await planned(w.admin, first)).toMatchObject({
     minutes: 660,
@@ -371,11 +545,11 @@ test('tự xếp lịch: qua cuối ngày, máy bận thì lùi, giờ gõ tay �
   const typed = await call(
     w.admin,
     `/dtv/plan/orders/${second}/steps/1`,
-    send({ startsAt: '2027-03-04T13:00:00+07:00', person: 'Tổ mài' }, 'PATCH'),
+    send({ startsAt: '2083-03-04T13:00:00+07:00', person: 'Tổ mài' }, 'PATCH'),
   );
   ok(typed, 200);
   const after = await lay(second);
-  expect(after[1]).toBe('2027-03-04T13:00 2027-03-04T14:00');
+  expect(after[1]).toBe('2083-03-04T13:00 2083-03-04T14:00');
   const own = await detail(w.admin, second);
   expect(own.operations[1]).toMatchObject({ typed: true, person: 'Tổ mài' });
   expect(own.people).toContain('Tổ mài');
@@ -385,7 +559,7 @@ test('tự xếp lịch: qua cuối ngày, máy bận thì lùi, giờ gõ tay �
     await call(
       w.admin,
       `/dtv/plan/orders/${second}/steps/0`,
-      send({ startsAt: '2027-03-01T08:00:00+07:00' }, 'PATCH'),
+      send({ startsAt: '2083-03-01T08:00:00+07:00' }, 'PATCH'),
     ),
     200,
   );
@@ -427,7 +601,7 @@ test('tự xếp lịch: qua cuối ngày, máy bận thì lùi, giờ gõ tay �
     ),
     200,
   );
-  expect((await lay(second))[0]).toBe('2027-03-02T08:00 2027-03-03T08:30');
+  expect((await lay(second))[0]).toBe('2083-03-02T08:15 2083-03-03T08:45');
   expect(
     (
       await call(
@@ -435,14 +609,89 @@ test('tự xếp lịch: qua cuối ngày, máy bận thì lùi, giờ gõ tay �
         `/dtv/plan/orders/${second}/steps/0`,
         send(
           {
-            startsAt: '2027-03-01T10:00:00+07:00',
-            endsAt: '2027-03-01T09:00:00+07:00',
+            startsAt: '2083-03-01T10:00:00+07:00',
+            endsAt: '2083-03-01T09:00:00+07:00',
           },
           'PATCH',
         ),
       )
     ).body.error?.fieldViolations?.[0]?.field,
   ).toBe('endsAt');
+});
+
+test('ngày bắt đầu đã qua thì xếp từ bây giờ, không xếp vào quá khứ', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const [part, steel] = [await newItem(w), await newItem(w)];
+  await bomOf(w, part, { [steel]: 100 }, [
+    {
+      id: await operation(w, 'Phay'),
+      station: await station(w, 'Phay'),
+      minutes: 60,
+    },
+  ]);
+  const work = await workOrder(w, {
+    itemId: part,
+    qty: 100,
+    plannedStartDate: TODAY,
+  });
+  await connectionOf(app)
+    .query.updateTable('workOrders')
+    .set({ plannedStartDate: '2020-01-06' })
+    .where('id', '=', work)
+    .execute();
+  // Kept in whole minutes.
+  const now = Math.floor(Date.now() / 60_000) * 60_000;
+  ok(await call(w.admin, `/dtv/plan/orders/${work}/schedule`, send({})), 200);
+  const [only] = (await detail(w.admin, work)).operations;
+  expect(Date.parse(only.startsAt ?? '')).toBeGreaterThanOrEqual(now);
+});
+
+test('đổi ngày bắt đầu thì xếp lại giờ máy đã xếp, giữ giờ gõ tay; lệnh chưa xếp thì để nguyên', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const [part, steel] = [await newItem(w), await newItem(w)];
+  await bomOf(w, part, { [steel]: 100 }, [
+    {
+      id: await operation(w, 'Phay'),
+      station: await station(w, 'Phay'),
+      minutes: 60,
+    },
+    {
+      id: await operation(w, 'Mài'),
+      station: await station(w, 'Mài'),
+      minutes: 60,
+    },
+  ]);
+  const values = { itemId: part, qty: 100, plannedStartDate: MONDAY };
+  const [laid, bare] = [await workOrder(w, values), await workOrder(w, values)];
+  const change = async (id: string, body: Row, place = ''): Promise<void> => {
+    ok(
+      await call(
+        w.admin,
+        `/dtv/plan/orders/${id}${place}`,
+        send(body, 'PATCH'),
+      ),
+      200,
+    );
+  };
+  ok(await call(w.admin, `/dtv/plan/orders/${laid}/schedule`, send({})), 200);
+  await change(laid, { startsAt: '2083-03-12T13:00:00+07:00' }, '/steps/1');
+  await change(laid, { priority: 'high', start: MONDAY });
+  expect(hours((await detail(w.admin, laid)).operations)).toEqual([
+    '2083-03-01T07:30 2083-03-01T08:30',
+    '2083-03-12T13:00 2083-03-12T14:00',
+  ]);
+  for (const id of [laid, bare]) await change(id, { start: '2083-03-08' });
+  expect(hours((await detail(w.admin, laid)).operations)).toEqual([
+    '2083-03-08T07:30 2083-03-08T08:30',
+    '2083-03-12T13:00 2083-03-12T14:00',
+  ]);
+  expect(hours((await detail(w.admin, bare)).operations)).toEqual([' ', ' ']);
 });
 
 test('lịch sản xuất: thanh công đoạn, lệnh xong sau hạn, trùng máy và lệnh chưa xếp giờ', async ({
@@ -456,8 +705,8 @@ test('lịch sản xuất: thanh công đoạn, lệnh xong sau hạn, trùng m�
     { id: await operation(w, 'Phay'), station: mill, minutes: 600 },
   ]);
   // Another month, so the other tests leave this machine and these days alone.
-  const values = { itemId: part, qty: 100, plannedStartDate: '2027-05-03' };
-  const late = await workOrder(w, { ...values, expectedEndDate: '2027-05-03' });
+  const values = { itemId: part, qty: 100, plannedStartDate: '2083-05-03' };
+  const late = await workOrder(w, { ...values, expectedEndDate: '2083-05-03' });
   const clashing = await workOrder(w, values);
   const bare = await workOrder(w, values);
   ok(await call(w.admin, `/dtv/plan/orders/${late}/schedule`, send({})), 200);
@@ -465,13 +714,13 @@ test('lịch sản xuất: thanh công đoạn, lệnh xong sau hạn, trùng m�
     await call(
       w.admin,
       `/dtv/plan/orders/${clashing}/steps/0`,
-      send({ startsAt: '2027-05-04T07:30:00+07:00' }, 'PATCH'),
+      send({ startsAt: '2083-05-04T07:30:00+07:00' }, 'PATCH'),
     ),
     200,
   );
   const board = await read<Board>(
     w.admin,
-    '/dtv/plan/board?from=2027-05-03&to=2027-05-09',
+    '/dtv/plan/board?from=2083-05-03&to=2083-05-09',
   );
   const own = board.works.filter(({ stationId }) => stationId === mill);
   expect(own.map(({ orderId }) => orderId).sort()).toEqual(
@@ -494,12 +743,12 @@ test('lịch sản xuất: thanh công đoạn, lệnh xong sau hạn, trùng m�
     (
       await read<Board>(
         w.admin,
-        '/dtv/plan/board?from=2027-05-10&to=2027-05-16',
+        '/dtv/plan/board?from=2083-05-10&to=2083-05-16',
       )
     ).works.filter(({ stationId }) => stationId === mill),
   ).toEqual([]);
   expect(
-    (await call(w.admin, '/dtv/plan/board?from=2027-05-10&to=2027-07-16'))
+    (await call(w.admin, '/dtv/plan/board?from=2083-05-10&to=2083-07-16'))
       .status,
   ).toBe(400);
 });
@@ -526,8 +775,8 @@ test('ưu tiên, người phụ trách và ngày: ngày ghi vào chính lệnh, 
           priority: 'urgent',
           assignee: 'Anh Tuấn',
           note: 'Khách giục',
-          start: '2027-03-02',
-          end: '2027-03-05',
+          start: '2083-03-02',
+          end: '2083-03-05',
         },
         'PATCH',
       ),
@@ -538,14 +787,14 @@ test('ưu tiên, người phụ trách và ngày: ngày ghi vào chính lệnh, 
     priority: 'urgent',
     assignee: 'Anh Tuấn',
     note: 'Khách giục',
-    start: '2027-03-02',
-    end: '2027-03-05',
+    start: '2083-03-02',
+    end: '2083-03-05',
     late: null,
   });
   const record = await call(w.admin, `/documents/workOrder/records/${urgent}`);
   expect(record.body.data).toMatchObject({
-    plannedStartDate: '2027-03-02',
-    expectedEndDate: '2027-03-05',
+    plannedStartDate: '2083-03-02',
+    expectedEndDate: '2083-03-05',
   });
   const order = (await read<PlanOrder[]>(w.admin, '/dtv/plan/orders')).map(
     ({ id }) => id,
@@ -697,11 +946,35 @@ test('sáu bước của lệnh ở từng chặng, từ nháp tới giao khách
     ok(await step(w.admin, 'dtvInspection', id, 'submit'), 200);
     return id;
   };
+  // One operation looked at is not the order looked at, and the figures of two inspections are never added up.
+  await inspect({ operationId: cut, failedQty: 0, result: 'pass' });
+  expect(await at('check')).toMatchObject({
+    state: 'doing',
+    done: 1,
+    total: 2,
+    inspected: {
+      operation: expect.stringMatching(/^Phay/u) as string,
+      passed: 100,
+      checked: 100,
+    },
+  });
+  await inspect({ operationId: polish, failedQty: 0, result: 'pass' });
+  expect(await at('check')).toMatchObject({
+    state: 'done',
+    done: 2,
+    total: 2,
+    inspected: {
+      operation: expect.stringMatching(/^Mài/u) as string,
+      passed: 100,
+      checked: 100,
+    },
+  });
   const failed = await inspect({ failedQty: 10, result: 'fail' });
   expect(await at('check')).toMatchObject({
     state: 'blocked',
-    done: 90,
-    total: 100,
+    done: 2,
+    total: 2,
+    inspected: { operation: null, passed: 90, checked: 100 },
     why: { code: 'failed', paper: { id: failed } },
   });
   expect(await at('receive')).toMatchObject({
@@ -747,6 +1020,50 @@ test('sáu bước của lệnh ở từng chặng, từ nháp tới giao khách
     state: 'doing',
     done: 60,
     papers: [{ type: 'dtvGoodsIssue', id: slip }],
+  });
+});
+
+test('một lệnh làm hai món khác đơn vị: bước Giao khách đếm dòng của đơn, không cộng cái với bộ', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const sets = await create(w.admin, 'uom', { name: named('Bộ') });
+  const [part, kit, steel] = [
+    await newItem(w),
+    await newItem({ ...w, uom: sets }),
+    await newItem(w),
+  ];
+  await bomOf(w, part, { [steel]: 100 });
+  await bomOf(w, kit, { [steel]: 100 });
+  const order = await sold(app, w, await newCustomer(w), [
+    { itemCode: part, qty: 2, rate: 2000 },
+    { itemCode: kit, qty: 3, rate: 2000 },
+  ]);
+  const made = await call(
+    w.admin,
+    '/manufacturing/workOrders/make',
+    send({
+      lines: [
+        { lineId: order.lines[0], qty: 2, seen: 0 },
+        { lineId: order.lines[1], qty: 3, seen: 0 },
+      ],
+      mode: 'together',
+      send: true,
+    }),
+  );
+  expect([made.status, made.body.error]).toEqual([200, undefined]);
+  const [{ id: work }] = made.body.data as unknown as { id: string }[];
+  const ship = async (): Promise<WorkStep | undefined> =>
+    (await read<Road>(w.admin, `/dtv/workOrders/${work}/road`)).steps.at(-1);
+  expect(await ship()).toMatchObject({ byLine: true, done: 0, total: 2 });
+  await received(w, [{ itemId: part, qty: 2, rate: 1000 }]);
+  await issued(w, [{ itemId: part, qty: 2, rate: 2000, from: 0 }], order);
+  expect(await ship()).toMatchObject({
+    state: 'doing',
+    byLine: true,
+    done: 1,
+    total: 2,
   });
 });
 
@@ -895,7 +1212,7 @@ test('quyền: xem lệnh thì xem kế hoạch, không sửa hay phát hành đ
     '/dtv/plan/lines',
     '/dtv/plan/orders',
     `/dtv/plan/materials?orders=${work}`,
-    '/dtv/plan/board?from=2027-05-03&to=2027-05-09',
+    '/dtv/plan/board?from=2083-05-03&to=2083-05-09',
   ])
     expect((await call(stranger, path)).status).toBe(403);
   for (const path of [

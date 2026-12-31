@@ -8,12 +8,14 @@ import { shortItems } from '../../../manufacturing/work-order-products.js';
 import { bomsByItem } from '../item-specs/boms.js';
 import { workTag, type Balance } from '../order/balance.js';
 import {
+  beyondOf,
   lateOf,
   materialsOf,
   papersOf,
   progressOf,
   shareOfLine,
   takenOf,
+  type Beyond,
   type Late,
   type MaterialNeed,
   type NextPaper,
@@ -60,6 +62,8 @@ export interface WaitingLine {
   readonly working: number;
   readonly buying: number;
   readonly toMake: number;
+  /** Of `toMake`, what no work order of the line can be made for: they are there for all of it already. */
+  readonly beyond: Beyond | null;
   readonly due: string | null;
   /** `draft`: somebody wrote one that is not in force; `id` opens it. */
   readonly bom: {
@@ -114,6 +118,10 @@ export async function waitingLines(
   return waiting
     .map(({ line, share }): WaitingLine => {
       const draft = made.get(line.itemId)?.id ?? null;
+      const toMake = upWhole(
+        share.missing,
+        balance.items.get(line.itemId)?.whole ?? false,
+      );
       return {
         lineId: line.id,
         order: orders.get(line.orderId) ?? {
@@ -131,10 +139,8 @@ export async function waitingLines(
         stock: share.fromStock,
         working: takenOf(share, 'making'),
         buying: takenOf(share, 'buying'),
-        toMake: upWhole(
-          share.missing,
-          balance.items.get(line.itemId)?.whole ?? false,
-        ),
+        toMake,
+        beyond: beyondOf(balance, line, toMake),
         due: line.due,
         bom: line.hasBom
           ? { state: 'ready', id: null }

@@ -11,6 +11,7 @@ import { dayText } from '#lib/day-text';
 import { formatAmount, textOf } from '../../../pages/catalogs/form-model.js';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { useMoneyStep, useOwed } from '../cash/use-money-step.js';
+import { BeyondNote } from '../plan/beyond-note.js';
 import { WorksOfLine } from '../plan/works-line.js';
 import { ISSUE_KEY } from '../slip-paths.js';
 import { AwaitedButtons } from './awaited.js';
@@ -20,6 +21,7 @@ import {
   paperPath,
   sentencesOf,
   shipPath,
+  toMakeOf,
   type Department,
   type NextLine,
   type OrderNext,
@@ -78,7 +80,10 @@ function Steps({
       {label}
     </Button>
   );
-  const buttonOf = ({ action, lines }: StepGroup): ReactElement => {
+  const mayBeMade = (lines: readonly NextLine[]): boolean =>
+    lines.some((line) => toMakeOf(line) > 0);
+  const buttonOf = ({ action, lines }: StepGroup): ReactElement | null => {
+    if (action === 'make' && !mayBeMade(lines)) return null;
     if (action === 'openBuy')
       return (
         <AwaitedButtons papers={lines.flatMap(({ paper }) => paper ?? [])} />
@@ -168,7 +173,7 @@ function Steps({
               : t('dtvOrder.short.moreMany', { count: bought.length })}
           </PendingButton>
         ) : null}
-        {open.length > bought.length && canMake ? (
+        {canMake && mayBeMade(open.filter((line) => !line.bought)) ? (
           <Button
             type='button'
             size='sm'
@@ -201,6 +206,13 @@ function Steps({
                   dayText,
                 ).join(' ')}
                 <WorksOfLine works={line.works} />
+                {line.beyond ? (
+                  <BeyondNote
+                    beyond={line.beyond}
+                    itemId={line.itemId}
+                    uom={line.uom}
+                  />
+                ) : null}
               </p>
             ))}
           </div>
@@ -209,7 +221,7 @@ function Steps({
             {moreOf(group)}
             {buttonOf(group)}
           </div>
-          {group.action === 'make' ? (
+          {group.action === 'make' && mayBeMade(group.lines) ? (
             <MaterialsShort
               materials={next.materials}
               enough={t('dtvOrder.short.enoughToMake')}

@@ -48,6 +48,7 @@ import { PROJECT_CEILING } from '../../server/features/project.js';
 
 const line = (values: Partial<NextLine>): NextLine => ({
   lineId: 'l1',
+  itemId: 'i1',
   itemName: 'Thép SKD11',
   uom: 'Kg',
   step: 'buy',
@@ -58,6 +59,7 @@ const line = (values: Partial<NextLine>): NextLine => ({
   bought: true,
   missing: 2829,
   uncovered: 2829,
+  beyond: null,
   take: 807,
   ready: 807,
   covered: 0,
@@ -244,6 +246,41 @@ describe('what an order waits for', () => {
     expect(sent.map((call) => call.json)).toEqual([
       { kind: 'materials', lines: ['l1'] },
     ]);
+  });
+
+  it('says why no more work orders can be made for a line, in place of the button', async () => {
+    const make = line({
+      step: 'make',
+      uom: 'Cái',
+      bought: false,
+      uncovered: 60,
+    });
+    next = { step: 'lines', makes: true, lines: [make], materials: [] };
+    const { unmount } = await show();
+    expect(
+      await screen.findByRole('button', { name: 'Lập lệnh sản xuất' }),
+    ).toBeInTheDocument();
+    unmount();
+    next = {
+      ...next,
+      lines: [
+        {
+          ...make,
+          beyond: {
+            qty: 60,
+            works: [{ type: 'workOrder', id: 'w5', number: 'LSX-5' }],
+          },
+        },
+      ],
+    };
+    await show();
+    expect(
+      await screen.findByText(/vẫn thiếu 60 cái, nên không lên thêm lệnh/u),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'LSX-5' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Lập lệnh sản xuất' }),
+    ).toBeNull();
   });
 
   it('says there is enough, or the paper the rest comes on, and asks no more', async () => {

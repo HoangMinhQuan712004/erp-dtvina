@@ -16,7 +16,7 @@ import { databaseManagerToken, type DatabaseConnection } from '@nocobase/db';
 import { Hono } from 'hono';
 import { z } from 'zod';
 
-import { text } from '../../../accounting/records.js';
+import { dateText, text } from '../../../accounting/records.js';
 import {
   documentServiceToken,
   type DocumentCaller,
@@ -36,6 +36,7 @@ import { hidden, hiderOf, refsOf, type Hide } from '../order/hide.js';
 import { materialsOf } from '../order/next.js';
 import { requestFor } from '../order/requests.js';
 import {
+  Beyond,
   Holder,
   Late,
   Made,
@@ -54,6 +55,7 @@ import {
 } from './read.js';
 import { roadOf, STEP_KEYS } from './steps.js';
 import {
+  moved,
   operationsOf,
   PRIORITIES,
   schedule,
@@ -130,6 +132,7 @@ const Line = z.object({
   working: z.number(),
   buying: z.number(),
   toMake: z.number(),
+  beyond: Beyond.nullable(),
   due: name,
   bom: z.object({ state: z.enum(['ready', 'draft', 'none']), id: name }),
   works: z.array(Paper),
@@ -284,7 +287,15 @@ const RoadShape = z.object({
       state: z.enum(['waiting', 'doing', 'done', 'blocked']),
       done: z.number().nullable(),
       total: z.number().nullable(),
+      byLine: z.boolean(),
       operation: name,
+      inspected: z
+        .object({
+          operation: name,
+          passed: z.number(),
+          checked: z.number(),
+        })
+        .nullable(),
       why: z
         .object({
           code: z.string(),
@@ -439,7 +450,7 @@ export const planRoutes: AppApiRouteContribution<Application> = defineApiRoutes(
         tags: ['Manufacturing'],
         summary: 'What of the confirmed orders no work order makes yet',
         description:
-          'By line of a confirmed sales order, in the stock unit, the first due first: ordered, delivered, in the warehouse for it, on work orders (drafts too), being bought, and what is left to make, which is the first less the others; and whether the item has a BOM in force. Needs view on the work order; an order the caller may not open has no id, number or customer.',
+          'By line of a confirmed sales order, in the stock unit, the first due first: ordered, delivered, in the warehouse for it, on work orders (drafts too), being bought, and what is left to make, which is the first less the others; of that, what no work order of the line can be made for, because those it has bring all of it (`beyond`); and whether the item has a BOM in force. Needs view on the work order; an order the caller may not open has no id, number or customer.',
         operationId: 'listDtvPlanLines',
         responses: { '200': dataResponse(z.array(Line)), ...errors },
       }),
@@ -454,12 +465,20 @@ export const planRoutes: AppApiRouteContribution<Application> = defineApiRoutes(
           const hide = await hiderOf(
             documents(),
             caller,
-            lines.flatMap(({ order, works }) => [order, ...works]),
+            lines.flatMap(({ order, works, beyond }) => [
+              order,
+              ...works,
+              ...(beyond?.works ?? []),
+            ]),
           );
           return lines.map((line) => ({
             ...line,
             order: hideOrder(hide, line.order),
             works: line.works.map(hide),
+            beyond: line.beyond && {
+              ...line.beyond,
+              works: line.beyond.works.map(hide),
+            },
           }));
         });
         return context.json({ data });
@@ -533,7 +552,7 @@ export const planRoutes: AppApiRouteContribution<Application> = defineApiRoutes(
         tags: ['Manufacturing'],
         summary: 'Change how a work order is planned',
         description:
-          'How urgent it is, who answers for it, a note, and the days it starts and is due, which are the fields of the work order itself. What is left out stays. Needs update on the work order.',
+          'How urgent it is, who answers for it, a note, and the days it starts and is due, which are the fields of the work order itself. What is left out stays. With another start the hours laid out before are laid out anew; those typed by hand stay. Needs update on the work order.',
         operationId: 'updateDtvPlanOrder',
         responses: {
           '200': dataResponse(z.object({ id: z.string() })),
@@ -548,6 +567,10 @@ export const planRoutes: AppApiRouteContribution<Application> = defineApiRoutes(
         const caller = callerOf(context);
         await translate(async () => {
           await need(caller, orderId);
+          const before = dateText(
+            (await documents().get(caller, WORK_ORDER, orderId))
+              .plannedStartDate,
+          );
           const days = {
             ...(start === undefined ? {} : { plannedStartDate: start }),
             ...(end === undefined ? {} : { expectedEndDate: end }),
@@ -572,6 +595,8 @@ export const planRoutes: AppApiRouteContribution<Application> = defineApiRoutes(
               await documents().join(tx, () =>
                 documents().update(caller, WORK_ORDER, orderId, days),
               );
+            if (start !== undefined && start !== before)
+              await moved(tx, orderId, caller.userId);
           });
         });
         return context.json({ data: { id: orderId } });
@@ -610,7 +635,7 @@ export const planRoutes: AppApiRouteContribution<Application> = defineApiRoutes(
         tags: ['Manufacturing'],
         summary: 'Lay out the operations of a work order',
         description:
-          'One after the other from 07:30 of the day the order starts, by their standard time, from 07:30 to 17:00 on any day but Sunday, 15 minutes apart, and later where the machine is given to another order. Hours typed by hand and work begun stay. Needs update on the work order.',
+          'One after the other from 07:30 of the day the order starts, or from now when that has passed, by their standard time, from 07:30 to 17:00 on any day but Sunday, 15 minutes apart, and later where the machine is given to another order, is due for maintenance or is broken. Hours typed by hand and work begun stay. Needs update on the work order.',
         operationId: 'scheduleDtvPlanOrder',
         responses: { '200': dataResponse(Detail), ...errors },
       }),

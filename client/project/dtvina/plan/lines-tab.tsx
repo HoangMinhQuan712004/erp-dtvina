@@ -20,7 +20,8 @@ import { dayText } from '#lib/day-text';
 import { formatAmount } from '../../../pages/catalogs/form-model.js';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { paperPath } from '../order/model.js';
-import { boxOf, type WaitingLine } from './model.js';
+import { BeyondNote } from './beyond-note.js';
+import { boxOf, makeable, type WaitingLine } from './model.js';
 import { LINK, OrdersCell, PaperLink } from './refs.js';
 import { useWide } from './use-wide.js';
 
@@ -63,7 +64,10 @@ export function LinesTab({
       />
     );
   const mayPick = (line: WaitingLine): boolean =>
-    canMake && line.bom.state === 'ready' && line.order.id !== null;
+    canMake &&
+    line.bom.state === 'ready' &&
+    line.order.id !== null &&
+    makeable(line) > 0;
   const pickable = lines.filter(mayPick);
   const picked = pickable.filter((line) => chosen.has(line.lineId));
   const tick = (line: WaitingLine, on: boolean): void => {
@@ -133,7 +137,7 @@ export function LinesTab({
       </span>
     );
   };
-  const make = (line: WaitingLine): ReactElement | null =>
+  const button = (line: WaitingLine): ReactElement | null =>
     line.bom.state !== 'ready' ? (
       bom(line)
     ) : mayPick(line) ? (
@@ -152,6 +156,14 @@ export function LinesTab({
         })}
       </span>
     );
+  const make = (line: WaitingLine): ReactElement => (
+    <span className='grid justify-items-start gap-2'>
+      {line.bom.state === 'ready' && !makeable(line) ? null : button(line)}
+      {line.beyond ? (
+        <BeyondNote beyond={line.beyond} itemId={line.itemId} uom={line.uom} />
+      ) : null}
+    </span>
+  );
   const left = (line: WaitingLine): string =>
     `${figure(line.toMake)} ${line.uom.toLocaleLowerCase()}`;
   return (

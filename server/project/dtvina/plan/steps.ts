@@ -80,8 +80,17 @@ export interface WorkStep {
   /** "Phay 40/100", "3/5 loại": null where there is nothing to count. */
   readonly done: number | null;
   readonly total: number | null;
+  /** `done` and `total` of `ship` count lines of the order, not goods: they are in several units. */
+  readonly byLine: boolean;
   /** The operation the figure of `make` is of. */
   readonly operation: string | null;
+  /** Of `check`: the figures of one inspection, the one that holds the goods back or else the newest. Never several added up. */
+  readonly inspected: {
+    /** Null: the order as a whole. */
+    readonly operation: string | null;
+    readonly passed: number;
+    readonly checked: number;
+  } | null;
   readonly why: Why | null;
   readonly papers: readonly StepPaper[];
 }
@@ -176,6 +185,7 @@ async function soldOf(tx: DatabaseConnection, order: Order): Promise<Sold> {
           'qty',
           'deliveredQty',
           'conversionFactor',
+          'stockUom',
           'quotationItem',
         ])
         .where('id', 'in', lineIds)
@@ -286,7 +296,15 @@ export async function roadOf(
   const confirmed = !UNCONFIRMED.includes(status);
   const open = ORDER_OPEN.includes(status);
   const sold = await soldOf(tx, order);
-  const nothing = { done: null, total: null, operation: null, why: null };
+  const own = (await operationsOf(tx, [orderId])).get(orderId) ?? [];
+  const nothing = {
+    done: null,
+    total: null,
+    byLine: false,
+    operation: null,
+    inspected: null,
+    why: null,
+  };
 
   const release: WorkStep = {
     ...nothing,
@@ -377,22 +395,27 @@ export async function roadOf(
   const received = produced > 0 && produced >= whole - EPSILON;
   const inspections = await latestInspections(tx, orderId);
   const failed = inspections.find(holds);
-  const checked = inspections.length
+  const said = failed ?? inspections[0];
+  const figures = said
     ? await tx.query
         .selectFrom(INSPECTIONS)
         .select(['checkedQty', 'passedQty'])
-        .where(
-          'id',
-          'in',
-          inspections.map(({ id }) => id),
-        )
-        .execute<Row>()
-    : [];
-  const sum = (rows: readonly Row[], field: string): number =>
-    roundTo(
-      rows.reduce((total, row) => total + numberOf(row[field]), 0),
-      6,
-    );
+        .where('id', '=', said.id)
+        .executeTakeFirst<Row>()
+    : undefined;
+  const looked = new Set(inspections.map(({ operationId }) => operationId));
+  const nameOf = new Map(
+    own.map(({ operationId, operationName }) => [operationId, operationName]),
+  );
+  const kindsLooked = [...nameOf.keys()].filter((one) => looked.has(one));
+  // Nothing comes after them: the last of each good of the order. An inspection of the whole order looks at what they made.
+  const last = own.filter(
+    ({ place }) => !own.some(({ before }) => before.includes(place)),
+  );
+  const lastLooked =
+    looked.has(null) ||
+    (last.length > 0 &&
+      last.every(({ operationId }) => looked.has(operationId)));
   const failure = failed
     ? why('failed', {
         paper: {
@@ -411,14 +434,25 @@ export async function roadOf(
       ? 'waiting'
       : failed
         ? 'blocked'
-        : received || (inspections.length && (allDone || !operations.length))
+        : // Nothing asks for an inspection: finished goods all taken in without one wait for none.
+          received || (lastLooked && (allDone || !operations.length))
           ? 'done'
           : inspections.length || made
             ? 'doing'
             : 'waiting',
-    ...(checked.length
-      ? { done: sum(checked, 'passedQty'), total: sum(checked, 'checkedQty') }
+    ...(kindsLooked.length
+      ? { done: kindsLooked.length, total: nameOf.size }
       : {}),
+    inspected:
+      said && figures
+        ? {
+            operation: said.operationId
+              ? (nameOf.get(said.operationId) ?? null)
+              : null,
+            passed: numberOf(figures.passedQty),
+            checked: numberOf(figures.checkedQty),
+          }
+        : null,
     why:
       failure ??
       (confirmed && !inspections.length && (made || received)
@@ -474,6 +508,11 @@ export async function roadOf(
     ),
     6,
   );
+  const gone = sold.lines.filter(
+    (row) => numberOf(row.deliveredQty) >= numberOf(row.qty) - EPSILON,
+  ).length;
+  // Pieces and sets are not added up.
+  const byLine = new Set(sold.lines.map((row) => text(row.stockUom))).size > 1;
   const lineIds = new Set(sold.lines.map((row) => String(row.id)));
   const canLeave = balance.lines.flatMap((line) => {
     if (!lineIds.has(line.id) || !line.goods) return [];
@@ -506,12 +545,20 @@ export async function roadOf(
       ? received
         ? 'done'
         : 'waiting'
-      : delivered >= ordered - EPSILON
+      : gone === sold.lines.length
         ? 'done'
         : confirmed && (canLeave.length > 0 || delivered > 0)
           ? 'doing'
           : 'waiting',
-    ...(lineIds.size ? { done: delivered, total: ordered } : {}),
+    ...(!lineIds.size
+      ? {}
+      : byLine
+        ? {
+            byLine,
+            done: gone,
+            total: sold.lines.length,
+          }
+        : { done: delivered, total: ordered }),
     why: lineIds.size ? null : why('forStock'),
     papers: [
       ...new Map(
@@ -521,7 +568,6 @@ export async function roadOf(
   };
 
   const steps = [release, materials, make, check, receive, ship];
-  const own = (await operationsOf(tx, [orderId])).get(orderId) ?? [];
   const plan = (await headsOf(tx, [orderId]))(orderId);
   const uomId = text(head.uomId);
   return {

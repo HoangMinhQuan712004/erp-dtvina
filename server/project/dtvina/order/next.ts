@@ -62,6 +62,16 @@ export interface NextPaper {
   readonly late: number;
 }
 
+/** Of what is missing, the part the core makes no work order of the line for: those it has bring all that was ordered. */
+export interface Beyond {
+  readonly qty: number;
+  readonly works: readonly {
+    readonly type: 'workOrder';
+    readonly id: string | null;
+    readonly number: string | null;
+  }[];
+}
+
 /** Quantities are in the stock unit `uom`, but for `take`. No money. */
 export interface NextLine {
   readonly lineId: string;
@@ -81,6 +91,8 @@ export interface NextLine {
   readonly missing: number;
   /** What nobody makes or buys yet: the quantity the next step is for. */
   readonly uncovered: number;
+  /** Of `uncovered`, what no work order of the line can be made for. */
+  readonly beyond: Beyond | null;
   /** What can leave now, in the unit of the order line, for the slip. */
   readonly take: number;
   /** The same in the stock unit. */
@@ -245,6 +257,30 @@ export const shareOfLine = (
     .get(line.itemId)
     ?.find(({ demand }) => demand.lineId === line.id);
 
+/**
+ * The goods made for a line went to another order, or are not in the warehouse it is delivered from: what is missing then has all
+ * its work orders already, and the core takes no more of them than the line ordered (`work-order-make.ts`).
+ */
+export function beyondOf(
+  balance: Balance,
+  line: OrderLine,
+  missing: number,
+): Beyond | null {
+  const work = balance.worked.get(line.id);
+  if (!work?.orders.length) return null;
+  const room = Math.max(roundTo(line.ordered - work.asked, 6), 0);
+  const qty = roundTo(missing - room, 6);
+  if (qty <= EPSILON) return null;
+  return {
+    qty,
+    works: work.orders.map(({ id, number }) => ({
+      type: 'workOrder' as const,
+      id,
+      number: number || null,
+    })),
+  };
+}
+
 function lineNext(
   balance: Balance,
   line: OrderLine,
@@ -281,6 +317,7 @@ function lineNext(
       bought: false,
       missing: 0,
       uncovered: 0,
+      beyond: null,
       take: roundTo(line.left / line.factor, 6),
       ready: line.left,
       covered: 0,
@@ -303,6 +340,7 @@ function lineNext(
   // What is there can go out, whoever else needs it: the slip would pass, so no screen says it is missing.
   const ready = Math.min(line.left, here);
   const missing = roundTo(line.left - ready, 6);
+  const uncovered = upWhole(share.missing, item?.whole ?? false);
   const step: LineStep =
     missing <= EPSILON
       ? 'ship'
@@ -335,7 +373,8 @@ function lineNext(
     rivals: share.rivals,
     bought: !line.hasBom && !works.length,
     missing,
-    uncovered: upWhole(share.missing, item?.whole ?? false),
+    uncovered,
+    beyond: beyondOf(balance, line, uncovered),
     take: roundTo(ready / line.factor, 6),
     ready,
     covered:

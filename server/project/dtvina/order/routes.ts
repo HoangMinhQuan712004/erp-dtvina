@@ -92,6 +92,12 @@ const Rivals = z.array(
     earlier: z.boolean(),
   }),
 );
+export const Beyond = z.object({
+  qty: z.number(),
+  works: z.array(
+    z.object({ type: z.literal(WORK_ORDER), id: name, number: name }),
+  ),
+});
 export const Late = z.object({
   due: z.string(),
   days: z.number(),
@@ -157,6 +163,7 @@ const Next = z.object({
       bought: z.boolean(),
       missing: z.number(),
       uncovered: z.number(),
+      beyond: Beyond.nullable(),
       take: z.number(),
       ready: z.number(),
       covered: z.number(),
@@ -298,7 +305,7 @@ export const orderRoutes: AppApiRouteContribution<Application> =
         tags: ['Sales'],
         summary: 'What a sales order waits for next',
         description:
-          'For each line not delivered: what is left, what the warehouse holds for it, what is missing, and the work order or purchase that brings it, with the work orders that make it, where each stands and when it is planned to end (`works`); the material of what no work order makes yet (`materials`, the short ones first); once all is delivered, whether the customer still owes. Needs view on the order. `owed` is left out without the right to its price; a paper the caller may not open has no id and no number.',
+          'For each line not delivered: what is left, what the warehouse holds for it, what is missing, and the work order or purchase that brings it, with the work orders that make it, where each stands and when it is planned to end (`works`); what is missing though work orders for all of the line are there already (`beyond`); the material of what no work order makes yet (`materials`, the short ones first); once all is delivered, whether the customer still owes. Needs view on the order. `owed` is left out without the right to its price; a paper the caller may not open has no id and no number.',
         operationId: 'getDtvOrderNext',
         responses: { '200': dataResponse(Next), ...errors },
       }),
@@ -318,10 +325,11 @@ export const orderRoutes: AppApiRouteContribution<Application> =
               found.lines.flatMap(({ works }) => works.map(({ id }) => id)),
             );
             const hide = await shown(caller, [
-              ...found.lines.flatMap(({ paper, rivals, works }) => [
+              ...found.lines.flatMap(({ paper, rivals, works, beyond }) => [
                 ...(paper ? [paper] : []),
                 ...rivals,
                 ...works,
+                ...(beyond?.works ?? []),
               ]),
               ...refsOf(found.materials),
             ]);
@@ -332,6 +340,10 @@ export const orderRoutes: AppApiRouteContribution<Application> =
                 ...line,
                 paper: line.paper && hide(line.paper),
                 rivals: line.rivals.map(hide),
+                beyond: line.beyond && {
+                  ...line.beyond,
+                  works: line.beyond.works.map(hide),
+                },
                 works: line.works.map((work) => ({
                   ...hide(work),
                   plannedEnd: now.get(work.id)?.plannedEnd ?? null,

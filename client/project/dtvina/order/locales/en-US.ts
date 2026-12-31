@@ -139,7 +139,7 @@ export const orderEn = {
     rivals: {
       earlier:
         '{{paper}} is due earlier and needs {{qty}} too: issue it here and that one waits for goods.',
-      own: '{{paper}} needs {{qty}} too and some of it was bought for it: issue it here and that one waits for goods.',
+      own: '{{paper}} needs {{qty}} too and some of it was bought or made for it: issue it here and that one waits for goods.',
       many: '{{papers}} need it too: issue it here and they wait for goods.',
       more: '{{count}} more',
     },

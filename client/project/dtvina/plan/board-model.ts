@@ -1,6 +1,6 @@
+import type { BoardBlock } from '../../../../server/project/dtvina/plan/blocks.js';
 import type {
   Board,
-  BoardBlock,
   BoardWork,
 } from '../../../../server/project/dtvina/plan/board.js';
 

@@ -1,7 +1,7 @@
 /**
  * Who gets what of one item. Everybody who needs it, sales orders and work orders alike, stands in one line by the day it is
- * needed; stock is handed out first, then what is made or bought. What was bought for one of them is its own, on the way and once
- * it lies in the warehouse, before the day counts (`Reserved`). So every screen that says "thiếu" says the same figure, and two
+ * needed; stock is handed out first, then what is made or bought. What was bought or made for one of them is its own, on the way and
+ * once it lies in the warehouse, before the day counts (`Reserved`). So every screen that says "thiếu" says the same figure, and two
  * orders after the same goods are not both told that they are there, nor both told to buy all of them.
  */
 export interface Supply {
@@ -30,7 +30,7 @@ export interface Demand {
   readonly due: string | null;
   readonly tags: ReadonlySet<string>;
 }
-/** Goods that came in on a purchase asked for by an order or a work order. */
+/** Goods that came in on a purchase asked for by an order or a work order, or out of a work order made for an order. */
 export interface Reserved {
   readonly tags: ReadonlySet<string>;
   readonly qty: number;
@@ -63,7 +63,7 @@ export interface Share {
     readonly id: string | null;
     readonly number: string | null;
     readonly need: number;
-    /** Due before this one; else what is there was bought for it. */
+    /** Due before this one; else what is there was bought or made for it. */
     readonly earlier: boolean;
   }[];
 }
@@ -135,7 +135,9 @@ export function shareOut(
   const stock = ({ kind }: Supply): boolean => kind === 'stock';
   const meets = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean =>
     [...a].some((tag) => b.has(tag));
-  // What came in on a purchase of somebody's own stays theirs: as much as they still need and is not still to come for them.
+  // What was bought or made for somebody stays theirs: as much as they still need and is not still to come for them. The first
+  // of `reserved` takes first.
+  const kept = line.map(() => 0);
   for (const { tags, qty } of reserved) {
     const need = line.reduce(
       (sum, demand) => (meets(tags, demand.tags) ? sum + demand.need : sum),
@@ -143,14 +145,22 @@ export function shareOut(
     );
     const coming = supplies.reduce(
       (sum, supply) =>
-        supply.kind === 'buying' && meets(tags, supply.tags)
+        supply.kind !== 'stock' && meets(tags, supply.tags)
           ? sum + supply.qty
           : sum,
       0,
     );
-    let mine = Math.min(qty, Math.max(need - coming, 0));
+    const had = line.reduce(
+      (sum, demand, who) => (meets(tags, demand.tags) ? sum + kept[who] : sum),
+      0,
+    );
+    let mine = Math.min(qty, Math.max(need - coming - had, 0));
     for (const [who, demand] of line.entries())
-      if (meets(tags, demand.tags)) mine -= take(who, stock, mine);
+      if (meets(tags, demand.tags)) {
+        const got = take(who, stock, mine);
+        kept[who] += got;
+        mine -= got;
+      }
   }
   for (const who of line.keys()) take(who, stock);
   for (const who of line.keys())

@@ -201,7 +201,7 @@ function StepBox({
   readonly holder: string | undefined;
 }): ReactElement {
   const { t, words, figure } = usePlanWords();
-  const { key, state, done, total, why, papers } = step;
+  const { key, state, done, total, inspected, why, papers } = step;
   const look = STATE[state];
   const now = state === 'doing' || state === 'blocked';
   return (
@@ -244,10 +244,19 @@ function StepBox({
       </span>
       {done !== null && total !== null ? (
         <span className='font-medium break-words tabular-nums'>
-          {words(`road.figures.${key}`, {
+          {words(`road.figures.${step.byLine ? 'shipLines' : key}`, {
             done: figure(done),
             total: figure(total),
             operation: step.operation ?? '',
+          })}
+        </span>
+      ) : null}
+      {inspected ? (
+        <span className='font-medium break-words tabular-nums'>
+          {words(inspected.operation ? 'road.passedAt' : 'road.passed', {
+            operation: inspected.operation ?? '',
+            passed: figure(inspected.passed),
+            checked: figure(inspected.checked),
           })}
         </span>
       ) : null}
@@ -420,7 +429,24 @@ export default function WorkRoad({
         <Skeleton className='h-36 w-full' />
       </div>
     );
-  if (road.status === 'cancelled') return null;
+  // Over: no step is left to take, and for whom it was made is still said, for the core's own line of the order gives way to this.
+  if (road.status === 'cancelled')
+    return (
+      <section
+        data-slot='dtv-work-road'
+        aria-label={words('road.title')}
+        className={frame}
+      >
+        <RoadHead
+          road={{
+            ...road,
+            priority: 'normal',
+            assignee: null,
+            plannedEnd: null,
+          }}
+        />
+      </section>
+    );
   const main = leading(
     road.steps,
     new Set(

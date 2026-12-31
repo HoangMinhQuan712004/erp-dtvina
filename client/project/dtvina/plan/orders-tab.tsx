@@ -43,6 +43,8 @@ const COLUMNS = [
   'action',
 ] as const;
 type Column = (typeof COLUMNS)[number];
+/** The core writes the days of these alone: one on hold or waiting for approval refuses them. */
+const DATED: ReadonlySet<string> = new Set(['draft', 'returned', 'approved']);
 /** What a card on a phone says under its head, in two columns. */
 const CARD: readonly Column[] = ['start', 'end', 'load', 'priority'];
 
@@ -113,7 +115,7 @@ export function OrdersTab({
     });
   };
   const dayBox = (order: PlanOrder, name: 'start' | 'end'): ReactElement =>
-    order.canEdit ? (
+    order.canEdit && DATED.has(order.status) ? (
       <DatePicker
         className='w-36 pointer-coarse:h-11'
         label={`${words(`orders.${name}`)} ${order.number ?? ''}`}

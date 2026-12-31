@@ -1,5 +1,6 @@
 import { dayText } from '#lib/day-text';
 
+import type { Beyond } from '../../../../server/project/dtvina/order/next.js';
 import { WORK_ORDER_PATH } from '../../../pages/manufacturing/work-order/model.js';
 import { ISSUE_KEY, RECEIPT_KEY, SLIP_PATHS } from '../slip-paths.js';
 
@@ -31,11 +32,12 @@ export interface Rival {
   readonly id: string | null;
   readonly number: string | null;
   readonly need: number;
-  /** Due before this one; else what is there was bought for it. */
+  /** Due before this one; else what is there was bought or made for it. */
   readonly earlier: boolean;
 }
 export interface NextLine {
   readonly lineId: string;
+  readonly itemId: string;
   readonly itemName: string;
   readonly uom: string;
   readonly step: LineStep;
@@ -47,6 +49,8 @@ export interface NextLine {
   readonly bought: boolean;
   readonly missing: number;
   readonly uncovered: number;
+  /** Of `uncovered`, what no work order of the line can be made for: they bring all that was ordered already. */
+  readonly beyond: Beyond | null;
   /** In the unit of the order line. */
   readonly take: number;
   readonly ready: number;
@@ -183,6 +187,13 @@ export function stateOf(next: OrderNext | undefined): OrderState | undefined {
   return steps.has('buying') ? 'buying' : 'ship';
 }
 
+/** What a work order of the line can still be made for. */
+export const toMakeOf = ({
+  uncovered,
+  beyond,
+}: Pick<NextLine, 'uncovered' | 'beyond'>): number =>
+  Math.max(uncovered - (beyond?.qty ?? 0), 0);
+
 type Translate = (key: string, values?: Record<string, unknown>) => string;
 
 /** "Không kịp ngày giao 31/12/2026: còn ít nhất 166 ngày làm." */
@@ -273,12 +284,18 @@ export function sentencesOf(
       said.push(words('service'));
       break;
     case 'make':
-      said.push(
-        short,
-        line.covered > 0
-          ? words('makeRest', { covered, paper, rest })
-          : words('make'),
-      );
+      said.push(short);
+      // Else the note under the line says why no order can be made (`../plan/beyond-note.tsx`).
+      if (toMakeOf(line) > 0)
+        said.push(
+          line.covered > 0
+            ? words('makeRest', {
+                covered,
+                paper,
+                rest: number(toMakeOf(line)),
+              })
+            : words('make'),
+        );
       break;
     case 'making': {
       const { confirmed, done, operations } = line.work ?? {

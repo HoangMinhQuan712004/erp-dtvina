@@ -10,7 +10,7 @@ const OPENS = 7 * 60 + 30;
 const CLOSES = 17 * 60;
 /** The company's clock is seven hours ahead, the whole year. */
 const AHEAD = 7 * 60;
-/** Between the end of an operation and the start of the next. */
+/** Between the end of an operation and the start of the next, of its order or on its machine: the time to change over. */
 export const GAP = 15;
 /** 1 January 1970 was a Thursday. */
 const isSunday = (day: number): boolean => (day + 4) % 7 === 0;
@@ -68,7 +68,7 @@ export function workTo(from: number, minutes: number): number {
 export const overlaps = (a: Run, b: Run): boolean =>
   a.from < b.to && a.to > b.from;
 
-/** The first run of so many minutes that meets none of `taken`. */
+/** The first run of so many minutes that meets none of `taken`, and leaves the machine its change-over before and after each. */
 function firstFree(
   taken: readonly Run[],
   earliest: number,
@@ -77,15 +77,17 @@ function firstFree(
   let from = workFrom(earliest);
   for (;;) {
     const run = { from, to: workTo(from, minutes) };
-    const met = taken.filter((other) => overlaps(run, other));
+    const met = taken.filter((other) =>
+      overlaps(run, { from: other.from - GAP, to: other.to + GAP }),
+    );
     if (!met.length) return run;
-    from = workFrom(Math.max(...met.map(({ to }) => to)));
+    from = workFrom(Math.max(...met.map(({ to }) => to + GAP)));
   }
 }
 
 /**
  * Where each operation goes: after those before it, from `start` on, at an hour its machine is free. `busy` is what other work
- * orders hold, by station.
+ * orders hold, and when the machine stands still, by station.
  */
 export function layOut(
   steps: readonly PlanStep[],

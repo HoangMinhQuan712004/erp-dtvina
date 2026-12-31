@@ -187,6 +187,48 @@ async function orderOn(
   return order;
 }
 
+/** A task of maintenance of a machine, due on a day. */
+async function maintained(
+  app: Application,
+  w: DtvWorld,
+  asset: string,
+  nextDueDate: string,
+): Promise<string> {
+  const me = (await rowOf(app, 'assets', asset)).ownerId;
+  const team = await create(
+    w.admin,
+    'maintenanceTeam',
+    { name: named('Tổ bảo trì') },
+    {
+      lines: {
+        members: [{ values: { teamMember: me, maintenanceRole: 'Thợ' } }],
+      },
+    },
+  );
+  return create(
+    w.admin,
+    'assetMaintenance',
+    { referenceDoctype: 'asset', asset, maintenanceTeam: team },
+    {
+      lines: {
+        tasks: [
+          {
+            values: {
+              maintenanceTask: 'Thay dầu trục chính',
+              maintenanceType: 'preventiveMaintenance',
+              maintenanceStatus: 'planned',
+              startDate: '2026-01-01',
+              periodicity: 'monthly',
+              assignTo: me,
+              nextDueDate,
+            },
+          },
+        ],
+      },
+    },
+  );
+}
+
 /**
  * After 07:00 in Vietnam, so that it is one day on any clock: the core dates the parts by the clock of the server, which is the
  * company's where we install (`TZ` in `deploy/compose.yml`) and UTC in the CI.
@@ -365,42 +407,8 @@ test('máy tới hạn bảo trì được kể ra, máy khác thì không', asy
   const w = await world(app, testApp);
   const late = await machine(app, w);
   const fine = await machine(app, w);
-  const me = (await rowOf(app, 'assets', late.asset)).ownerId;
-  const team = await create(
-    w.admin,
-    'maintenanceTeam',
-    { name: named('Tổ bảo trì') },
-    {
-      lines: {
-        members: [{ values: { teamMember: me, maintenanceRole: 'Thợ' } }],
-      },
-    },
-  );
-  const plan = (asset: string, nextDueDate: string) =>
-    create(
-      w.admin,
-      'assetMaintenance',
-      { referenceDoctype: 'asset', asset, maintenanceTeam: team },
-      {
-        lines: {
-          tasks: [
-            {
-              values: {
-                maintenanceTask: 'Thay dầu trục chính',
-                maintenanceType: 'preventiveMaintenance',
-                maintenanceStatus: 'planned',
-                startDate: '2026-01-01',
-                periodicity: 'monthly',
-                assignTo: me,
-                nextDueDate,
-              },
-            },
-          ],
-        },
-      },
-    );
-  const kept = await plan(late.asset, TODAY);
-  await plan(fine.asset, '2099-01-01');
+  const kept = await maintained(app, w, late.asset, TODAY);
+  await maintained(app, w, fine.asset, '2099-01-01');
   const due = (await call(w.admin, '/dtv/machines/due')).body
     .data as unknown as Row;
   expect(due[late.asset]).toBe(TODAY);
@@ -409,6 +417,38 @@ test('máy tới hạn bảo trì được kể ra, máy khác thì không', asy
     due: TODAY,
     maintenanceId: kept,
   });
+});
+
+test('tự xếp lịch né ngày bảo trì của máy; máy khác vẫn làm ngày đó', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const mill = await machine(app, w);
+  const lathe = await machine(app, w);
+  // A Monday.
+  await maintained(app, w, mill.asset, '2083-03-01');
+  const laid = async (one: Machine): Promise<unknown> => {
+    const order = await orderOn(w, [one], false);
+    ok(
+      await call(
+        w.admin,
+        `/dtv/plan/orders/${order}`,
+        send({ start: '2083-03-01' }, 'PATCH'),
+      ),
+      200,
+    );
+    const reply = await call(
+      w.admin,
+      `/dtv/plan/orders/${order}/schedule`,
+      send({}),
+    );
+    ok(reply, 200);
+    return (reply.body.data as unknown as { operations: Row[] }).operations[0]
+      .startsAt;
+  };
+  expect(await laid(mill)).toBe('2083-03-02T00:30:00.000Z');
+  expect(await laid(lathe)).toBe('2083-03-01T00:30:00.000Z');
 });
 
 test('không có quyền thì không đọc được; chỉ xem lệnh thì thấy cảnh báo mà không thấy phiếu; không xem giá thì không thấy tiền', async ({

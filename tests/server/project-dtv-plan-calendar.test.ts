@@ -10,7 +10,7 @@ import {
   type PlanStep,
 } from '../../server/project/dtvina/plan/calendar.js';
 
-/** "Tự xếp lịch" (`server/project/dtvina/plan/calendar.ts`): 07:30 to 17:00, no Sunday, 15 minutes between two operations. */
+/** "Tự xếp lịch" (`server/project/dtvina/plan/calendar.ts`): 07:30 to 17:00, no Sunday, 15 minutes between two operations, of one order or on one machine. */
 const at = (text: string): number =>
   Math.round(Date.parse(`${text}:00Z`) / 60_000);
 const said = (minutes: number): string =>
@@ -80,14 +80,17 @@ describe('the calendar of the workshop', () => {
         ],
       ],
     ]);
-    // Neither before 08:00 nor between the two is there room for an hour.
+    // Neither before 08:00 nor between the two is there room for an hour; the machine is changed over before the next.
     expect(laid([step({ station: 'phay' })], '2026-12-28', busy)).toEqual([
-      '2026-12-28T10:00 2026-12-28T11:00',
+      '2026-12-28T10:15 2026-12-28T11:15',
     ]);
-    // Half an hour fits before the first.
+    // A quarter of an hour and the change-over fit before the first; half an hour does not.
+    expect(
+      laid([step({ station: 'phay', minutes: 15 })], '2026-12-28', busy),
+    ).toEqual(['2026-12-28T07:30 2026-12-28T07:45']);
     expect(
       laid([step({ station: 'phay', minutes: 30 })], '2026-12-28', busy),
-    ).toEqual(['2026-12-28T07:30 2026-12-28T08:00']);
+    ).toEqual(['2026-12-28T10:15 2026-12-28T10:45']);
     // Another machine is free.
     expect(laid([step({ station: 'mai' })], '2026-12-28', busy)).toEqual([
       '2026-12-28T07:30 2026-12-28T08:30',
@@ -102,7 +105,7 @@ describe('the calendar of the workshop', () => {
       ),
     ).toEqual([
       '2026-12-28T07:30 2026-12-28T08:30',
-      '2026-12-28T08:30 2026-12-28T09:30',
+      '2026-12-28T08:45 2026-12-28T09:45',
     ]);
   });
 
@@ -119,7 +122,7 @@ describe('the calendar of the workshop', () => {
       ),
     ).toEqual([
       // 400 minutes do not fit before 13:00 on the same machine.
-      '2026-12-28T14:00 2026-12-29T11:10',
+      '2026-12-28T14:15 2026-12-29T11:25',
       '2026-12-28T13:00 2026-12-28T14:00',
       '2026-12-28T14:15 2026-12-28T15:15',
     ]);
