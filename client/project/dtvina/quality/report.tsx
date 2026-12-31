@@ -224,13 +224,16 @@ function Figures({
           icon={Percent}
           tone='violet'
           label={word('rate')}
-          value={totals.rate === null ? word('none') : fmt.percent(totals.rate)}
+          value={totals.rate === null ? '–' : fmt.percent(totals.rate)}
           hint={
             made === null
               ? word('madeHidden')
-              : made
-                ? word('made', { value: fmt.number(made) })
-                : word('madeNone')
+              : totals.rate === null
+                ? word('madeNone')
+                : word('made', {
+                    made: fmt.number(made),
+                    defects: fmt.number(totals.pieces),
+                  })
           }
         />
         <Figure

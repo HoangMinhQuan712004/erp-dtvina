@@ -26,6 +26,7 @@ export const contractZh = {
       noMatch: '没有符合筛选条件的合同',
       failed: '无法读取合同列表',
       retry: '重试',
+      excelFailed: '无法导出 Excel 文件，请重试。',
     },
     // The orders of a contract (`orders-tab.tsx`), and the contract of an order (`contract-of-order.tsx`).
     orders: {

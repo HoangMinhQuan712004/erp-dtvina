@@ -1,7 +1,7 @@
 import type { DatabaseConnection } from '@nocobase/db';
 import { z } from 'zod';
 
-import { numberOf } from '../../../accounting/posting-math.js';
+import { numberOf, roundTo } from '../../../accounting/posting-math.js';
 import { text } from '../../../accounting/records.js';
 import type {
   DocumentCaller,
@@ -39,7 +39,7 @@ export const ReportSchema = z.object({
   withCustomers: z.boolean(),
   /** There are more inspections in these days than were added up. */
   more: z.boolean(),
-  /** Pieces made in these days by the entries of finished goods, with what was lost in making them. */
+  /** Good pieces that came into the warehouse in these days by the entries of finished goods: without what was lost in making them. */
   made: z.number().nullable(),
   /** The work orders held back now, whatever the days asked for. */
   blocked: z.array(
@@ -157,12 +157,15 @@ export async function defectReport(
   if (await sees(MANUFACTURE_ENTRY)) {
     const [sum] = await connection.query
       .selectFrom(ENTRY_COLLECTION)
-      .select((eb) => [eb.fn.sum('fgCompletedQty').as('made')])
+      .select((eb) => [
+        eb.fn.sum('fgCompletedQty').as('made'),
+        eb.fn.sum('processLossQty').as('lost'),
+      ])
       .where('status', 'in', IN_FORCE)
       .where('postingDate', '>=', span.from)
       .where('postingDate', '<=', span.to)
       .execute<Row>();
-    made = numberOf(sum?.made);
+    made = roundTo(numberOf(sum?.made) - numberOf(sum?.lost), 9);
   }
   return {
     defects: defects.map((row) => ({

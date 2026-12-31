@@ -27,6 +27,7 @@ import { dayText } from '#lib/day-text';
 
 import { useViewText } from '../../../pages/stock/view-parts.js';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
+import { ContractExcelButton } from './excel-button.js';
 import { CONTRACT_KEY, CONTRACT_PATH } from './model.js';
 import {
   CONTRACTS_API,
@@ -94,6 +95,7 @@ export default function ContractPage(): ReactElement {
         title={t('dtvContract.title')}
         icon={Handshake}
         tone='orange'
+        actions={rows ? <ContractExcelButton rows={rows} /> : undefined}
         primaryAction={
           create
             ? { label: t('dtvContract.new'), icon: Plus, render: add }

@@ -127,7 +127,7 @@ export interface Totals {
   readonly cases: number;
   readonly waiting: number;
   readonly pieces: number;
-  /** Of what was made; null while nothing was, or for who may not see it. */
+  /** Of the good pieces that came in and these; null while there are neither, or for who may not see finished goods. */
   readonly rate: number | null;
   /** Late ones, which have days in place of pieces. */
   readonly late: number;
@@ -142,7 +142,7 @@ export function totalsOf(report: DefectReport): Totals {
     cases: inspections(defects),
     waiting: inspections(defects.filter((one) => one.waiting)),
     pieces,
-    rate: made ? pieces / made : null,
+    rate: made === null || made + pieces <= 0 ? null : pieces / (made + pieces),
     late: defects.filter((one) => one.kind === 'overdue').length,
   };
 }

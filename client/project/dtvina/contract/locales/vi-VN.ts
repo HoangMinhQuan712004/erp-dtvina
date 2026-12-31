@@ -26,6 +26,7 @@ export const contractVi = {
       noMatch: 'Không có hợp đồng nào khớp bộ lọc',
       failed: 'Chưa đọc được danh sách hợp đồng',
       retry: 'Thử lại',
+      excelFailed: 'Chưa xuất được tệp Excel. Thử lại.',
     },
     // The orders of a contract (`orders-tab.tsx`), and the contract of an order (`contract-of-order.tsx`).
     orders: {

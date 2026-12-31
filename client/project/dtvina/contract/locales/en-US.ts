@@ -26,6 +26,7 @@ export const contractEn = {
       noMatch: 'No contract matches the filters',
       failed: 'The contracts could not be read',
       retry: 'Try again',
+      excelFailed: 'The Excel file could not be made. Try again.',
     },
     // The orders of a contract (`orders-tab.tsx`), and the contract of an order (`contract-of-order.tsx`).
     orders: {

@@ -18,6 +18,7 @@ import {
 } from '../../client/project/dtvina/activity/model.js';
 import { withAmount } from '../../client/project/dtvina/cash/follow-amount.js';
 import { typedCells } from '../../client/project/dtvina/contract/model.js';
+import { contractSheet } from '../../client/project/dtvina/contract/excel.js';
 import {
   contractsShown,
   sumOf,
@@ -226,7 +227,7 @@ describe('the report of defects', () => {
     defects,
     withCustomers: true,
     more: false,
-    made: 1000,
+    made: 890,
     blocked: [],
   };
 
@@ -239,7 +240,10 @@ describe('the report of defects', () => {
       rate: 0.11,
       late: 1,
     });
-    expect(totalsOf({ ...report, made: 0 }).rate).toBeNull();
+    // Everything found bad and nothing good came in: all of it, never more.
+    expect(totalsOf({ ...report, made: 0 }).rate).toBe(1);
+    expect(totalsOf({ ...report, defects: [], made: 0 }).rate).toBeNull();
+    expect(totalsOf({ ...report, defects: [] }).rate).toBe(0);
     expect(totalsOf({ ...report, made: null }).rate).toBeNull();
   });
 
@@ -339,6 +343,75 @@ describe('the list of contracts', () => {
       owed: 80,
     });
     expect(sumOf([row('a', {})])).toBeUndefined();
+  });
+
+  it('goes to Excel as shown, with the money only for who sees it', () => {
+    const words = {
+      title: 'Hợp đồng',
+      subtitle: '31/12/2026',
+      number: 'Số',
+      name: 'Tên',
+      customer: 'Khách',
+      signed: 'Ngày ký',
+      ends: 'Hết hạn',
+      total: 'Giá trị',
+      paid: 'Đã thu',
+      owed: 'Còn phải thu',
+      status: 'Trạng thái',
+      sum: 'Tổng',
+      statusOf: (status: string) => `[${status}]`,
+      day: (day: string) => day,
+    };
+    const base: ContractRow = {
+      id: 'a',
+      number: 'HD-1',
+      title: 'Bánh răng',
+      customerId: 'c',
+      customerName: 'Hòa Bình',
+      signDate: '2026-12-01',
+      endDate: null,
+      status: 'approved',
+      orders: 1,
+    };
+    const priced = [{ ...base, money: { total: 10, paid: 3, owed: 7 } }];
+    const sheet = contractSheet(priced, sumOf(priced), words);
+    expect(sheet.columns.map(({ title }) => title)).toEqual([
+      'Số',
+      'Tên',
+      'Khách',
+      'Ngày ký',
+      'Hết hạn',
+      'Giá trị',
+      'Đã thu',
+      'Còn phải thu',
+      'Trạng thái',
+    ]);
+    expect(sheet.rows.map(({ cells }) => cells)).toEqual([
+      [
+        'HD-1',
+        'Bánh răng',
+        'Hòa Bình',
+        '2026-12-01',
+        '',
+        10,
+        3,
+        7,
+        '[approved]',
+      ],
+      ['Tổng', null, null, null, null, 10, 3, 7, null],
+    ]);
+    const plain = contractSheet([base], sumOf([base]), words);
+    expect(plain.columns.map(({ title }) => title)).toEqual([
+      'Số',
+      'Tên',
+      'Khách',
+      'Ngày ký',
+      'Hết hạn',
+      'Trạng thái',
+    ]);
+    expect(plain.rows.map(({ cells }) => cells)).toEqual([
+      ['HD-1', 'Bánh răng', 'Hòa Bình', '2026-12-01', '', '[approved]'],
+    ]);
   });
 
   it('gives its contract to the order just made, once, and to no older one', () => {

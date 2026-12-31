@@ -213,7 +213,7 @@ export const qualityRoutes: AppApiRouteContribution<Application> =
       describeRoute({
         tags: ['Manufacturing'],
         summary: 'The defects of a period, and the work orders held back now',
-        description: `The defects of the confirmed inspections between two days, of the ${MOST_REPORTED} newest at most (\`more\` says when there are others), those the person may open; which of them still wait; what was made in those days, null for who may not see finished goods. Customers only for who may see customers. Needs view on inspections.`,
+        description: `The defects of the confirmed inspections between two days, of the ${MOST_REPORTED} newest at most (\`more\` says when there are others), those the person may open; which of them still wait; the good pieces that came in in those days, null for who may not see finished goods. Customers only for who may see customers. Needs view on inspections.`,
         operationId: 'reportDtvDefects',
         responses: { '200': dataResponse(ReportSchema), ...errors },
       }),
