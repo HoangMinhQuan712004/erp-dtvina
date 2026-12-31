@@ -413,6 +413,8 @@ export interface RecordPageProps {
    * of page it stands beside the tab strip and the body, below that above them. Pass `sideColumn={false}` with it.
    */
   readonly leftColumn?: (page: RecordPageContextValue) => ReactNode;
+  /** Project edition: dtvina, over the columns and the tabs: where the record stands in its work (`useRecordParts`). */
+  readonly above?: (page: RecordPageContextValue) => ReactNode;
   /**
    * The view of a record in a project of short forms (`#components/short-form/view`): the two columns carry the marks of
    * the short frame and the type's name follows the number in the head. Give it with `leftColumn`.
@@ -988,6 +990,7 @@ function LoadedRecordPage({
   peopleLead,
   sideColumn,
   leftColumn,
+  above,
   shortView = false,
   bareTabs = false,
   foot,
@@ -2656,6 +2659,7 @@ function LoadedRecordPage({
                             />
                           </>
                         ) : null}
+                        {above?.(context)}
                         <div
                           data-short-columns={shortView || undefined}
                           className={

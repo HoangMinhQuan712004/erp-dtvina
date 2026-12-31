@@ -137,7 +137,10 @@ export function groupsOf(lines: readonly NextLine[]): StepGroup[] {
 }
 
 /** A new slip of the order; `lines` names what leaves now, left out when all that is left does. */
-export function shipPath(orderId: string, lines?: readonly NextLine[]): string {
+export function shipPath(
+  orderId: string,
+  lines?: readonly Pick<NextLine, 'lineId' | 'take'>[],
+): string {
   const query = new URLSearchParams({
     source: `salesOrder:${orderId}`,
     ...(lines

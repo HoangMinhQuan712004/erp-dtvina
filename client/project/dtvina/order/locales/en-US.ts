@@ -117,8 +117,6 @@ export const orderEn = {
         'There is a draft issue {{papers}}: not confirmed, so the workshop has not received this material.',
       receivePart:
         'The workshop has too little material for the {{qty}} {{uom}} already made. Take in the part it covers, or issue more material:',
-      enough:
-        'All materials are in stock. Issue materials to the workshop: they leave the warehouse for this work order.',
       issue: 'Issue materials to the workshop',
       notIssued: 'No material was issued to the workshop for this work order',
       partIssued:
@@ -128,7 +126,6 @@ export const orderEn = {
       shopShort: 'The workshop is short of material',
       cannotReceive: '{{qty}} {{uom}} are made but cannot be received yet:',
       lack: '{{item}}: {{need}} {{uom}} needed, {{inShop}} in the workshop, {{missing}} missing',
-      issueHint: 'Move the materials from the warehouse to the workshop',
       kindsEnough: '{{count}} kinds, all in stock',
       inStock: '{{qty}} in stock',
       kinds: '{{count}} kinds: {{states}}',

@@ -1,11 +1,12 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { createElement } from 'react';
+import { createElement, lazy, Suspense } from 'react';
 
 import type {
   RecordCreateItem,
   RecordPageProps,
 } from '#components/record-page/record-page';
 import { StatusBadge } from '#components/status-badge';
+import { useFeatureOff } from '#lib/features';
 
 import { underTest } from '../../../../server/features/project.js';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
@@ -21,8 +22,11 @@ const HINTED: ReadonlySet<string> = new Set([...WORKSHOP, 'advance']);
 
 /** What of the core's record page we answer in its place; nothing for a type we say nothing of. */
 type RecordParts = Partial<
-  Pick<RecordPageProps, 'stateSteps' | 'createItems' | 'badges'>
+  Pick<RecordPageProps, 'stateSteps' | 'createItems' | 'badges' | 'above'>
 >;
+
+/** The road of a work order (`../plan/road.tsx`), drawn only where the page of one is open. */
+const WorkRoad = lazy(() => import('../plan/road.js'));
 
 const TONE = {
   ship: 'border-tone-amber-border bg-tone-amber-surface text-tone-amber-foreground',
@@ -46,6 +50,16 @@ export function useOrderParts(
   const canBuy = useDocumentCan(sales ? 'materialRequest' : '', 'create').can;
   const request = useRequest(`dtv/orders/${encodeURIComponent(recordId)}`);
   const state = stateOf(next);
+  const ours = useFeatureOff('dtvPapers');
+  if (ours && type === 'workOrder')
+    return {
+      above: (page) =>
+        createElement(
+          Suspense,
+          { fallback: null },
+          createElement(WorkRoad, { page }),
+        ),
+    };
   if (!ORDERS.has(type)) return {};
   const steps: RecordParts = {
     stateSteps: (context) => withMoney(stateSteps?.(context) ?? []),

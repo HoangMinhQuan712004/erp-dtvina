@@ -135,8 +135,65 @@ export const planEn = {
       anyway: 'Release anyway',
       note: 'The first operation can begin before the material is there',
       done: '{{number}} released. Next: the warehouse issues the material.',
-      doneMake: '{{number}} released. Next: the workshop begins the first operation.',
+      doneMake:
+        '{{number}} released. Next: the workshop begins the first operation.',
       sent: '{{number}} sent for approval. The workshop begins once it is approved.',
+    },
+    road: {
+      title: 'The steps of the work order',
+      steps: {
+        release: 'Release',
+        materials: 'Material',
+        make: 'Operations',
+        check: 'Inspection',
+        receive: 'Finished goods',
+        ship: 'Delivery',
+      },
+      states: {
+        waiting: 'Not yet',
+        doing: 'Under way',
+        done: 'Done',
+        blocked: 'Held up',
+      },
+      figures: {
+        materials: '{{done}}/{{total}} kinds issued',
+        make: '{{operation}} {{done}}/{{total}}',
+        check: '{{done}}/{{total}} passed',
+        receive: '{{done}}/{{total}} received',
+        ship: '{{done}}/{{total}} delivered',
+      },
+      why: {
+        draft:
+          'A draft. Give it machines and release it from the plan, or confirm it here.',
+        review: 'Awaiting approval; the workshop begins after it.',
+        paused:
+          'The work order is on hold. Resume it from the head of the page.',
+        notNeeded: 'No material is issued to this work order.',
+        noOperations: 'The BOM has no operations.',
+        noMaterial:
+          'The first operation is done. The rest needs the material issued first.',
+        unchecked: 'Not inspected yet.',
+        failed:
+          'The inspection failed. Inspect again, or open it to let it pass:',
+        forStock: 'Made for stock, not for a customer.',
+      },
+      order: 'Order',
+      customer: 'Customer',
+      due: 'Delivery {{date}}',
+      contract: 'Contract',
+      assignee: 'In charge: {{name}}',
+      plannedEnd: 'Planned to end {{moment}}',
+      openPlan: 'Open in the plan',
+      shipTo: 'Issue goods for {{number}}',
+      somePaper: 'another paper',
+      unconfirmed: 'not confirmed',
+      more: 'and {{count}} more',
+      doneBy: '{{department}} does this step',
+      departments: {
+        production: 'Production',
+        stock: 'The warehouse',
+        quality: 'Quality control',
+      },
     },
     plan: {
       open: 'Material of {{count}} work orders',

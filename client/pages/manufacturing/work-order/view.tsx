@@ -149,6 +149,8 @@ function ItemViewLeft({
   const uoms = useCatalogRows('uom');
   const noMoney = useNoMoney(description, 'totalOperatingCost');
   const noStock = useFeatureOff('stock');
+  // Project edition: dtvina, the road over the page says how far each paper is, who has it and the order it is for.
+  const road = useFeatureOff('dtvPapers');
   const paperLines = usePaperLines(
     work,
     papers,
@@ -173,7 +175,7 @@ function ItemViewLeft({
   // A paper the person may not read, or whose read failed, drops its line: a waiting bar stands only while it loads.
   const salesOrderRead = useListData<{ data: { number?: string } }>(
     `documents/salesOrder/records/${encodeURIComponent(orderId)}`,
-    { active: orderId !== '' },
+    { active: !road && orderId !== '' },
   );
   const salesOrder = salesOrderRead.data?.data;
   const bomId = textOf(record.bomId);
@@ -219,7 +221,8 @@ function ItemViewLeft({
         </div>
       ) : null}
       {/* Outside the folding facts: on a phone it says why a button is missing from the foot. */}
-      {(WORKING_STATUSES as readonly string[]).includes(textOf(record.status))
+      {!road &&
+      (WORKING_STATUSES as readonly string[]).includes(textOf(record.status))
         ? paperLines.map((line) => (
             // One shape for both, at any width: the label, the state, then who and when, all from the left.
             <div
@@ -259,7 +262,7 @@ function ItemViewLeft({
         >
           {dayText(end)}
         </ViewFact>
-        {orderId && !salesOrderRead.error ? (
+        {!road && orderId && !salesOrderRead.error ? (
           <ViewFact label={text('salesOrder')}>
             <Link
               className='text-primary pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'

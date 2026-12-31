@@ -115,8 +115,6 @@ export const orderVi = {
         'Có phiếu xuất nháp {{papers}}, chưa xác nhận nên xưởng chưa nhận phần nguyên liệu này.',
       receivePart:
         'Nguyên liệu ở xưởng chưa đủ cho {{qty}} {{uom}} đã làm xong. Nhập phần làm được, hoặc xuất thêm nguyên liệu:',
-      enough:
-        'Đủ nguyên liệu trong kho. Xuất nguyên liệu cho xưởng: đưa vật tư từ kho vào xưởng để làm lệnh này.',
       issue: 'Xuất nguyên liệu cho xưởng',
       notIssued: 'Lệnh này chưa xuất nguyên liệu cho xưởng',
       partIssued: 'Nguyên liệu đã xuất chỉ đủ làm {{enough}} trên {{total}}',
@@ -126,7 +124,6 @@ export const orderVi = {
       cannotReceive:
         'Đã làm xong {{qty}} {{uom}} nhưng chưa nhập thành phẩm được:',
       lack: '{{item}}: cần {{need}} {{uom}}, xưởng đang có {{inShop}}, thiếu {{missing}}',
-      issueHint: 'Đưa vật tư từ kho vào xưởng để làm lệnh này',
       kindsEnough: '{{count}} loại, đủ trong kho',
       inStock: 'kho có {{qty}}',
       kinds: '{{count}} loại: {{states}}',

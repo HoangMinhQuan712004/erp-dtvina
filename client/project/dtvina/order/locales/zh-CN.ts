@@ -109,7 +109,6 @@ export const orderZh = {
         '有发料草稿 {{papers}}，尚未确认，车间还没有收到这部分物料。',
       receivePart:
         '车间的物料不足以支持已完成的 {{qty}} {{uom}}。请先入库可入的部分，或再发料：',
-      enough: '仓库原料充足。向车间发料：把物料从仓库送到车间生产此工单。',
       issue: '向车间发料',
       notIssued: '此工单尚未向车间发料',
       partIssued: '已发原料只够生产 {{total}} 件中的 {{enough}} 件',
@@ -118,7 +117,6 @@ export const orderZh = {
       shopShort: '车间仓原料不足',
       cannotReceive: '已完成 {{qty}} {{uom}}，但还不能成品入库：',
       lack: '{{item}}：需要 {{need}} {{uom}}，车间现有 {{inShop}}，缺 {{missing}}',
-      issueHint: '把物料从仓库送到车间生产此工单',
       kindsEnough: '{{count}} 种，库存充足',
       inStock: '库存 {{qty}}',
       kinds: '{{count}} 种：{{states}}',

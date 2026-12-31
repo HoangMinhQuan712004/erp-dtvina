@@ -2,36 +2,31 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { CalendarX2 } from 'lucide-react';
 import type { ReactElement } from 'react';
 
-import type { RecordPageContextValue } from '#components/record-page/context';
 import { dayText } from '#lib/day-text';
 
-import { formatAmount, textOf } from '../../../pages/catalogs/form-model.js';
-import { lateWords } from '../order/model.js';
+import { formatAmount } from '../../../pages/catalogs/form-model.js';
 import { MaterialsShort } from '../order/materials-short.js';
+import { lateWords } from '../order/model.js';
 import { useWorkNext } from '../order/use-order-next.js';
-import { IssueDrafts } from './drafts-note.js';
-import { ShopLacks } from './shop.js';
+import { IssueDrafts } from '../work-order/drafts-note.js';
+import { ShopLacks } from '../work-order/shop.js';
 
 /**
- * Over a confirmed work order (`client/pages/manufacturing/work-order/record-drawer.tsx`): that it cannot be done by its day, and
- * what material is missing, seen on opening it. It refuses nothing.
+ * Under the steps of a confirmed work order: that it cannot be done by its day, what material is missing and what the workshop
+ * lacks, each with the way out of it. It refuses nothing.
  */
-export function WorkNextFrame({
-  page,
+export function NextDetails({
+  orderId,
+  status,
 }: {
-  readonly page: RecordPageContextValue;
+  readonly orderId: string;
+  readonly status: unknown;
 }): ReactElement | null {
   const { t, i18n } = useTranslation();
-  const { id, status } = page.bundle.record;
-  const orderId = textOf(id);
   const next = useWorkNext(orderId, status);
   if (!next) return null;
   return (
-    // The padding of `view-main` under it (`short-view.css`): the pane has none of its own.
-    <div
-      data-slot='dtv-work-next'
-      className='grid gap-2 px-3.5 pt-4 empty:hidden sm:px-[22px]'
-    >
+    <div data-slot='dtv-work-next' className='grid gap-2 empty:hidden'>
       {next.late ? (
         <p
           role='alert'
@@ -52,7 +47,6 @@ export function WorkNextFrame({
       <ShopLacks next={next} orderId={orderId} />
       <MaterialsShort
         materials={next.materials}
-        enough={next.held ? undefined : t('dtvOrder.work.enough')}
         of={`dtv/workOrders/${encodeURIComponent(orderId)}`}
         ask={{}}
       />

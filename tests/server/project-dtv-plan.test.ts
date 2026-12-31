@@ -639,6 +639,10 @@ test('sáu bước của lệnh ở từng chặng, từ nháp tới giao khách
     done: 0,
     total: 100,
   });
+  // What came in can leave, by the line of the order.
+  expect((await road()).ready).toEqual([
+    { orderId: order.id, lineId: order.lines[0], take: 60 },
+  ]);
   const slip = await issued(
     w,
     [{ itemId: part, qty: 60, rate: 2000, from: 0 }],

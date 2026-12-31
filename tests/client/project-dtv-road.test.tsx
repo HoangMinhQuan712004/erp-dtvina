@@ -1,0 +1,244 @@
+/** The six steps over a work order (`client/project/dtvina/plan/road.tsx`): where it stands, its papers, and one button at a time. */
+import { apiClientToken } from '@nocobase/app-client';
+import {
+  AuthenticationProvider,
+  authenticationClientToken,
+} from '@nocobase/app-plugin-authentication/client';
+import {
+  AuthorizationClient,
+  authorizationClientToken,
+} from '@nocobase/app-plugin-authorization/client';
+import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useLocation } from 'react-router';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import type { RecordPageContextValue } from '../../client/components/record-page/context.js';
+import { FeaturesContext } from '../../client/lib/features.js';
+import viVN from '../../client/locales/vi-VN.js';
+import {
+  leading,
+  stepPaperPath,
+  type Road,
+  type StepKey,
+  type WorkStep,
+} from '../../client/project/dtvina/plan/road-model.js';
+import WorkRoad from '../../client/project/dtvina/plan/road.js';
+import packageMetadata from '../../package.json' with { type: 'json' };
+import { PROJECT_CEILING } from '../../server/features/project.js';
+
+const KEYS: readonly StepKey[] = [
+  'release',
+  'materials',
+  'make',
+  'check',
+  'receive',
+  'ship',
+];
+const step = (key: StepKey, values: Partial<WorkStep> = {}): WorkStep => ({
+  key,
+  state: 'waiting',
+  done: null,
+  total: null,
+  operation: null,
+  why: null,
+  papers: [],
+  ...values,
+});
+const steps = (
+  values: Partial<Record<StepKey, Partial<WorkStep>>>,
+): WorkStep[] => KEYS.map((key) => step(key, values[key]));
+
+let road: Road;
+let unrestricted = true;
+const page = {
+  bundle: {
+    record: {
+      id: 'w1',
+      status: 'approved',
+      lines: { items: [], operations: [], products: [] },
+    },
+  },
+  reload: () => undefined,
+} as unknown as RecordPageContextValue;
+const api = ({ path }: { readonly path: string }): unknown => {
+  if (path === 'authorization/permissions')
+    return { data: { unrestricted, permissions: [] } };
+  if (path === 'dtv/workOrders/w1/road') return { data: road };
+  if (path === 'dtv/workOrders/w1/next')
+    return { data: { materials: [], late: null, issued: null, held: null } };
+  if (path === 'manufacturing/workOrders/w1/overview') return { data: {} };
+  if (/^documents\/manufacture(?:Entry|Transfer)\/records/u.test(path))
+    return { data: { items: [] } };
+  return { data: [] };
+};
+function Where() {
+  const { pathname, search } = useLocation();
+  return <output>{pathname + search}</output>;
+}
+const show = () =>
+  renderWithApp(
+    <AuthenticationProvider>
+      <FeaturesContext.Provider
+        value={{
+          status: 'ready',
+          answer: { disabled: PROJECT_CEILING },
+          reload: () => Promise.resolve(),
+        }}
+      >
+        <WorkRoad page={page} />
+        <Where />
+      </FeaturesContext.Provider>
+    </AuthenticationProvider>,
+    {
+      route: '/manufacturing/work-orders/w1',
+      locale: 'vi-VN',
+      namespace: packageMetadata.name,
+      namespaces: { [packageMetadata.name]: { ...viVN } },
+      fetch: answerApi(api),
+      services: (app) => {
+        app.container.instance(authenticationClientToken, {
+          getSession: async () => ({ data: null }),
+        } as never);
+        app.container.singleton(
+          authorizationClientToken,
+          (resolver) =>
+            new AuthorizationClient(resolver.resolve(apiClientToken)),
+        );
+      },
+    },
+  );
+
+beforeEach(() => {
+  unrestricted = true;
+  road = {
+    id: 'w1',
+    number: 'LSX-1',
+    status: 'approved',
+    uom: 'Cái',
+    priority: 'urgent',
+    assignee: 'Anh Tuấn',
+    plannedEnd: null,
+    orders: [
+      {
+        type: 'salesOrder',
+        id: 'o1',
+        number: 'DBH-1',
+        customerId: 'c1',
+        customerName: 'Cơ khí Bắc Ninh',
+        due: '2099-01-10',
+        contract: { type: 'dtvContract', id: 'h1', number: 'HD-1' },
+      },
+    ],
+    steps: steps({
+      release: { state: 'done' },
+      materials: { state: 'doing', done: 3, total: 5 },
+    }),
+    ready: [],
+  };
+});
+
+describe('the road of a work order', () => {
+  it('says for whom it is made, each a link', async () => {
+    await show();
+    for (const [name, href] of [
+      ['DBH-1', '/sales/orders/o1'],
+      ['Cơ khí Bắc Ninh', '/sales/customers/c1'],
+      ['HD-1', '/sales/contracts/h1'],
+    ])
+      expect(await screen.findByRole('link', { name })).toHaveAttribute(
+        'href',
+        expect.stringContaining(href),
+      );
+    expect(screen.getByText('Giao 10/01/2099')).toBeInTheDocument();
+    expect(screen.getByText('Gấp')).toBeInTheDocument();
+  });
+
+  it('gives the step under way its figure and its button', async () => {
+    await show();
+    expect(await screen.findByText('Đã xuất 3/5 loại')).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')).toHaveLength(6);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Xuất nguyên liệu cho xưởng' }),
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '/manufacturing/transfers/new?source=workOrder%3Aw1',
+    );
+  });
+
+  it('says why a step is held up and opens the paper that does it', async () => {
+    const paper = {
+      type: 'dtvInspection',
+      id: 'k1',
+      number: 'KCS-1',
+      status: 'approved',
+    };
+    road = {
+      ...road,
+      steps: steps({
+        release: { state: 'done' },
+        materials: { state: 'done' },
+        make: { state: 'done', operation: 'Mài', done: 100, total: 100 },
+        check: {
+          state: 'blocked',
+          done: 90,
+          total: 100,
+          why: { code: 'failed', count: 0, date: null, paper },
+        },
+      }),
+    };
+    await show();
+    const held = (await screen.findAllByRole('listitem'))[3];
+    expect(within(held).getByText('Bị chặn')).toBeInTheDocument();
+    expect(within(held).getByText('Đạt 90/100')).toBeInTheDocument();
+    expect(within(held).getByRole('link', { name: 'KCS-1' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/manufacturing/inspections/k1'),
+    );
+  });
+
+  it('sends to the customer just what is there', async () => {
+    road = {
+      ...road,
+      steps: steps({ ship: { state: 'doing', done: 0, total: 100 } }),
+      ready: [{ orderId: 'o1', lineId: 'l1', take: 60 }],
+    };
+    await show();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Xuất kho giao khách' }),
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '/stock/goods-issues/new?source=salesOrder%3Ao1&take=l1%3A60',
+    );
+  });
+
+  it('names who does the step to a person who may not', async () => {
+    unrestricted = false;
+    await show();
+    expect(
+      await screen.findByText('Bộ phận Kho làm bước này'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('leads with the first step under way, not with one held up for want of material', () => {
+    const all = new Set(KEYS);
+    expect(
+      leading(
+        steps({ materials: { state: 'blocked' }, make: { state: 'doing' } }),
+        all,
+      ),
+    ).toBe('make');
+    expect(leading(steps({ check: { state: 'blocked' } }), all)).toBe('check');
+    expect(leading(steps({}), all)).toBeUndefined();
+    expect(
+      stepPaperPath({
+        type: 'dtvGoodsIssue',
+        id: null,
+        number: null,
+        status: 'approved',
+      }),
+    ).toBeUndefined();
+  });
+});

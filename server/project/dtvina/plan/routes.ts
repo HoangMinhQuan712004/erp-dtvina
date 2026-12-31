@@ -226,6 +226,9 @@ const RoadShape = z.object({
       papers: z.array(RoadPaper),
     }),
   ),
+  ready: z.array(
+    z.object({ orderId: z.string(), lineId: z.string(), take: z.number() }),
+  ),
 });
 const errors = {
   '400': apiErrorResponse(400),
@@ -694,6 +697,9 @@ export const planRoutes: AppApiRouteContribution<Application> = defineApiRoutes(
           ]);
           return {
             ...road,
+            ready: road.ready.filter(({ orderId: one }) =>
+              road.orders.some((order) => order.id === one && hide(order).id),
+            ),
             orders: road.orders.map((order) => {
               const shown = hide(order);
               return {

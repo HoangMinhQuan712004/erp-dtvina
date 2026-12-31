@@ -242,8 +242,8 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
   // On a phone "Ghi sản lượng" stands at the foot, for the operation to write on now.
   const [reporting, setReporting] = useState<FlowStep>();
   const [edits, setEdits] = useState<Edits>();
-  // Project edition: dtvina, "Ghi sản lượng", "Kiểm chất lượng" and the broken machines.
-  const dtv = useWorkOrderParts(id);
+  // Project edition: dtvina, the next step stands on the road over the page, and the broken machines over the facts.
+  const dtv = useWorkOrderParts();
   // One read with the page under it, so the record is known in the same render and nothing draws twice.
   const recordRead = useRecordRead(WORK_ORDER_KEY, id);
   const bundle = recordRead.data?.data;
@@ -498,7 +498,7 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
                   textOf(current.bundle.record.status),
                 )
               )
-                return dtv.steps(current.bundle.record, []) ?? [];
+                return [];
               const steps = [
                 ...(writes(TRANSFER_KEY) && needsMaterial(current.bundle.record)
                   ? [
@@ -527,7 +527,7 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
                     ]
                   : []),
               ];
-              const own = dtv.steps(current.bundle.record, steps);
+              const own = dtv.steps();
               if (own) return own;
               const at =
                 phone && mayRecord && isMultiRecord(current.bundle.record)
@@ -558,15 +558,10 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
       }
       title={(current) => textOf(current.record.number)}
       badges={(current) => (
-        <>
-          <WorkOrderChip
-            id={textOf(current.record.id)}
-            status={
-              (textOf(current.record.status) || 'draft') as DocumentStatus
-            }
-          />
-          {dtv.badge}
-        </>
+        <WorkOrderChip
+          id={textOf(current.record.id)}
+          status={(textOf(current.record.status) || 'draft') as DocumentStatus}
+        />
       )}
       singleStatus={() => true}
       blocks={['quickActions', 'approval', 'assignments', 'owner']}
@@ -604,7 +599,7 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
                 label: t('manufacturingShort.view.progress'),
                 content: (page) => {
                   pageRef.current = page;
-                  return dtv.main(page, <WorkOrderViewMain page={page} />);
+                  return <WorkOrderViewMain page={page} />;
                 },
               },
               {
@@ -690,7 +685,6 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
       <HeaderStepContext.Provider value={headerStep}>
         {drawer}
       </HeaderStepContext.Provider>
-      {dtv.dialogs(bundle)}
       {reporting && bundle ? (
         <OutputSheet
           record={bundle.record}

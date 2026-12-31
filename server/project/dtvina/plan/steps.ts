@@ -108,6 +108,12 @@ export interface Road {
   readonly plannedEnd: string | null;
   readonly orders: readonly RoadOrder[];
   readonly steps: readonly WorkStep[];
+  /** What of its goods the warehouse can send to a customer now, in the unit of the order line. */
+  readonly ready: readonly {
+    readonly orderId: string;
+    readonly lineId: string;
+    readonly take: number;
+  }[];
 }
 
 const why = (code: WhyCode, more: Partial<Omit<Why, 'code'>> = {}): Why => ({
@@ -469,16 +475,20 @@ export async function roadOf(
     6,
   );
   const lineIds = new Set(sold.lines.map((row) => String(row.id)));
-  const there = balance.lines.some(
-    (line) =>
-      lineIds.has(line.id) &&
-      (balance.supplies.get(line.itemId) ?? []).some(
-        ({ kind, warehouse, qty }) =>
-          kind === 'stock' &&
-          qty > EPSILON &&
-          (!line.warehouse || warehouse === line.warehouse),
-      ),
-  );
+  const canLeave = balance.lines.flatMap((line) => {
+    if (!lineIds.has(line.id) || !line.goods) return [];
+    const here = (balance.supplies.get(line.itemId) ?? []).reduce(
+      (total, { kind, warehouse, qty }) =>
+        kind === 'stock' && (!line.warehouse || warehouse === line.warehouse)
+          ? total + qty
+          : total,
+      0,
+    );
+    const take = roundTo(Math.min(line.left, here) / line.factor, 6);
+    return take > EPSILON
+      ? [{ orderId: line.orderId, lineId: line.id, take }]
+      : [];
+  });
   const slips = lineIds.size
     ? await tx.query
         .selectFrom(`${GOODS_ISSUE_ITEMS} as l`)
@@ -498,7 +508,7 @@ export async function roadOf(
         : 'waiting'
       : delivered >= ordered - EPSILON
         ? 'done'
-        : confirmed && (there || delivered > 0)
+        : confirmed && (canLeave.length > 0 || delivered > 0)
           ? 'doing'
           : 'waiting',
     ...(lineIds.size ? { done: delivered, total: ordered } : {}),
@@ -526,6 +536,7 @@ export async function roadOf(
     // On hold nothing goes on, though what was held up stays said; over, nothing is waited for any more.
     steps:
       open || !confirmed ? steps : steps.map((one) => stopped(one, status)),
+    ready: confirmed ? canLeave : [],
   };
 }
 
