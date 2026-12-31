@@ -15,7 +15,8 @@ import { formFields } from './form-model.js';
 import { fieldId } from './noun.js';
 import type { PartyShortFormProps } from './party-short.js';
 
-const GENERAL = ['name', 'customerType', 'customerGroup', 'taxId', 'address'];
+// Project edition: dtvina, the territory over the address.
+const GENERAL = ['name', 'customerType', 'customerGroup', 'taxId', 'territory', 'address'];
 const CONTACT = ['contactName', 'phone', 'email'];
 const NOTES = 'customerDetails';
 

@@ -1370,7 +1370,7 @@ export const FEATURES: readonly FeatureDefinition[] = [
     needs: [],
     types: [],
     typesNeeding: {
-      territory: ['fullEntry'],
+      // Project edition: dtvina, the catalog `territory` and the box of a customer stay open.
       paymentRequest: ['fullEntry'],
       taxCategory: ['fullEntry'],
       // A card names its machine itself, so there is no item to take a category from.
@@ -1501,7 +1501,6 @@ export const FEATURES: readonly FeatureDefinition[] = [
       },
       customer: {
         fields: [
-          'territory',
           'defaultPriceList',
           'paymentTerms',
           'onHold',

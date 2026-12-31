@@ -95,12 +95,7 @@ test('only a ceiling closes it: no row on the features page, and what it hides i
   const entry = FEATURES.find((one) => one.key === 'fullEntry')!;
   expect(entry.projectOnly).toBe(true);
   const closed = closedBy(['fullEntry']);
-  for (const type of [
-    'territory',
-    'paymentRequest',
-    'taxCategory',
-    'assetCategory',
-  ])
+  for (const type of ['paymentRequest', 'taxCategory', 'assetCategory'])
     expect([type, closed.types.has(type)]).toEqual([type, true]);
   // Nothing hidden is a required field a person can no longer fill, but for the ones the server writes itself.
   const registry = app.container.resolve(documentRegistryToken);

@@ -11,6 +11,7 @@ import {
   type CatalogConfig,
   type CatalogKey,
 } from './config.js';
+import { withTerritoryColumn } from '../../project/dtvina/customer/list-columns.js';
 
 export function visibleCatalogConfig(
   config: CatalogConfig,
@@ -60,7 +61,8 @@ export function useCatalogConfig(key: CatalogKey): CatalogConfig {
   const hidden = useHiddenFields(key);
   const noAccounting = useFeatureOff('accounting');
   return useMemo(
-    () => visibleCatalogConfig(CATALOG_CONFIGS[key]!, hidden, noAccounting),
+    // Project edition: dtvina, the territory is a column of the customers.
+    () => visibleCatalogConfig(withTerritoryColumn(CATALOG_CONFIGS[key]!), hidden, noAccounting),
     [key, hidden, noAccounting],
   );
 }

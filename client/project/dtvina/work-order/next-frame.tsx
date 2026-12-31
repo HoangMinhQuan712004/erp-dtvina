@@ -27,7 +27,11 @@ export function WorkNextFrame({
   const next = useWorkNext(orderId, status);
   if (!next) return null;
   return (
-    <div data-slot='dtv-work-next' className='grid gap-2 empty:hidden'>
+    // The padding of `view-main` under it (`short-view.css`): the pane has none of its own.
+    <div
+      data-slot='dtv-work-next'
+      className='grid gap-2 px-3.5 pt-4 empty:hidden sm:px-[22px]'
+    >
       {next.late ? (
         <p
           role='alert'

@@ -23,7 +23,8 @@ const CUSTOMER: PartyShortSpec = {
   kindField: 'customerType',
   groupField: 'customerGroup',
   detailsField: 'customerDetails',
-  contact: ['contactName', 'phone', 'email', 'address'],
+  // Project edition: dtvina, the territory over the address.
+  contact: ['contactName', 'phone', 'email', 'territory', 'address'],
   taxMatchesPath: 'sales/customers/taxMatches',
   // Two lines where the form is one column (a tablet, a phone), so "Liên hệ" stays on the screen.
   notesClass: '[&_textarea]:min-h-16! lg:[&_textarea]:min-h-56!',

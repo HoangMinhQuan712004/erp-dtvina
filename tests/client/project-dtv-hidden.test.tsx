@@ -123,6 +123,9 @@ describe('the pages', () => {
       'accountingLocations',
       'accountingLocationsNew',
       'accountingLocationsRecord',
+      'salesTerritories',
+      'salesTerritoriesNew',
+      'salesTerritoriesRecord',
       'reportBuyingUnbilled',
     ]) {
       // A name the core no longer has would make this test say nothing.

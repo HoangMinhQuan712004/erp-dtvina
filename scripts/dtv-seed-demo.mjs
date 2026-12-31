@@ -14,6 +14,8 @@
  *   --vaitro chỉ đặt sáu vai trò và sáu tài khoản mẫu để khách xem, rồi đăng nhập từng tài khoản để kiểm. Không bao giờ chạy kèm khi đổ
  *            đủ bộ: bản khách dùng thật không được có sẵn tài khoản. Cần thêm DTV_SEED_STAFF_PASSWORD; tài khoản đã có thì giữ mật khẩu
  *            của nó. Cùng --dem thì chỉ đăng nhập và kiểm
+ *   --khuvuc chỉ điền Khu vực cho mười lăm khách mẫu đang để trống ô đó; không đụng khách khác, không ghi gì khác. Cùng --dem thì chỉ
+ *            đếm số khách sẽ điền
  *   --dem    chỉ đếm, không ghi gì
  *   --tinh   chỉ kiểm kế hoạch (tồn, số giao), không gọi app
  *
@@ -94,6 +96,12 @@ const CUSTOMERS = {
   ],
   tantien: ['Đại lý vật liệu Tân Tiến', SHOP, 'Yên Lạc, Phú Thọ'],
   binhminh: ['Xưởng khuôn mẫu Bình Minh', SHOP, 'Yên Lạc, Phú Thọ'],
+};
+/** Địa chỉ ghi tên tỉnh cũ; danh mục Khu vực theo 34 tỉnh thành từ 01/07/2025. */
+const MERGED = { 'Vĩnh Phúc': 'Phú Thọ', 'Bắc Giang': 'Bắc Ninh' };
+const provinceOf = (address) => {
+  const name = address.split(', ').at(-1);
+  return MERGED[name] ?? name;
 };
 
 const SUPPLIERS = {
@@ -1160,6 +1168,16 @@ async function catalog(type, name, values = {}, extra = {}) {
   return id;
 }
 
+/** Mã khu vực theo tên tỉnh trong địa chỉ của khách mẫu. */
+async function territoryOf(address) {
+  const name = provinceOf(address);
+  const found = (await rowsOf('territory')).find(
+    (row) => !row.isGroup && same(row.name, name),
+  );
+  if (!found) throw new Error(`Danh mục Khu vực chưa có "${name}".`);
+  return found.id;
+}
+
 /** Chứng từ theo số tham chiếu DEMO-…: có rồi thì chỉ duyệt nốt nếu lần trước dừng giữa chừng. */
 async function paper(type, ref, body, draft = false) {
   const rows = await rowsOf(type);
@@ -1265,6 +1283,7 @@ async function seed(events) {
     customer[key] = await catalog('customer', name, {
       customerType: 'company',
       customerGroup: groups[group],
+      territory: await territoryOf(address),
       address,
     });
   const supplier = {};
@@ -2768,6 +2787,32 @@ async function tally(events, planned) {
 
 // ------------------------------------------------------------------------------------------------------------------ chạy
 
+/** Khu vực của khách mẫu đang trống. Tra đủ mã trước rồi mới ghi, để không dừng giữa chừng. */
+async function seedTerritories(countOnly) {
+  const rows = await rowsOf('customer');
+  const empty = [];
+  let found = 0;
+  for (const [name, , address] of Object.values(CUSTOMERS)) {
+    const row = rows.find((one) => same(one.name, name));
+    if (!row) continue;
+    found += 1;
+    if (!row.territory)
+      empty.push([row.id, await territoryOf(address), name, address]);
+  }
+  for (const [id, territory, name, address] of empty) {
+    if (!countOnly)
+      await call(
+        `/documents/customer/records/${id}`,
+        { values: { territory } },
+        'PATCH',
+      );
+    console.log(`${name}: ${provinceOf(address)}`);
+  }
+  console.log(
+    `${countOnly ? 'Sẽ điền' : 'Đã điền'} khu vực cho ${empty.length} khách mẫu (có ${found} trên ${Object.keys(CUSTOMERS).length} khách mẫu trong app).`,
+  );
+}
+
 async function main() {
   const events = plan();
   const planned = check(events);
@@ -2790,6 +2835,10 @@ async function main() {
     if (!flags.has('--dem')) await seedStaff(staffPassword);
     console.log('Vừa tạo:', JSON.stringify(made));
     await checkStaff(staffPassword);
+    return;
+  }
+  if (flags.has('--khuvuc')) {
+    await seedTerritories(flags.has('--dem'));
     return;
   }
   if (flags.has('--crm')) {

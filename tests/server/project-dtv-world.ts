@@ -14,6 +14,7 @@ import { documentServiceToken } from '../../server/documents/service.js';
 import { asSystemWrite } from '../../server/documents/system-write.js';
 import { DocumentError } from '../../server/documents/values.js';
 import { PROJECT_CEILING } from '../../server/features/project.js';
+import type { Level, LevelSubsystem } from '../../server/permissions/levels.js';
 import {
   HIDDEN_TABLES,
   type HiddenType,
@@ -564,6 +565,44 @@ export async function personWith(
   return Object.assign(await signIn(testApp, { username, password }), {
     userId,
   });
+}
+
+/** Somebody whose only role has this level of one subsystem, given as the role page gives it. */
+export async function personAtLevel(
+  app: Application,
+  testApp: TestApp,
+  w: DtvWorld,
+  subsystem: LevelSubsystem,
+  level: Level,
+): Promise<Session> {
+  const key = `vai_${randomUUID().slice(0, 8)}`;
+  const made = await call(
+    w.admin,
+    '/erp/permissions/roles',
+    send({ key, title: key }),
+  );
+  ok(made, 201);
+  const subsystems = { [subsystem]: { level, scope: 'erp.all' } };
+  const saved = await call(
+    w.admin,
+    `/erp/permissions/roles/${key}/levels`,
+    send(
+      {
+        expectedRevision: made.body.data?.revision,
+        subsystems,
+        prices: { sell: false, buy: false },
+      },
+      'PUT',
+    ),
+  );
+  ok(saved, 200);
+  expect(saved.body.data).toMatchObject({ levels: { subsystems } });
+  const person = await personWith(app, testApp, w, {});
+  await app.container.resolve(authorizationToken).permissionSets.assign({
+    permissionSet: key,
+    subject: { type: 'user', id: person.userId },
+  });
+  return person;
 }
 
 /** An issue of so much of one material to the workshop of a work order, confirmed; the first refusal, when there is one. */

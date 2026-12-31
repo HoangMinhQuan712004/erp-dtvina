@@ -1,8 +1,4 @@
 // @vitest-environment node
-import { randomUUID } from 'node:crypto';
-
-import { signIn } from '@nocobase/app-plugin-authentication/testing';
-import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import type { Application } from '@nocobase/app-server/application';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { expect, vi } from 'vitest';
@@ -15,7 +11,6 @@ import {
   deriveLevels,
   LEVEL_SUBSYSTEMS,
   LEVELS,
-  type Level,
 } from '../../server/permissions/levels.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import {
@@ -37,6 +32,7 @@ import {
   newSupplier,
   ok,
   ordered,
+  personAtLevel,
   personWith,
   RECEIPT,
   received,
@@ -141,62 +137,6 @@ test('mọi mức của mọi phân hệ, gán rồi đọc lại ra đúng mứ
         }
 });
 
-/** Somebody whose only role has this level of Kho, given as the role page gives it. */
-async function storekeeper(
-  app: Application,
-  testApp: TestApp,
-  w: DtvWorld,
-  level: Level,
-): Promise<Session> {
-  const key = `kho_${randomUUID().slice(0, 8)}`;
-  const made = await call(
-    w.admin,
-    '/erp/permissions/roles',
-    send({ key, title: key }),
-  );
-  ok(made, 201);
-  const levels = {
-    subsystems: { stock: { level, scope: 'erp.all' } },
-    prices: { sell: false, buy: false },
-  };
-  const saved = await call(
-    w.admin,
-    `/erp/permissions/roles/${key}/levels`,
-    send(
-      {
-        expectedRevision: (made.body.data as unknown as { revision: string })
-          .revision,
-        ...levels,
-      },
-      'PUT',
-    ),
-  );
-  ok(saved, 200);
-  expect(saved.body.data).toMatchObject({
-    levels: { subsystems: { stock: { level, scope: 'erp.all' } } },
-  });
-  const username = `u${randomUUID().replaceAll('-', '').slice(0, 8)}`;
-  const password = 'Member-test-123!';
-  const userId = ok(
-    await call(
-      w.admin,
-      '/users',
-      send({
-        name: username,
-        username,
-        email: `${username}@example.test`,
-        password,
-      }),
-    ),
-    201,
-  );
-  await app.container.resolve(authorizationToken).permissionSets.assign({
-    permissionSet: key,
-    subject: { type: 'user', id: userId },
-  });
-  return signIn(testApp, { username, password });
-}
-
 /** What the button of an order asks (`useDocumentCan`), from the list the browser reads. */
 const mayMake = async (session: Session, type: string): Promise<boolean> =>
   (
@@ -246,8 +186,8 @@ test('mức "Làm" của Kho lập và duyệt được cả hai phiếu mà kh�
   const selling = await sold(app, w, customer, [
     { itemCode: item, qty: 4, rate: 2000 },
   ]);
-  const works = await storekeeper(app, testApp, w, 'work');
-  const reads = await storekeeper(app, testApp, w, 'view');
+  const works = await personAtLevel(app, testApp, w, 'stock', 'work');
+  const reads = await personAtLevel(app, testApp, w, 'stock', 'view');
 
   for (const [type, source, order, qty] of [
     [RECEIPT, 'purchaseOrder', buying, 10],
