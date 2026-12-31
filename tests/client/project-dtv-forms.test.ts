@@ -5,6 +5,17 @@ import type { DocumentTypeDescription } from '../../client/components/document-l
 import enUS from '../../client/locales/en-US.js';
 import viVN from '../../client/locales/vi-VN.js';
 import zhCN from '../../client/locales/zh-CN.js';
+import {
+  activitiesShown,
+  customerFigures,
+  minutesIn,
+  minutesOf,
+  nextKind,
+  outcomeInput,
+  outcomeProblem,
+  usualNextDay,
+  weekDays,
+} from '../../client/project/dtvina/activity/model.js';
 import { withAmount } from '../../client/project/dtvina/cash/follow-amount.js';
 import { typedCells } from '../../client/project/dtvina/contract/model.js';
 import {
@@ -23,6 +34,144 @@ import {
   type OpenQuotation,
 } from '../../client/project/dtvina/order/quotations.js';
 import { pickedFirst } from '../../client/project/dtvina/work-order/first-picks.js';
+import type { Activity } from '../../server/project/dtvina/activity/kinds.js';
+
+describe('the calendar', () => {
+  const work = (id: string, values: Partial<Activity>): Activity => ({
+    id,
+    code: `LH-${id}`,
+    customerId: 'c',
+    customerName: 'Cơ khí Hòa Bình',
+    salesUserId: 'u',
+    salesUserName: 'Lan',
+    kind: 'meeting',
+    day: '2026-12-20',
+    time: '09:00',
+    minutes: 30,
+    place: null,
+    content: 'Gặp phòng mua hàng',
+    status: 'done',
+    result: null,
+    nextStep: null,
+    nextDay: null,
+    papers: { quotation: null, salesOrder: null, contract: null },
+    files: [],
+    canEdit: true,
+    canPlan: true,
+    ...values,
+  });
+  const today = '2026-12-31';
+
+  it('has weeks from Monday, over the end of a year too', () => {
+    expect(weekDays('2026-12-31')).toEqual([
+      '2026-12-28',
+      '2026-12-29',
+      '2026-12-30',
+      '2026-12-31',
+      '2027-01-01',
+      '2027-01-02',
+      '2027-01-03',
+    ]);
+    // A Sunday belongs to the week before it.
+    expect(weekDays('2027-01-03')[0]).toBe('2026-12-28');
+    expect(usualNextDay('2026-12-27')).toBe('2027-01-04');
+    expect(usualNextDay('2026-12-31')).toBe('2027-01-07');
+  });
+
+  it('reads the kind of the next appointment from the next step', () => {
+    expect(nextKind('Gọi lại hỏi về báo giá', 'meeting')).toBe('call');
+    expect(nextKind('Gửi báo giá điều chỉnh', 'meeting')).toBe('quote');
+    expect(nextKind('Gửi hồ sơ năng lực', 'call')).toBe('email');
+    expect(nextKind('Chờ khách trả lời', 'quote')).toBe('call');
+    expect(nextKind('Chờ khách trả lời', 'survey')).toBe('survey');
+  });
+
+  it('makes the next appointment only from a step and a day still to come', () => {
+    const draft = {
+      result: 'Xong',
+      nextStep: ' Gọi lại ',
+      nextDay: '2027-01-07',
+      follow: true,
+    };
+    const held = { kind: 'meeting', time: '09:00' } as const;
+    expect(outcomeInput(draft, held, true)).toEqual({
+      nextStep: 'Gọi lại',
+      nextDay: '2027-01-07',
+      next: { kind: 'call', day: '2027-01-07', time: '09:00' },
+    });
+    expect(outcomeInput(draft, held, false).next).toBeNull();
+    expect(
+      outcomeInput({ ...draft, follow: false }, held, true).next,
+    ).toBeNull();
+    expect(outcomeInput({ ...draft, nextDay: '' }, held, true).next).toBeNull();
+    expect(outcomeProblem(draft, true, today)).toBeUndefined();
+    expect(outcomeProblem({ ...draft, nextStep: ' ' }, true, today)).toBe(
+      'step',
+    );
+    expect(
+      outcomeProblem({ ...draft, nextDay: '2026-12-30' }, true, today),
+    ).toBe('past');
+    expect(
+      outcomeProblem({ ...draft, nextStep: '', follow: false }, true, today),
+    ).toBeUndefined();
+  });
+
+  it('takes whole minutes or none', () => {
+    expect(['', '45', '4', '1441', '7,5', 'x'].map(minutesOf)).toEqual([
+      null,
+      45,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it('says how often a customer was dealt with, last met and is met next', () => {
+    const rows = [
+      work('1', { day: '2026-11-30' }),
+      work('2', { day: '2026-12-01', kind: 'call' }),
+      work('3', { day: '2026-12-30', kind: 'email' }),
+      work('4', { day: '2026-12-29', status: 'cancelled' }),
+      work('5', { day: '2027-01-09', status: 'planned' }),
+      work('6', { day: '2027-01-05', status: 'planned' }),
+      work('7', { day: '2026-12-15', status: 'planned' }),
+    ];
+    expect(customerFigures(rows, today)).toMatchObject({
+      times: 2,
+      met: '2026-11-30',
+      longAgo: true,
+      next: { id: '6' },
+    });
+    expect(
+      customerFigures([work('8', { day: '2026-12-01' })], today).longAgo,
+    ).toBe(false);
+    expect(customerFigures([], today)).toEqual({
+      times: 0,
+      met: null,
+      longAgo: true,
+      next: null,
+    });
+  });
+
+  it('finds without accents, and a plan nobody updated is no plan to come', () => {
+    const rows = [
+      work('1', { status: 'planned', day: '2026-12-30' }),
+      work('2', { status: 'planned', day: '2027-01-02' }),
+      work('3', { content: 'Khảo sát máy cắt', minutes: 90 }),
+      work('4', { status: 'cancelled', minutes: 60 }),
+    ];
+    const none = { kind: '', person: '', standing: '', q: '' };
+    const found = (filter: Partial<typeof none>): string[] =>
+      activitiesShown(rows, { ...none, ...filter }, today).map(({ id }) => id);
+    expect(found({})).toEqual(['1', '2', '3', '4']);
+    expect(found({ standing: 'late' })).toEqual(['1']);
+    expect(found({ standing: 'planned' })).toEqual(['2']);
+    expect(found({ q: 'khao sat' })).toEqual(['3']);
+    expect(found({ q: 'lh-2' })).toEqual(['2']);
+    expect(minutesIn(rows)).toBe(150);
+  });
+});
 
 describe('a new contract', () => {
   const start = { values: { customerId: '', place: '' }, lines: {} };

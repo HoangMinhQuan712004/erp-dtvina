@@ -16,7 +16,13 @@ import { z } from 'zod';
 import { documentServiceToken } from '../../../documents/service.js';
 import { callerOf, translate } from '../../../routes/documents.js';
 import { CUSTOMER } from '../customer/profile.js';
-import { ACTIVITY_KINDS, ACTIVITY_STATUSES } from './kinds.js';
+import {
+  ACTIVITY_KINDS,
+  ACTIVITY_PAPERS,
+  ACTIVITY_STATUSES,
+  LEAST_MINUTES,
+  MOST_MINUTES,
+} from './kinds.js';
 import { ActivityService } from './service.js';
 
 const id = z.string().min(1).max(64);
@@ -31,6 +37,13 @@ const ListQuery = z
     customerId: id.optional(),
   })
   .strict();
+const words = z.string().trim().max(4000).nullish();
+const minutes = z.number().int().min(LEAST_MINUTES).max(MOST_MINUTES).nullish();
+/** The appointment made at once from the next step and its day. */
+const next = z
+  .object({ kind: z.enum(ACTIVITY_KINDS), day, time })
+  .strict()
+  .nullish();
 const Input = z
   .object({
     customerId: id,
@@ -40,10 +53,36 @@ const Input = z
     time,
     place: z.string().trim().max(255).nullish(),
     content: z.string().trim().min(1).max(4000),
+    minutes,
+    status: z.enum(['planned', 'done']).optional(),
+    result: words,
+    nextStep: words,
+    nextDay: day.nullish(),
+    quotationId: id.nullish(),
+    salesOrderId: id.nullish(),
+    contractId: id.nullish(),
+    next,
   })
   .strict();
 const Done = z
-  .object({ result: z.string().trim().min(1).max(4000), day, time })
+  .object({
+    result: z.string().trim().min(1).max(4000),
+    day,
+    time,
+    minutes,
+    nextStep: words,
+    nextDay: day.nullish(),
+    next,
+  })
+  .strict();
+const Files = z.object({ fileIds: z.array(id).min(1).max(10) }).strict();
+const PaperQuery = z
+  .object({
+    paper: z.enum(ACTIVITY_PAPERS),
+    customerId: id,
+    search: z.string().max(100).optional(),
+    ids: z.string().max(6500).optional(),
+  })
   .strict();
 const OptionQuery = z
   .object({
@@ -52,8 +91,12 @@ const OptionQuery = z
   })
   .strict();
 
+const Paper = z
+  .object({ id: z.string(), number: z.string().nullable() })
+  .nullable();
 const Shown = z.object({
   id: z.string(),
+  code: z.string(),
   customerId: z.string(),
   customerName: z.string(),
   salesUserId: z.string(),
@@ -61,11 +104,19 @@ const Shown = z.object({
   kind: z.enum(ACTIVITY_KINDS),
   day: z.string(),
   time: z.string(),
+  minutes: z.number().nullable(),
   place: z.string().nullable(),
   content: z.string(),
   status: z.enum(ACTIVITY_STATUSES),
   result: z.string().nullable(),
+  nextStep: z.string().nullable(),
+  nextDay: z.string().nullable(),
+  papers: z.object({ quotation: Paper, salesOrder: Paper, contract: Paper }),
+  files: z.array(
+    z.object({ id: z.string(), name: z.string(), size: z.number() }),
+  ),
   canEdit: z.boolean(),
+  canPlan: z.boolean(),
 });
 const Option = z.object({
   id: z.string(),
@@ -165,13 +216,37 @@ export const activityRoutes: AppApiRouteContribution<Application> =
         });
       },
     );
+    router.get(
+      `${PATH}/papers`,
+      describeRoute({
+        tags: ['Sales'],
+        summary: 'Quotations, sales orders or contracts of a customer',
+        description:
+          'Twenty of those of the customer the caller may open, latest first; `ids` names chosen ones.',
+        operationId: 'listDtvActivityPapers',
+        responses: { '200': dataResponse(z.array(Option)), ...errors },
+      }),
+      apiValidator('query', PaperQuery),
+      async (context) => {
+        const { paper, customerId, search, ids } = context.req.valid('query');
+        return context.json({
+          data: await translate(() =>
+            service().papers(callerOf(context), paper, {
+              customerId,
+              search: search?.trim() ?? '',
+              ids: ids?.split(',').filter(Boolean),
+            }),
+          ),
+        });
+      },
+    );
     router.post(
       PATH,
       describeRoute({
         tags: ['Sales'],
-        summary: 'Plan work with a customer',
+        summary: 'Plan work with a customer, or keep work done',
         description:
-          'Needs update on the customer. The caller is in charge when nobody is named.',
+          'Needs update on the customer. The caller is in charge when nobody is named. Work already done needs its result, and may make the next appointment at once.',
         operationId: 'createDtvActivity',
         responses: { '201': dataResponse(Shown), ...errors },
       }),
@@ -215,7 +290,7 @@ export const activityRoutes: AppApiRouteContribution<Application> =
         tags: ['Sales'],
         summary: 'Say what came of a plan',
         description:
-          'The result is required, and the day is today or before. Rights as for changing the plan.',
+          'The result is required, and the day is today or before. Rights as for changing the plan; making the next appointment at once needs update on the customer.',
         operationId: 'finishDtvActivity',
         responses: { '200': dataResponse(Shown), ...errors },
       }),
@@ -228,6 +303,29 @@ export const activityRoutes: AppApiRouteContribution<Application> =
               callerOf(context),
               context.req.valid('param').id,
               context.req.valid('json'),
+            ),
+          ),
+        }),
+    );
+    router.post(
+      `${PATH}/:id/files`,
+      describeRoute({
+        tags: ['Sales'],
+        summary: 'Keep files with a piece of work',
+        description:
+          'The files are those of its customer, sent there first. Needs update on the customer, or to be the person in charge; also once done.',
+        operationId: 'addDtvActivityFiles',
+        responses: { '200': dataResponse(Shown), ...errors },
+      }),
+      apiValidator('param', Params),
+      apiValidator('json', Files),
+      async (context) =>
+        context.json({
+          data: await translate(() =>
+            service().addFiles(
+              callerOf(context),
+              context.req.valid('param').id,
+              context.req.valid('json').fileIds,
             ),
           ),
         }),
