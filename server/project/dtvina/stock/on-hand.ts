@@ -1,7 +1,13 @@
 import type { DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
 
-import { itemInfo, namesById, num, round } from '../../../reports/common.js';
+import {
+  itemInfo,
+  namesById,
+  num,
+  round,
+  str,
+} from '../../../reports/common.js';
 import type { Reach } from '../../../stock/reports-shared.js';
 import { isSupply, usableParts } from '../../../stock/usable.js';
 
@@ -62,8 +68,7 @@ export async function onHandList(
     value: number;
   }
   const sums = new Map<string, Sum>();
-  const at = (item: string, place: unknown): Sum | undefined => {
-    const warehouse = place ? String(place) : null;
+  const at = (item: string, warehouse: string | null): Sum | undefined => {
     if (reach.items && !reach.items.has(item)) return undefined;
     if (reach.warehouses && !(warehouse && reach.warehouses.has(warehouse)))
       return undefined;
@@ -96,11 +101,11 @@ export async function onHandList(
   for (const bin of bins) {
     const value = num(bin.stock_value);
     if (!value) continue;
-    const sum = at(String(bin.item_code), bin.warehouse);
+    const sum = at(String(bin.item_code), str(bin.warehouse));
     if (sum) sum.value += value;
   }
   for (const row of least) {
-    const sum = at(String(row.document_id), row.warehouse);
+    const sum = at(String(row.document_id), str(row.warehouse));
     if (sum) sum.min = Math.max(sum.min ?? 0, num(row.reorder_level));
   }
   const found = [...sums.values()];

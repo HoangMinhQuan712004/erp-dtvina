@@ -14,6 +14,8 @@ export interface BomOfItem {
   readonly product: boolean;
   readonly bom: ItemBom | null;
   readonly materials: readonly {
+    /** The line: one BOM may take a material twice. */
+    readonly id: string;
     readonly itemId: string;
     readonly itemName: string;
     readonly qty: number;

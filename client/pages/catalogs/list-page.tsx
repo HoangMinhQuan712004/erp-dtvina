@@ -61,7 +61,7 @@ import type { TransferRecord } from '#components/owner-transfer/model';
 import { ACTIVE, activeConditions, stateOf } from './list-model.js';
 import { commonFieldsOf } from './list-options.js';
 // Project edition: dtvina, the BOM of a product, and its kind as a filter.
-import { ownQuickTabs, useOwnColumns } from '../../project/dtvina/item-specs/bom-column.js';
+import { ownQuickTabs, useOwnColumns } from '../../project/dtvina/item-specs/product-list.js';
 import { DynamicLinkText } from './dynamic-link.js';
 import { SourceText } from './source-field.js';
 import { catalogModule, type CatalogPlace } from './modules.js';

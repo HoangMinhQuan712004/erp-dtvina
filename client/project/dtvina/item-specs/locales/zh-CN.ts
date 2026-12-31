@@ -19,7 +19,7 @@ export const itemSpecsZh = {
     loadFailed: '无法加载参数。',
     cost: '核算成本',
   },
-  // The BOM of a product (`bom-tab.tsx`, `bom-column.tsx`).
+  // The BOM of a product (`bom-tab.tsx`, `bom-cell.tsx`).
   dtvBom: {
     title: '物料清单',
     none: '暂无',

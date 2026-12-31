@@ -99,8 +99,8 @@ export function ItemBomTab({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {materials.map((row, index) => (
-              <TableRow key={`${row.itemId}|${index}`}>
+            {materials.map((row) => (
+              <TableRow key={row.id}>
                 <TableCell className='whitespace-normal'>
                   <Link
                     to={`/stock/items/${encodeURIComponent(row.itemId)}`}

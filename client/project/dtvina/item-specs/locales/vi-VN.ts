@@ -20,7 +20,7 @@ export const itemSpecsVi = {
     loadFailed: 'Không tải được thông số.',
     cost: 'Tính giá thành',
   },
-  // The BOM of a product (`bom-tab.tsx`, `bom-column.tsx`).
+  // The BOM of a product (`bom-tab.tsx`, `bom-cell.tsx`).
   dtvBom: {
     title: 'BOM',
     none: 'Chưa có',

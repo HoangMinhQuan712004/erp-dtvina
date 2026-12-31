@@ -1,41 +1,14 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
-import { useMemo, type ReactElement } from 'react';
-import { Link } from 'react-router';
+import { createElement, useMemo } from 'react';
 
 import type { DocumentRecord } from '#components/document-list';
 
 import { underTest } from '../../../../server/features/project.js';
 import { quickTabsOf } from '../../../pages/catalogs/list-options.js';
-import { BOM_KEY, BOM_PATH } from '../../../pages/manufacturing/bom/model.js';
+import { BOM_KEY } from '../../../pages/manufacturing/bom/model.js';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
-import { useItemBoms } from './item-boms.js';
-
-/** The BOM of the item of a row: its number, or that a product has none. Nothing for what is bought. */
-function BomCell({ itemId }: { readonly itemId: string }): ReactElement | null {
-  const { t } = useTranslation();
-  const bom = useItemBoms()?.[itemId];
-  if (bom === undefined) return null;
-  if (!bom)
-    return (
-      <span className='text-tone-amber-foreground'>{t('dtvBom.none')}</span>
-    );
-  return (
-    <span className='grid'>
-      <Link
-        to={`${BOM_PATH}/${encodeURIComponent(bom.id)}`}
-        className='font-medium whitespace-nowrap text-primary tabular-nums hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'
-      >
-        {bom.number ?? t('dtvBom.unnumbered')}
-      </Link>
-      {bom.standard ? null : (
-        <small className='text-xs text-muted-foreground'>
-          {t('dtvBom.notStandard')}
-        </small>
-      )}
-    </span>
-  );
-}
+import { BomCell } from './bom-cell.js';
 
 const NONE: readonly ColumnDef<DocumentRecord>[] = [];
 
@@ -52,7 +25,8 @@ function useBomColumns(catalog: string): readonly ColumnDef<DocumentRecord>[] {
               header: t('dtvBom.title'),
               enableSorting: false,
               meta: { label: t('dtvBom.title'), fitWidth: 130, minWidth: 110 },
-              cell: ({ row }) => <BomCell itemId={row.original.id} />,
+              cell: ({ row }) =>
+                createElement(BomCell, { itemId: row.original.id }),
             },
           ]
         : NONE,

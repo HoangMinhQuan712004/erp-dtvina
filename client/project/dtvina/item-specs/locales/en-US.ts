@@ -20,7 +20,7 @@ export const itemSpecsEn = {
     loadFailed: 'The technical data could not be loaded.',
     cost: 'Estimate the cost',
   },
-  // The BOM of a product (`bom-tab.tsx`, `bom-column.tsx`).
+  // The BOM of a product (`bom-tab.tsx`, `bom-cell.tsx`).
   dtvBom: {
     title: 'BOM',
     none: 'None yet',

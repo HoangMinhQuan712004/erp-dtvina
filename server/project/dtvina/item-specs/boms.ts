@@ -21,6 +21,8 @@ export interface ItemBom {
 }
 
 export interface Material {
+  /** The line: one BOM may take a material twice. */
+  readonly id: string;
   readonly itemId: string;
   readonly itemName: string;
   /** In the stock unit of the material, for one unit of the product. */
@@ -116,6 +118,7 @@ export async function materialsOf(
   const rows = await tx.query
     .selectFrom('bomItems')
     .select([
+      'id',
       'itemId',
       'itemName',
       'qty',
@@ -142,6 +145,7 @@ export async function materialsOf(
   const unitOf = new Map(uoms.map((row) => [String(row.id), text(row.name)]));
   const makes = numberOf(bom?.quantity) || 1;
   return rows.map((row) => ({
+    id: String(row.id),
     itemId: String(row.itemId),
     itemName: text(row.itemName) ?? '',
     qty: roundTo(

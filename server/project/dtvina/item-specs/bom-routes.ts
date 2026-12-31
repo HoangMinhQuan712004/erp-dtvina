@@ -93,6 +93,7 @@ export const itemBomRoutes: AppApiRouteContribution<Application> =
               bom: Bom,
               materials: z.array(
                 z.object({
+                  id: z.string(),
                   itemId: z.string(),
                   itemName: z.string(),
                   qty: z.number(),
