@@ -4,3 +4,5 @@ tests/server/project-dtv-output.test.ts
 tests/server/project-dtv-quality.test.ts
 tests/server/project-dtv-territory.test.ts
 tests/server/project-dtv-workshop-name.test.ts
+tests/server/project-dtv-plan.test.ts
+tests/server/project-dtv-plan-calendar.test.ts

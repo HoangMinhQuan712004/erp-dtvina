@@ -33,12 +33,8 @@ import {
 import { receipted } from '../../../stock/receipted.js';
 import { owedOf } from '../cash/owed.js';
 import { DTV_GOODS_RECEIPT, GOODS_RECEIPT_ITEMS } from '../goods/types.js';
-import {
-  allShortages,
-  orderNext,
-  workNext,
-  type MaterialNeed,
-} from './next.js';
+import { hidden, hiderOf, refsOf, type Hide, type PaperRef } from './hide.js';
+import { allShortages, orderNext, workNext } from './next.js';
 import { openQuotations } from './quotations.js';
 import { orderMaterials, requestFor, type Asked } from './requests.js';
 import { waitingFor } from './waiting.js';
@@ -70,7 +66,7 @@ const Body = z.discriminatedUnion('kind', [
 ]);
 
 const name = z.string().nullable();
-const Paper = z.object({
+export const Paper = z.object({
   type: z.enum(['workOrder', 'purchaseOrder', 'materialRequest']),
   id: name,
   number: name,
@@ -79,7 +75,7 @@ const Paper = z.object({
   qty: z.number(),
   late: z.number(),
 });
-const Holder = z.object({
+export const Holder = z.object({
   type: z.enum(['workOrder', 'salesOrder']),
   id: name,
   number: name,
@@ -94,7 +90,7 @@ const Rivals = z.array(
     earlier: z.boolean(),
   }),
 );
-const Late = z.object({
+export const Late = z.object({
   due: z.string(),
   days: z.number(),
   delivery: z.boolean(),
@@ -119,7 +115,7 @@ const Held = z.object({
     }),
   ),
 });
-const Material = z.object({
+export const Material = z.object({
   itemId: z.string(),
   itemName: z.string(),
   uom: z.string(),
@@ -231,37 +227,13 @@ const WaitingOnes = z.array(
     ),
   }),
 );
-const Made = z.object({ id: name, number: name, made: z.boolean() });
+export const Made = z.object({ id: name, number: name, made: z.boolean() });
 const errors = {
   '400': apiErrorResponse(400),
   '401': apiErrorResponse(401),
   '403': apiErrorResponse(403),
   '404': apiErrorResponse(404),
 };
-
-interface PaperRef {
-  readonly type: string;
-  readonly id: string | null;
-  readonly number: string | null;
-}
-type Hide = <T extends PaperRef>(paper: T) => T;
-
-const refsOf = (materials: readonly MaterialNeed[]): PaperRef[] =>
-  materials.flatMap(({ holders, papers, rivals }) => [
-    ...holders,
-    ...papers,
-    ...rivals,
-  ]);
-const hidden = (
-  materials: readonly MaterialNeed[],
-  hide: Hide,
-): MaterialNeed[] =>
-  materials.map((row) => ({
-    ...row,
-    holders: row.holders.map(hide),
-    papers: row.papers.map(hide),
-    rivals: row.rivals.map(hide),
-  }));
 
 /** What a sales order, a work order and all of them together wait for, and the requests to buy made from them. */
 export const orderRoutes: AppApiRouteContribution<Application> =
@@ -272,26 +244,10 @@ export const orderRoutes: AppApiRouteContribution<Application> =
     const documents = () => app.container.resolve(documentServiceToken);
     const connection = () =>
       app.container.resolve(databaseManagerToken).connection();
-    /** Papers the person may not open keep their kind, day and quantity, and lose their id and number. */
-    const shown = async (
+    const shown = (
       caller: DocumentCaller,
       papers: readonly PaperRef[],
-    ): Promise<Hide> => {
-      const seen = new Set<string>();
-      for (const type of new Set(papers.map((paper) => paper.type)))
-        for (const found of await documents().viewable(
-          caller,
-          type,
-          papers.flatMap((paper) =>
-            paper.type === type && paper.id ? [paper.id] : [],
-          ),
-        ))
-          seen.add(`${type}:${found}`);
-      return (paper) =>
-        seen.has(`${paper.type}:${paper.id}`)
-          ? paper
-          : { ...paper, id: null, number: null };
-    };
+    ): Promise<Hide> => hiderOf(documents(), caller, papers);
     /** Asking what to buy is making a request: the paper seen, the request allowed. */
     const need = async (
       caller: DocumentCaller,
@@ -617,7 +573,7 @@ export const orderRoutes: AppApiRouteContribution<Application> =
         return context.json({
           data: await ask(context, WORK_ORDER, workOrderId, {
             kind: 'work',
-            workOrderId,
+            workOrderIds: [workOrderId],
           }),
         });
       },

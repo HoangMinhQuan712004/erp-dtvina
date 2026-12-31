@@ -143,7 +143,11 @@ export const daysPast = (day: string): number =>
   );
 
 /** What brings the part of a share that is not in the warehouse; one paper once, with its earliest day. */
-function papersOf(balance: Balance, itemId: string, share: Share): NextPaper[] {
+export function papersOf(
+  balance: Balance,
+  itemId: string,
+  share: Share,
+): NextPaper[] {
   const papers = new Map<string, NextPaper>();
   for (const { supply } of share.taken) {
     const { paper } = supply;
@@ -172,7 +176,7 @@ function papersOf(balance: Balance, itemId: string, share: Share): NextPaper[] {
   return [...papers.values()];
 }
 
-const takenOf = (share: Share, kind: Supply['kind']): number =>
+export const takenOf = (share: Share, kind: Supply['kind']): number =>
   roundTo(
     share.taken.reduce(
       (sum, { supply, qty }) => (supply.kind === kind ? sum + qty : sum),
@@ -226,7 +230,10 @@ export function materialsOf(balance: Balance, key: string): MaterialNeed[] {
     );
 }
 
-const shareOfLine = (balance: Balance, line: OrderLine): Share | undefined =>
+export const shareOfLine = (
+  balance: Balance,
+  line: OrderLine,
+): Share | undefined =>
   balance.shares
     .get(line.itemId)
     ?.find(({ demand }) => demand.lineId === line.id);
@@ -369,7 +376,7 @@ interface Progress {
 }
 const HOURS_A_DAY = 8;
 
-async function progressOf(
+export async function progressOf(
   tx: DatabaseConnection,
   workOrderIds: readonly string[],
 ): Promise<Map<string, Progress>> {
@@ -434,7 +441,11 @@ export function workDays(today: string, due: string): number {
 }
 
 /** Whether the work left passes the day of delivery, or else the day the work order says of itself. */
-function lateOf(balance: Balance, work: WorkOrder, days: number): Late | null {
+export function lateOf(
+  balance: Balance,
+  work: WorkOrder,
+  days: number,
+): Late | null {
   if (!days) return null;
   const now = today();
   const tooFar = (due: string | null): due is string =>

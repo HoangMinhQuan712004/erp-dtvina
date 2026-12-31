@@ -103,9 +103,12 @@ function useNarrow(): boolean {
 
 export function WorkOrderMakeBox({
   orderId,
+  first,
   onClose,
 }: {
   readonly orderId: string;
+  /** Project edition: dtvina, the lines the plan chose, of this order and of others, and how much of each. */
+  readonly first?: Readonly<Record<string, number>>;
   readonly onClose: () => void;
 }): ReactElement {
   const { t, i18n } = useTranslation();
@@ -163,7 +166,7 @@ export function WorkOrderMakeBox({
     }
   };
   // Project edition: dtvina, what is missing is ticked and filled in.
-  useFirstLines(orderId, box && tickable, leftOf, set);
+  useFirstLines(orderId, box && tickable, leftOf, set, first, setExtras);
   const tick = (line: MakeLine, on: boolean): void => {
     const next = { ...picked };
     if (on) {

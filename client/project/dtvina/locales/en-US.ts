@@ -9,6 +9,7 @@ import { orderEn } from '../order/locales/en-US.js';
 import { outputEn } from '../output/locales/en-US.js';
 import { machinesEn } from '../machines/locales/en-US.js';
 import { overviewEn } from '../overview/locales/en-US.js';
+import { planEn } from '../plan/locales/en-US.js';
 import { qualityEn } from '../quality/locales/en-US.js';
 
 /** The words no part of the CRM has to itself. */
@@ -256,5 +257,6 @@ export const dtvinaEn = [
   outputEn,
   machinesEn,
   qualityEn,
+  planEn,
   cashEn,
 ].reduce<Record<string, unknown>>((all, words) => mergeLocale(all, words), own);

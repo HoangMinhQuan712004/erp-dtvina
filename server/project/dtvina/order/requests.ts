@@ -107,13 +107,14 @@ export type Asked =
       readonly orderId: string;
       readonly lines: readonly string[];
     }
-  | { readonly kind: 'work'; readonly workOrderId: string };
+  | { readonly kind: 'work'; readonly workOrderIds: readonly string[] };
 
 interface Wanted {
   readonly itemId: string;
   readonly qty: number;
   readonly warehouse: string | null;
   readonly due: string | null;
+  readonly workOrderId: string | null;
 }
 
 /** Where a material is kept: on its card, else where most of it lies. */
@@ -126,8 +127,9 @@ const homeOf = (balance: Balance, itemId: string): string | null =>
 
 /**
  * A draft request to buy what is missing, to the figure the screens say: the goods an order sells as they are bought, the
- * materials of what it still needs made, or those of a work order. One lock for all of them, on the row of the settings, because
- * they share one stock: two people pressing at once, on one order or on two, do not ask for the same thing twice.
+ * materials of what it still needs made, or those of one work order or of several planned together. One lock for all of them, on
+ * the row of the settings, because they share one stock: two people pressing at once, on one order or on two, do not ask for the
+ * same thing twice.
  */
 export async function requestFor(
   tx: DatabaseConnection,
@@ -147,20 +149,23 @@ export async function requestFor(
       ? { orderId: asked.orderId, lineIds: asked.lines }
       : undefined,
   );
-  const work =
-    asked.kind === 'work' ? balance.work.get(asked.workOrderId) : undefined;
-  if (asked.kind === 'work' && !work)
+  const works =
+    asked.kind === 'work'
+      ? asked.workOrderIds.flatMap((id) => balance.work.get(id) ?? [])
+      : [];
+  if (asked.kind === 'work' && works.length !== asked.workOrderIds.length)
     throw new AccountingError(
       'ACCOUNTING_MFG_WO_PICK_NOTHING',
       'This work order is over: nothing is bought for it.',
     );
-  const tag =
+  const tags = new Set(
     asked.kind === 'work'
-      ? workTag(asked.workOrderId)
-      : orderTag(asked.orderId);
+      ? works.map(({ id }) => workTag(id))
+      : [orderTag(asked.orderId)],
+  );
   const number =
     asked.kind === 'work'
-      ? (work?.number ?? asked.workOrderId)
+      ? works.map((one) => one.number ?? one.id).join(', ')
       : (balance.lines.find((line) => line.orderId === asked.orderId)
           ?.orderNumber ?? asked.orderId);
   const lineIds = new Set(
@@ -178,7 +183,7 @@ export async function requestFor(
       .filter(({ demand }) =>
         asked.kind === 'goods'
           ? demand.lineId && lineIds.has(demand.lineId)
-          : demand.key === tag,
+          : tags.has(demand.key),
       )
       .map(({ demand, missing }): Wanted => ({
         itemId,
@@ -187,14 +192,15 @@ export async function requestFor(
           : missing,
         warehouse: demand.warehouse ?? homeOf(balance, itemId),
         due: demand.due,
+        workOrderId: demand.type === 'workOrder' ? demand.id : null,
       })),
   );
   const rows = wanted.filter(({ qty }) => qty > 0);
   if (!rows.length) {
     const about = new Set(wanted.map(({ itemId }) => itemId));
-    const had = requestsOf(balance, tag, about).find(({ status }) =>
-      ['draft', 'returned'].includes(status),
-    );
+    const had = [...tags]
+      .flatMap((tag) => requestsOf(balance, tag, about))
+      .find(({ status }) => ['draft', 'returned'].includes(status));
     return { id: had?.id ?? null, number: had?.number ?? null, made: false };
   }
   const now = today();
@@ -219,9 +225,7 @@ export async function requestFor(
               stockUom: item?.uomId ?? '',
               stockQty: row.qty,
               scheduleDate: dayOf(row),
-              ...(asked.kind === 'work'
-                ? { workOrder: asked.workOrderId }
-                : {}),
+              ...(row.workOrderId ? { workOrder: row.workOrderId } : {}),
               ...(row.warehouse ? { warehouse: row.warehouse } : {}),
             },
           };

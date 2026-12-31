@@ -39,6 +39,9 @@ export interface OrderLine {
   readonly warehouse: string | null;
   /** Stock units in one unit of the line. */
   readonly factor: number;
+  /** In the stock unit, as `left` is. */
+  readonly ordered: number;
+  readonly delivered: number;
   /** Still to be delivered, in the stock unit. */
   readonly left: number;
   readonly due: string | null;
@@ -183,6 +186,8 @@ async function openLines(tx: DatabaseConnection): Promise<OrderLine[]> {
           itemName: text(row.itemName) ?? '',
           warehouse: text(row.warehouse),
           factor,
+          ordered: roundTo(numberOf(row.qty) * factor, 6),
+          delivered: roundTo(gone * factor, 6),
           left,
           due: dateText(row.deliveryDate) ?? dateText(order.deliveryDate),
           goods,
