@@ -2,11 +2,15 @@ import type { DocumentStatus } from '#components/document-status';
 import { useListData } from '#hooks/use-list-data';
 import { matchesSearch } from '#lib/search-text';
 
-/** `server/project/dtvina/contract/order-routes.ts`: worth, collected with deposits, still to collect. */
-export interface ContractMoney {
+/** Worth, collected with deposits, still to collect (`server/project/dtvina/contract/order-routes.ts`). */
+export interface OrderMoney {
   readonly total: number;
   readonly paid: number;
   readonly owed: number;
+}
+/** Nothing is owed on a contract that is not signed, or is cancelled: null. */
+export interface ContractMoney extends Omit<OrderMoney, 'owed'> {
+  readonly owed: number | null;
 }
 export interface ContractRow {
   readonly id: string;
@@ -27,7 +31,8 @@ export interface ContractOrder {
   readonly date: string | null;
   readonly status: DocumentStatus;
   readonly delivered: number;
-  readonly money?: ContractMoney;
+  /** Left out while the order is not confirmed too. */
+  readonly money?: OrderMoney;
 }
 export interface ContractOrders {
   readonly orders: readonly ContractOrder[];
@@ -82,8 +87,8 @@ export const contractsShown = (
       (status ? row.status === status : row.status !== 'cancelled') &&
       (!customer || row.customerId === customer) &&
       (!money ||
-        (row.status === 'approved' &&
-          row.money !== undefined &&
+        (row.money !== undefined &&
+          row.money.owed !== null &&
           (money === 'owing' ? row.money.owed > 0 : row.money.owed <= 0))) &&
       (!q.trim() ||
         matchesSearch(
@@ -92,17 +97,20 @@ export const contractsShown = (
         )),
   );
 
-/** The sums of what is shown; nothing for who may not see the money. */
+export const isSigned = (row: ContractRow): boolean =>
+  row.status === 'approved';
+
+/** The sums of the signed contracts among those shown; nothing for who may not see the money. */
 export const sumOf = (
   rows: readonly ContractRow[],
-): ContractMoney | undefined =>
-  rows.some((row) => row.money)
-    ? rows.reduce(
-        (sum, { money }) => ({
-          total: sum.total + (money?.total ?? 0),
-          paid: sum.paid + (money?.paid ?? 0),
-          owed: sum.owed + (money?.owed ?? 0),
-        }),
-        { total: 0, paid: 0, owed: 0 },
-      )
-    : undefined;
+): ContractMoney | undefined => {
+  if (!rows.some((row) => row.money)) return undefined;
+  const signed = rows.filter(isSigned);
+  const add = (key: keyof ContractMoney): number =>
+    signed.reduce((sum, { money }) => sum + (money?.[key] ?? 0), 0);
+  return {
+    total: add('total'),
+    paid: add('paid'),
+    owed: signed.length ? add('owed') : null,
+  };
+};

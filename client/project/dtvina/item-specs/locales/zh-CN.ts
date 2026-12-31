@@ -28,6 +28,7 @@ export const itemSpecsZh = {
     notStandardHint: '该物料清单未确认或未设为默认，工单不会自动采用。',
     failed: '无法读取物料清单，请重新打开页面。',
     noneYet: '该产品还没有物料清单',
+    hidden: '您无权查看此产品的 BOM',
     noneHint: '有了物料清单，系统才能计算订单和工单所需的原料。',
     create: '新建物料清单',
     open: '打开物料清单',

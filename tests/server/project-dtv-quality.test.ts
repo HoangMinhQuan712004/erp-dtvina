@@ -531,6 +531,21 @@ test('báo cáo lỗi: lỗi theo kỳ, vụ chưa xong, lệnh bị chặn, t�
   expect(isBlocked(failed)).toBe(true);
   expect(failed.made).toBe(before.made);
 
+  // A work order that is cancelled waits for nobody.
+  const { status } = await rowOf(app, 'workOrders', p.order);
+  const become = async (next: unknown): Promise<void> => {
+    await connectionOf(app)
+      .query.updateTable('workOrders')
+      .set({ status: next })
+      .where('id', '=', p.order)
+      .execute();
+  };
+  await become('cancelled');
+  const dropped = await report(w.admin);
+  expect(own(dropped).map((row) => row.waiting)).toEqual([false, false]);
+  expect(isBlocked(dropped)).toBe(false);
+  await become(status);
+
   // Inspected again with success: the case is over, and it stays in the figures.
   await inspected(w, p.order, { operationId });
   await outputOf(app, w, p.order);

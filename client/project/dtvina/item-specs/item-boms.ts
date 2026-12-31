@@ -12,6 +12,8 @@ export interface ItemBom {
 }
 export interface BomOfItem {
   readonly product: boolean;
+  /** It has a BOM the reader may not open. */
+  readonly hidden: boolean;
   readonly bom: ItemBom | null;
   readonly materials: readonly {
     /** The line: one BOM may take a material twice. */

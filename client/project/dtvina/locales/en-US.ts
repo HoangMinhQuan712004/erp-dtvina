@@ -4,6 +4,7 @@ import { cashEn } from '../cash/locales/en-US.js';
 import { contractEn } from '../contract/locales/en-US.js';
 import { costingEn } from '../costing/locales/en-US.js';
 import { customerEn } from '../customer/locales/en-US.js';
+import { filesEn } from '../files-words.js';
 import { itemSpecsEn } from '../item-specs/locales/en-US.js';
 import { orderEn } from '../order/locales/en-US.js';
 import { outputEn } from '../output/locales/en-US.js';
@@ -260,5 +261,6 @@ export const dtvinaEn = [
   machinesEn,
   qualityEn,
   stockEn,
+  filesEn,
   cashEn,
 ].reduce<Record<string, unknown>>((all, words) => mergeLocale(all, words), own);

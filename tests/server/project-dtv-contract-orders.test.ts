@@ -197,3 +197,127 @@ test('đã thu của hợp đồng là tiền trên các đơn của nó, kể c
   const stranger = await personWith(app, testApp, w, { item: ['view'] });
   expect((await call(stranger, '/dtv/contracts')).status).toBe(403);
 });
+
+test('hợp đồng nháp không hút đơn và không còn phải thu; đơn nháp không có tiền; người lập đơn gắn được một lần; đơn sửa đổi giữ hợp đồng', async ({
+  app,
+  testApp,
+}) => {
+  const w = await dtvWorld(app, testApp);
+  const item = await newItem(w);
+  const customer = await newCustomer(w);
+  const goods = { itemCode: item, qty: 10, rate: 1000 };
+  const quotation = ok(
+    await call(
+      w.admin,
+      '/documents/quotation/records',
+      send({
+        values: { customer, transactionDate: TODAY },
+        lines: { items: [{ values: goods }] },
+      }),
+    ),
+    201,
+  );
+  ok(await step(w.admin, 'quotation', quotation, 'submit'), 200);
+  const source = { type: 'quotation', id: quotation };
+  const written = async (values: Row, extra: Row): Promise<string> =>
+    ok(
+      await call(
+        w.admin,
+        `/documents/${CONTRACT}/records`,
+        send({
+          values: { title: 'Hợp đồng thử', signDate: TODAY, ...values },
+          ...extra,
+        }),
+      ),
+      201,
+    );
+  const quoted = { quotation };
+  const signed = await written(quoted, { sources: [source] });
+  ok(await step(w.admin, CONTRACT, signed, 'submit'), 200);
+  const drafted = await written(quoted, { sources: [source] });
+  const byHand = await written(
+    { customerId: customer },
+    { lines: { items: [{ values: { itemId: item, qty: 5, rate: 1000 } }] } },
+  );
+  ok(await step(w.admin, CONTRACT, byHand, 'submit'), 200);
+
+  const line = await connectionOf(app)
+    .query.selectFrom('quotationItems')
+    .select(['id'])
+    .where('documentId', '=', quotation)
+    .executeTakeFirstOrThrow<Row>();
+  const head = {
+    customer,
+    transactionDate: TODAY,
+    deliveryDate: TODAY,
+    setWarehouse: w.warehouse,
+  };
+  const order = await create(w.admin, 'salesOrder', head, {
+    sources: [source],
+    lines: {
+      items: [
+        { values: goods, source: { ...source, lineId: String(line.id) } },
+      ],
+    },
+  });
+  const contractOf = async (who: Session, id: string): Promise<unknown> => {
+    const reply = await call(who, `/dtv/contracts/ofOrder/${id}`);
+    ok(reply, 200);
+    return (reply.body.data as unknown as { contract: { id: string } | null })
+      .contract?.id;
+  };
+  const ordersOf = async (id: string): Promise<Orders> => {
+    const reply = await call(w.admin, `/dtv/contracts/${id}/orders`);
+    ok(reply, 200);
+    return reply.body.data as unknown as Orders;
+  };
+  // The draft was written last, and still the order is of the signed one.
+  expect(await contractOf(w.admin, order)).toBe(signed);
+  const waiting = await ordersOf(signed);
+  expect(waiting).toMatchObject({
+    orders: [{ id: order }],
+    money: { total: 10_000, paid: 0, owed: 10_000 },
+    ordered: 0,
+  });
+  expect(waiting.orders[0]).not.toHaveProperty('money');
+  ok(await step(w.admin, 'salesOrder', order, 'submit'), 200);
+  expect((await ordersOf(signed)).orders[0].money?.total).toBe(10_000);
+  const listed = (await call(w.admin, '/dtv/contracts')).body
+    .data as unknown as { id: string; money: unknown }[];
+  expect(listed.find((row) => row.id === drafted)?.money).toEqual({
+    total: 10_000,
+    paid: 0,
+    owed: null,
+  });
+
+  // Whoever makes the order says it as it is made; afterwards only who may write contracts does.
+  const seller = await personWith(app, testApp, w, {
+    salesOrder: ['view', 'create'],
+    [CONTRACT]: ['view'],
+  });
+  const lines = { lines: { items: [{ values: goods }] } };
+  const theirs = await create(w.admin, 'salesOrder', head, lines);
+  const give = (who: Session, contractId: string | null) =>
+    call(who, `/dtv/contracts/ofOrder/${theirs}`, send({ contractId }, 'PUT'));
+  expect((await give(seller, byHand)).status).toBe(403);
+  await connectionOf(app)
+    .query.updateTable('salesOrders')
+    .set({ createdById: seller.userId })
+    .where('id', '=', theirs)
+    .execute();
+  ok(await give(seller, byHand), 200);
+  expect(await contractOf(seller, theirs)).toBe(byHand);
+  expect((await give(seller, null)).status).toBe(403);
+
+  // Amended, it is another order in the same contract.
+  ok(await step(w.admin, 'salesOrder', theirs, 'submit'), 200);
+  ok(await step(w.admin, 'salesOrder', theirs, 'cancel'), 200);
+  const amended = await create(w.admin, 'salesOrder', head, {
+    ...lines,
+    amendedFrom: theirs,
+  });
+  expect(await contractOf(w.admin, amended)).toBe(byHand);
+  expect((await ordersOf(byHand)).orders.map(({ id }) => id)).toEqual([
+    amended,
+  ]);
+});

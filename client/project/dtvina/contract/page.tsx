@@ -32,6 +32,7 @@ import { CONTRACT_KEY, CONTRACT_PATH } from './model.js';
 import {
   CONTRACTS_API,
   contractsShown,
+  isSigned,
   MONEY_SCOPES,
   MONEY_STATES,
   sumOf,
@@ -88,7 +89,10 @@ export default function ContractPage(): ReactElement {
     </Link>
   );
   const owing = (row: ContractRow): string =>
-    cn(row.money && row.money.owed > 0 && 'font-semibold');
+    cn(row.money?.owed && 'font-semibold');
+  // A dash, for nothing is owed on it: not nought, which is a contract paid in full.
+  const figure = (value: number | null | undefined): string =>
+    value === null ? '–' : money(value);
   return (
     <PageContainer className='space-y-4' data-slot='dtv-contracts'>
       <PageHeader
@@ -197,7 +201,7 @@ export default function ContractPage(): ReactElement {
                     {t(`dtvContract.money.${key}`)}
                   </dt>
                   <dd className='font-semibold break-words tabular-nums'>
-                    {money(sums[key])}
+                    {figure(sums[key])}
                   </dd>
                 </div>
               ))}
@@ -225,7 +229,7 @@ export default function ContractPage(): ReactElement {
                           {t(`dtvContract.money.${key}`)}
                         </small>
                         <span className='break-words text-foreground tabular-nums'>
-                          {money(row.money?.[key])}
+                          {figure(row.money?.[key])}
                         </span>
                       </span>
                     ))}
@@ -278,7 +282,7 @@ export default function ContractPage(): ReactElement {
                           {money(row.money?.paid)}
                         </TableCell>
                         <TableCell className={cn(NUMBER, owing(row))}>
-                          {money(row.money?.owed)}
+                          {figure(row.money?.owed)}
                         </TableCell>
                       </>
                     ) : null}
@@ -292,11 +296,13 @@ export default function ContractPage(): ReactElement {
                 <TableFooter>
                   <TableRow>
                     <TableCell colSpan={5}>
-                      {t('dtvContract.list.sum', { count: rows.length })}
+                      {t('dtvContract.list.sum', {
+                        count: rows.filter(isSigned).length,
+                      })}
                     </TableCell>
                     {FIGURES.map((key) => (
                       <TableCell key={key} className={NUMBER}>
-                        {money(sums[key])}
+                        {figure(sums[key])}
                       </TableCell>
                     ))}
                     <TableCell />

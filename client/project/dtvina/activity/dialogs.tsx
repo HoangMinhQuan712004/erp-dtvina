@@ -23,9 +23,10 @@ import {
   QUOTATION_PATH,
 } from '../../../pages/sales/selling/config.js';
 import { CONTRACT_PATH } from '../contract/model.js';
+import { AddFiles } from '../record-files.js';
 import { ActivityList, ActivityStatusBadge } from './activity-list.js';
 import { DoneDialog } from './done-dialog.js';
-import { ActivityFiles, AddFiles, FilesDialog } from './files.js';
+import { ActivityFiles, FilesDialog } from './files.js';
 import {
   byTime,
   KIND_ICONS,

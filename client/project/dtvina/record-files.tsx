@@ -1,9 +1,18 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { Paperclip } from 'lucide-react';
 import { useEffect, useRef, type ReactElement } from 'react';
 
-import { useCommentUploads } from '#components/record-page/comment-upload';
+import {
+  FILE_ACCEPT,
+  MAX_ITEMS,
+  useCommentUploads,
+} from '#components/record-page/comment-upload';
 import { recordPath } from '#components/record-page/model';
+import { Button } from '#components/ui/button';
 import { Spinner } from '#components/ui/spinner';
+
+import { fileKey } from './file-key.js';
 
 const NONE = (): readonly never[] => [];
 
@@ -98,5 +107,52 @@ export function RecordFileSender({
       <Spinner />
       {sending}
     </p>
+  );
+}
+
+/** The button that asks for files; each file once. */
+export function AddFiles({
+  busy,
+  held = [],
+  onFiles,
+}: {
+  readonly busy: boolean;
+  readonly held?: readonly File[];
+  readonly onFiles: (files: readonly File[]) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const picker = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <input
+        ref={picker}
+        type='file'
+        accept={FILE_ACCEPT}
+        multiple
+        hidden
+        onChange={(event) => {
+          const added = [...(event.target.files ?? [])];
+          event.target.value = '';
+          if (added.length)
+            onFiles(
+              [
+                ...new Map(
+                  [...held, ...added].map((file) => [fileKey(file), file]),
+                ).values(),
+              ].slice(0, MAX_ITEMS),
+            );
+        }}
+      />
+      <Button
+        type='button'
+        variant='outline'
+        className='self-start pointer-coarse:min-h-11'
+        disabled={busy || held.length >= MAX_ITEMS}
+        onClick={() => picker.current?.click()}
+      >
+        <Paperclip aria-hidden />
+        {t('dtvFiles.add')}
+      </Button>
+    </>
   );
 }

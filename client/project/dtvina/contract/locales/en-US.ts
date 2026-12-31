@@ -22,7 +22,7 @@ export const contractEn = {
       all: 'All',
       owing: 'Still to collect',
       paid: 'Collected in full',
-      sum: 'Total, {{count}} contracts',
+      sum: 'Total, {{count}} signed contracts',
       noMatch: 'No contract matches the filters',
       failed: 'The contracts could not be read',
       retry: 'Try again',
@@ -56,6 +56,8 @@ export const contractEn = {
       choose: 'Choose a contract',
       change: 'Change',
       failed: 'The contract of the order was not changed. Try again.',
+      notGiven:
+        'The order is saved but could not be linked to its contract. Choose the contract at the top of the order.',
     },
     lines: {
       items: 'Goods',

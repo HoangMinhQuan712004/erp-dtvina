@@ -32,7 +32,10 @@ export const filtered = (
 ): OnHand[] =>
   rows.filter(
     (row) =>
-      (!warehouse || row.warehouse === warehouse) &&
+      (!warehouse ||
+        row.warehouse === warehouse ||
+        // Owed by an order that names no warehouse: it may be taken from this one, as the core counts (`usable.ts`).
+        (row.warehouse === null && row.held > 0)) &&
       (!group || row.group === group) &&
       (!low || row.low) &&
       (!q.trim() || matchesSearch(`${row.code ?? ''} ${row.name}`, q)),

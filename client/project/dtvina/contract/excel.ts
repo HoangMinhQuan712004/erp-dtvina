@@ -33,7 +33,7 @@ export interface ContractSheetWords {
   readonly day: (day: string) => string;
 }
 
-/** The rows of the list with its sums; no column of money for who may not see it (`sums` is missing then). */
+/** The rows of the list with the sums of the signed ones; no column of money for who may not see it (`sums` is missing then). */
 export function contractSheet(
   rows: readonly ContractRow[],
   sums: ContractMoney | undefined,
@@ -43,9 +43,15 @@ export function contractSheet(
     ({ title, group: '', format: 'text', width }) as const;
   const number = (title: string) =>
     ({ title, group: '', format: 'number', width: 18 }) as const;
-  const money = (value: ContractMoney | undefined): (number | null)[] =>
+  const money = (
+    value: ContractMoney | undefined,
+  ): (string | number | null)[] =>
     sums
-      ? [value?.total ?? null, value?.paid ?? null, value?.owed ?? null]
+      ? [
+          value?.total ?? null,
+          value?.paid ?? null,
+          value ? (value.owed ?? '–') : null,
+        ]
       : [];
   return {
     title: words.title,
