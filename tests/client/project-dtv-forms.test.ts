@@ -618,6 +618,17 @@ describe('the refusals written anew', () => {
     }
   });
 
+  it('call the day a work order is due by one name, for its plan says when it ends', () => {
+    const now = flat(plainWords(viVN, 'vi-VN'));
+    for (const path of [
+      'manufacturingShort.view.end',
+      'manufacturingShort.wo.end',
+      'manufacturing.workOrder.fields.expectedEndDate',
+      'manufacturingScreens.workOrder.list.expectedEnd',
+    ])
+      expect({ [path]: now.get(path) }).toEqual({ [path]: 'Hạn' });
+  });
+
   it('keep the beginning the forms look for when stock is short', () => {
     const begin = (text: string) => text.split('{{detail}}')[0];
     expect(begin(REFUSALS.ACCOUNTING_STOCK_NEGATIVE[0])).toBe(

@@ -195,6 +195,8 @@ export const planEn = {
       contract: 'Contract',
       assignee: 'In charge: {{name}}',
       plannedEnd: 'Planned to end {{moment}}',
+      finished: 'Done on {{date}}',
+      openDraft: 'Open {{number}}',
       openPlan: 'Open in the plan',
       shipTo: 'Issue goods for {{number}}',
       somePaper: 'another paper',

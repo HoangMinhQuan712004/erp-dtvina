@@ -18,9 +18,25 @@ export function IssueDrafts({
   const { t } = useTranslation();
   const { drafts } = usePaperDrafts(TRANSFER_KEY, orderId);
   if (!drafts.length) return null;
-  const [before, after = ''] = t(
-    none ? 'dtvOrder.work.issueDraft' : 'dtvOrder.work.issueDraftMore',
-    { papers: '§' },
+  const [newest, ...older] = drafts;
+  const link = ({ number, path }: (typeof drafts)[number]): ReactElement => (
+    <Link
+      to={path}
+      className='font-semibold text-primary underline-offset-4 hover:underline'
+    >
+      {number}
+    </Link>
+  );
+  const [before, between = '', after = ''] = (
+    older.length
+      ? t('dtvOrder.work.issueDrafts', {
+          count: drafts.length,
+          newest: '§',
+          older: '§',
+        })
+      : t(none ? 'dtvOrder.work.issueDraft' : 'dtvOrder.work.issueDraftMore', {
+          papers: '§',
+        })
   ).split('§');
   return (
     <p
@@ -31,15 +47,12 @@ export function IssueDrafts({
       <FileClock aria-hidden className='mt-0.5 size-4 shrink-0' />
       <span className='min-w-0 break-words'>
         {before}
-        {drafts.map(({ number, path }, index) => (
-          <Fragment key={path}>
+        {link(newest)}
+        {between}
+        {older.map((draft, index) => (
+          <Fragment key={draft.path}>
             {index ? ', ' : ''}
-            <Link
-              to={path}
-              className='font-semibold text-primary underline-offset-4 hover:underline'
-            >
-              {number}
-            </Link>
+            {link(draft)}
           </Fragment>
         ))}
         {after}

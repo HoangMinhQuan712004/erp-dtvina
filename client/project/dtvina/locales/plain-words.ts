@@ -103,6 +103,11 @@ const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
       // The warehouse of the workshop, by its one name; pages with nothing on them yet say where to begin.
       'manufacturingShort.wo.wip': 'Kho xưởng',
       'manufacturingShort.view.wip': 'Kho xưởng',
+      // The day it is due; when the plan ends is said over its steps.
+      'manufacturingShort.wo.end': 'Hạn',
+      'manufacturingShort.view.end': 'Hạn',
+      'manufacturing.workOrder.fields.expectedEndDate': 'Hạn',
+      'manufacturingScreens.workOrder.list.expectedEnd': 'Hạn',
       'manufacturingShort.paper.workshopLeft': 'Kho xưởng chỉ còn {{qty}}',
       'manufacturingShort.paper.workshopNone': 'Kho xưởng không còn món này',
       'recordPage.again.materialRequest.closed.label': 'Mở lại đề xuất',
@@ -304,6 +309,11 @@ const SENTENCES: Readonly<Record<Language, Readonly<Record<string, string>>>> =
       // The warehouse of the workshop, by its one name; pages with nothing on them yet say where to begin.
       'manufacturingShort.wo.wip': '车间仓库',
       'manufacturingShort.view.wip': '车间仓库',
+      // The day it is due; when the plan ends is said over its steps.
+      'manufacturingShort.wo.end': '截止日期',
+      'manufacturingShort.view.end': '截止日期',
+      'manufacturing.workOrder.fields.expectedEndDate': '截止日期',
+      'manufacturingScreens.workOrder.list.expectedEnd': '截止日期',
       'manufacturingShort.paper.workshopLeft': '车间仓库只剩 {{qty}}',
       'manufacturingShort.paper.workshopNone': '车间仓库已无此物料',
       'sales.returns.pick.empty':

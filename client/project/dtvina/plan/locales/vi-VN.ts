@@ -192,6 +192,8 @@ export const planVi = {
       contract: 'Hợp đồng',
       assignee: 'Phụ trách: {{name}}',
       plannedEnd: 'Dự kiến xong {{moment}}',
+      finished: 'Xong ngày {{date}}',
+      openDraft: 'Mở phiếu {{number}}',
       openPlan: 'Mở trong Kế hoạch',
       shipTo: 'Xuất kho cho {{number}}',
       somePaper: 'phiếu khác',

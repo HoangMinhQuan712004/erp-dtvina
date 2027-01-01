@@ -18,9 +18,12 @@ import { ShopLacks } from '../work-order/shop.js';
 export function NextDetails({
   orderId,
   status,
+  issuing,
 }: {
   readonly orderId: string;
   readonly status: unknown;
+  /** The step of the material has the button that issues it: not a second one here. */
+  readonly issuing: boolean;
 }): ReactElement | null {
   const { t, i18n } = useTranslation();
   const next = useWorkNext(orderId, status);
@@ -44,7 +47,7 @@ export function NextDetails({
       {next.materials.length ? (
         <IssueDrafts orderId={orderId} none={next.issued?.none ?? false} />
       ) : null}
-      <ShopLacks next={next} orderId={orderId} />
+      <ShopLacks next={next} orderId={orderId} issuing={issuing} />
       <MaterialsShort
         materials={next.materials}
         of={`dtv/workOrders/${encodeURIComponent(orderId)}`}

@@ -55,6 +55,10 @@ const steps = (
 ): WorkStep[] => KEYS.map((key) => step(key, values[key]));
 
 let road: Road;
+let next: object;
+let drafts: readonly object[];
+let inspected: object | undefined;
+const nothing = { materials: [], late: null, issued: null, held: null };
 let unrestricted = true;
 const page = {
   bundle: {
@@ -70,8 +74,10 @@ const api = ({ path }: { readonly path: string }): unknown => {
   if (path === 'authorization/permissions')
     return { data: { unrestricted, permissions: [] } };
   if (path === 'dtv/workOrders/w1/road') return { data: road };
-  if (path === 'dtv/workOrders/w1/next')
-    return { data: { materials: [], late: null, issued: null, held: null } };
+  if (path === 'dtv/workOrders/w1/next') return { data: next };
+  if (path === 'dtv/inspections/orders/w1') return { data: inspected };
+  if (path.startsWith('documents/manufactureTransfer/records'))
+    return { data: { items: drafts } };
   if (path === 'dtv/plan/papers/manufactureTransfer/w1')
     return {
       data: {
@@ -96,7 +102,7 @@ const api = ({ path }: { readonly path: string }): unknown => {
       },
     };
   if (path === 'manufacturing/workOrders/w1/overview') return { data: {} };
-  if (/^documents\/manufacture(?:Entry|Transfer)\/records/u.test(path))
+  if (path.startsWith('documents/manufactureEntry/records'))
     return { data: { items: [] } };
   return { data: [] };
 };
@@ -139,6 +145,9 @@ const show = (element = <WorkRoad page={page} />) =>
 
 beforeEach(() => {
   unrestricted = true;
+  next = nothing;
+  drafts = [];
+  inspected = undefined;
   road = {
     id: 'w1',
     number: 'LSX-1',
@@ -147,6 +156,7 @@ beforeEach(() => {
     priority: 'urgent',
     assignee: 'Anh Tuấn',
     plannedEnd: null,
+    finishedOn: null,
     orders: [
       {
         type: 'salesOrder',
@@ -242,6 +252,99 @@ describe('the road of a work order', () => {
     expect(screen.getByRole('status')).toHaveTextContent(
       '/stock/goods-issues/new?source=salesOrder%3Ao1&take=l1%3A60',
     );
+  });
+
+  it('of one that is done says when, and plans and inspects no more', async () => {
+    inspected = { id: 'w1', open: true, holding: [], latest: null };
+    road = {
+      ...road,
+      status: 'active',
+      plannedEnd: '2026-12-31T03:00:00.000Z',
+      steps: steps({ check: { state: 'doing' } }),
+    };
+    const { unmount } = await show();
+    expect(
+      await screen.findByText('Dự kiến xong 31/12/2026 10:00'),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Kiểm chất lượng' }),
+    ).toBeInTheDocument();
+    unmount();
+    road = {
+      ...road,
+      status: 'completed',
+      finishedOn: '2026-12-30',
+      steps: steps({
+        check: { state: 'done' },
+        ship: { state: 'doing', done: 0, total: 100 },
+      }),
+      ready: [{ orderId: 'o1', lineId: 'l1', take: 60 }],
+    };
+    await show();
+    expect(await screen.findByText('Xong ngày 30/12/2026')).toBeInTheDocument();
+    expect(screen.queryByText(/Dự kiến xong/u)).toBeNull();
+    // The rights are read after the road: once they are, the goods can be sent, and there is nothing to inspect.
+    await screen.findByRole('button', { name: 'Xuất kho giao khách' });
+    expect(
+      screen.queryByRole('button', { name: 'Kiểm chất lượng' }),
+    ).toBeNull();
+  });
+
+  it('issues material from the step alone, and opens the newest draft by its number', async () => {
+    const lack = {
+      itemId: 'm1',
+      itemName: 'Dao phay',
+      uom: 'Cái',
+      need: 100,
+      inShop: 0,
+      missing: 100,
+    };
+    next = {
+      ...nothing,
+      materials: [
+        {
+          itemId: 'm1',
+          itemName: 'Dao phay',
+          uom: 'Cái',
+          need: 100,
+          onHand: 100,
+          coming: 0,
+          held: 0,
+          holders: [],
+          short: 0,
+          unserved: 0,
+          rivals: [],
+          missing: 0,
+          papers: [],
+        },
+      ],
+      issued: { none: true, goods: [] },
+      held: { qty: 100, uom: 'Cái', lacking: [lack] },
+    };
+    const { unmount } = await show();
+    expect(
+      await screen.findByText('Lệnh này chưa xuất nguyên liệu cho xưởng'),
+    ).toBeInTheDocument();
+    await screen.findByRole('button', { name: 'Xuất nguyên liệu cho xưởng' });
+    expect(screen.getAllByText('Xuất nguyên liệu cho xưởng')).toHaveLength(1);
+    unmount();
+
+    drafts = [
+      { id: 't2', number: 'XNL-2' },
+      { id: 't1', number: 'XNL-1' },
+    ];
+    await show();
+    const note = await screen.findByText(/Có 2 phiếu xuất nháp/u);
+    expect(note.textContent).toBe(
+      'Có 2 phiếu xuất nháp, chưa xác nhận nên xưởng chưa nhận nguyên liệu trong đó. Dùng phiếu mới nhất XNL-2. Phiếu thừa, mở ra xóa đi: XNL-1.',
+    );
+    expect(screen.queryByText('Xuất nguyên liệu cho xưởng')).toBeNull();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Mở phiếu XNL-2' }),
+    );
+    expect(
+      await screen.findByText('/manufacturing/transfers/t2'),
+    ).toBeVisible();
   });
 
   it('says for which order the goods in the warehouse are kept, with no button to send them', async () => {

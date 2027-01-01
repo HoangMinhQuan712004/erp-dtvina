@@ -114,6 +114,8 @@ export const orderEn = {
     work: {
       issueDraft:
         'There is a draft issue {{papers}}: not confirmed, so the workshop has received nothing.',
+      issueDrafts:
+        'There are {{count}} drafts of an issue, none confirmed, so the workshop has received nothing from them. Use the newest, {{newest}}. To delete: {{older}}.',
       issueDraftMore:
         'There is a draft issue {{papers}}: not confirmed, so the workshop has not received this material.',
       receivePart:

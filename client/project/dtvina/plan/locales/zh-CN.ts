@@ -185,6 +185,8 @@ export const planZh = {
       contract: '合同',
       assignee: '负责人：{{name}}',
       plannedEnd: '预计 {{moment}} 完成',
+      finished: '{{date}} 完成',
+      openDraft: '打开 {{number}}',
       openPlan: '在计划中打开',
       shipTo: '为 {{number}} 出库',
       somePaper: '其他单据',

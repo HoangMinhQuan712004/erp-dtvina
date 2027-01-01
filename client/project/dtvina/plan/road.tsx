@@ -51,6 +51,9 @@ const ReceiveSheet = lazy(() =>
   ),
 );
 
+/** Nothing is planned or inspected any more. */
+const OVER: ReadonlySet<string> = new Set(['completed', 'closed', 'cancelled']);
+
 /** How many papers a step names before it says how many more there are. */
 const NAMED = 3;
 
@@ -121,13 +124,20 @@ function useActions(
         ? [
             // The draft already there, not a second one.
             go(
-              t('dtvOrder.work.issue'),
+              issueDraft
+                ? words('road.openDraft', { number: issueDraft.number })
+                : t('dtvOrder.work.issue'),
               issueDraft?.path ?? newPaperPath('transfer', orderId),
             ),
           ]
         : [],
     make: output.offered(record) ? [output.step] : [],
-    check: inspection && stateOf('check') !== 'waiting' ? [inspection] : [],
+    check:
+      inspection &&
+      stateOf('check') !== 'waiting' &&
+      !OVER.has(road?.status ?? '')
+        ? [inspection]
+        : [],
     receive:
       open &&
       mayReceive &&
@@ -391,7 +401,11 @@ function RoadHead({ road }: { readonly road: Road }): ReactElement {
           {words('road.assignee', { name: road.assignee })}
         </span>
       ) : null}
-      {road.plannedEnd ? (
+      {road.finishedOn ? (
+        <b className='text-(--status-success) tabular-nums'>
+          {words('road.finished', { date: dayText(road.finishedOn) })}
+        </b>
+      ) : road.plannedEnd && !OVER.has(road.status) ? (
         <span className='text-muted-foreground tabular-nums'>
           {words('road.plannedEnd', { moment: moment(road.plannedEnd) })}
         </span>
@@ -437,14 +451,7 @@ export default function WorkRoad({
         aria-label={words('road.title')}
         className={frame}
       >
-        <RoadHead
-          road={{
-            ...road,
-            priority: 'normal',
-            assignee: null,
-            plannedEnd: null,
-          }}
-        />
+        <RoadHead road={{ ...road, priority: 'normal', assignee: null }} />
       </section>
     );
   const main = leading(
@@ -472,7 +479,11 @@ export default function WorkRoad({
           />
         ))}
       </ol>
-      <NextDetails orderId={orderId} status={record.status} />
+      <NextDetails
+        orderId={orderId}
+        status={record.status}
+        issuing={Boolean(actions.materials?.length)}
+      />
       {dialogs}
     </section>
   );

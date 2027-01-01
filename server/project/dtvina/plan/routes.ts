@@ -268,6 +268,7 @@ const RoadShape = z.object({
   priority: z.string(),
   assignee: name,
   plannedEnd: name,
+  finishedOn: name,
   orders: z.array(
     z.object({
       type: z.literal('salesOrder'),

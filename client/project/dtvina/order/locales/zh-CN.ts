@@ -54,7 +54,7 @@ export const orderZh = {
       requested:
         '已申请采购 {{covered}} {{uom}}{{paper}}{{due}}，尚未下单。请采购确认后向供应商订货。',
       late: '赶不上交货日 {{date}}：至少还需 {{days}} 个工作日。',
-      lateEnd: '赶不上计划完成日 {{date}}：至少还需 {{days}} 个工作日。',
+      lateEnd: '赶不上截止日期 {{date}}：至少还需 {{days}} 个工作日。',
       partly: '可先交付 {{ready}} {{uom}}。',
       elsewhere:
         '{{warehouse}} 还有 {{qty}} {{uom}}：请调拨，或在出库单上更换仓库。',
@@ -106,6 +106,8 @@ export const orderZh = {
     },
     work: {
       issueDraft: '有发料草稿 {{papers}}，尚未确认，车间还没有收到任何物料。',
+      issueDrafts:
+        '有 {{count}} 张发料草稿，均未确认，车间尚未收到物料。请使用最新的 {{newest}}。多余的请打开删除：{{older}}。',
       issueDraftMore:
         '有发料草稿 {{papers}}，尚未确认，车间还没有收到这部分物料。',
       receivePart:

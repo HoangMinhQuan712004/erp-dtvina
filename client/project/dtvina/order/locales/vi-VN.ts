@@ -55,8 +55,7 @@ export const orderVi = {
       requested:
         'Đã đề xuất mua {{covered}} {{uom}}{{paper}}{{due}}, chưa đặt hàng. Mua hàng xác nhận rồi đặt nhà cung cấp.',
       late: 'Không kịp ngày giao {{date}}: còn ít nhất {{days}} ngày làm.',
-      lateEnd:
-        'Không kịp ngày dự kiến xong {{date}}: còn ít nhất {{days}} ngày làm.',
+      lateEnd: 'Không kịp hạn {{date}}: còn ít nhất {{days}} ngày làm.',
       partly: 'Có thể giao trước {{ready}} {{uom}}.',
       elsewhere:
         '{{warehouse}} còn {{qty}} {{uom}}: chuyển kho, hoặc đổi kho trên phiếu xuất.',
@@ -112,6 +111,8 @@ export const orderVi = {
     work: {
       issueDraft:
         'Có phiếu xuất nháp {{papers}}, chưa xác nhận nên xưởng chưa nhận gì.',
+      issueDrafts:
+        'Có {{count}} phiếu xuất nháp, chưa xác nhận nên xưởng chưa nhận nguyên liệu trong đó. Dùng phiếu mới nhất {{newest}}. Phiếu thừa, mở ra xóa đi: {{older}}.',
       issueDraftMore:
         'Có phiếu xuất nháp {{papers}}, chưa xác nhận nên xưởng chưa nhận phần nguyên liệu này.',
       receivePart:

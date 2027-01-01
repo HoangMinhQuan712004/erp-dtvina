@@ -117,6 +117,8 @@ export interface Road {
   readonly priority: string;
   readonly assignee: string | null;
   readonly plannedEnd: string | null;
+  /** Of one that is done: the day the last of its goods came in. */
+  readonly finishedOn: string | null;
   readonly orders: readonly RoadOrder[];
   readonly steps: readonly WorkStep[];
   /** What of its goods the warehouse can send to a customer now, in the unit of the order line. */
@@ -591,6 +593,16 @@ export async function roadOf(
 
   const steps = [release, materials, make, check, receive, ship];
   const plan = (await headsOf(tx, [orderId]))(orderId);
+  const entered =
+    status === 'completed'
+      ? await tx.query
+          .selectFrom('manufactureEntries')
+          .select(['postingDate'])
+          .where('workOrderId', '=', orderId)
+          .where('status', 'in', ['approved', 'active', 'completed'])
+          .orderBy('postingDate', 'desc')
+          .executeTakeFirst<Row>()
+      : undefined;
   const uomId = text(head.uomId);
   return {
     id: orderId,
@@ -600,6 +612,7 @@ export async function roadOf(
     priority: plan.priority,
     assignee: plan.assignee,
     plannedEnd: plannedEnd(own),
+    finishedOn: dateText(entered?.postingDate),
     orders: await roadOrders(tx, sold),
     // On hold nothing goes on, though what was held up stays said; over, nothing is waited for any more.
     steps:

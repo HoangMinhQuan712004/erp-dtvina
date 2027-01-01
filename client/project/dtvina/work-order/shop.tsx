@@ -13,11 +13,15 @@ import type { WorkNext } from '../order/model.js';
 /** The way to issue the material, or who does it. */
 function IssueMaterials({
   orderId,
+  issuing,
 }: {
   readonly orderId: string;
-}): ReactElement {
+  /** The button stands elsewhere on the page. */
+  readonly issuing: boolean;
+}): ReactElement | null {
   const { t } = useTranslation();
   const can = useDocumentCan('manufactureTransfer', 'create').can;
+  if (can && issuing) return null;
   return can ? (
     <Button
       size='sm'
@@ -39,10 +43,12 @@ function IssueMaterials({
 function Red({
   title,
   orderId,
+  issuing = false,
   children,
 }: {
   readonly title: string;
   readonly orderId: string;
+  readonly issuing?: boolean;
   readonly children?: ReactNode;
 }): ReactElement {
   return (
@@ -55,7 +61,7 @@ function Red({
         {title}
       </b>
       {children}
-      <IssueMaterials orderId={orderId} />
+      <IssueMaterials orderId={orderId} issuing={issuing} />
     </div>
   );
 }
@@ -94,9 +100,12 @@ export function NotIssued({
 export function ShopLacks({
   next: { held, issued },
   orderId,
+  issuing,
 }: {
   readonly next: WorkNext;
   readonly orderId: string;
+  /** The page has the button that issues the material already. */
+  readonly issuing?: boolean;
 }): ReactElement | null {
   const { t, i18n } = useTranslation();
   if (!held) return null;
@@ -105,6 +114,7 @@ export function ShopLacks({
   return (
     <Red
       orderId={orderId}
+      issuing={issuing}
       title={t(
         issued?.none ? 'dtvOrder.work.notIssued' : 'dtvOrder.work.shopShort',
       )}

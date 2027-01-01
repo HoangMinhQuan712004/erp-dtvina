@@ -317,7 +317,7 @@ test('hàng làm ra từ lệnh của đơn nào để dành cho đơn đó: đ�
   ok(await step(w.admin, 'workOrder', early, 'submit'), 200);
   const road = (id: string): Promise<Road> =>
     read(w.admin, `/dtv/workOrders/${id}/road`);
-  expect(await road(early)).toMatchObject({ ready: [] });
+  expect(await road(early)).toMatchObject({ ready: [], finishedOn: null });
   expect((await road(early)).steps.at(-1)).toMatchObject({
     key: 'ship',
     state: 'waiting',
@@ -330,6 +330,8 @@ test('hàng làm ra từ lệnh của đơn nào để dành cho đơn đó: đ�
     },
   });
   expect(await road(work)).toMatchObject({
+    status: 'completed',
+    finishedOn: TODAY,
     ready: [{ orderId: late.id, lineId: late.lines[0], take: 100 }],
   });
   expect((await road(work)).steps.at(-1)).toMatchObject({
