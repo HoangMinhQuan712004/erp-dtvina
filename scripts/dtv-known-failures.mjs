@@ -14,6 +14,10 @@
  * An entry with `"on": "postgres"` (or `"sqlite"`) is of the runs on that database only: the same test can fail with
  * another difference on each.
  *
+ * An entry with `"byDay": true` is of a test of the core that is red on some days of the year only, for it writes days of its
+ * own: every January it uses days of the year before, which has no fiscal year. Days are left out of what is compared, and
+ * it may pass as well; that it ran is still asked.
+ *
  * With `--write` it writes the words and the differences of this run into the list, for the tests already in it. Read the
  * change with `git diff` before it is committed: only what was meant may be there.
  */
@@ -48,6 +52,15 @@ export const differenceOf = (error, root) =>
         .map((line) => line.trimEnd())
         .filter((line) => line && !line.startsWith('@@'))
     : undefined;
+
+/** Without the days, for an entry that is red by the day it is run on. */
+const undated = (text) => text.replace(/\b\d{4}-\d{2}-\d{2}\b/gu, '<day>');
+const wordsFor = (entry, error, root) =>
+  entry.byDay ? undated(wordsOf(error, root)) : wordsOf(error, root);
+const differenceFor = (entry, error, root) => {
+  const lines = differenceOf(error, root);
+  return entry.byDay ? lines?.map(undated) : lines;
+};
 
 const sameLines = (a = [], b = []) =>
   a.length === b.length && a.every((line, index) => line === b[index]);
@@ -128,9 +141,12 @@ export function problemsOf({
         );
       }
     for (const { test, state, errors: thrown } of tests) {
-      if (state === 'passed') continue;
       const key = keyOf(file, test);
       const entry = listed.get(key);
+      if (state === 'passed') {
+        if (entry?.byDay) met.add(key);
+        continue;
+      }
       if (state !== 'failed') {
         if (entry?.skipped) met.add(key);
         else problems.push(`Did not run (${state}): ${key}`);
@@ -138,13 +154,13 @@ export function problemsOf({
       }
       explained = true;
       const [error = { name: 'Error', message: 'no error given' }] = thrown;
-      const words = wordsOf(error, root);
       if (!entry || entry.skipped) {
-        problems.push(`New failure: ${key}: ${words}`);
+        problems.push(`New failure: ${key}: ${wordsOf(error, root)}`);
         continue;
       }
       met.add(key);
-      const difference = differenceOf(error, root);
+      const words = wordsFor(entry, error, root);
+      const difference = differenceFor(entry, error, root);
       if (words !== entry.message)
         problems.push(
           `Fails in another way: ${key}: "${words}", and the list says "${entry.message}"`,
@@ -184,10 +200,10 @@ export function rewritten({ report, known, root, dialect = 'sqlite' }) {
       ? found.get(keyOf(entry.file, entry.test))
       : undefined;
     if (!error) return _old ? { ...entry, difference: _old } : entry;
-    const difference = differenceOf(error, root);
+    const difference = differenceFor(entry, error, root);
     return {
       ...entry,
-      message: wordsOf(error, root),
+      message: wordsFor(entry, error, root),
       ...(difference ? { difference } : {}),
     };
   });

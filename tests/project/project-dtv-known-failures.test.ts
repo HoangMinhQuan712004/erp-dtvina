@@ -125,6 +125,51 @@ describe('the failures the core brought along', () => {
     );
   });
 
+  it('of a test that is red by the day it is run on: any day will do, a green one too, and nothing else', () => {
+    const entry = {
+      ...KNOWN,
+      message: 'Error: No fiscal year contains <day>.',
+      difference: ['- "error": undefined', '+ "error": "<day>"'],
+      byDay: true,
+    };
+    const on = (day: string, said = 'No fiscal year contains') =>
+      failed(
+        'has five rows',
+        thrown(`${said} ${day}.`, {
+          diff: `- "error": undefined\n+ "error": "${day}"`,
+        }),
+      );
+    const known = [entry];
+    for (const day of ['2026-12-31', '2027-11-22'])
+      expect(judge([fileOf([on(day)])], { known })).toEqual([]);
+    expect(
+      judge([fileOf([passed('has five rows')])], { known, exitCode: 0 }),
+    ).toEqual([]);
+    only(
+      judge([fileOf([on('2026-12-31', 'The period is closed on')])], { known }),
+      'Fails in another way',
+    );
+    // Gone, or renamed: the list no longer describes the core.
+    only(
+      judge([fileOf([passed('opens')])], { known, exitCode: 0 }),
+      'No longer fails',
+    );
+    // A day of any other entry is compared as it stands.
+    only(
+      judge([fileOf([on('2026-12-31')])], {
+        known: [{ ...entry, byDay: undefined }],
+      }),
+      'Fails in another way',
+    );
+    expect(
+      rewritten({
+        report: { files: [fileOf([on('2027-01-05')])], unhandled: [] },
+        known: [{ ...entry, message: 'old', difference: ['old'] }],
+        root,
+      }),
+    ).toEqual([entry]);
+  });
+
   it('are red when only the difference changed and the first line reads the same', () => {
     // The right of one page moved: "[ …(6) ]" says nothing of it.
     const diff = ERROR.diff.replace(
