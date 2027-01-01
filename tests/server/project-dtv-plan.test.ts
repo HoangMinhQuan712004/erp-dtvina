@@ -289,7 +289,11 @@ test('hàng làm ra từ lệnh của đơn nào để dành cho đơn đó: đ�
     rivals: [],
   });
   expect(await nextLine(w.admin, soon)).toMatchObject({
+    step: 'make',
     onHand: 100,
+    ready: 0,
+    take: 0,
+    held: 100,
     uncovered: 100,
     beyond: null,
     rivals: [{ id: late.id, earlier: false }],
@@ -304,8 +308,34 @@ test('hàng làm ra từ lệnh của đơn nào để dành cho đơn đó: đ�
     },
   ]);
   // So "Lên lệnh" of the line the plan shows is taken.
-  ok(await makeFor(w, soon.lines[0], 100, 0), 200);
+  const made = await makeFor(w, soon.lines[0], 100, 0);
+  ok(made, 200);
   expect(await lineOf(w.admin, soon.lines[0])).toBeUndefined();
+
+  // Confirmed, the work order of the earlier one is not offered the goods of the other: delivery has not begun.
+  const [{ id: early }] = made.body.data as unknown as { id: string }[];
+  ok(await step(w.admin, 'workOrder', early, 'submit'), 200);
+  const road = (id: string): Promise<Road> =>
+    read(w.admin, `/dtv/workOrders/${id}/road`);
+  expect(await road(early)).toMatchObject({ ready: [] });
+  expect((await road(early)).steps.at(-1)).toMatchObject({
+    key: 'ship',
+    state: 'waiting',
+    done: 0,
+    total: 100,
+    why: {
+      code: 'held',
+      count: 100,
+      paper: { type: 'salesOrder', id: late.id },
+    },
+  });
+  expect(await road(work)).toMatchObject({
+    ready: [{ orderId: late.id, lineId: late.lines[0], take: 100 }],
+  });
+  expect((await road(work)).steps.at(-1)).toMatchObject({
+    state: 'doing',
+    why: null,
+  });
 });
 
 test('làm và giao từng phần: phần đơn này đã nhận không giữ hàng làm riêng cho đơn khác', async ({

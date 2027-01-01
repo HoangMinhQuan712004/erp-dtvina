@@ -175,6 +175,8 @@ export const planZh = {
         noMaterial: '第一道工序已完成，发料后才能继续。',
         unchecked: '尚未质检。',
         failed: '质检不合格。请重新检验，或打开单据放行：',
+        held: '库存中有 {{count}} 为以下单据保留：',
+        heldMany: '库存中有 {{count}} 为其他订单保留。',
         forStock: '备库生产，不交付客户。',
       },
       order: '订单',

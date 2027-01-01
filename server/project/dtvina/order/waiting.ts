@@ -61,13 +61,16 @@ export async function waitingFor(
             demand.type === 'salesOrder' ? orderTag(demand.id) : demand.key,
           );
       const lacks = new Map<string, Waiting['lacks'][number]>();
-      for (const { itemId, itemName, uom, short } of needs)
-        if (short > EPSILON)
+      for (const { itemId, itemName, uom, short, unserved } of needs) {
+        // Goods kept for another order are not offered to this one (`stockOfLine`).
+        const lack = demand.lineId ? unserved : short;
+        if (lack > EPSILON)
           lacks.set(itemId, {
             itemName,
             uom,
-            qty: roundTo(short + (lacks.get(itemId)?.qty ?? 0), 6),
+            qty: roundTo(lack + (lacks.get(itemId)?.qty ?? 0), 6),
           });
+      }
       return {
         type: demand.type,
         id: demand.id,

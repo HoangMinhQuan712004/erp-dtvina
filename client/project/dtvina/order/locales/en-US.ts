@@ -14,7 +14,6 @@ export const orderEn = {
     openRequest: 'Open purchase request',
     issued: 'Issued',
     states: {
-      shipShared: '{{onHand}} {{uom}} in the warehouse, enough to issue.',
       ship: 'To issue',
       short: 'Short of goods',
       making: 'In production',
@@ -35,6 +34,8 @@ export const orderEn = {
       ship: 'The warehouse has all {{left}} {{uom}}. Issue the goods to the customer.',
       service:
         'This is a service, nothing leaves the warehouse. Once done, issue it to charge the customer.',
+      lacks: '{{left}} {{uom}} needed, {{missing}} still missing.',
+      kept: '{{qty}} {{uom}} in the warehouse are kept for {{papers}}.',
       short:
         '{{left}} {{uom}} needed, {{onHand}} in stock, {{missing}} missing.',
       make: 'The workshop makes this item: make a work order.',

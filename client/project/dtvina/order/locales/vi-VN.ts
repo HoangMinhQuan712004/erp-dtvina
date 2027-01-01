@@ -14,7 +14,6 @@ export const orderVi = {
     openRequest: 'Mở đề xuất mua',
     issued: 'Xuất kho',
     states: {
-      shipShared: 'Kho có {{onHand}} {{uom}}, đủ để xuất.',
       ship: 'Cần xuất kho',
       short: 'Thiếu hàng',
       making: 'Đang sản xuất',
@@ -35,6 +34,8 @@ export const orderVi = {
       ship: 'Kho có đủ {{left}} {{uom}}. Xuất kho giao khách.',
       service:
         'Đây là dịch vụ, không lấy hàng trong kho. Làm xong thì xuất kho để tính tiền khách.',
+      lacks: 'Cần {{left}} {{uom}}, còn thiếu {{missing}}.',
+      kept: '{{qty}} {{uom}} trong kho đang giữ cho {{papers}}.',
       short: 'Cần {{left}} {{uom}}, kho có {{onHand}}, thiếu {{missing}}.',
       make: 'Hàng này xưởng tự làm: lập lệnh sản xuất.',
       makeRest:

@@ -212,6 +212,45 @@ describe('what an order waits for', () => {
     expect(sent.map((call) => call.json)).toEqual([{ kind: 'goods' }]);
   });
 
+  it('never offers goods kept for another order: says how many and for which, with no way to send them', async () => {
+    next = {
+      step: 'lines',
+      makes: false,
+      lines: [
+        line({
+          uom: 'Cái',
+          left: 10,
+          onHand: 6,
+          ready: 0,
+          take: 0,
+          missing: 10,
+          uncovered: 10,
+          held: 6,
+          rivals: [
+            {
+              type: 'salesOrder',
+              id: 'o24',
+              number: 'DBH-2026-00024',
+              need: 6,
+              earlier: false,
+            },
+          ],
+        }),
+      ],
+      materials: [],
+    };
+    await show();
+    expect(
+      await screen.findByText(
+        'Cần 10 cái, còn thiếu 10. 6 cái trong kho đang giữ cho DBH-2026-00024. Hàng này mua về bán: đề xuất mua thêm.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Đề xuất mua 10 cái' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Xuất trước|Xuất kho giao khách/u)).toBeNull();
+  });
+
   it('says in red what material is missing, with the button that asks for just that', async () => {
     const make = line({ step: 'make', uom: 'Cái', ready: 0, take: 0 });
     next = {

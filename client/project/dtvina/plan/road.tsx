@@ -262,12 +262,12 @@ function StepBox({
       ) : null}
       {why && saidInBox(step) ? (
         <span className='text-pretty break-words'>
-          {words(`road.why.${why.code}`)}
+          {words(`road.why.${why.code}`, { count: figure(why.count) })}
           {why.paper ? (
             <>
               {' '}
               <PaperLink to={stepPaperPath(why.paper)}>
-                {why.paper.number ?? ''}
+                {why.paper.number ?? words('road.somePaper')}
               </PaperLink>
             </>
           ) : null}

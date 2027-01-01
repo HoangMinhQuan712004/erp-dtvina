@@ -238,6 +238,16 @@ export function rivalWords(
   return words('many', { papers: said.join(', ') });
 }
 
+/** Who has the stock, the first few by number. */
+const namesOf = (rivals: readonly Rival[], t: Translate): string[] => [
+  ...rivals
+    .slice(0, RIVALS)
+    .map(({ number, type }) => number ?? t(`dtvOrder.materials.${type}`)),
+  ...(rivals.length > RIVALS
+    ? [t('dtvOrder.rivals.more', { count: rivals.length - RIVALS })]
+    : []),
+];
+
 /** What stands in the way of one line, in whole sentences: how much, why, and what to do. */
 export function sentencesOf(
   line: NextLine,
@@ -261,24 +271,29 @@ export function sentencesOf(
         : '')
     : '';
   const covered = number(line.covered);
-  const others = rivalWords(line.rivals, t, number);
+  // Goods there that others are to have are named as theirs, not counted as this order's.
+  const kept =
+    line.held > 0 && line.rivals.length
+      ? [
+          words('kept', {
+            qty: number(line.held),
+            papers: namesOf(line.rivals, t).join(', '),
+          }),
+        ]
+      : [];
   const short = [
-    words('short', {
+    words(kept.length ? 'lacks' : 'short', {
       left: number(line.left),
       onHand: number(line.onHand),
       missing: number(line.missing),
     }),
-    ...(others ? [others] : []),
+    ...kept,
   ].join(' ');
   const rest = number(line.uncovered);
   const said: string[] = [];
   switch (line.step) {
     case 'ship':
-      said.push(
-        ...(others
-          ? [words('shipShared', { onHand: number(line.onHand) }), others]
-          : [words('ship', { left: number(line.left) })]),
-      );
+      said.push(words('ship', { left: number(line.left) }));
       break;
     case 'service':
       said.push(words('service'));
@@ -311,6 +326,7 @@ export function sentencesOf(
             : done >= operations
               ? words('makingDone', { covered, paper })
               : words('making', { covered, paper, done, operations }),
+        ...kept,
       );
       break;
     }

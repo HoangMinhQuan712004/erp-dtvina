@@ -83,7 +83,7 @@ export interface NextLine {
   readonly left: number;
   /** In the warehouse the line is delivered from. */
   readonly onHand: number;
-  /** Of `onHand`, what others need as well (`rivals`). */
+  /** Of `onHand`, what is kept for others (`rivals`): this line is not offered it. */
   readonly held: number;
   readonly rivals: Share['rivals'];
   /** Bought to be sold: no BOM and no work order. */
@@ -258,6 +258,31 @@ export const shareOfLine = (
     ?.find(({ demand }) => demand.lineId === line.id);
 
 /**
+ * What of the stock a line of an order may be sent: what the balance keeps for it, as Tồn kho says. Goods there that others are to
+ * have are not offered; who may write a slip can still take them.
+ */
+export function stockOfLine(
+  line: OrderLine,
+  share: Share,
+): {
+  readonly here: number;
+  readonly ready: number;
+  readonly held: number;
+  readonly rivals: Share['rivals'];
+} {
+  const ready = Math.min(line.left, share.fromStock);
+  // Another line of the same order is no stranger.
+  const others = share.rivals.filter(({ id }) => id !== line.orderId);
+  const waits = line.left - ready > EPSILON && others.length > 0;
+  return {
+    here: share.onHand,
+    ready,
+    held: waits ? Math.max(roundTo(share.onHand - ready, 6), 0) : 0,
+    rivals: waits ? others : [],
+  };
+}
+
+/**
  * The goods made for a line went to another order, or are not in the warehouse it is delivered from: what is missing then has all
  * its work orders already, and the core takes no more of them than the line ordered (`work-order-make.ts`).
  */
@@ -326,19 +351,10 @@ function lineNext(
       work: null,
       elsewhere: null,
     };
+  const { here, ready, held, rivals } = stockOfLine(line, share);
   const stock = (balance.supplies.get(line.itemId) ?? []).filter(
     ({ kind, qty }) => kind === 'stock' && qty > EPSILON,
   );
-  const here = roundTo(
-    stock.reduce(
-      (sum, { warehouse, qty }) =>
-        !line.warehouse || warehouse === line.warehouse ? sum + qty : sum,
-      0,
-    ),
-    6,
-  );
-  // What is there can go out, whoever else needs it: the slip would pass, so no screen says it is missing.
-  const ready = Math.min(line.left, here);
   const missing = roundTo(line.left - ready, 6);
   const uncovered = upWhole(share.missing, item?.whole ?? false);
   const step: LineStep =
@@ -369,8 +385,8 @@ function lineNext(
     ...base,
     step,
     onHand: here,
-    held: share.rivals.length ? roundTo(here - share.fromStock, 6) : 0,
-    rivals: share.rivals,
+    held,
+    rivals,
     bought: !line.hasBom && !works.length,
     missing,
     uncovered,

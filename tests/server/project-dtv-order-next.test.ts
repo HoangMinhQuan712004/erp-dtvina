@@ -223,7 +223,7 @@ test('PO chưa về được tính là đang mua, kèm số và ngày cần hàn
   expect(paper?.date).toBeTruthy();
 });
 
-test('hai đơn chờ một món, không đơn nào mua riêng: cả hai xuất được, đơn sau nói đơn trước cũng cần và mời mua thêm', async ({
+test('hai đơn chờ một món, không đơn nào mua riêng: đơn hẹn trước xuất được, đơn sau không được mời giao mà nói hàng giữ cho đơn nào và mời mua', async ({
   app,
   testApp,
 }) => {
@@ -245,12 +245,14 @@ test('hai đơn chờ một món, không đơn nào mua riêng: cả hai xuất 
     uncovered: 0,
     rivals: [],
   });
-  // The slip would pass, so nothing is said to be missing; what both need together is.
+  // What is there is kept for the other, as Tồn kho says, so none of it is offered here.
   expect(await only(w.admin, late.id)).toMatchObject({
-    step: 'ship',
+    step: 'buy',
     onHand: 10,
-    missing: 0,
-    ready: 10,
+    missing: 10,
+    ready: 0,
+    take: 0,
+    held: 10,
     uncovered: 10,
     bought: true,
     rivals: [{ type: 'salesOrder', id: soon.id, need: 10, earlier: true }],
@@ -264,6 +266,16 @@ test('hai đơn chờ một món, không đơn nào mua riêng: cả hai xuất 
   expect(
     (await linesOf(app, String(asked.id))).map(({ qty }) => Number(qty)),
   ).toEqual([10]);
+  // The slip that brought them in says the same of both.
+  const slip = await received(w, [{ itemId: steel, qty: 1, rate: 1000 }]);
+  const reply = await call(w.admin, `/dtv/goodsReceipts/${slip}/waiting`);
+  expect(reply.body.data).toMatchObject([
+    { id: soon.id, what: 'goods', lacks: [] },
+    { id: late.id, what: 'goods', lacks: [{ qty: 9 }] },
+  ]);
+  // Nobody is stopped: who may write a slip sends them all the same.
+  await issued(w, [{ itemId: steel, qty: 10, rate: 2000, from: 0 }], late);
+  expect(await only(w.admin, soon.id)).toMatchObject({ ready: 1, missing: 9 });
 });
 
 test('hàng có định mức: lập lệnh, rồi lệnh đang làm và số công đoạn', async ({
@@ -511,11 +523,12 @@ test('một lệnh cho nhiều dòng đơn, đã nhập một phần: số đã 
     covered: 30,
     uncovered: 0,
   });
-  // The 30 could go out for it as well, but the other was to have them.
+  // The 30 are the other's.
   expect(await only(w.admin, late.id)).toMatchObject({
     step: 'making',
-    ready: 30,
-    missing: 10,
+    ready: 0,
+    held: 30,
+    missing: 40,
     covered: 40,
     uncovered: 0,
     rivals: [{ type: 'salesOrder', id: soon.id, need: 60, earlier: true }],

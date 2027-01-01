@@ -14,7 +14,6 @@ export const orderZh = {
     openRequest: '打开采购申请',
     issued: '出库',
     states: {
-      shipShared: '库存 {{onHand}} {{uom}}，足够出库。',
       ship: '待出库',
       short: '缺货',
       making: '生产中',
@@ -34,6 +33,8 @@ export const orderZh = {
       due: '，需于 {{date}} 到货',
       ship: '仓库有足够的 {{left}} {{uom}}。请出库给客户。',
       service: '这是服务，不从仓库取货。完成后开出库单向客户计费。',
+      lacks: '需要 {{left}} {{uom}}，仍缺 {{missing}}。',
+      kept: '库存中有 {{qty}} {{uom}} 为 {{papers}} 保留。',
       short: '需要 {{left}} {{uom}}，库存 {{onHand}}，缺 {{missing}}。',
       make: '此产品由车间生产：请开工单。',
       makeRest:

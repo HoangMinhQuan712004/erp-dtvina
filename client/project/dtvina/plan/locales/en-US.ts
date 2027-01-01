@@ -185,6 +185,8 @@ export const planEn = {
         unchecked: 'Not inspected yet.',
         failed:
           'The inspection failed. Inspect again, or open it to let it pass:',
+        held: '{{count}} in the warehouse are kept for',
+        heldMany: '{{count}} in the warehouse are kept for other orders.',
         forStock: 'Made for stock, not for a customer.',
       },
       order: 'Order',

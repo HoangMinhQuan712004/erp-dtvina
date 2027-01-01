@@ -182,6 +182,8 @@ export const planVi = {
           'Công đoạn đầu đã xong. Xuất nguyên liệu thì mới làm tiếp được.',
         unchecked: 'Chưa có phiếu KCS.',
         failed: 'KCS không đạt. Kiểm lại, hoặc mở phiếu để cho qua:',
+        held: '{{count}} trong kho đang giữ cho',
+        heldMany: '{{count}} trong kho đang giữ cho các đơn khác.',
         forStock: 'Làm cho kho, không giao khách.',
       },
       order: 'Đơn',

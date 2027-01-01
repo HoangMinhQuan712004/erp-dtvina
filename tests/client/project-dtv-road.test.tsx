@@ -244,6 +244,34 @@ describe('the road of a work order', () => {
     );
   });
 
+  it('says for which order the goods in the warehouse are kept, with no button to send them', async () => {
+    const paper = {
+      type: 'salesOrder',
+      id: 'o24',
+      number: 'DBH-24',
+      status: '',
+    };
+    road = {
+      ...road,
+      steps: steps({
+        ship: {
+          done: 0,
+          total: 10,
+          why: { code: 'held', count: 6, date: null, paper },
+        },
+      }),
+    };
+    await show();
+    const ship = (await screen.findAllByRole('listitem'))[5];
+    expect(within(ship).getByText('Chưa tới')).toBeInTheDocument();
+    expect(ship.textContent).toContain('6 trong kho đang giữ cho DBH-24');
+    expect(within(ship).getByRole('link', { name: 'DBH-24' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/sales/orders/o24'),
+    );
+    expect(within(ship).queryByRole('button')).toBeNull();
+  });
+
   it('of a cancelled order still says for whom it was made, and no step', async () => {
     road = { ...road, status: 'cancelled' };
     await show();

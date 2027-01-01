@@ -16,7 +16,7 @@ import {
 import { CONTRACTS } from '../contract/types.js';
 import { GOODS_ISSUE_ITEMS, GOODS_ISSUES } from '../goods/types.js';
 import { balanceOf, workTag, type Balance } from '../order/balance.js';
-import { materialsOf } from '../order/next.js';
+import { materialsOf, shareOfLine, stockOfLine } from '../order/next.js';
 import {
   nothingIssued,
   receivable,
@@ -67,6 +67,8 @@ export type WhyCode =
   | 'unchecked'
   | 'failed'
   | 'lacking'
+  | 'held'
+  | 'heldMany'
   | 'forStock';
 export interface Why {
   readonly code: WhyCode;
@@ -514,20 +516,40 @@ export async function roadOf(
   // Pieces and sets are not added up.
   const byLine = new Set(sold.lines.map((row) => text(row.stockUom))).size > 1;
   const lineIds = new Set(sold.lines.map((row) => String(row.id)));
-  const canLeave = balance.lines.flatMap((line) => {
-    if (!lineIds.has(line.id) || !line.goods) return [];
-    const here = (balance.supplies.get(line.itemId) ?? []).reduce(
-      (total, { kind, warehouse, qty }) =>
-        kind === 'stock' && (!line.warehouse || warehouse === line.warehouse)
-          ? total + qty
-          : total,
-      0,
-    );
-    const take = roundTo(Math.min(line.left, here) / line.factor, 6);
+  const lots = balance.lines.flatMap((line) => {
+    const share = lineIds.has(line.id) ? shareOfLine(balance, line) : undefined;
+    return share ? [{ line, ...stockOfLine(line, share) }] : [];
+  });
+  const canLeave = lots.flatMap(({ line, ready: own }) => {
+    const take = roundTo(own / line.factor, 6);
     return take > EPSILON
       ? [{ orderId: line.orderId, lineId: line.id, take }]
       : [];
   });
+  const keepers = new Map(
+    lots
+      .flatMap(({ rivals }) => rivals)
+      .map((one) => [`${one.type}:${one.id}`, one]),
+  );
+  const [keeper] = keepers.values();
+  const kept =
+    confirmed && !canLeave.length && keeper
+      ? why(keepers.size > 1 ? 'heldMany' : 'held', {
+          count: roundTo(
+            lots.reduce((total, { held }) => total + held, 0),
+            6,
+          ),
+          paper:
+            keepers.size > 1
+              ? null
+              : {
+                  type: keeper.type,
+                  id: keeper.id,
+                  number: keeper.number,
+                  status: '',
+                },
+        })
+      : null;
   const slips = lineIds.size
     ? await tx.query
         .selectFrom(`${GOODS_ISSUE_ITEMS} as l`)
@@ -559,7 +581,7 @@ export async function roadOf(
             total: sold.lines.length,
           }
         : { done: delivered, total: ordered }),
-    why: lineIds.size ? null : why('forStock'),
+    why: lineIds.size ? kept : why('forStock'),
     papers: [
       ...new Map(
         slips.map((row) => [String(row.id), paperOf('dtvGoodsIssue', row)]),

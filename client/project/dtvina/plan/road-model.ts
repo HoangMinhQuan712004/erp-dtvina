@@ -5,6 +5,7 @@ import type {
   WorkStep,
 } from '../../../../server/project/dtvina/plan/steps.js';
 import { PAPER_PATH } from '../../../pages/manufacturing/paper/model.js';
+import { WORK_ORDER_PATH } from '../../../pages/manufacturing/work-order/model.js';
 import { INSPECTIONS_PATH } from '../quality/model.js';
 import { SLIP_PATHS } from '../slip-paths.js';
 
@@ -19,6 +20,8 @@ const LISTS: Readonly<Record<string, string | undefined>> = {
   manufactureEntry: PAPER_PATH.manufactureEntry,
   dtvInspection: INSPECTIONS_PATH,
   dtvGoodsIssue: SLIP_PATHS.dtvGoodsIssue,
+  salesOrder: '/sales/orders',
+  workOrder: WORK_ORDER_PATH,
 };
 /** The page of a paper of a step; undefined for one the person may not open. */
 export function stepPaperPath({ type, id }: StepPaper): string | undefined {
