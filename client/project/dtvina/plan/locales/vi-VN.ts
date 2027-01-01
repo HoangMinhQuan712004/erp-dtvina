@@ -55,6 +55,12 @@ export const planVi = {
       openBom: 'Mở BOM',
       bomBy: 'Quản lý sản xuất tạo BOM',
     },
+    box: {
+      plan: 'Đưa vào kế hoạch',
+      release: 'Tạo và phát hành luôn',
+      planned:
+        'Đã đưa vào kế hoạch: {{numbers}}. Việc kế tiếp: xếp máy, xếp giờ rồi phát hành.',
+    },
     beyond: {
       why: 'Lệnh của đơn đã đủ số đặt mà vẫn thiếu {{qty}} {{uom}}, nên không lên thêm lệnh cho đơn này được.',
       todo: 'Hàng làm ra đã xuất cho đơn khác, hụt kho hoặc đang nằm ở kho khác. Kiểm lại kho trước; phải làm bù thì tạo lệnh mới không gắn đơn, làm xong hàng vẫn dùng cho đơn này được.',

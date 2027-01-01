@@ -55,6 +55,12 @@ export const planEn = {
       openBom: 'Open the BOM',
       bomBy: 'The production manager creates BOMs',
     },
+    box: {
+      plan: 'Add to the plan',
+      release: 'Make and release now',
+      planned:
+        'Added to the plan: {{numbers}}. Next: give the machines and hours, then release.',
+    },
     beyond: {
       why: 'The work orders of this order already cover all that was ordered, yet {{qty}} {{uom}} are missing, so no more can be made for it.',
       todo: 'What was made went to another order, was lost, or lies in another warehouse. Check the stock first; to make up for it, make a work order that names no sales order: its goods can still serve this one.',

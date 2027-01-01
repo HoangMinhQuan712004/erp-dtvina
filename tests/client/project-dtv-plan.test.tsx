@@ -106,6 +106,40 @@ const api = (call: ApiCall): unknown => {
     };
   if (path === 'dtv/plan/lines') return { data: lines };
   if (path === 'dtv/plan/orders') return { data: orders };
+  if (path === 'manufacturing/salesOrders/o1/makeLines')
+    return {
+      data: {
+        order: { id: 'o1', number: 'DBH-1', deliveryDate: '2099-01-10' },
+        lines: [
+          {
+            lineId: 'l1',
+            orderId: 'o1',
+            orderNumber: 'DBH-1',
+            customerName: null,
+            deliveryDate: '2099-01-10',
+            itemId: 'i1',
+            itemName: 'Mặt bích',
+            imageFileId: null,
+            group: null,
+            ordered: 100,
+            usable: 0,
+            uom: 'Cái',
+            made: 30,
+            workOrders: [],
+            steps: '',
+          },
+        ],
+        submitLabel: 'confirm',
+        canCreateBom: true,
+        hasOthers: false,
+      },
+    };
+  if (path === 'manufacturing/workOrders/make') {
+    sent.push(call);
+    return {
+      data: [{ id: 'w9', number: 'LSX-9', status: 'draft', lineIds: ['l1'] }],
+    };
+  }
   if (path.startsWith('dtv/plan/board')) return { data: board };
   if (path.startsWith('dtv/plan/')) {
     sent.push(call);
@@ -364,6 +398,33 @@ describe('the page of the plan', () => {
     expect(
       await screen.findAllByRole('button', { name: 'Lên lệnh' }),
     ).toHaveLength(1);
+  });
+
+  it('keeps new work orders in the plan first, says their numbers and shows the orders to release', async () => {
+    const view = await show();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Lên lệnh' }),
+    );
+    const box = await screen.findByRole('dialog');
+    await userEvent.click(
+      await within(box).findByRole('checkbox', { name: 'Mặt bích' }),
+    );
+    expect(
+      within(box).getByRole('button', { name: 'Tạo và phát hành luôn' }),
+    ).toBeEnabled();
+    await userEvent.click(
+      within(box).getByRole('button', { name: 'Đưa vào kế hoạch' }),
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Phát hành' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(JSON.stringify(view.toasts())).toContain(
+      'Đã đưa vào kế hoạch: LSX-9.',
+    );
+    expect(
+      sent.find(({ path }) => path === 'manufacturing/workOrders/make')?.json,
+    ).toMatchObject({ lines: [{ lineId: 'l1', qty: 70 }], send: false });
   });
 
   it('offers no work order the core refuses: says which made it all, and the way out', async () => {

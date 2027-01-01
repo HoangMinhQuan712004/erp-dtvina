@@ -1,3 +1,4 @@
+import { useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ListChecks } from 'lucide-react';
 import { lazy, Suspense, useState, type ReactElement } from 'react';
@@ -35,16 +36,20 @@ const FIGURES = ['ordered', 'delivered', 'stock', 'working'] as const;
 
 /**
  * "Đơn chờ lên lệnh": each line of a confirmed order the workshop still has to make something of. The figures of a row add up to
- * the last one, and "Lên lệnh" opens the core's own box of work orders with that figure in it.
+ * the last one, and "Lên lệnh" opens the core's own box of work orders with that figure in it, to be kept in the plan first.
  */
 export function LinesTab({
   lines,
   searching,
+  onPlanned,
 }: {
   readonly lines: readonly WaitingLine[];
   readonly searching: boolean;
+  /** The work orders were saved into the plan. */
+  readonly onPlanned: () => void;
 }): ReactElement {
   const { t, i18n } = useTranslation();
+  const toaster = useToaster();
   const canMake = useDocumentCan('workOrder', 'create').can;
   const bomRight = useDocumentCan('bom', 'create');
   const wide = useWide('64rem');
@@ -295,6 +300,17 @@ export function LinesTab({
           <WorkOrderBox
             orderId={box.orderId}
             first={box.first}
+            onPlanned={(numbers) => {
+              setBox(undefined);
+              setChosen(new Set());
+              toaster.show({
+                type: 'success',
+                title: t('dtvPlan.box.planned', {
+                  numbers: numbers.join(', '),
+                }),
+              });
+              onPlanned();
+            }}
             onClose={() => {
               setBox(undefined);
               setChosen(new Set());

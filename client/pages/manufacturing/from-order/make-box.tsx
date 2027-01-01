@@ -104,11 +104,14 @@ function useNarrow(): boolean {
 export function WorkOrderMakeBox({
   orderId,
   first,
+  onPlanned,
   onClose,
 }: {
   readonly orderId: string;
   /** Project edition: dtvina, the lines the plan chose, of this order and of others, and how much of each. */
   readonly first?: Readonly<Record<string, number>>;
+  /** Project edition: dtvina, opened from the plan: the main button keeps drafts for it, and it goes on from there. */
+  readonly onPlanned?: (numbers: readonly string[]) => void;
   readonly onClose: () => void;
 }): ReactElement {
   const { t, i18n } = useTranslation();
@@ -155,6 +158,8 @@ export function WorkOrderMakeBox({
   const tickable = lines.filter((line) => leftOf(line) > 0);
   const finished = Boolean(box) && !tickable.length && !chosen.length;
   const ready = count > 0 && together !== undefined;
+  /** Whether the main button sends the orders on, or keeps them as drafts. */
+  const sends = !onPlanned;
 
   const set = (next: Readonly<Record<string, string>>): void => {
     setPicked(next);
@@ -225,6 +230,13 @@ export function WorkOrderMakeBox({
       );
       if (made === undefined) return;
       const numbers = made.map((row) => row.number ?? '');
+      if (onPlanned && !send) {
+        announceDataChange({
+          scopes: ['documents/workOrder', 'documents/salesOrder'],
+        });
+        onPlanned(numbers);
+        return;
+      }
       const state =
         made[0]?.status === 'draft'
           ? 'Draft'
@@ -497,7 +509,7 @@ export function WorkOrderMakeBox({
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return;
     event.preventDefault();
-    if (!finished) void make(true);
+    if (!finished) void make(sends);
   };
   const addButton = box?.hasOthers ? (
     <Button
@@ -720,21 +732,21 @@ export function WorkOrderMakeBox({
                   variant='outline'
                   className='max-sm:border-transparent pointer-coarse:h-11'
                   disabled={!count || Boolean(busy)}
-                  onClick={() => void make(false)}
+                  onClick={() => void make(!sends)}
                 >
-                  {words('draft')}
+                  {sends ? words('draft') : t('dtvPlan.box.release')}
                 </Button>
                 <PendingButton
                   type='button'
-                  busy={busy === 'send'}
+                  busy={busy === (sends ? 'send' : 'draft')}
                   pendingLabel={t('settings.saving')}
                   disabled={!count || Boolean(busy)}
                   aria-disabled={!ready}
                   className='transition-none aria-disabled:opacity-50 pointer-coarse:h-11'
-                  onClick={() => void make(true)}
+                  onClick={() => void make(sends)}
                 >
-                  {send ? <Send data-icon='inline-start' /> : null}
-                  {primaryLabel}
+                  {send && sends ? <Send data-icon='inline-start' /> : null}
+                  {sends ? primaryLabel : t('dtvPlan.box.plan')}
                 </PendingButton>
               </>
             )}

@@ -153,6 +153,7 @@ export default function PlanPage(): ReactElement {
             <LinesTab
               lines={allLines.filter((line) => lineMatches(line, typed))}
               searching={typed.trim() !== ''}
+              onPlanned={() => go({ tab: 'orders' })}
             />
           ) : lines.error ? null : (
             <Skeleton className='h-40 w-full' />
