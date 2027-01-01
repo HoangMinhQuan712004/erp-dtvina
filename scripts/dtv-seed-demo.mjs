@@ -1212,10 +1212,7 @@ async function seed(events) {
     throw new Error(
       'App chưa khai công ty. Làm xong bước khai công ty rồi chạy lại.',
     );
-  if (setup.fiscalYear?.start && setup.fiscalYear.start > day(START))
-    throw new Error(
-      `Năm tài chính bắt đầu ${setup.fiscalYear.start}, dữ liệu mẫu cần từ ${day(START)}. Khai công ty với năm tài chính sớm hơn.`,
-    );
+  // Không xem năm tài chính: Kế toán ẩn thì máy chủ tự mở năm của chứng từ (`ensureFiscalYearFor`), kể cả năm trước.
 
   const uoms = await rowsOf('uom');
   const uom = async (name) =>
