@@ -163,14 +163,19 @@ describe('an issue of material', () => {
       { id: 'd1', number: 'XNL-1' },
     ];
     await show(<IssueDrafts orderId='o1' none />);
-    expect(await screen.findByText('XNL-1')).toHaveAttribute(
-      'href',
-      '/manufacturing/transfers/d1',
-    );
+    for (const [number, id] of [
+      ['XNL-2', 'd2'],
+      ['XNL-1', 'd1'],
+    ])
+      expect(await screen.findByText(number)).toHaveAttribute(
+        'href',
+        `/manufacturing/transfers/${id}`,
+      );
+    // The newest is the one to go on with; the older is too many.
     expect(
       document.querySelector('[data-slot="dtv-issue-drafts"]')?.textContent,
     ).toBe(
-      'Có phiếu xuất nháp XNL-2, XNL-1, chưa xác nhận nên xưởng chưa nhận gì.',
+      'Có 2 phiếu xuất nháp, chưa xác nhận nên xưởng chưa nhận nguyên liệu trong đó. Dùng phiếu mới nhất XNL-2. Phiếu thừa, mở ra xóa đi: XNL-1.',
     );
   });
 });

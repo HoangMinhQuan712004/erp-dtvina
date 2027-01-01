@@ -177,7 +177,7 @@ export function WorkOrderMakeBox({
     if (on) {
       next[line.lineId] = String(Math.max(leftOf(line), 0));
       // The quantity is ready to be changed; a phone's keyboard is left closed.
-      if (window.matchMedia('(pointer: fine)').matches)
+      if (window.matchMedia?.('(pointer: fine)').matches)
         focusing.current = line.lineId;
     } else delete next[line.lineId];
     set(next);
