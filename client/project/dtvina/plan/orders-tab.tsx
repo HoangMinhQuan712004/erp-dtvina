@@ -31,18 +31,31 @@ import { useWide } from './use-wide.js';
 import { usePlanWords } from './words.js';
 
 const PRIORITIES = ['urgent', 'high', 'normal'] as const;
-const COLUMNS = [
-  'number',
-  'item',
-  'orders',
-  'start',
-  'end',
-  'load',
-  'priority',
-  'material',
-  'action',
-] as const;
-type Column = (typeof COLUMNS)[number];
+type Column =
+  | 'number'
+  | 'item'
+  | 'orders'
+  | 'start'
+  | 'end'
+  | 'load'
+  | 'priority'
+  | 'material'
+  | 'action';
+/**
+ * The table, several figures to a column, so that it is never wider than a window of 1280 beside the menu: its width is fixed, and
+ * the two columns without one share what is left.
+ */
+const TABLE: readonly {
+  readonly key: 'work' | 'orders' | 'days' | 'load' | 'priority';
+  readonly parts: readonly Column[];
+  readonly width?: string;
+}[] = [
+  { key: 'work', parts: ['number', 'item'] },
+  { key: 'orders', parts: ['orders'] },
+  { key: 'days', parts: ['start', 'end'], width: 'w-54' },
+  { key: 'load', parts: ['load', 'material'], width: 'w-40' },
+  { key: 'priority', parts: ['priority', 'action'], width: 'w-34' },
+];
 /** The core writes the days of these alone: one on hold or waiting for approval refuses them. */
 const DATED: ReadonlySet<string> = new Set(['draft', 'returned', 'approved']);
 /** What a card on a phone says under its head, in two columns. */
@@ -350,10 +363,10 @@ export function OrdersTab({
       )}
       {wide ? (
         <div className='rounded-lg border bg-card'>
-          <Table>
+          <Table className='table-fixed'>
             <TableHeader>
               <TableRow>
-                <TableHead className='w-20'>
+                <TableHead className='w-19'>
                   <Checkbox
                     aria-label={words('orders.all')}
                     checked={picked.length === orders.length}
@@ -362,9 +375,9 @@ export function OrdersTab({
                     }
                   />
                 </TableHead>
-                {COLUMNS.map((column) => (
-                  <TableHead key={column}>
-                    {column === 'action' ? null : words(`orders.${column}`)}
+                {TABLE.map(({ key, width }) => (
+                  <TableHead key={key} className={width}>
+                    {words(`orders.columns.${key}`)}
                   </TableHead>
                 ))}
               </TableRow>
@@ -383,24 +396,40 @@ export function OrdersTab({
                       {opener(order)}
                     </span>
                   </TableCell>
-                  {COLUMNS.map((column) => (
+                  {TABLE.map(({ key, parts }) => (
                     <TableCell
-                      key={column}
-                      className={cn(
-                        'whitespace-normal',
-                        (column === 'item' || column === 'orders') &&
-                          'min-w-40',
-                        column === 'number' && 'whitespace-nowrap',
-                      )}
+                      key={key}
+                      className='break-words whitespace-normal'
                     >
-                      {cell(order, column)}
+                      <span className='grid min-w-0 justify-items-start gap-1.5'>
+                        {parts.map((part) =>
+                          key === 'days' ? (
+                            <span
+                              key={part}
+                              className='grid w-full grid-cols-[3.25rem_minmax(0,1fr)] items-baseline gap-x-1'
+                            >
+                              <span className='text-13 text-muted-foreground'>
+                                {words(`orders.${part}`)}
+                              </span>
+                              {cell(order, part)}
+                            </span>
+                          ) : (
+                            <span
+                              key={part}
+                              className='max-w-full empty:hidden'
+                            >
+                              {cell(order, part)}
+                            </span>
+                          ),
+                        )}
+                      </span>
                     </TableCell>
                   ))}
                 </TableRow>
                 {opened === order.id ? (
                   <TableRow className='hover:bg-transparent'>
                     <TableCell
-                      colSpan={COLUMNS.length + 1}
+                      colSpan={TABLE.length + 1}
                       className='bg-muted/40 px-6 pb-5 whitespace-normal'
                     >
                       <OrderDetail order={order} write={write} />

@@ -1,3 +1,4 @@
+import { cn } from 'cn';
 import { CalendarClock, RotateCcw, TriangleAlert } from 'lucide-react';
 import { useId, useState, type ReactElement } from 'react';
 
@@ -28,6 +29,9 @@ import type { usePlanWrite } from './use-plan-write.js';
 import { usePlanWords } from './words.js';
 
 type Write = ReturnType<typeof usePlanWrite>;
+
+/** The operation, its machine and its person: a third of the row each, until all five stand side by side. */
+const WHAT = 'min-w-0 @2xl/plan:col-span-2 @5xl/plan:col-span-1';
 
 /** A box of text written when the person leaves it, and only when it changed. Give it the stored text as its key. */
 function TextBox({
@@ -129,9 +133,10 @@ function OperationRow({
   return (
     <li
       data-step={step.place}
-      className='grid gap-3 border-t py-3 first:border-0 first:pt-0 md:grid-cols-[minmax(9rem,1fr)_11rem_10rem] xl:grid-cols-[minmax(10rem,1fr)_12rem_11rem_auto_auto]'
+      // By the room the row has, not by the window: under it the two hours stand on a line of their own.
+      className='grid gap-3 border-t py-3 first:border-0 first:pt-0 @2xl/plan:grid-cols-6 @5xl/plan:grid-cols-[minmax(9rem,1fr)_11rem_10rem_auto_auto]'
     >
-      <span className='min-w-0 text-sm'>
+      <span className={cn(WHAT, 'text-sm')}>
         <b className='block break-words'>
           {step.place + 1}. {step.operationName}
         </b>
@@ -142,37 +147,44 @@ function OperationRow({
             : `, ${words(`states.${step.status}`)}`}
         </span>
       </span>
-      <ChoiceCombobox
-        label={words('fields.station')}
-        value={step.stationId}
-        options={detail.stations.map(({ id, name }) => ({
-          value: id,
-          label: name,
-        }))}
-        placeholder={words('fields.stationNone')}
-        disabled={locked}
-        className='w-full pointer-coarse:h-11'
-        onChange={(stationId) => {
-          if (stationId !== step.stationId)
-            save({ stationId: stationId || null });
-        }}
-      />
-      <TextBox
-        key={step.person ?? ''}
-        label={words('fields.person')}
-        value={step.person ?? ''}
-        list={people}
-        disabled={locked}
-        onSave={(person) => save({ person: person || null })}
-      />
+      <span className={WHAT}>
+        <ChoiceCombobox
+          label={words('fields.station')}
+          value={step.stationId}
+          options={detail.stations.map(({ id, name }) => ({
+            value: id,
+            label: name,
+          }))}
+          placeholder={words('fields.stationNone')}
+          disabled={locked}
+          className='w-full pointer-coarse:h-11'
+          onChange={(stationId) => {
+            if (stationId !== step.stationId)
+              save({ stationId: stationId || null });
+          }}
+        />
+      </span>
+      <span className={WHAT}>
+        <TextBox
+          key={step.person ?? ''}
+          label={words('fields.person')}
+          value={step.person ?? ''}
+          list={people}
+          disabled={locked}
+          onSave={(person) => save({ person: person || null })}
+        />
+      </span>
       {(
         [
           ['startsAt', 'from'],
           ['endsAt', 'to'],
         ] as const
       ).map(([field, name]) => (
-        <span key={field} className='grid gap-1'>
-          <span className='text-13 text-muted-foreground xl:sr-only'>
+        <span
+          key={field}
+          className='grid content-start gap-1 @2xl/plan:col-span-3 @5xl/plan:col-span-1'
+        >
+          <span className='text-13 text-muted-foreground @5xl/plan:sr-only'>
             {words(`fields.${name}`)}
           </span>
           <MomentBox
@@ -185,7 +197,7 @@ function OperationRow({
         </span>
       ))}
       {step.typed && !done ? (
-        <span className='flex flex-wrap items-center gap-x-3 text-13 text-muted-foreground md:col-span-full'>
+        <span className='flex flex-wrap items-center gap-x-3 text-13 text-muted-foreground @2xl/plan:col-span-full'>
           {words('typed')}
           {order.canEdit ? (
             <Button
@@ -203,14 +215,14 @@ function OperationRow({
         </span>
       ) : null}
       {step.routedName ? (
-        <span className='text-13 text-pretty text-muted-foreground md:col-span-full'>
+        <span className='text-13 text-pretty text-muted-foreground @2xl/plan:col-span-full'>
           {words('routed', { station: step.routedName })}
         </span>
       ) : null}
       {step.clashes.length ? (
         <span
           role='alert'
-          className='flex items-start gap-1.5 text-13 text-destructive md:col-span-full'
+          className='flex items-start gap-1.5 text-13 text-destructive @2xl/plan:col-span-full'
         >
           <TriangleAlert aria-hidden className='mt-0.5 size-4 shrink-0' />
           <span>
@@ -304,7 +316,10 @@ export function OrderDetail({
   const people = `${id}-people`;
   const open = detail.operations.filter(({ status }) => status === 'pending');
   return (
-    <div data-slot='dtv-plan-order' className='grid gap-5'>
+    <div
+      data-slot='dtv-plan-order'
+      className='@container/plan grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5'
+    >
       <datalist id={people}>
         {detail.people.map((name) => (
           <option key={name} value={name} />

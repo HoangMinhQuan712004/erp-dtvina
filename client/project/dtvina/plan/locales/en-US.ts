@@ -80,6 +80,13 @@ export const planEn = {
         short: 'Every work order has its material.',
         late: 'No work order is late.',
       },
+      columns: {
+        work: 'Work order, product',
+        orders: 'Order, customer',
+        days: 'Days',
+        load: 'Time, material',
+        priority: 'Priority',
+      },
       number: 'Work order',
       item: 'Product, quantity',
       orders: 'Order, customer',

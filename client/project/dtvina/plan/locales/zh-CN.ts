@@ -75,6 +75,13 @@ export const planZh = {
       empty: '没有工单等待下达。',
       noMatch: '没有匹配的工单。',
       none: { short: '所有工单物料齐全。', late: '没有逾期工单。' },
+      columns: {
+        work: '工单、产品',
+        orders: '订单、客户',
+        days: '日期',
+        load: '工时、物料',
+        priority: '优先级',
+      },
       number: '工单',
       item: '产品、数量',
       orders: '订单、客户',

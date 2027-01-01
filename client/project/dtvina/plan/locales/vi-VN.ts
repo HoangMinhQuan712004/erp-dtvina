@@ -79,6 +79,13 @@ export const planVi = {
         short: 'Lệnh nào cũng đủ nguyên liệu.',
         late: 'Không lệnh nào trễ hạn.',
       },
+      columns: {
+        work: 'Lệnh, sản phẩm',
+        orders: 'Đơn, khách hàng',
+        days: 'Ngày',
+        load: 'Giờ, nguyên liệu',
+        priority: 'Ưu tiên',
+      },
       number: 'Lệnh',
       item: 'Sản phẩm, số lượng',
       orders: 'Đơn, khách hàng',
